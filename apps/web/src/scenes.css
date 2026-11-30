@@ -9213,25 +9213,27 @@ button.seat-mic-badge:active {
 .lobby-game-mode-switch {
   width: 100%;
   margin: 0 auto;
-  padding: 3px;
-  background: linear-gradient(135deg, rgba(255, 252, 243, 0.94) 0%, rgba(247, 238, 218, 0.94) 100%);
-  border: 1.3px solid #d4af37;
+  padding: 4px;
+  background: rgba(18, 12, 10, 0.45);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 230, 160, 0.28);
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 6px;
   box-sizing: border-box;
 }
 
 .lobby-game-mode-pill {
-  height: 44px;
-  min-height: 44px;
-  max-height: 44px;
-  font: 650 clamp(12px, 3.6vw, 15px)/1.3 var(--display, sans-serif);
+  height: 40px;
+  min-height: 40px;
+  max-height: 40px;
+  font: 650 clamp(12px, 3.6vw, 14.5px)/1.3 var(--display, sans-serif);
   padding: 0 8px;
-  transition: all 140ms ease;
-  color: #451a03;
+  transition: all 180ms ease;
+  color: rgba(255, 245, 225, 0.82);
   background: transparent;
   border-radius: 999px;
   border: 1px solid transparent;
@@ -9242,25 +9244,30 @@ button.seat-mic-badge:active {
   cursor: pointer;
   margin: 0;
   box-shadow: none;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .lobby-game-mode-pill:hover:not(:disabled) {
-  background: rgba(254, 243, 199, 0.5);
-  color: #78350f;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .lobby-game-mode-pill.is-active {
-  background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
-  color: #fffbeb !important;
-  border-color: #fde68a !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.95), rgba(180, 83, 9, 0.95));
+  color: #ffffff !important;
+  border: 1px solid rgba(253, 230, 138, 0.8) !important;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
 .lobby-game-mode-pill.is-brawl.is-active {
-  background: linear-gradient(180deg, #c2410c 0%, #991b1b 100%);
-  color: #fffbeb !important;
-  border-color: #fca5a5 !important;
-  box-shadow: 0 2px 6px rgba(153, 27, 27, 0.35) !important;
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.95), rgba(190, 18, 60, 0.95));
+  color: #ffffff !important;
+  border: 1px solid rgba(254, 205, 211, 0.8) !important;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
 .mode-pill-badge {
@@ -9274,8 +9281,8 @@ button.seat-mic-badge:active {
 }
 
 .lobby-game-mode-pill:not(.is-active) .mode-pill-badge {
-  background: rgba(180, 83, 9, 0.15);
-  color: #9a3412;
+  background: rgba(225, 29, 72, 0.2);
+  color: #fca5a5;
 }
 
 .game-mode-corner-badge {

@@ -168,12 +168,15 @@ test('legacy invitation and administration bookmarks preserve query and fragment
   const source = await readFile(new URL('../../deploy/portal/assets/portal.js', import.meta.url), 'utf8');
   for (const suffix of ['?invite=a%2Bb#seat', '?admin', '?page=admin#users', '#admin']) {
     let destination;
-    runInNewContext(source, {URL, location:{href:'https://game.example/'+suffix, replace:value=>destination=value}});
-    assert.equal(destination, '/avalon/'+suffix);
+    runInNewContext(source, {URL, location:{href:'https://game.example/avalon/'+suffix, replace:value=>destination=value}});
+    assert.equal(destination, '/'+suffix);
   }
   let destination;
-  runInNewContext(source, {URL, location:{href:'https://game.example/', replace:value=>destination=value}});
-  assert.equal(destination, '/avalon/');
+  runInNewContext(source, {URL, location:{href:'https://game.example/avalon/', replace:value=>destination=value}});
+  assert.equal(destination, '/');
+  let rootDestination;
+  runInNewContext(source, {URL, location:{href:'https://game.example/', replace:value=>rootDestination=value}});
+  assert.equal(rootDestination, undefined);
 });
 
 test('real Caddy serves both games, strips Avalon exactly once, and preserves legacy POST/WebSocket', {timeout:15000, skip: !caddy && 'Set CADDY_BIN to run the real gateway integration'}, async t => {

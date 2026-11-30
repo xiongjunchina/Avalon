@@ -126,7 +126,8 @@ env_value() { awk -F= -v key="$1" '$1==key {value=substr($0,index($0,"=")+1)} EN
 portal_mode=false
 mafia_overlay=deploy/runtime/compose.mafia.yaml
 if [[ "$(env_value PUBLIC_INGRESS_MODE)" == portal ]]; then
-  [[ "$(env_value APP_BASE_PATH)" == /avalon/ ]] || fail '公共入口模式要求 APP_BASE_PATH=/avalon/。'
+  portal_base="$(env_value APP_BASE_PATH)"
+  [[ "$portal_base" == / || "$portal_base" == /avalon/ ]] || fail '公共入口模式要求 APP_BASE_PATH=/。'
   portal_mode=true
   override=deploy/compose.portal.yaml
   mode='独立公共入口'
@@ -161,6 +162,10 @@ if "$portal_mode"; then
   dc up -d --no-deps --wait --wait-timeout 180 server gateway
   curl -fsS --noproxy '*' --resolve "${app_origin#https://}:443:127.0.0.1" --connect-timeout 5 --max-time 15 "$app_origin/avalon/api/health" > deploy/runtime/avalon-health.json
   python3 -c 'import json; assert json.load(open("deploy/runtime/avalon-health.json"))["status"] == "ok"'
+  if [[ -f /opt/game-portal/state.json && -f deploy/portal/runtime.py ]]; then
+    printf '检测到公共入口网关，同步重载 Caddy 路由到根路径……\n'
+    python3 deploy/portal/runtime.py release || printf '公共网关热重载跳过或已是最新。\n'
+  fi
 else
   dc up -d --wait --wait-timeout 180
 fi

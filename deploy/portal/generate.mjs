@@ -77,7 +77,31 @@ export function portalCaddy(games) {
       redir {uri} 308
     }
   }
-${activeGames.map(game => `  handle /${game.id} {
+  @legacyAvalonApi path /avalon/api /avalon/api/*
+  handle @legacyAvalonApi {
+    uri strip_prefix /avalon
+    ${proxy(avalon.upstream)}
+  }
+  handle /avalon {
+    route {
+      rewrite * /
+      redir {uri} 308
+    }
+  }
+  handle /avalon/ {
+    route {
+      rewrite * /
+      redir {uri} 308
+    }
+  }
+  handle /avalon/* {
+    uri strip_prefix /avalon
+    route {
+      rewrite * {path}
+      redir {uri} 308
+    }
+  }
+${activeGames.filter(g => g.id !== 'avalon').map(game => `  handle /${game.id} {
     route {
       rewrite * ${game.path}
       redir {uri} 308
@@ -86,30 +110,14 @@ ${activeGames.map(game => `  handle /${game.id} {
   handle ${game.path}* {
     ${proxy(game.upstream)}
   }`).join('\n')}
-  @legacyApi path /api /api/* /assets/* /art/* /audio/*
-  handle @legacyApi {
-    rewrite * /avalon{uri}
-    ${proxy(avalon.upstream)}
-  }
-  @legacyAdmin path /admin /admin/*
-  handle @legacyAdmin {
-    redir * /avalon{uri} 308
-  }
   handle /healthz {
     respond "ok" 200
   }
-  @portal path / /portal-assets/*
-  handle @portal {
-    header {
-      Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-      Permissions-Policy "camera=(), microphone=(), geolocation=()"
-      Cache-Control "no-cache"
-    }
-    root * {$PORTAL_WEB_ROOT:/srv}
-    file_server
+  handle /* {
+    ${proxy(avalon.upstream)}
   }
   handle {
-    respond "Not found" 404
+    ${proxy(avalon.upstream)}
   }
 }
 `;
