@@ -135,7 +135,7 @@ export function BrawlGuideRules() {
       <section id="guide-brawl-rule-2" className="panel guide-section">
         <p className="eyebrow">02 / 人数配额与固定领军</p>
         <h2>5–12 人局固定领军、副法宝提纯与天机盲盒</h2>
-        <p>西游大乱斗收录 15 位蓝方仙佛与 15 位红方妖魔（共 30 位全明星神魔），按对局人数区分两档固定领军安排：</p>
+        <p>嘻游大乱斗收录 15 位蓝方仙佛与 15 位红方妖魔（共 30 位全明星神魔），按对局人数区分两档固定领军安排：</p>
         <ul>
           <li><strong>5–8 人局（固定必出 4 位领军 + 附带随机副法宝）</strong>：蓝方必出<strong>孙悟空、唐三藏</strong>，红方必出<strong>红孩儿、六耳猕猴</strong>；其余席位从各阵营剩余 13 位神魔池中<strong>无放回随机抽取</strong>。为消除小局固定核心的白板感，这 4 位核心开局还会各额外获赐 <strong>1 个本局未出场的同阵营主动副法宝</strong>（红方副法宝不含孤狼牛魔王），确保人人有法宝可打！</li>
           <li><strong>9–12 人局（固定必出 6 位领军）</strong>：蓝方必出<strong>孙悟空、唐三藏、观音菩萨</strong>，红方必出<strong>红孩儿、六耳猕猴、黄眉老怪</strong>；其余席位从各阵营剩余 12 位神魔池中<strong>无放回随机抽取</strong>，强化大局的查验与反侦察深度！</li>
@@ -224,7 +224,7 @@ export function BrawlGuideRules() {
         <h2>独立大乱斗配置、高阶信息迷雾与 30 角色独立战绩</h2>
         <dl className="guide-options">
           <dt>精简专属大乱斗选项（无经典版冗余项）</dt>
-          <dd>本作已全面独立演进为《西游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>、<strong>心仪选角</strong>、<strong>八十一难奇劫</strong>与<strong>画皮惑眼</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
+          <dd>本作已全面独立演进为《嘻游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>、<strong>心仪选角</strong>、<strong>八十一难奇劫</strong>与<strong>画皮惑眼</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
           <dt>画皮惑眼（高阶可选开关）</dt>
           <dd>开启后，系统开局从除孙悟空、唐三藏外的蓝方仙友中随机选定 1 人笼罩虚幻妖气，在孙悟空的火眼金睛中误显红光！打破“大圣全知上帝视角”，迫使双方深化推理博弈，终局复盘将揭晓假红真身。</dd>
           <dt>心仪神魔选角（最多 5 位志愿）</dt>
@@ -323,7 +323,7 @@ export function BrawlGuideRoles({ onSelectRole }: { onSelectRole?: (role: BrawlR
             <dd>{role.skill.description}</dd>
           </div>
           <div className="guide-role-detail">
-            <dt>西游战术</dt>
+            <dt>嘻游战术</dt>
             <dd>{BRAWL_TACTICAL_TIPS[role.id] || '巧妙配合阵营同伴，灵活把握施法时机！'}</dd>
           </div>
         </dl>
@@ -334,7 +334,7 @@ export function BrawlGuideRoles({ onSelectRole }: { onSelectRole?: (role: BrawlR
   return (
     <div className="guide-roles">
       <p className="hint">
-        这里展示《西游 · 仙魔大乱斗》全部 30 位全明星神魔图鉴。5–8 人局固定 4 位核心（悟空/唐僧/红孩儿/六耳，各附 1 随机同阵营主动副法宝）；9–12 人局固定 6 位领军（增设观音菩萨与黄眉老怪），其余席位无放回盲盒抽取。点击任意法相可鉴赏高清立绘大图。
+        这里展示《嘻游 · 仙魔大乱斗》全部 30 位全明星神魔图鉴。5–8 人局固定 4 位核心（悟空/唐僧/红孩儿/六耳，各附 1 随机同阵营主动副法宝）；9–12 人局固定 6 位领军（增设观音菩萨与黄眉老怪），其余席位无放回盲盒抽取。点击任意法相可鉴赏高清立绘大图。
       </p>
 
       {/* 蓝方 15 仙佛 */}
@@ -758,13 +758,13 @@ export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => 
         {guideMode === 'brawl' ? (
           <div>
             <p className="eyebrow">WESTWARD BRAWL / 仙魔对决天机卷</p>
-            <h1>《西游 · 仙魔大乱斗》</h1>
-            <p className="muted">30位西游神魔全明星阵容，弱技能碰撞，天机盲盒推理博弈</p>
+            <h1>《嘻游 · 仙魔大乱斗》</h1>
+            <p className="muted">30位嘻游神魔全明星阵容，弱技能碰撞，天机盲盒推理博弈</p>
           </div>
         ) : (
           <div>
             <p className="eyebrow">WESTWARD AVALON / 取经正果与群妖乱道</p>
-            <h1>《西游 · 经典模式》</h1>
+            <h1>《嘻游 · 经典模式》</h1>
             <p className="muted">两个悟空，你信哪一个？齐天大圣暗中辨识群妖，红孩儿伺机刺杀大圣</p>
           </div>
         )}

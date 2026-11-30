@@ -8,7 +8,9 @@ export function LobbyHero({ gameMode = 'classic' }: { gameMode?: 'classic' | 'br
     return <>
       <div className="mp-logo-block">
         <h1 className="mp-avalon-logo">
-          <span className="logo-word">西游 · 仙魔大乱斗</span>
+          <span className="logo-word">嘻游</span>
+          <span className="logo-dot">·</span>
+          <span className="logo-word">仙魔大乱斗</span>
         </h1>
         <p className="mp-avalon-sub">经典推理 · 仙魔大乱斗 · 一念佛魔皆幻相，谁是修道取经人</p>
       </div>

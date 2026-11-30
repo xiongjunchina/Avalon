@@ -22,7 +22,7 @@ export function SettingsFields({settings,onChange,prefix='room'}:{settings:Setti
             brawlPhantomVisionEnabled: false,
           })}
         >
-          📜 经典模式（原版西游）
+          📜 经典模式（经典嘻游）
         </button>
         <button
           type="button"

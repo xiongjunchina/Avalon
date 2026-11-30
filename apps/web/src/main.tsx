@@ -119,7 +119,13 @@ function App() {
   const [key, setKey] = useState('');
   const [joinOpen, setJoinOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
-  const [selectedMode, setSelectedMode] = useState<'classic' | 'brawl'>('classic');
+  const [selectedMode, setSelectedMode] = useState<'classic' | 'brawl'>(() => {
+    if (typeof window !== 'undefined') {
+      const search = new URLSearchParams(window.location.search);
+      if (search.get('mode') === 'brawl') return 'brawl';
+    }
+    return 'classic';
+  });
   const [setupSettings, setSetupSettings] = useState<Settings>(() => ({
     ...defaultSettings,
     playerCount: 6,
@@ -843,7 +849,7 @@ function App() {
               <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles}
                 value={practiceUserId} onChange={setPracticeUserId} />
             </div>
-            <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
+            <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
             <div className="room-top-right">
               <SoundButton />
               {!isEnded(practiceGame) && (
@@ -945,7 +951,7 @@ function App() {
                 <span className="mode-btn-icon">📜</span>
                 <span className="mode-btn-info">
                   <strong>经典模式</strong>
-                  <small>原版西游 · 辨妖刺杀</small>
+                  <small>经典嘻游 · 辨妖刺杀</small>
                 </span>
               </button>
               <button
@@ -1286,7 +1292,7 @@ function App() {
                 </small>
               </button>
             </div>
-            <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
+            <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
             <div className="room-top-right">
               <SoundButton />
               {connection !== '已连接' && (
