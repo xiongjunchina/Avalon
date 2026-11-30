@@ -1786,7 +1786,7 @@ main.app-shell.is-live-table {
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: radial-gradient(circle at 50% 35%, #3a1614 0%, #1a0808 100%) !important;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
 }
 
 .is-live-table .a2-throne-avatar-halo .emblem {
@@ -1892,7 +1892,7 @@ main.app-shell.is-live-table {
   justify-content: center !important;
   box-sizing: border-box !important;
   transition: transform 0.15s ease, border-color 0.15s ease !important;
-  background: radial-gradient(circle at 50% 35%, #3a1614 0%, #1a0808 100%) !important;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
 }
 
 .is-live-table .a2-slot-card.filled .a2-slot-avatar-wrap {
@@ -1911,13 +1911,13 @@ main.app-shell.is-live-table {
 }
 
 .is-live-table .a2-slot-avatar-wrap.empty-circle {
-  border: 2px dashed rgba(229, 185, 100, 0.6) !important;
-  background: rgba(30, 10, 10, 0.45) !important;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6) !important;
+  border: 2px dashed rgba(212, 175, 55, 0.8) !important;
+  background: rgba(255, 252, 243, 0.6) !important;
+  box-shadow: inset 0 1px 4px rgba(212, 175, 55, 0.3) !important;
 }
 
 .is-live-table .a2-empty-lozenge {
-  color: rgba(255, 216, 117, 0.6) !important;
+  color: #b45309 !important;
   font-size: 14px !important;
   line-height: 1 !important;
 }
@@ -2062,8 +2062,8 @@ main.app-shell.is-live-table {
   height: clamp(42px, 6.5dvh, 58px);
   aspect-ratio: 1 !important;
   border: 2.5px solid #d4a359 !important;
-  background: radial-gradient(circle at 50% 35%, #421614 0%, #1a0808 100%) !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #ffe08244 !important;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 0 0 1px #ffe08244 !important;
   border-radius: 50% !important;
   flex-shrink: 0 !important;
 }
@@ -2183,6 +2183,61 @@ main.app-shell.is-live-table {
   color: #ffd875 !important;
   border-color: #ffd875 !important;
   box-shadow: 0 0 10px rgba(255, 216, 117, 0.6) !important;
+}
+
+/* Waiting room seat styling matching the celestial ivory & gold theme */
+.waiting-table-body .seat-card-avatar {
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
+  border: 2.5px solid #d4af37 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15), inset 0 0 6px rgba(212, 175, 55, 0.25) !important;
+}
+
+.waiting-table-body .table-seat-card.is-empty .seat-card-avatar {
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.92) 0%, rgba(245, 235, 210, 0.88) 100%) !important;
+  border: 2px dashed #d4af37 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1), inset 0 0 8px rgba(212, 175, 55, 0.2) !important;
+}
+
+.waiting-table-body .table-seat-card.is-empty .seat-card-avatar .emblem {
+  color: #b45309 !important;
+}
+
+.waiting-table-body .seat-card-name {
+  background: linear-gradient(180deg, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
+  border: 1.2px solid #d4af37 !important;
+  color: #451a03 !important;
+  text-shadow: none !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1) !important;
+}
+
+.waiting-table-body .table-seat-card.is-me .seat-card-name {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%) !important;
+  border: 1.5px solid #d97706 !important;
+  color: #78350f !important;
+  box-shadow: 0 0 8px rgba(217, 119, 6, 0.4) !important;
+  text-shadow: none !important;
+}
+
+.waiting-table-body .table-seat-card.is-empty .seat-card-name {
+  background: linear-gradient(180deg, rgba(255, 252, 243, 0.88) 0%, rgba(245, 235, 210, 0.85) 100%) !important;
+  border: 1px dashed rgba(212, 175, 55, 0.7) !important;
+  color: #78350f !important;
+  text-shadow: none !important;
+}
+
+.waiting-table-body .seat-chip.chip-status {
+  background: rgba(255, 252, 243, 0.9) !important;
+  color: #78350f !important;
+  border: 1px solid rgba(212, 175, 55, 0.45) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+.waiting-table-body .seat-chip.chip-hint {
+  display: inline-block !important;
+  background: rgba(255, 252, 243, 0.85) !important;
+  color: #92400e !important;
+  border: 1px solid rgba(212, 175, 55, 0.4) !important;
+  box-shadow: none !important;
 }
 .is-live-table .seat-card-bottom {
   display: flex !important;
@@ -3845,18 +3900,19 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
 .waiting-mission-preview.is-direct-display {
   background: linear-gradient(135deg, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
   border: 1.3px solid #d4af37 !important;
-  border-radius: 10px !important;
-  padding: 6px 8px !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+  border-radius: 12px !important;
+  padding: 8px 10px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
   margin: 4px 0 !important;
+  box-sizing: border-box !important;
 }
 .waiting-mission-summary-bar {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #831843;
-  margin-bottom: 6px;
-  padding: 2px 4px;
-  text-align: left;
+  font: 700 13px/1.4 var(--sans) !important;
+  color: #78350f !important;
+  margin-bottom: 6px !important;
+  padding: 2px 4px !important;
+  text-align: left !important;
+  letter-spacing: 0.5px !important;
 }
 .waiting-dock-controls:has(.waiting-role-pref-btn) .waiting-start-btn,
 .waiting-dock-controls:has(.waiting-role-pref-btn) .waiting-practice-btn {
@@ -4414,8 +4470,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   border-radius: 50% !important;
   overflow: hidden !important;
   border: 1.5px solid #d4af37 !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
-  background: radial-gradient(circle at 50% 35%, #421614 0%, #1a0808 100%) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
 }
 
 .flank-avatar-wrap .seat-aura-ring {
@@ -5329,19 +5385,6 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   color: #fff !important;
 }
 
-.waiting-offline-badge {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  padding: 4px 10px !important;
-  border-radius: 14px !important;
-  background: rgba(25, 20, 25, 0.6) !important;
-  border: 1px dashed rgba(229, 185, 100, 0.4) !important;
-  color: #e5edf6 !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-}
-
 /* Lobby Mode Switch */
 .lobby-mode-switch {
   display: inline-flex !important;
@@ -5475,12 +5518,12 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   width: 100% !important;
   max-width: 100% !important;
   margin: 0 !important;
-  padding: 5px 8px !important;
-  background: linear-gradient(180deg, rgba(32, 14, 18, 0.85), rgba(20, 8, 10, 0.95)) !important;
-  border: 1px solid rgba(229, 185, 100, 0.32) !important;
-  border-radius: 20px !important;
+  padding: 4px 6px !important;
+  background: linear-gradient(135deg, rgba(255, 252, 243, 0.96) 0%, rgba(247, 238, 218, 0.94) 100%) !important;
+  border: 1.3px solid #d4af37 !important;
+  border-radius: 999px !important;
   box-sizing: border-box !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
   overflow: hidden !important;
 }
 
@@ -5511,17 +5554,19 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
   width: 100% !important;
-  padding: 0 4px !important;
-  border-radius: 16px !important;
-  background: rgba(45, 20, 24, 0.6) !important;
-  border: 1px solid rgba(220, 190, 120, 0.25) !important;
-  color: #a8947e !important;
-  font-size: 11px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.85) 0%, rgba(253, 230, 138, 0.75) 100%) !important;
+  border: 1px solid #d4af37 !important;
+  color: #78350f !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
   white-space: nowrap !important;
+  text-wrap: nowrap !important;
   box-sizing: border-box !important;
 }
 
@@ -5530,33 +5575,34 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   align-items: center !important;
   justify-content: center !important;
   gap: 4px !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
   margin: 0 !important;
   margin-top: 0 !important;
   padding: 0 8px !important;
-  border-radius: 16px !important;
-  font-size: 12px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
-  color: #ffe57f !important;
-  background: linear-gradient(150deg, rgba(62, 22, 20, 0.92), rgba(28, 9, 8, 0.96)) !important;
-  border: 1px solid rgba(220, 190, 120, 0.4) !important;
+  color: #78350f !important;
+  background: #ffffff !important;
+  border: 1.2px solid rgba(212, 175, 55, 0.55) !important;
   white-space: nowrap !important;
+  text-wrap: nowrap !important;
   box-sizing: border-box !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
+  transition: all 0.15s ease !important;
   position: relative !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08) !important;
 }
 
 .waiting-friends-pill-btn:hover {
-  background: linear-gradient(150deg, rgba(82, 30, 26, 0.95), rgba(42, 14, 12, 0.98)) !important;
-  border-color: #ffd875 !important;
-  color: #ffffff !important;
+  background: #fef3c7 !important;
+  border-color: #b45309 !important;
+  color: #9a3412 !important;
   transform: translateY(-1px) !important;
 }
 

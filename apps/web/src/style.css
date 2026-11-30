@@ -1435,13 +1435,13 @@ button.quest-medallion-wrap:hover:not(:disabled) { background: #e5c98b12; filter
 }
 
 .table-seat-card.is-empty .seat-card-avatar {
-  border-color: rgba(160, 145, 118, 0.42);
+  border-color: #d4af37;
   border-style: dashed;
-  background: rgba(16, 26, 36, 0.55);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 252, 243, 0.94) 0%, rgba(245, 235, 210, 0.92) 100%);
 }
 
 .table-seat-card.is-empty .seat-card-avatar .emblem {
-  color: #7c6f58;
+  color: #b45309;
 }
 
 .seat-card-avatar .role-portrait.portrait-mini {

@@ -1597,8 +1597,8 @@ function App() {
               </div>
 
               {room.settings.voiceChatEnabled && <RoomVoiceHint enabled />}
-              <details className="waiting-mission-preview flow-details">
-                <summary>五难人数与本局配置</summary>
+              <div className="waiting-mission-preview is-direct-display">
+                <div className="waiting-mission-summary-bar">五难人数与本局配置</div>
               {/* Optional five-mission preview for the current player count */}
               <div className="avalon-quest-board">
                 <div className="game-score quest-circles-row" aria-label="本局五轮任务配置">
@@ -1646,7 +1646,7 @@ function App() {
                 </div>
               </div>
 
-              </details>
+              </div>
             </div>
           )}
 

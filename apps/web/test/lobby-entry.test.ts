@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LobbyHome } from '../src/LobbyHome';
@@ -90,4 +93,24 @@ test('first-time number joins put the room field before the separate player nick
   assert.match(html,/玩家昵称（大家怎么称呼你）/);
   assert.match(html,/小陈、阿辉/);
   assert.doesNotMatch(html,/尊号|请留取经尊号/);
+});
+
+test('waiting room displays mission preview directly without details/summary fold and adopts ivory gold theme', () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const mainSrc = readFileSync(resolve(dir, '../src/main.tsx'), 'utf-8');
+  assert.match(mainSrc, /<div className="waiting-mission-preview is-direct-display">/);
+  assert.match(mainSrc, /<div className="waiting-mission-summary-bar">五难人数与本局配置<\/div>/);
+  assert.doesNotMatch(mainSrc, /<details className="waiting-mission-preview/);
+  assert.doesNotMatch(mainSrc, /<summary>五难人数与本局配置<\/summary>/);
+
+  const scenesCss = readFileSync(resolve(dir, '../src/scenes.css'), 'utf-8');
+  assert.match(scenesCss, /\.waiting-mission-preview\.is-direct-display/);
+  assert.match(scenesCss, /\.waiting-mission-summary-bar/);
+  const waitingRowCss = scenesCss.slice(
+    scenesCss.indexOf('/* Waiting Room Bottom Voice & Social Row */'),
+    scenesCss.indexOf('/* Active Game Floating Voice HUD */'),
+  );
+  assert.doesNotMatch(waitingRowCss, /rgba\(32,\s*14,\s*18/);
+  assert.doesNotMatch(waitingRowCss, /rgba\(45,\s*20,\s*24/);
+  assert.doesNotMatch(waitingRowCss, /rgba\(62,\s*22,\s*20/);
 });
