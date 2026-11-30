@@ -3,7 +3,29 @@ import type { User } from '@avalon/contracts';
 import { Emblem, PlayerAvatar } from './Heraldry';
 import { assetUrl } from './deployment';
 
-export function LobbyHero() {
+export function LobbyHero({ gameMode = 'classic' }: { gameMode?: 'classic' | 'brawl' }) {
+  if (gameMode === 'brawl') {
+    return <>
+      <div className="mp-logo-block">
+        <h1 className="mp-avalon-logo">
+          <span className="logo-word">西游 · 仙魔大乱斗</span>
+        </h1>
+        <p className="mp-avalon-sub">经典推理 · 仙魔大乱斗 · 一念佛魔皆幻相，谁是修道取经人</p>
+      </div>
+      <figure className="lobby-duel-art lobby-duel-art--brawl">
+        <picture>
+          <source media="(max-width: 899px)" srcSet={assetUrl('/art/home/brawl-duel-mobile.webp?v=brawl-v1')} />
+          <img src={assetUrl('/art/home/brawl-duel-desktop.webp?v=brawl-v1')} width={1280} height={901}
+            alt="三界众仙魔对决" loading="eager" fetchPriority="high" decoding="async" />
+        </picture>
+      </figure>
+      <section className="lobby-duel-copy" aria-label="游戏介绍">
+        <h2><span>三界众仙魔，</span><span>谁能定乾坤？</span></h2>
+        <p>30位神魔全明星对决，弱技能奇策，盲盒博弈定三界。</p>
+      </section>
+    </>;
+  }
+
   return <>
     <div className="mp-logo-block">
       <h1 className="mp-avalon-logo">
@@ -28,15 +50,18 @@ export function LobbyHero() {
 /** Visitors and returning players share the same public artwork and room entry points. */
 export function LobbyHome({
   user, freeAccess, busy, voiceEnabled, hasInvitation, friendRequests, soundControl,
+  gameMode = 'classic', onGameModeChange,
   onVoiceChange, onAccount, onSignIn, onLogout, onFriends, onGuide, onCreate, onJoin,
 }: {
   user: User | null; freeAccess: boolean; busy: boolean; voiceEnabled: boolean;
   hasInvitation: boolean; friendRequests: number; soundControl: ReactNode;
+  gameMode?: 'classic' | 'brawl';
+  onGameModeChange?: (mode: 'classic' | 'brawl') => void;
   onVoiceChange: (enabled: boolean) => void;
   onAccount: () => void; onSignIn: () => void; onLogout: () => void; onFriends: () => void;
   onGuide: () => void; onCreate: () => void; onJoin: () => void;
 }) {
-  return <div className="mp-home-screen home-duel-screen">
+  return <div className={`mp-home-screen home-duel-screen ${gameMode === 'brawl' ? 'is-brawl-home' : ''}`}>
     <header className="mp-home-topbar">
       <button type="button" className="mp-avatar-btn" aria-label={user ? '个人中心' : '登录或注册'}
         title={user ? `${user.nickname} · 点击进入个人中心` : '设置身份，保留取经战绩'}
@@ -59,7 +84,30 @@ export function LobbyHome({
       </div>
     </header>
 
-    <LobbyHero />
+    <div className="lobby-game-mode-bar">
+      <div className="lobby-game-mode-switch" aria-label="游戏模式选择">
+        <button
+          type="button"
+          className={`lobby-game-mode-btn ${gameMode === 'classic' ? 'is-active' : ''}`}
+          aria-pressed={gameMode === 'classic'}
+          onClick={() => onGameModeChange?.('classic')}
+        >
+          <span className="mode-btn-badge">原版</span>
+          <span className="mode-btn-title">📜 经典模式</span>
+        </button>
+        <button
+          type="button"
+          className={`lobby-game-mode-btn ${gameMode === 'brawl' ? 'is-active is-brawl' : ''}`}
+          aria-pressed={gameMode === 'brawl'}
+          onClick={() => onGameModeChange?.('brawl')}
+        >
+          <span className="mode-btn-badge brawl-badge">30神魔</span>
+          <span className="mode-btn-title">⚔️ 仙魔大乱斗</span>
+        </button>
+      </div>
+    </div>
+
+    <LobbyHero gameMode={gameMode} />
 
     <footer className={`mp-home-footer${freeAccess ? ' has-promotion' : ''}`}>
       <div className="lobby-mode-switch" role="radiogroup" aria-label="建房模式">

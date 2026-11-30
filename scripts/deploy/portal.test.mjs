@@ -173,7 +173,7 @@ test('legacy invitation and administration bookmarks preserve query and fragment
   }
   let destination;
   runInNewContext(source, {URL, location:{href:'https://game.example/', replace:value=>destination=value}});
-  assert.equal(destination, undefined);
+  assert.equal(destination, '/avalon/');
 });
 
 test('real Caddy serves both games, strips Avalon exactly once, and preserves legacy POST/WebSocket', {timeout:15000, skip: !caddy && 'Set CADDY_BIN to run the real gateway integration'}, async t => {

@@ -422,6 +422,9 @@ export function GamePanel({
   return (
     <div className="game table-game-screen game-play-priority" data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
       <div className="game-current-summary" aria-label="本轮任务摘要">
+        <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
+          {isBrawl ? '⚔️ 仙魔大乱斗' : '📜 经典模式'}
+        </span>
         <strong>第 {g.mission} 难 · {size} 人出征</strong>
         {failuresRequiredFor(g.players.length, g.mission) >= 2 && <span className="current-two-fails">需 2 败</span>}
         <span>护经 <b>{successes}:{failures}</b> 群妖</span>

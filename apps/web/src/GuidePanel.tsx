@@ -657,7 +657,8 @@ export function GuideRoles({ mode = 'classic', onSelectBrawlRole }: { mode?: Gui
   );
 }
 
-export function GuidePanel({ onBack }: { onBack: () => void }) {
+export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => void; initialMode?: GuideMode }) {
+  const [guideMode, setGuideMode] = useState<GuideMode>(initialMode);
   const [section, setSection] = useState<GuideSection>('roles');
   const [destination, setDestination] = useState('');
   const [activeBrawlRole, setActiveBrawlRole] = useState<BrawlRoleDef | null>(null);
@@ -720,39 +721,73 @@ export function GuidePanel({ onBack }: { onBack: () => void }) {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
+          <div className="guide-mode-switch" role="radiogroup" aria-label="规则模式选择">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={guideMode === 'classic'}
+              className={`secondary guide-mode-btn ${guideMode === 'classic' ? 'is-active' : ''}`}
+              onClick={() => { setGuideMode('classic'); setDestination(''); }}
+            >
+              📜 经典模式
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={guideMode === 'brawl'}
+              className={`secondary guide-mode-btn ${guideMode === 'brawl' ? 'is-active is-brawl' : ''}`}
+              onClick={() => { setGuideMode('brawl'); setDestination(''); }}
+            >
+              ⚔️ 仙魔大乱斗
+            </button>
+          </div>
           <nav className="guide-nav" aria-label="说明分类">
             <button type="button" className="secondary" aria-label="角色介绍" aria-pressed={section === 'roles'} onClick={() => changeSection('roles')}>角色</button>
             <button type="button" className="secondary" aria-label="游戏规则" aria-pressed={section === 'rules'} onClick={() => changeSection('rules')}>规则</button>
           </nav>
           <select className="guide-chapter-select" aria-label={section === 'rules' ? '跳转规则章节' : '跳转角色介绍'} value={destination} onChange={e => jumpTo(e.target.value)}>
             <option value="" disabled>章节跳转</option>
-            {guideChapters(section, 'brawl').map(({ title, id }) => <option key={id} value={id}>{title}</option>)}
+            {guideChapters(section, guideMode).map(({ title, id }) => <option key={id} value={id}>{title}</option>)}
           </select>
           <button type="button" className="secondary" aria-label="返回目录" onClick={returnToDirectory}>目录 ↑</button>
         </div>
       </div>
 
       <div className="guide-heading">
-        <div>
-          <p className="eyebrow">WESTWARD BRAWL / 仙魔对决天机卷</p>
-          <h1>《西游 · 仙魔大乱斗》</h1>
-          <p className="muted">30位西游神魔全明星阵容，弱技能碰撞，天机盲盒推理博弈</p>
-        </div>
+        {guideMode === 'brawl' ? (
+          <div>
+            <p className="eyebrow">WESTWARD BRAWL / 仙魔对决天机卷</p>
+            <h1>《西游 · 仙魔大乱斗》</h1>
+            <p className="muted">30位西游神魔全明星阵容，弱技能碰撞，天机盲盒推理博弈</p>
+          </div>
+        ) : (
+          <div>
+            <p className="eyebrow">WESTWARD AVALON / 取经正果与群妖乱道</p>
+            <h1>《西游 · 经典模式》</h1>
+            <p className="muted">两个悟空，你信哪一个？齐天大圣暗中辨识群妖，红孩儿伺机刺杀大圣</p>
+          </div>
+        )}
       </div>
 
-      <GuideIndex section={section} mode="brawl" onJump={jumpTo} />
+      <GuideIndex section={section} mode={guideMode} onJump={jumpTo} />
 
       {section === 'rules' ? (
-        <BrawlGuideRules />
+        guideMode === 'brawl' ? <BrawlGuideRules /> : <GuideRules mode="classic" />
       ) : (
-        <BrawlGuideRoles onSelectRole={setActiveBrawlRole} />
+        guideMode === 'brawl' ? (
+          <BrawlGuideRoles onSelectRole={setActiveBrawlRole} />
+        ) : (
+          <GuideRoles mode="classic" />
+        )
       )}
 
       {/* 大乱斗高清立绘大图弹窗 */}
-      <RoleViewerModal
-        item={brawlGalleryItem}
-        onClose={() => setActiveBrawlRole(null)}
-      />
+      {guideMode === 'brawl' && (
+        <RoleViewerModal
+          item={brawlGalleryItem}
+          onClose={() => setActiveBrawlRole(null)}
+        />
+      )}
     </section>
   );
 }

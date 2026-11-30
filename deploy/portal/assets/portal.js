@@ -1,5 +1,5 @@
-// Old bookmarks may carry fragments that the HTTP server cannot see.
+// Direct game entrance: when visiting portal root, immediately forward to the unified game SPA
 const url = new URL(location.href);
-if (url.pathname === '/' && (url.searchParams.has('invite') || url.searchParams.has('admin') || url.searchParams.get('page') === 'admin' || url.hash.includes('admin'))) {
+if (url.pathname === '/') {
   location.replace('/avalon/' + url.search + url.hash);
 }
