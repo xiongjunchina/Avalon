@@ -89,8 +89,18 @@ fi
 IMAGE_TAG="$(git rev-parse --short HEAD)"
 export IMAGE_TAG
 
+env_value() { awk -F= -v key="$1" '$1==key {value=substr($0,index($0,"=")+1)} END {print value}' "$env_file"; }
+portal_mode=false
+if [[ "$(env_value PUBLIC_INGRESS_MODE)" == portal ]]; then
+  portal_mode=true
+fi
+
 base_dc() {
-  docker compose --env-file "$env_file" -f deploy/compose.yaml "$@"
+  if "$portal_mode"; then
+    APP_BASE_PATH=/ docker compose --env-file "$env_file" -f deploy/compose.yaml "$@"
+  else
+    docker compose --env-file "$env_file" -f deploy/compose.yaml "$@"
+  fi
 }
 
 # Read the resolved YAML using the basic config command for Compose compatibility.
@@ -122,13 +132,10 @@ else
 fi
 
 # Keep the optional, locally approved Mafia ingress overlay on future releases.
-env_value() { awk -F= -v key="$1" '$1==key {value=substr($0,index($0,"=")+1)} END {print value}' "$env_file"; }
-portal_mode=false
 mafia_overlay=deploy/runtime/compose.mafia.yaml
-if [[ "$(env_value PUBLIC_INGRESS_MODE)" == portal ]]; then
+if "$portal_mode"; then
   portal_base="$(env_value APP_BASE_PATH)"
   [[ "$portal_base" == / || "$portal_base" == /avalon/ ]] || fail '公共入口模式要求 APP_BASE_PATH=/。'
-  portal_mode=true
   override=deploy/compose.portal.yaml
   mode='独立公共入口'
 elif [[ -f "$mafia_overlay" ]]; then
@@ -151,8 +158,13 @@ dc build server gateway
 cp -p "$env_file" deploy/runtime/.env.ecs.before-update
 chmod 600 deploy/runtime/.env.ecs.before-update
 env_tmp="$(mktemp "${env_file}.tmp.XXXXXX")"
-awk '!/^[[:space:]]*(export[[:space:]]+)?IMAGE_TAG[[:space:]]*=/' "$env_file" > "$env_tmp"
-printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> "$env_tmp"
+if "$portal_mode"; then
+  awk '!/^[[:space:]]*(export[[:space:]]+)?(IMAGE_TAG|APP_BASE_PATH)[[:space:]]*=/' "$env_file" > "$env_tmp"
+  printf '\nAPP_BASE_PATH=/\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> "$env_tmp"
+else
+  awk '!/^[[:space:]]*(export[[:space:]]+)?IMAGE_TAG[[:space:]]*=/' "$env_file" > "$env_tmp"
+  printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> "$env_tmp"
+fi
 chmod 600 "$env_tmp"
 mv -f -- "$env_tmp" "$env_file"
 env_tmp=''

@@ -136,7 +136,7 @@ def backup_database(container, path):
 def get_url(path):
     # This script runs on ECS. Preserve HTTPS/SNI and certificate validation while
     # testing the actual local ingress, independently of upstream ICP filtering.
-    return output(['curl', '-fsS', '--noproxy', '*', '--resolve',
+    return output(['curl', '-fsSL', '--noproxy', '*', '--resolve',
                    'game.ccnepower.com:443:127.0.0.1', '--connect-timeout', '5',
                    '--max-time', '15', ORIGIN + path])
 

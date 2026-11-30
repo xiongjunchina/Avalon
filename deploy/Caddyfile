@@ -16,8 +16,8 @@
     Permissions-Policy "camera=(), microphone=(self), geolocation=()"
     Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://*.agora.io:* wss://*.agora.io:* https://*.edge.agora.io:* wss://*.edge.agora.io:* https://*.sd-rtn.com:* wss://*.sd-rtn.com:* https://*.rtnsvc.com:* wss://*.rtnsvc.com:* https://*.rtesvc.com:* wss://*.rtesvc.com:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
   }
-  @legacyAvalonApi path /avalon/api /avalon/api/*
-  handle @legacyAvalonApi {
+  @api path /api /api/* /avalon/api /avalon/api/*
+  handle @api {
     uri strip_prefix /avalon
     reverse_proxy server:3001 {
       header_up X-Forwarded-For {$CLIENT_IP_SOURCE}
@@ -25,34 +25,7 @@
       header_up -Forwarded
     }
   }
-  handle /avalon {
-    route {
-      rewrite * /
-      redir {uri} 308
-    }
-  }
-  handle /avalon/ {
-    route {
-      rewrite * /
-      redir {uri} 308
-    }
-  }
-  handle /avalon/* {
-    uri strip_prefix /avalon
-    route {
-      rewrite * {path}
-      redir {uri} 308
-    }
-  }
   handle_path {$APP_BASE_PATH:/}* {
-    @api path /api /api/*
-    handle @api {
-      reverse_proxy server:3001 {
-        header_up X-Forwarded-For {$CLIENT_IP_SOURCE}
-        header_up X-Forwarded-Proto {$CLIENT_PROTO_SOURCE}
-        header_up -Forwarded
-      }
-    }
     handle {
       root * /srv
       @assets path /assets/* /art/* /audio/*
@@ -62,6 +35,16 @@
       try_files {path} /index.html
       file_server
     }
+  }
+  handle {
+    root * /srv
+    uri strip_prefix /avalon
+    @assets path /assets/* /art/* /audio/*
+    header @assets Cache-Control "public, max-age=86400"
+    @page not path /assets/* /art/* /audio/*
+    header @page Cache-Control "no-cache"
+    try_files {path} /index.html
+    file_server
   }
   handle {
     respond "Not found" 404
