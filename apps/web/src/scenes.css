@@ -715,6 +715,14 @@ select option { background: #26100e; }
   width: 100% !important;
   margin: 0 !important;
   padding: 0 !important;
+  gap: 8px !important;
+  min-height: 36px !important;
+}
+.mp-setup-topbar .home-tools {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
 }
 .mp-back-chevron {
   width: 32px !important;
@@ -752,11 +760,20 @@ select option { background: #26100e; }
 }
 .mp-setup-title {
   color: #831843 !important;
-  font-size: 22px !important;
+  font-size: clamp(14px, 4.2vw, 18px) !important;
   font-weight: 900 !important;
   font-family: var(--display) !important;
-  letter-spacing: 1.5px !important;
+  letter-spacing: 0.5px !important;
   text-shadow: 0 1px 2px #fff8e5, 0 0 6px #fff8e5 !important;
+  white-space: nowrap !important;
+  text-wrap: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 0 4px !important;
+  line-height: 1.2 !important;
 }
 .mp-shield-row {
   display: grid !important;
@@ -9253,6 +9270,11 @@ button.seat-mic-badge:active {
 
 .mp-setup-mode-btn.is-brawl.is-active strong {
   color: #9f1239 !important;
+}
+
+.mp-setup-mode-btn.is-brawl.is-active small {
+  color: #be123c !important;
+  font-weight: 600 !important;
 }
 
 .guide-mode-switch {

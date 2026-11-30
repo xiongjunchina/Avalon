@@ -701,6 +701,10 @@ main.app-shell.is-table-viewport {
   font-weight: 600;
   color: #26b7c7;
   letter-spacing: 2px;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mp-shield-row {
