@@ -465,6 +465,7 @@ export class AdminService {
               successes: rnd.result.successes,
               failures: rnd.result.failures,
               passed: rnd.result.passed,
+              ...(rnd.result.masked ? { masked: true } : {}),
               ...(rnd.result.cards ? {
                 cards: Object.fromEntries(
                   rnd.team
