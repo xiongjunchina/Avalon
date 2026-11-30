@@ -90,6 +90,8 @@ main.app-shell.is-home-viewport::before { background: none; }
   cursor: pointer !important;
   margin: 0 !important;
   box-shadow: none !important;
+  white-space: nowrap !important;
+  text-wrap: nowrap !important;
 }
 .home-duel-screen .lobby-game-mode-pill:hover:not(:disabled),
 .home-duel-screen .lobby-mode-pill:hover:not(:disabled) {

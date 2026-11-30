@@ -709,6 +709,27 @@ export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => 
   return (
     <section className="guide guide-flow" ref={guideRef}>
       <div className="guide-navigation" ref={navigationRef}>
+        <div className="guide-mode-tab-bar" role="radiogroup" aria-label="规则模式选择">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={guideMode === 'classic'}
+            className={`guide-mode-tab ${guideMode === 'classic' ? 'is-active' : ''}`}
+            onClick={() => { setGuideMode('classic'); setDestination(''); }}
+          >
+            📜 经典模式
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={guideMode === 'brawl'}
+            className={`guide-mode-tab ${guideMode === 'brawl' ? 'is-active is-brawl' : ''}`}
+            onClick={() => { setGuideMode('brawl'); setDestination(''); }}
+          >
+            ⚔️ 仙魔大乱斗
+          </button>
+        </div>
+
         <div className="guide-controls">
           <button
             type="button"
@@ -721,26 +742,6 @@ export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => 
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <div className="guide-mode-switch" role="radiogroup" aria-label="规则模式选择">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={guideMode === 'classic'}
-              className={`secondary guide-mode-btn ${guideMode === 'classic' ? 'is-active' : ''}`}
-              onClick={() => { setGuideMode('classic'); setDestination(''); }}
-            >
-              📜 经典模式
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={guideMode === 'brawl'}
-              className={`secondary guide-mode-btn ${guideMode === 'brawl' ? 'is-active is-brawl' : ''}`}
-              onClick={() => { setGuideMode('brawl'); setDestination(''); }}
-            >
-              ⚔️ 仙魔大乱斗
-            </button>
-          </div>
           <nav className="guide-nav" aria-label="说明分类">
             <button type="button" className="secondary" aria-label="角色介绍" aria-pressed={section === 'roles'} onClick={() => changeSection('roles')}>角色</button>
             <button type="button" className="secondary" aria-label="游戏规则" aria-pressed={section === 'rules'} onClick={() => changeSection('rules')}>规则</button>

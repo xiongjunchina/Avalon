@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type RoomView } from '@avalon/contracts';
 import { createGame, projectGame, transition } from '@avalon/game-core';
-import { GuideRules, GuideRoles, roleDescriptions } from '../src/GuidePanel.js';
+import { GuidePanel, GuideRules, GuideRoles, roleDescriptions } from '../src/GuidePanel.js';
 import { remainingSeconds, DealCountdown } from '../src/DealCountdown.js';
 import { GamePanel } from '../src/GamePanel.js';
 
@@ -52,4 +52,17 @@ test('countdown uses server time and elapsed monotonic duration, and never shows
   assert.match(html,/5 秒后揭晓身份/);assert.doesNotMatch(html,/私下查看我的身份|我已记住身份|\/art\/roles\//);
   const offline=renderToStaticMarkup(createElement(DealCountdown,{deadline:game.dealEndsAt,serverTime:room.serverTime,connected:false}));
   assert.match(offline,/连接恢复后继续同步发牌/);assert.doesNotMatch(offline,/5 秒后/);
+});
+
+test('guide navigation renders dedicated mode tab bar row above controls with clean dual-mode buttons', () => {
+  const classicHtml = renderToStaticMarkup(createElement(GuidePanel, { onBack: () => {}, initialMode: 'classic' }));
+  assert.match(classicHtml, /class="guide-mode-tab-bar" role="radiogroup"/);
+  assert.match(classicHtml, /class="guide-mode-tab is-active">📜 经典模式<\/button>/);
+  assert.match(classicHtml, />⚔️ 仙魔大乱斗<\/button>/);
+  assert.match(classicHtml, /class="guide-controls"><button[^>]*class="secondary guide-back-icon-btn"/);
+  assert.match(classicHtml, /class="guide-nav"/);
+
+  const brawlHtml = renderToStaticMarkup(createElement(GuidePanel, { onBack: () => {}, initialMode: 'brawl' }));
+  assert.match(brawlHtml, /class="guide-mode-tab is-active is-brawl">⚔️ 仙魔大乱斗<\/button>/);
+  assert.match(brawlHtml, />📜 经典模式<\/button>/);
 });
