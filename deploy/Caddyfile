@@ -25,20 +25,20 @@
       header_up -Forwarded
     }
   }
-  handle_path {$APP_BASE_PATH:/}* {
-    handle {
-      root * /srv
-      @assets path /assets/* /art/* /audio/*
-      header @assets Cache-Control "public, max-age=86400"
-      @page not path /assets/* /art/* /audio/*
-      header @page Cache-Control "no-cache"
-      try_files {path} /index.html
-      file_server
-    }
+  handle_path /avalon/* {
+    root * /srv
+    @assets path /assets/* /art/* /audio/*
+    header @assets Cache-Control "public, max-age=86400"
+    @page not path /assets/* /art/* /audio/*
+    header @page Cache-Control "no-cache"
+    try_files {path} /index.html
+    file_server
+  }
+  handle /avalon {
+    redir / 308
   }
   handle {
     root * /srv
-    uri strip_prefix /avalon
     @assets path /assets/* /art/* /audio/*
     header @assets Cache-Control "public, max-age=86400"
     @page not path /assets/* /art/* /audio/*
