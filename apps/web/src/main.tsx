@@ -94,6 +94,9 @@ function App() {
       if (search.has('admin') || search.get('page') === 'admin' || window.location.hash.includes('admin') || deployment.isAdmin(window.location.pathname)) {
         return 'admin';
       }
+      if (search.get('page') === 'guide' || window.location.hash.includes('guide')) {
+        return 'guide';
+      }
     }
     return 'table';
   });
@@ -840,7 +843,7 @@ function App() {
               <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles}
                 value={practiceUserId} onChange={setPracticeUserId} />
             </div>
-            <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 真假猴王'}</h1>
+            <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
             <div className="room-top-right">
               <SoundButton />
               {!isEnded(practiceGame) && (
@@ -1283,7 +1286,7 @@ function App() {
                 </small>
               </button>
             </div>
-            <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 真假猴王'}</h1>
+            <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '西游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
             <div className="room-top-right">
               <SoundButton />
               {connection !== '已连接' && (

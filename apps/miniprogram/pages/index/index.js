@@ -17,7 +17,7 @@ Page({
       invite = decodeURIComponent(match[1]);
     }
     return {
-      title: '来嘻游 · 真假猴王 一起论剑',
+      title: '来嘻游 · 谁是真悟空 一起论剑',
       path: invite ? '/pages/index/index?invite=' + encodeURIComponent(invite) : '/pages/index/index'
     };
   },

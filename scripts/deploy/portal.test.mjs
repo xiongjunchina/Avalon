@@ -84,8 +84,8 @@ test('entrance accessible names include their visible labels for custom and lega
       assert.ok(accessibleName.startsWith(`${visibleLabel}：`), `${accessibleName} must start with ${visibleLabel}`);
     }
   }
-  assert.match(portalHtml(games), /aria-label="进入取经局：嘻游 · 真假猴王"/);
-  assert.match(portalHtml(legacy), /aria-label="进入游戏：嘻游 · 真假猴王"/);
+  assert.match(portalHtml(games), /aria-label="进入取经局：嘻游 · 谁是真悟空"/);
+  assert.match(portalHtml(legacy), /aria-label="进入游戏：嘻游 · 谁是真悟空"/);
   assert.match(portalHtml(escaped), /aria-label="进入 &lt;游戏&gt; &amp; &quot;体验&quot;：&lt;名字&gt; &amp; &quot;名称&quot;"/);
 });
 

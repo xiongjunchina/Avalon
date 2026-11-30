@@ -13,7 +13,7 @@ export function drawShell(platform: WechatPlatform): HTMLCanvasElement {
   context.textAlign = 'center';
   context.fillStyle = '#e8d5a8';
   context.font = 'bold 30px sans-serif';
-  context.fillText('嘻游 · 真假猴王', screen.screenWidth / 2, screen.screenHeight * 0.38);
+  context.fillText('嘻游 · 谁是真悟空', screen.screenWidth / 2, screen.screenHeight * 0.38);
   context.font = '16px sans-serif';
   context.fillText('正在准备小游戏…', screen.screenWidth / 2, screen.screenHeight * 0.47);
   return canvas;

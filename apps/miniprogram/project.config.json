@@ -1,7 +1,7 @@
 {
   "miniprogramRoot": "./",
   "projectname": "Avalon-MiniProgram",
-  "description": "嘻游 · 真假猴王 (Web-View)",
+  "description": "嘻游 · 谁是真悟空 (Web-View)",
   "appid": "wx7a8cb334e6daefd3",
   "setting": {
     "urlCheck": false,

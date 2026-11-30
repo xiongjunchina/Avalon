@@ -80,7 +80,7 @@ export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout 
     const logoSize=compact?28:cssClamp(28,w*.088,36),logoH=logoSize*1.2,subSize=compact?11:cssClamp(11,w*.033,14);
     const hasInvitation=model.rows.some(r=>r.id==='invitation'),promotion=web.freeAccess!==false,inviteH=hasInvitation?16.8+fg:0,footerH=(compact?202:230)+inviteH+(promotion?0:-5),footer=v.height-v.bottom-(compact?8:14)-footerH;
     const brandY=footer-(compact?22:30)-logoH-(compact?8:12)-subSize*1.45;
-    add('label','brand','嘻游 · 真假猴王',homePad,brandY,homeW,logoH,{fontSize:logoSize});
+    add('label','brand','嘻游 · 谁是真悟空',homePad,brandY,homeW,logoH,{fontSize:logoSize});
     add('label','home-subtitle','一念佛魔皆幻相，谁是修道取经人',homePad,brandY+logoH+(compact?8:12),homeW,subSize*1.45,{skin:'home-copy',fontSize:subSize});
     add('panel','mode-frame','',homePad,footer,homeW,52);
     const modeSize=cssClamp(12,w*.036,15);
@@ -105,7 +105,7 @@ export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout 
     return { nodes, maxScroll, contentTop: top, contentBottom: bottom };
   }
   add('button', web.backId ?? (web.page === 'table' ? web.practice ? 'exitPractice' : 'leave' : web.page === 'setup' ? 'cancelSettings' : 'back'), '‹', pad, top, 34, 36, { fixed: true });
-  add('label', 'page-title', web.page === 'table' ? '嘻游 · 真假猴王' : model.title, 58, top, w - 120, 36, { fixed: true });
+  add('label', 'page-title', web.page === 'table' ? '嘻游 · 谁是真悟空' : model.title, 58, top, w - 120, 36, { fixed: true });
   if (web.page === 'table' && web.room) {
     nodes.length = 0;
     const room = web.room, game = room.game, count = room.settings.playerCount;

@@ -653,7 +653,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       y=18;
       const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22)+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22)),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,174.4375+profileExtra,'account-profile');
       add('portrait','account-avatar',user.nickname,x+12,y+36,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
-      txt('account-kicker','嘻游 · 真假猴王 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
+      txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
       add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'display',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
       txt('account-help','专属仙友码全局唯一 · 微信小程序静默对应 · 换号凭此码随时找回战绩',y+74+profileExtra,11.5,{},x+78,w-90);
@@ -762,7 +762,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('guide:chapters','章节跳转 ▾',y+5,{skin:'input',fixed:true,fontSize:12},x+138,Math.max(40,w-194),40);
       button('guide:directory','目录↑',y+5,{skin:'pill',fixed:true,fontSize:12},x+w-52,48,40);
       nodes.find(n=>n.id==='guide-toolbar')!.fixed=true;
-      y+=58;panel('guide-brand',y,87.5,'profile');txt('guide-brand-title','《嘻游 · 真假猴王》',y+12,20,{fontFace:'display'},x+14,w-28);txt('guide-brand-tagline','一念佛魔皆幻相，谁是修道取经人',y+53,13,{},x+14,w-28);y+=87.5;
+      y+=58;panel('guide-brand',y,87.5,'profile');txt('guide-brand-title','《嘻游 · 谁是真悟空》',y+12,20,{fontFace:'display'},x+14,w-28);txt('guide-brand-tagline','一念佛魔皆幻相，谁是修道取经人',y+53,13,{},x+14,w-28);y+=87.5;
       const chapters=doc.activeTab==='roles'?Object.entries(roleNames).map(([role,label])=>({id:'guide-anchor:'+role,label})):['胜负条件','对局流程','人数配置','房主设置','终局与刺杀','专属法宝'].map((label,i)=>({id:'guide-anchor:'+(i+1),label}));
       if(doc.guideChaptersOpen){
         const menuY=54,menuW=Math.min(240,w-4),menuX=x+w-menuW-2,itemH=Math.min(34,(available-menuY-12)/chapters.length);
@@ -775,7 +775,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(doc.roleItem){const item=doc.roleItem;add('button','guideArt',item.fullName,x,y,w,142,{skin:'identity-card',image:'roles/'+item.artPrefix+'-160.webp',detail:item.title+'|'+item.motto,team:item.team});y+=156;
         for(const r of model.rows.filter(r=>r.id.startsWith('role-')))para(r.id,r.text,14);
       } else if(doc.activeTab==='roles') {
-        const introPrivacy=txt('guide-privacy','这里介绍《嘻游 · 真假猴王》全部神魔人物的通用规则，不显示本局谁拿到了什么身份。准确角色仅由本人查看，终局才公开。点击任意法相可鉴赏高清立绘大图。',y-2,12.5,{lineHeight:18.125});y=introPrivacy.y+introPrivacy.height+12;
+        const introPrivacy=txt('guide-privacy','这里介绍《嘻游 · 谁是真悟空》全部神魔人物的通用规则，不显示本局谁拿到了什么身份。准确角色仅由本人查看，终局才公开。点击任意法相可鉴赏高清立绘大图。',y-2,12.5,{lineHeight:18.125});y=introPrivacy.y+introPrivacy.height+12;
         for(const team of ['blue','red'] as const){add('label','guide-faction:'+team,team==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道',x,y,w,40,{skin:'guide-faction',team});y+=48;
           for(const role of Object.keys(roleNames).filter(r=>teamOf(r as Role)===team) as Role[]){
             const item=getRoleGalleryItem(role),frame=panel('guide-anchor:'+role,y,1,team==='blue'?'guide-role-blue':'guide-role-red');y+=5;

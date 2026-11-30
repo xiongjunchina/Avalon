@@ -32,7 +32,7 @@ main.app-shell.is-home-viewport::before { background: none; }
   grid-row: 2; margin: 12px 0 0 !important; overflow: visible; align-self: start;
 }
 .home-duel-screen .mp-avalon-logo {
-  font-size: clamp(28px, 8.8vw, 36px) !important; line-height: 1.2;
+  font-size: clamp(22px, 6.6vw, 32px) !important; line-height: 1.2;
   font-weight: 400 !important;
 }
 .home-duel-screen .mp-avalon-sub {
@@ -266,7 +266,7 @@ main.app-shell.is-home-viewport::before { background: none; }
     grid-template-rows: 36px 80px minmax(12px, 1fr) auto auto;
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) !important; gap: 5px !important;
   }
-  .home-duel-screen .mp-avalon-logo { font-size: 28px !important; }
+  .home-duel-screen .mp-avalon-logo { font-size: 24px !important; }
   .home-duel-screen .mp-avalon-sub { margin-top: 5px !important; font-size: 11px !important; }
   .mp-home-screen.home-duel-screen { --home-toolbar-height: 36px; }
   .lobby-duel-copy h2 { font-size: clamp(29px, 8.8vw, 34px); }

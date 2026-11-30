@@ -542,7 +542,7 @@ export function GuideRoles({ mode = 'classic', onSelectBrawlRole }: { mode?: Gui
 
   return (
     <div className="guide-roles">
-      <p className="hint">这里介绍《嘻游 · 真假猴王》全部神魔人物的通用规则，不显示本局谁拿到了什么身份。准确角色仅由本人查看，终局才公开。点击任意法相可鉴赏高清立绘大图。</p>
+      <p className="hint">这里介绍《嘻游 · 谁是真悟空》全部神魔人物的通用规则，不显示本局谁拿到了什么身份。准确角色仅由本人查看，终局才公开。点击任意法相可鉴赏高清立绘大图。</p>
       {(['blue', 'red'] as const).map(team => (
         <section key={team} aria-label={`${team === 'blue' ? '蓝方' : '红方'}角色介绍`} className={`guide-faction allegiance-${team}`}>
           <h2>
