@@ -35,7 +35,10 @@
     file_server
   }
   handle /avalon {
-    redir / 308
+    route {
+      rewrite * /
+      redir * {uri} 308
+    }
   }
   handle {
     root * /srv

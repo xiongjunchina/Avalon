@@ -83,14 +83,22 @@ export function portalCaddy(games) {
     ${proxy(avalon.upstream)}
   }
   handle /avalon {
-    redir / 308
+    route {
+      rewrite * /
+      redir * {uri} 308
+    }
   }
   handle /avalon/ {
-    redir / 308
+    route {
+      rewrite * /
+      redir * {uri} 308
+    }
   }
   handle /avalon/* {
-    uri strip_prefix /avalon
-    redir {uri} 308
+    route {
+      uri strip_prefix /avalon
+      redir * {uri} 308
+    }
   }
 ${activeGames.filter(g => g.id !== 'avalon').map(game => `  handle /${game.id} {
     route {
