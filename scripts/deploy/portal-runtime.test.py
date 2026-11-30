@@ -214,6 +214,28 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(before, original_identities(['game']))
             self.assertNotEqual(before, original_identities(['game']))
 
+    def test_portal_release_skips_avalon_lock_when_called_from_update_script(self):
+        self.migrate()
+        old = self.portal / 'public/old-release'
+        old.mkdir()
+        (old / 'release.json').write_text(json.dumps({'revision': 'b' * 40}))
+        (old / 'games.json').write_text((self.portal / 'public/new-release/games.json').read_text())
+        (old / 'www').mkdir()
+        (old / 'www/index.html').write_text('<html><h1>游戏大厅</h1><p>旧封面</p></html>\n')
+        state = json.loads((self.portal / 'state.json').read_text())
+        state['previous'] = old.name
+        (self.portal / 'state.json').write_text(json.dumps(state))
+        runtime.portal_up.side_effect = original_portal_up
+        # Emulate an external process holding update-ecs.lock
+        lock_file = self.repo / 'deploy/runtime/update-ecs.lock'
+        lock_fd = os.open(lock_file, os.O_CREAT | os.O_WRONLY, 0o600)
+        try:
+            runtime.fcntl.flock(lock_fd, runtime.fcntl.LOCK_EX | runtime.fcntl.LOCK_NB)
+            with patch.dict(os.environ, {'AVALON_UPDATE_LOCK_HELD': '1'}):
+                runtime.release_portal(self.repo, self.portal, True, self.mafia)
+        finally:
+            os.close(lock_fd)
+
 
 if __name__ == '__main__':
     unittest.main()

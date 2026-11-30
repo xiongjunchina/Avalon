@@ -295,7 +295,10 @@ def migrate(repo, mafia, root, public_ready, local_verify=False):
 
 def release_portal(repo, root, rollback=False, mafia=Path('/opt/mafia')):
     with contextlib.ExitStack() as stack:
-        for path in (repo / 'deploy/runtime/update-ecs.lock', mafia / 'deploy/runtime/update-app.lock', root / 'update.lock'):
+        lock_paths = [mafia / 'deploy/runtime/update-app.lock', root / 'update.lock']
+        if not os.environ.get('AVALON_UPDATE_LOCK_HELD'):
+            lock_paths.insert(0, repo / 'deploy/runtime/update-ecs.lock')
+        for path in lock_paths:
             stack.enter_context(lock(path))
         state = json.loads((root / 'state.json').read_text())
         old = root / 'public' / state['current']

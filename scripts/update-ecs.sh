@@ -176,7 +176,8 @@ if "$portal_mode"; then
   python3 -c 'import json; assert json.load(open("deploy/runtime/avalon-health.json"))["status"] == "ok"'
   if [[ -f /opt/game-portal/state.json && -f deploy/portal/runtime.py ]]; then
     printf '检测到公共入口网关，同步重载 Caddy 路由到根路径……\n'
-    python3 deploy/portal/runtime.py release || printf '公共网关热重载跳过或已是最新。\n'
+    exec 9>&- || true
+    AVALON_UPDATE_LOCK_HELD=1 python3 deploy/portal/runtime.py release || printf '公共网关热重载跳过或已是最新。\n'
   fi
 else
   dc up -d --wait --wait-timeout 180
