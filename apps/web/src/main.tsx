@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 import * as Label from '@radix-ui/react-label';
 import {
   defaultSettings,
+  defaultBrawlSettings,
+  normalizeBrawlSettings,
   defaultAnonymousTeamVote,
   type Command,
   type Member,
@@ -36,6 +38,7 @@ import './account.css';
 import { ReadyReminder } from './ReadyReminder';
 import './feedback.css';
 import './chronicle.css';
+import './layout-guardrails.css';
 import { Modal } from './Modal';
 import { GamePanel } from './GamePanel';
 import { PracticeSeatPicker } from './PracticeSeatPicker';
@@ -61,6 +64,7 @@ import { voiceManager, type VoiceState } from './agora-voice';
 import { uuidToRtcUid, type VoiceTokenResponse, type FriendSummary, type RoomChatMessage } from '@avalon/contracts';
 import { AdminDashboard } from './AdminDashboard';
 import { ChatDrawer } from './ChatDrawer';
+import { RolePreferenceModal } from './RolePreferenceModal';
 import { WebHandoffEntry } from './WebHandoffGate';
 import { readWebHandoff } from './web-handoff';
 import { RoomVoiceHint } from './RoomVoiceHint';
@@ -120,6 +124,7 @@ function App() {
   }));
   const pendingSettingsRef = useRef<Settings | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [rolePrefModalOpen, setRolePrefModalOpen] = useState(false);
   const [kickTarget, setKickTarget] = useState<Member | null>(null);
   const [invite, setInvite] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1415,6 +1420,18 @@ function App() {
                       <span className="waiting-btn-text">🐒 幻化分身试玩 ({room.settings.playerCount}人局)</span>
                     </button>
                   )}
+                  {room.settings.rolePreferenceEnabled && (
+                    <button
+                      type="button"
+                      className="secondary tool-pill waiting-role-pref-btn"
+                      onClick={() => setRolePrefModalOpen(true)}
+                      title={room.settings.brawlModeEnabled ? "设置心仪出战角色（最多可预选 5 位神魔）" : "设置心仪出战角色（第1/2/3志愿）"}
+                    >
+                      <span className="waiting-btn-text">
+                        🎭 心仪角色 {room.selfRolePreferences && room.selfRolePreferences.length > 0 ? `(${room.selfRolePreferences.length}/${room.settings.brawlModeEnabled ? 5 : 3})` : '(未设)'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
               {/* Bottom Waiting Voice & Social Action Bar */}
@@ -1581,7 +1598,7 @@ function App() {
                         currentSettings={settings!}
                         disabled={disabled}
                         canApply={!!host}
-                        onApply={s => command({ type: 'updateSettings', payload: s })}
+                        onApply={s => command({ type: 'updateSettings', payload: normalizeBrawlSettings(s) })}
                       />
                     </details>
                   )}
@@ -1646,6 +1663,40 @@ function App() {
                 <button type="button" className="return-table-btn" onClick={() => setSettingsModalOpen(false)}>返回法坛</button>
               </div>
             </Modal>
+          )}
+
+          {/* Role Preference Matching Modal */}
+          {room && (
+            <RolePreferenceModal
+              key={room.id}
+              open={rolePrefModalOpen}
+              onClose={() => setRolePrefModalOpen(false)}
+              currentPreferences={room.selfRolePreferences ?? []}
+              playerCount={room.settings.playerCount}
+              brawlMode={Boolean(room.settings.brawlModeEnabled)}
+              disabled={disabled || room.phase !== 'waiting' || !room.settings.rolePreferenceEnabled}
+              disabledReason={room.phase !== 'waiting' ? '本局已开始，不能再修改心仪角色。'
+                : !room.settings.rolePreferenceEnabled ? '房主已关闭心仪选角。'
+                : connection !== '已连接' ? '连接恢复后可保存，当前志愿会保留。'
+                : '上一项操作正在确认，请稍候保存。'}
+              onSave={async prefs => {
+                try {
+                  const transport = transportRef.current;
+                  if (!transport) throw new Error('NETWORK');
+                  setError('');
+                  await transport.sendConfirmed({
+                    type: 'setRolePreferences',
+                    payload: { preferences: prefs },
+                    commandId: crypto.randomUUID(),
+                    expectedVersion: room.version,
+                  });
+                } catch (err) {
+                  throw new Error(err instanceof Error && err.message === 'VERSION_CONFLICT'
+                    ? '房间刚刚更新，志愿已保留，请再次点击保存。'
+                    : describe(err));
+                }
+              }}
+            />
           )}
 
           {/* Room In-game / Waiting Floating Chat Drawer */}

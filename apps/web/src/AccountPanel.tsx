@@ -1,9 +1,10 @@
 import { assetUrl } from './deployment';
 import { BattleHistory } from './BattleRound';
+import { BrawlReplayTimeline } from './BrawlReplayTimeline';
 import { Modal } from './Modal';
 import { useEffect, useRef, useState } from 'react';
 import type { Avatar, User, Statistics, Score, HistoryPage, GameSummary, Replay, GameResult } from '@avalon/contracts';
-import { assignFemaleDemons, assignLoyalGuardians } from '@avalon/game-core';
+import { assignFemaleDemons, assignLoyalGuardians, BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
 import { formatRoleName, getRoleGalleryItem, roleNames } from './roles';
 import { RolePortrait } from './RolePortrait';
 import { api, describe } from './api';
@@ -21,14 +22,28 @@ const outcome=(g:GameSummary)=>g.result.winner===null?'中断':g.result.winner==
 const outcomeKind=(g:GameSummary)=>g.result.winner===null?'aborted':g.result.winner===g.self.team?'victory':'defeat';
 
 export function HistoryRoster({replay:g}:{replay:Replay}) {
-  const guardians=assignLoyalGuardians(g.id,g.players,g.roles,g.rulesetVersion);
-  const demons=assignFemaleDemons(g.id,g.players,g.roles);
+  const isBrawl = Boolean(g.brawlRoles && Object.keys(g.brawlRoles).length > 0);
+  const guardians = isBrawl ? {} : assignLoyalGuardians(g.id,g.players,g.roles,g.rulesetVersion);
+  const demons = isBrawl ? {} : assignFemaleDemons(g.id,g.players,g.roles);
   return <ul className="history-roster" aria-label="本局全员角色">{[...g.players].sort((a,b)=>a.seat-b.seat).map(p=>{
     const role=g.roles[p.id],team=roleTeam(role),self=p.seat===g.self.seat;
+    const brawlRoleId = g.brawlRoles?.[p.id];
+    const brawlRoleDef = brawlRoleId ? BRAWL_ROLE_REGISTRY[brawlRoleId] : undefined;
+    const bonusRoleId = g.brawlBonusRoles?.[p.id];
+    const bonusRoleDef = bonusRoleId ? BRAWL_ROLE_REGISTRY[bonusRoleId] : undefined;
+    const roleTitle = brawlRoleDef ? brawlRoleDef.name : formatRoleName(role,guardians[p.id],demons[p.id]);
+    const roleDisplayName = brawlRoleDef ? brawlRoleDef.name : getRoleGalleryItem(role,guardians[p.id],demons[p.id]).name;
+    const roleCamp = brawlRoleDef ? (brawlRoleDef.camp === 'blue' ? '蓝方' : '红方') : (team==='blue'?'蓝方':'红方');
+    const roleCampClass = brawlRoleDef ? (brawlRoleDef.camp === 'blue' ? 'team-blue' : 'team-red') : `team-${team}`;
     return <li key={p.id} className={self?'is-self':undefined}>
-      <RolePortrait role={role} loyalGuardian={guardians[p.id]} femaleDemon={demons[p.id]} size="mini"/>
+      {brawlRoleDef ? (
+        <img src={assetUrl(`/art/roles/${brawlRoleDef.artPrefix}-160.webp?v=brawl-art-v3`)} alt={brawlRoleDef.name} className="role-portrait portrait-mini" style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
+      ) : (
+        <RolePortrait role={role} loyalGuardian={guardians[p.id]} femaleDemon={demons[p.id]} size="mini"/>
+      )}
       <div><span className="roster-player"><b>{p.seat}</b><span title={p.nickname}>{p.nickname}</span>{self&&<small>我</small>}</span>
-        <strong className={`roster-role team-${team}`} title={formatRoleName(role,guardians[p.id],demons[p.id])}>{getRoleGalleryItem(role,guardians[p.id],demons[p.id]).name}<span> · {team==='blue'?'蓝方':'红方'}</span></strong></div>
+        <strong className={`roster-role ${roleCampClass}`} title={roleTitle}>{roleDisplayName}<span> · {roleCamp}</span></strong>
+        {bonusRoleDef && <small style={{ display: 'block', fontSize: 11, color: '#92400e', marginTop: 1 }}>附带仙宝：{bonusRoleDef.name}·{bonusRoleDef.skill.skillName}</small>}</div>
     </li>;
   })}</ul>;
 }
@@ -47,9 +62,10 @@ function HistoryPlayers({id,requested}:{id:string;requested:boolean}) {
 
 export function HistoryGameCard({game:g,onReplay}:{game:GameSummary;onReplay:(id:string)=>void}) {
   const [requested,setRequested]=useState(false);
+  const roleName = g.self.brawlRoleName || roleNames[g.self.role];
   return <article className={`history-card result-${outcomeKind(g)}`} aria-label={`${outcome(g)}，${g.playerCount} 人局`}>
     <div className="history-card-heading"><h3 className="history-outcome">{outcomeKind(g)==='victory'&&<Emblem kind="crown"/>}{outcome(g)}</h3><span className="history-table-size">{g.playerCount} 人局</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div>
-    <p className="history-card-role"><strong>{roleNames[g.self.role]}</strong><span>{g.self.team==='blue'?'蓝方':'红方'}{g.favorite?' · 已收藏':''}</span></p>
+    <p className="history-card-role"><strong>{roleName}</strong><span>{g.self.team==='blue'?'蓝方':'红方'}{g.favorite?' · 已收藏':''}</span></p>
     <p className="history-card-reason">{reasons[g.result.reason]}</p>
     <div className="history-card-actions"><button type="button" className="secondary history-replay-button" aria-label={`查看${date(g.endedAt)}的对局复盘`} onClick={()=>onReplay(g.id)}>查看复盘 <span aria-hidden="true">→</span></button>
       <details className="history-game-details" onToggle={e=>{if(e.currentTarget.open)setRequested(true);}}><summary>全员角色 <span>{g.playerCount} 人</span></summary><HistoryPlayers id={g.id} requested={requested}/></details>
@@ -117,7 +133,7 @@ function StatisticsPanel() {
   useEffect(()=>{let active=true;setError('');api<Statistics>('/me/stats').then(r=>{if(active)setStats(r);}).catch(e=>{if(active)setError(describe(e));});return()=>{active=false;};},[retry]);
   return error?<p role="alert" className="error">{error}<button className="secondary" onClick={()=>setRetry(n=>n+1)}>重新读取战绩</button></p>:stats?<StatisticsView stats={stats}/>:<p role="status">正在统计战绩…</p>;
 }
-function ProfileEditor({user,onUser,onClose}:{user:User;onUser:(u:User)=>void;onClose:()=>void}) {
+export function ProfileEditor({user,onUser,onClose}:{user:User;onUser:(u:User)=>void;onClose:()=>void}) {
   const [nickname,setNickname]=useState(user.nickname);
   const avatar:Avatar=user.avatar??'leaf';
   const [avatarUrl,setAvatarUrl]=useState<string|null>(user.avatarUrl??findBuiltinAvatar(user.wechatAvatarUrl)?.src??null);
@@ -287,15 +303,19 @@ function HistoryPanel({favorites,onReplay}:{favorites:boolean;onReplay:(id:strin
 export function ReplayView({replay:g}:{replay:Replay}) {
   const name=(id:string)=>{const p=g.players.find(p=>p.id===id);return p?`${p.seat} 号 ${p.nickname}`:'未知成员';};
   const selfId=g.players.find(p=>p.seat===g.self.seat)?.id;
+  const roleName = g.self.brawlRoleName || roleNames[g.self.role];
   return <>
-    <div className={`replay-result result-${outcomeKind(g)}`}><div className="replay-result-heading"><h2>{outcome(g)}</h2><span>{g.playerCount} 人局 · {g.result.winner===null?'本局中断':`${g.result.winner==='blue'?'蓝方':'红方'}获胜`}</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div><p><strong>{roleNames[g.self.role]}</strong> · {g.self.team==='blue'?'蓝方':'红方'} · {g.self.seat} 号位</p><p className="replay-result-reason">{reasons[g.result.reason]}{g.result.targetId?` · 刺杀目标：${name(g.result.targetId)}`:''}</p></div>
+    <div className={`replay-result result-${outcomeKind(g)}`}><div className="replay-result-heading"><h2>{outcome(g)}</h2><span>{g.playerCount} 人局 · {g.result.winner===null?'本局中断':`${g.result.winner==='blue'?'蓝方':'红方'}获胜`}</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div><p><strong>{roleName}</strong> · {g.self.team==='blue'?'蓝方':'红方'} · {g.self.seat} 号位</p><p className="replay-result-reason">{reasons[g.result.reason]}{g.result.targetId?` · 刺杀目标：${name(g.result.targetId)}`:''}</p></div>
     <details className="replay-identities chronicle-details"><summary>全员最终身份 <span>{g.players.length} 人</span></summary><HistoryRoster replay={g}/></details>
     <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><p className="hint game-uid-line">对局编号 ID：<span>{g.id}</span></p>
     <p className="hint">{settingsText(g.settings,g.rulesetVersion)}<br/>规则版本：{g.rulesetVersion}</p>
     <p className="notice">仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。</p>
 </details>
+    {g.brawlReplayTimeline && g.brawlReplayTimeline.length > 0 && (
+      <BrawlReplayTimeline actions={g.brawlReplayTimeline} />
+    )}
     <div className="chronicle-section-heading"><h3>逐轮记录</h3><span>{g.rounds.length} 次提案</span></div>{!g.rounds.length&&<p className="muted">本局在第一次组队前结束。</p>}
-    <BattleHistory rounds={g.rounds} players={g.players} anonymous={false} userId={selfId} replay={true}/>
+    <BattleHistory rounds={g.rounds} players={g.players} anonymous={false} userId={selfId} replay={true} brawlActions={g.brawlReplayTimeline}/>
     {!!g.inspections?.length&&<details className="chronicle-details"><summary>宝镜查验记录</summary>{g.inspections.map(i=><p key={i.afterMission} className="hint">第{i.afterMission}难：{name(i.inspectorId)} 查验 {name(i.targetId)}，随后交接给被查验者。</p>)}</details>}
     {!!g.earlyWindows.length&&<details className="chronicle-details"><summary>轮间确认记录</summary>{g.earlyWindows.map((w,i)=><p key={i} className="hint">第{w.afterProposal}次提案后：{w.decision==='skip'?'跳过提前刺杀':'发起提前刺杀'}（完成任务 {w.afterMission} 后）</p>)}</details>}
   </>;
@@ -316,7 +336,7 @@ export function AccountPanel({user,onUser,initialReplay,onBack,onLogout}:{user:U
   const [copyNotice,setCopyNotice]=useState('');
   usePageSound(`${tab}:${replay ?? ''}`);
   if(replay)return <ReplayPanel key={replay} id={replay} onBack={()=>{setReplay(null);if(initialReplay)setTab('history');}}/>;
-  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><span>我的取经手记</span><button type="button" className="secondary compact-button" onClick={onBack} aria-label="返回原页面" title="返回原页面"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">嘻游 · 真假猴王 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('仙友码已复制，换设备时可用它找回战绩。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>仙友码 {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
+  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><span>我的取经手记</span><button type="button" className="secondary compact-button" onClick={onBack} aria-label="返回原页面" title="返回原页面"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">西游阿瓦隆 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('仙友码已复制，换设备时可用它找回战绩。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>仙友码 {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
     <div className="account-quick-tools"><button type="button" className="secondary" onClick={()=>setProfileOpen(true)}>修改昵称与头像</button><button type="button" className="secondary" onClick={()=>setSoundOpen(true)}>声音设置</button></div>
     {profileOpen&&<ProfileEditor user={user} onUser={onUser} onClose={()=>setProfileOpen(false)}/>}
     {soundOpen&&<Modal label="声音设置" scene="dawn" onClose={()=>setSoundOpen(false)}><section className="table-modal-sheet flow-editor-sheet account-editor"><header className="table-modal-head"><strong>声音设置</strong><button type="button" className="secondary tool-pill" onClick={()=>setSoundOpen(false)}>关闭</button></header><div className="flow-scroll-body"><SoundControls /></div></section></Modal>}

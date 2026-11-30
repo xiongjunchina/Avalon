@@ -27,6 +27,7 @@
     "path": "/mafia/",
     "upstream": "mafia-ingress:8080",
     "network": "mafia-ingress",
-    "healthPath": "/mafia/api/health"
+    "healthPath": "/mafia/api/health",
+    "hidden": true
   }
 ]

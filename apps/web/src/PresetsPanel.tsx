@@ -1,22 +1,73 @@
 import { useEffect, useState } from 'react';
-import { defaultSettings, defaultAnonymousTeamVote, type Settings, type SettingPreset } from '@avalon/contracts';
-import {settingsText} from './settings-summary';
-export {settingsText} from './settings-summary';
+import { defaultSettings, defaultBrawlSettings, defaultAnonymousTeamVote, type Settings, type SettingPreset } from '@avalon/contracts';
+import { settingsText } from './settings-summary';
+export { settingsText } from './settings-summary';
 import { api, describe } from './api';
 import { Modal } from './Modal';
 import { RoomVoiceHint } from './RoomVoiceHint';
 
 export function SettingsFields({settings,onChange,prefix='room'}:{settings:Settings;onChange:(patch:Partial<Settings>)=>void;prefix?:string}) {
+  const isBrawl = Boolean(settings.brawlModeEnabled);
   return <>
+    <fieldset className="game-mode-field" style={{ marginBottom: '12px' }}>
+      <legend style={{ fontWeight: 600 }}>玩法模式</legend>
+      <div className="mode-toggle-group" style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+        <button
+          type="button"
+          className={!isBrawl ? 'primary' : 'secondary'}
+          style={{ flex: 1, padding: '7px 10px', fontSize: '0.9rem', cursor: 'pointer' }}
+          onClick={() => onChange({
+            brawlModeEnabled: false,
+            brawlOrdealsEnabled: false,
+            brawlPhantomVisionEnabled: false,
+          })}
+        >
+          📜 经典模式（原版西游）
+        </button>
+        <button
+          type="button"
+          className={isBrawl ? 'primary' : 'secondary'}
+          style={{ flex: 1, padding: '7px 10px', fontSize: '0.9rem', cursor: 'pointer' }}
+          onClick={() => onChange({
+            brawlModeEnabled: true,
+            brawlOrdealsEnabled: true,
+            brawlPhantomVisionEnabled: false,
+            treasuresEnabled: false,
+            guardianPerksEnabled: false,
+          })}
+        >
+          ⚔️ 仙魔大乱斗（30神魔）
+        </button>
+      </div>
+    </fieldset>
+
     <fieldset className="player-count-field"><legend>对局人数</legend><div className="count-medallions">{[5,6,7,8,9,10,11,12].map(n=><label key={n}><input type="radio" name={`${prefix}-count`} value={n} checked={settings.playerCount===n} onChange={()=>onChange({playerCount:n,anonymousTeamVote:defaultAnonymousTeamVote(n)})}/><span>{n}<small className="sr-only">人</small></span></label>)}</div></fieldset>
     <label htmlFor={`${prefix}-voice`}>房间类型</label><select id={`${prefix}-voice`} value={settings.voiceChatEnabled ? 'voice' : 'regular'} onChange={e=>onChange({voiceChatEnabled: e.target.value === 'voice'})}><option value="regular">普通房（线下或自行通话）</option><option value="voice">网页语音房（声网实时语音）</option></select>
     <RoomVoiceHint enabled={settings.voiceChatEnabled} />
     <label htmlFor={`${prefix}-captain`}>队长分配</label><select id={`${prefix}-captain`} value={settings.captainMode} onChange={e=>onChange({captainMode:e.target.value as Settings['captainMode']})}><option value="seat_order">按座位循环</option><option value="random_order">开局打乱一次，整局循环</option></select>
-    <label htmlFor={`${prefix}-rejections`}>流局计数</label><select id={`${prefix}-rejections`} value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5 次判负</option><option value="mission">单次任务累计，5 次判负</option></select>
-    {([['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时后亮明真身'],['treasuresEnabled','专属法宝（8-12人专属）']] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={settings[key]} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
-    {settings.treasuresEnabled && <p className="hint">{settings.playerCount < 8 ? '专属法宝仅在 8–12 人局生效。' : '8–12 人局中双方按角色保留专属法宝。'}</p>}
+
+    {!isBrawl ? (
+      <>
+        <label htmlFor={`${prefix}-rejections`}>流局计数</label><select id={`${prefix}-rejections`} value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5 次判负</option><option value="mission">单次任务累计，5 次判负</option></select>
+        {([['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时后亮明真身'],['treasuresEnabled','专属法宝（8-12人专属）']] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={Boolean(settings[key])} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
+        {settings.treasuresEnabled && <p className="hint">{settings.playerCount < 8 ? '专属法宝仅在 8–12 人局生效。' : '8–12 人局中双方按角色保留专属法宝。'}</p>}
+      </>
+    ) : (
+      <>
+        {([
+          ['anonymousTeamVote', '匿名组队投票'],
+          ['earlyAssassinationEnabled', '提前刺杀'],
+          ['autoRevealRoleEnabled', '倒计时后亮明真身'],
+          ['rolePreferenceEnabled', '心仪选角（偏好匹配模式，最多预选 5 位神魔）'],
+          ['brawlOrdealsEnabled', '八十一难奇劫（每难随机 1 张法则卡）'],
+          ['brawlPhantomVisionEnabled', '画皮惑眼（高阶：孙悟空眼中混入 1 位无辜假红）'],
+        ] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={Boolean(settings[key])} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
+        <p className="hint" style={{ color: '#92400e', fontWeight: 600 }}>★ 仙魔大乱斗固定规则：每难流局 2 次后第 3 轮跳过表决强制发车（两流必发）；5~8 人局固定 4 核心各附随机副法宝，9~12 人局固定 6 领军；第 2~4 难队长亲征可立军令状！</p>
+      </>
+    )}
   </>;
 }
+
 export function PresetsPanel({currentSettings,disabled=false,canApply=false,onApply}:{currentSettings?:Settings;disabled?:boolean;canApply?:boolean;onApply?:(s:Settings)=>void}) {
   const [presets,setPresets]=useState<SettingPreset[]>([]),[settings,setSettings]=useState<Settings>(defaultSettings);
   const [name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -42,7 +93,7 @@ export function PresetsPanel({currentSettings,disabled=false,canApply=false,onAp
         <header className="table-modal-head"><strong>{currentSettings?'保存房间预设':'编辑常用设置'}</strong><button type="button" className="secondary tool-pill" disabled={busy} onClick={()=>setEditorOpen(false)}>取消</button></header>
         <form id="preset-editor-form" className="preset-form flow-scroll-body" onSubmit={e=>{e.preventDefault();if(locked||!name.trim())return;void run(async()=>{const {preset}=await api<{preset:SettingPreset}>('/me/presets',{name:name.trim(),settings:currentSettings??settings});setPresets(p=>[preset,...p.filter(x=>x.id!==preset.id)]);setName('');setNotice(`已保存“${preset.name}”。`);setEditorOpen(false);});}}>
           <fieldset disabled={locked}><legend className="sr-only">保存常用设置</legend>
-            <label htmlFor="preset-name">预设名称</label><input id="preset-name" value={name} onChange={e=>setName(e.target.value)} maxLength={24} required placeholder="例如：八人法宝局"/>
+            <label htmlFor="preset-name">预设名称</label><input id="preset-name" value={name} onChange={e=>setName(e.target.value)} maxLength={24} required placeholder="例如：八人法宝局 / 十人乱斗局"/>
             {currentSettings?<p className="hint">将保存：{settingsText(currentSettings)}</p>:<SettingsFields prefix="preset" settings={settings} onChange={patch=>setSettings(s=>({...s,...patch}))}/>}
           </fieldset>
         </form>

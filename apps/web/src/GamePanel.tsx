@@ -2,13 +2,26 @@ import { PrivateExtensions, ExtensionHistory } from './Extensions';
 import { useEffect, useRef, useState } from 'react';
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
 import { uuidToRtcUid } from '@avalon/contracts';
-import { ROLE_CONFIG, assignFemaleDemons, assignLoyalGuardians, failuresRequiredFor } from '@avalon/game-core';
+import {
+  ROLE_CONFIG,
+  assignFemaleDemons,
+  assignLoyalGuardians,
+  failuresRequiredFor,
+  BRAWL_ROLE_REGISTRY,
+  BRAWL_PLAYER_CONFIG,
+  BRAWL_ORDEAL_REGISTRY,
+  BRAWL_MAX_REJECTIONS_BEFORE_FORCE,
+  canCaptainStakeWager,
+  getActiveOrdealId,
+} from '@avalon/game-core';
+import { BrawlPanel } from './BrawlPanel';
 import { Emblem, PlayerAvatar, WuYueBackdrop, roleTeam, CloudFlourish, DragonPlinthDecor } from './Heraldry';
 import { RolePortrait } from './RolePortrait';
 import { WUYUE_MISSIONS, formatRoleName, roleNames } from './roles';
 import { DealCountdown } from './DealCountdown';
 import { QuestMedallion } from './QuestMedallion';
 import { BattleHistory } from './BattleRound';
+import { BrawlReplayTimeline } from './BrawlReplayTimeline';
 import { TeamVoteDialog } from './TeamVoteDialog';
 import { GuanyinWindowDialog } from './GuanyinWindowDialog';
 import { GuanyinResultDialog } from './GuanyinResultDialog';
@@ -78,6 +91,7 @@ export function GamePanel({
   const self = g.self;
   const round = g.rounds.at(-1);
   const ended = !!g.result;
+  const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const treasureEntry = treasureAccess(g, room.settings.treasuresEnabled);
@@ -95,6 +109,10 @@ export function GamePanel({
     send(action);
   };
   const openTreasure = () => {
+    if (isBrawl) {
+      setIdentityOpen(true);
+      return;
+    }
     if (!treasureEntry.canOpen || !connected) return;
     if (bellNotice.unread) { bellNotice.open(); return; }
     if (guanyinResult) { guanyinNotice.open(); return; }
@@ -113,6 +131,8 @@ export function GamePanel({
   const [blueFailWarning, setBlueFailWarning] = useState(false);
   const [target, setTarget] = useState('');
   const [abortConfirm, setAbortConfirm] = useState(false);
+  const [militaryWager, setMilitaryWager] = useState(false);
+  const [liveEventsOpen, setLiveEventsOpen] = useState(false);
   const completedMissions = g.rounds.filter(r => r.result);
   const lastCompletedRound = completedMissions.at(-1);
   const [missionReportRound, setMissionReportRound] = useState<RoundView | null>(null);
@@ -216,17 +236,39 @@ export function GamePanel({
   const publicPlayers = g.players.map(p => ({ ...room.members.find(m => m.id === p.id), ...p }));
   const captain = g.captainId === userId;
   const captainPlayer = g.players.find(p => p.id === g.captainId);
-  const size = g.missionSizes[g.mission - 1];
+  const baseSize = g.missionSizes[g.mission - 1];
+  const size = baseSize + (g.brawl?.extraSeatLimit ?? 0);
+  const isTeamCountValid = isBrawl
+    ? selected.length >= baseSize && selected.length <= size
+    : selected.length === size;
   const identityVisible = identityOpen && connected;
   const successes = g.rounds.filter(r => r.result?.passed).length;
   const failures = g.rounds.filter(r => r.result && !r.result.passed).length;
+  const isForcedLaunchTurn = isBrawl && g.rejectionCount >= BRAWL_MAX_REJECTIONS_BEFORE_FORCE;
+  const activeOrdealId = getActiveOrdealId(g.brawl?.ordeals, g.mission);
+  const activeOrdeal = activeOrdealId ? BRAWL_ORDEAL_REGISTRY[activeOrdealId] : undefined;
+  const isCelestialSwappedRound = Boolean(
+    g.phase === 'discussion' && round && g.brawl?.ordeals?.lastSwap?.roundNumber === round.number
+  );
+  const canStakeWager = canCaptainStakeWager({
+    brawlEnabled: Boolean(g.brawl),
+    mission: g.mission,
+    ordeals: g.brawl?.ordeals,
+    wager: g.brawl?.wager,
+  });
+  const livePublicEvents = !ended && g.brawl?.events ? g.brawl.events : [];
+  const brawlConfig = isBrawl ? BRAWL_PLAYER_CONFIG[g.players.length] : undefined;
   const roleList = ROLE_CONFIG[g.players.length] ?? [];
-  const blueCount = roleList.length > 0
-    ? roleList.filter(r => roleTeam(r) === 'blue').length
-    : Math.ceil(g.players.length * 0.6);
-  const redCount = roleList.length > 0
-    ? roleList.filter(r => roleTeam(r) === 'red').length
-    : Math.max(0, g.players.length - blueCount);
+  const blueCount = brawlConfig
+    ? brawlConfig.blueTotal
+    : roleList.length > 0
+      ? roleList.filter(r => roleTeam(r) === 'blue').length
+      : Math.ceil(g.players.length * 0.6);
+  const redCount = brawlConfig
+    ? brawlConfig.redTotal
+    : roleList.length > 0
+      ? roleList.filter(r => roleTeam(r) === 'red').length
+      : Math.max(0, g.players.length - blueCount);
   const effectivePhase: GameView['phase'] =
     g.phase === 'role_reveal' ? 'proposing' : g.phase;
   const assassinPlayer = g.assassinId ? g.players.find(p => p.id === g.assassinId) : undefined;
@@ -329,9 +371,26 @@ export function GamePanel({
     });
   }
 
+  const isPlayerBannedForCurrentMission = (playerId: string) => {
+    if (g.humanBagBannedPlayerId === playerId) return true;
+    if (isBrawl) {
+      return (
+        g.brawl?.imprisonedTargetId === playerId ||
+        g.brawl?.zhizhuBannedTargetId === playerId ||
+        g.brawl?.qingshiTuntianTargetId === playerId ||
+        g.brawl?.ordeals?.quicksandBannedPlayerId === playerId ||
+        (g.brawl?.wager?.bannedMission === g.mission && g.brawl.wager.bannedPlayerId === playerId) ||
+        (activeOrdealId === 'selfless_captain' && playerId === g.captainId)
+      );
+    }
+    return false;
+  };
+
   function handleSeatTap(playerId: string) {
     if (disabled) return;
     if (['proposing', 'discussion'].includes(effectivePhase) && captain) {
+      if (isCelestialSwappedRound) return;
+      if (isPlayerBannedForCurrentMission(playerId)) return;
       setSelected(ids =>
         ids.includes(playerId)
           ? ids.filter(id => id !== playerId)
@@ -342,6 +401,10 @@ export function GamePanel({
       return;
     }
     if (g.phase === 'assassination' && self?.role === 'assassin' && playerId !== userId) {
+      if (
+        g.selfBrawl?.dapengExcludedPlayerId === playerId ||
+        g.selfBrawl?.shituoExcludedPlayerId === playerId
+      ) return;
       setTarget(prev => (prev === playerId ? '' : playerId));
     }
   }
@@ -662,10 +725,22 @@ export function GamePanel({
               (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId));
           const seatVoteChip = voteStatusMap[p.id] ?? null;
           const revealedRole = ended && g.revealedRoles ? g.revealedRoles[p.id] : undefined;
-          const revealedTeam = revealedRole ? roleTeam(revealedRole) : undefined;
+          const revealedBrawlRoleId = ended ? (g.revealedBrawlRoles?.[p.id] ?? g.brawl?.playerStates?.[p.id]?.roleId) : undefined;
+          const revealedBrawlRole = revealedBrawlRoleId ? BRAWL_ROLE_REGISTRY[revealedBrawlRoleId] : undefined;
+          const revealedRoleName = revealedBrawlRole
+            ? revealedBrawlRole.name
+            : revealedRole
+              ? formatRoleName(revealedRole, revealedLoyalGuardians[p.id], revealedFemaleDemons[p.id])
+              : undefined;
+          const revealedTeam = revealedBrawlRole ? revealedBrawlRole.camp : (revealedRole ? roleTeam(revealedRole) : undefined);
           const isWinnerSeat =
             ended && Boolean(g.result?.winner && revealedTeam && g.result.winner === revealedTeam);
           const isAssassinatedTarget = ended && g.result?.targetId === p.id;
+          const isDapengExcluded =
+            g.phase === 'assassination' &&
+            self?.role === 'assassin' &&
+            (g.selfBrawl?.dapengExcludedPlayerId === p.id ||
+              g.selfBrawl?.shituoExcludedPlayerId === p.id);
 
           const pRtcUid = uuidToRtcUid(p.id);
           const isSpeaking = Boolean(speakingUids?.has(pRtcUid));
@@ -699,6 +774,7 @@ export function GamePanel({
                 revealedTeam ? `is-revealed-${revealedTeam}` : '',
                 isWinnerSeat ? 'is-winner-seat' : '',
                 isAssassinatedTarget ? 'is-assassinated-seat' : '',
+                isDapengExcluded ? 'is-dapeng-excluded' : '',
                 !ended && member?.online === false ? 'is-offline' : '',
                 isSpeaking ? 'seat-is-speaking' : '',
               ]
@@ -723,7 +799,15 @@ export function GamePanel({
                   />
                 )}
                 <div className={`seat-card-avatar ${isSpeaking ? 'speaking-avatar' : ''}`}>
-                  {revealedRole ? (
+                  {revealedBrawlRole ? (
+                    <img
+                      src={assetUrl(`/art/roles/${revealedBrawlRole.artPrefix}-160.webp?v=brawl-art-v3`)}
+                      alt={revealedBrawlRole.name}
+                      className="brawl-revealed-seat-img"
+                      width={160}
+                      height={160}
+                    />
+                  ) : revealedRole ? (
                     <RolePortrait role={revealedRole} loyalGuardian={revealedLoyalGuardians[p.id]} femaleDemon={revealedFemaleDemons[p.id]} size="mini" />
                   ) : (
                     <PlayerAvatar
@@ -760,6 +844,41 @@ export function GamePanel({
                       🎒 禁选
                     </span>
                   )}
+                  {g.brawl?.zhizhuBannedTargetId === p.id && (
+                    <span className="seat-badge badge-banned" title="被蜘蛛精盘丝结茧，当轮禁止入选车队">
+                      🕸️ 结茧
+                    </span>
+                  )}
+                  {g.brawl?.qingshiTuntianTargetId === p.id && (
+                    <span className="seat-badge badge-banned" title="被青毛狮子怪大口吞天剔除，本难禁止入选车队">
+                      🦁 吞天
+                    </span>
+                  )}
+                  {g.brawl?.imprisonedTargetId === p.id && (
+                    <span className="seat-badge badge-banned" title="被如来佛祖压入五行山，当轮禁选禁投">
+                      ⛰️ 镇压
+                    </span>
+                  )}
+                  {g.brawl?.ordeals?.quicksandBannedPlayerId === p.id && (
+                    <span className="seat-badge badge-banned" title="触发弱水流沙奇劫，本难禁止入选出征阵容">
+                      🌊 流沙
+                    </span>
+                  )}
+                  {g.brawl?.wager?.bannedMission === g.mission && g.brawl.wager.bannedPlayerId === p.id && (
+                    <span className="seat-badge badge-banned" title="上一难军令状翻车受罚，本难全程禁止上车">
+                      📜 罚禁
+                    </span>
+                  )}
+                  {!ended && activeOrdealId === 'selfless_captain' && isCaptain && ['proposing', 'discussion'].includes(effectivePhase) && (
+                    <span className="seat-badge badge-banned" title="触发舍己为公奇劫，队长本难不可自选上车">
+                      🪷 避嫌
+                    </span>
+                  )}
+                  {isDapengExcluded && (
+                    <span className="seat-badge badge-banned" title="已排除此人非齐天大圣">
+                      ❌ 排除
+                    </span>
+                  )}
                   {isTargeted && (
                     <span className="seat-badge badge-assassinated">🎯 锁定</span>
                   )}
@@ -786,6 +905,11 @@ export function GamePanel({
                 </span>
                 {p.id === userId && <span className="flank-me-pill">我</span>}
               </div>
+              {ended && revealedRoleName && (
+                <span className={`ended-seat-role-pill team-${revealedTeam ?? 'blue'}`} title={revealedRoleName}>
+                  {revealedRoleName}
+                </span>
+              )}
 
               {/* Hidden interactive prompt for screen-readers & test assertions */}
               <div className="seat-card-bottom sr-only">
@@ -801,10 +925,10 @@ export function GamePanel({
                           : ''}
                   </span>
                 )}
-                {revealedRole ? (
-                  <span className={`revealed-role allegiance-${roleTeam(revealedRole)}`}>
-                    {roleTeam(revealedRole) === 'blue' ? '🛡️ ' : '🗡️ '}
-                    {formatRoleName(revealedRole, revealedLoyalGuardians[p.id], revealedFemaleDemons[p.id])}
+                {revealedRoleName ? (
+                  <span className={`revealed-role allegiance-${revealedTeam ?? 'blue'}`}>
+                    {revealedTeam === 'blue' ? '🛡️ ' : '🗡️ '}
+                    {revealedRoleName}
                   </span>
                 ) : isTargeted ? (
                   <span className="seat-chip chip-target">
@@ -861,6 +985,12 @@ export function GamePanel({
         );
       })()}
 
+      {ended && isBrawl && g.brawl?.replayTimeline && g.brawl.replayTimeline.length > 0 && (
+        <div style={{ margin: '14px 0 6px' }}>
+          <BrawlReplayTimeline actions={g.brawl.replayTimeline} />
+        </div>
+      )}
+
       {/* 4. Bottom Dynamic Action Dock */}
       <div className="table-action-dock">
         {effectivePhase === 'proposing' &&
@@ -869,13 +999,35 @@ export function GamePanel({
               className="dock-panel dock-propose-form"
               onSubmit={e => {
                 e.preventDefault();
-                send({ type: 'proposeTeam', payload: { playerIds: selected, direction } });
+                send({
+                  type: 'proposeTeam',
+                  payload: {
+                    playerIds: selected,
+                    direction,
+                    ...(isBrawl && militaryWager && canStakeWager ? { militaryWager: true } : {}),
+                  },
+                });
               }}
             >
               <fieldset disabled={disabled} className="dock-propose-fieldset">
                 <legend className="dock-rule-hint">
-                  —◇ 点击头像选人 · 预选阵容后进入论道 ◇—
+                  —◇ {isForcedLaunchTurn ? '🔥 流局满 2 次 · 本轮强制发车（跳过表决）' : '点击头像选人 · 预选阵容后进入论道'} ◇—
                 </legend>
+                {isBrawl && canStakeWager && (
+                  <label className={`wager-toggle-row ${militaryWager ? 'is-checked' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={militaryWager}
+                      onChange={e => setMilitaryWager(e.target.checked)}
+                    />
+                    <span>
+                      📜 <strong>立军令状</strong>（须亲征：成功获天眼查验，翻车下难禁上车）
+                      {militaryWager && !selected.includes(userId) && (
+                        <em className="wager-self-warn"> · 请先选中自己</em>
+                      )}
+                    </span>
+                  </label>
+                )}
                 <div className="team-picker sr-only">
                   {g.players.map(p => (
                     <label className="choice" key={p.id}>
@@ -906,12 +1058,14 @@ export function GamePanel({
                   <button
                     type="submit"
                     data-sound="confirm"
-                    disabled={disabled || selected.length !== size}
+                    disabled={disabled || !isTeamCountValid || (isBrawl && militaryWager && !selected.includes(userId))}
                     className="btn-primary-cta btn-dragon-cta"
                   >
                     <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
                     <span className="btn-cta-text">
-                      {selected.length === size ? `预选阵容 (${selected.length}/${size})` : `待选队员 (${selected.length}/${size})`}
+                      {isTeamCountValid
+                        ? `${isBrawl && militaryWager ? '📜 立状预选' : '预选阵容'} (${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`})`
+                        : `待选队员 (${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`})`}
                     </span>
                     <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
                   </button>
@@ -934,13 +1088,19 @@ export function GamePanel({
 
         {g.phase === 'discussion' && (
           <div className="dock-panel">
-            {captain && <p className="dock-rule-hint">—◇ 众仙论道中 · 领队仍可点击头像微调阵容 · 全员陈述完毕后开启投票 ◇—</p>}
+            {captain && (
+              <p className="dock-rule-hint">
+                —◇ {isForcedLaunchTurn
+                    ? '🔥 流局已满 2 次 · 本轮跳过表决，论道完毕后强制发车'
+                    : '众仙论道中 · 领队仍可点击头像微调阵容 · 全员陈述完毕后开启投票'} ◇—
+              </p>
+            )}
             <p className="dock-compact-text" aria-label={`发言顺序：${names(speakingOrder())}`}>
-              论道发言顺序：{speakingOrder().map(id => g.players.find(p => p.id === id)?.seat).join(' ➔ ')}
+              {round?.militaryWager ? '📜 领队已立军令状亲征 · ' : ''}论道发言顺序：{speakingOrder().map(id => g.players.find(p => p.id === id)?.seat).join(' ➔ ')}
             </p>
             {captain ? (
               <button
-                disabled={disabled || selected.length !== size || discussionCooldown}
+                disabled={disabled || !isTeamCountValid || discussionCooldown}
                 className="btn-primary-cta btn-dragon-cta"
                 onClick={() => send({ type: 'startTeamVote', payload: {} })}
               >
@@ -948,9 +1108,9 @@ export function GamePanel({
                 <span className="btn-cta-text">
                   {discussionCooldown
                     ? '进入论道发言中…'
-                    : selected.length === size
-                    ? '已确认阵容 · 开启投票'
-                    : `待补全人选（${selected.length}/${size}）`}
+                    : isTeamCountValid
+                    ? (isForcedLaunchTurn ? '🔥 强制发车 · 直接出征' : '已确认阵容 · 开启投票')
+                    : `待补全人选（${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`}）`}
                 </span>
                 <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
               </button>
@@ -1135,23 +1295,64 @@ export function GamePanel({
           </div>
         )}
 
-        {privateUnread && !privateNoticeVisible && connected && guanyinNotice.pageVisible && (
+        {isBrawl && g.selfBrawl && (
+          <BrawlPanel
+            selfBrawl={g.selfBrawl}
+            players={g.players}
+            userId={userId}
+            privacyMode={true}
+            onOpenIdentity={() => setIdentityOpen(true)}
+            onUseSkill={(skillId, targetId) => send({ type: 'brawlCommand', payload: { action: 'useSkill', skillId, targetPlayerId: targetId } })}
+          />
+        )}
+
+        {!isBrawl && privateUnread && !privateNoticeVisible && connected && guanyinNotice.pageVisible && (
           <p className="treasure-unread-notice" role="status">有一条私密消息，点击「法宝」查看。</p>
         )}
         <div className="dock-utility-row has-treasure-entry">
           {!ended && self && (
             <button
               type="button"
-              className="secondary tool-pill dock-utility-btn identity-trigger-btn"
+              className={`secondary tool-pill dock-utility-btn identity-trigger-btn ${
+                Boolean(
+                  g.selfBrawl && (
+                    g.selfBrawl.canWagerInspect ||
+                    g.selfBrawl.wagerInspectResult ||
+                    g.selfBrawl.shituoExcludedPlayerId ||
+                    (g.selfBrawl.skillAvailable && !g.selfBrawl.skillUsed && g.selfBrawl.skill.actionType !== 'passive') ||
+                    (g.selfBrawl.skillUsed && (
+                      g.selfBrawl.jinjiaoNotice ||
+                      g.selfBrawl.yutuNotice ||
+                      g.selfBrawl.baiyanDuchaStatus ||
+                      g.selfBrawl.guanyinGanluResult ||
+                      g.selfBrawl.baiguLijianStatus ||
+                      g.selfBrawl.tieshanSecret ||
+                      g.selfBrawl.huangmeiNotice ||
+                      g.selfBrawl.putiDianhuaNotice ||
+                      g.selfBrawl.zhaoyaoResult !== undefined ||
+                      g.selfBrawl.dapengExcludedPlayerId ||
+                      g.selfBrawl.generalFeedback
+                    ))
+                  )
+                ) ? 'has-action-glow' : ''
+              }`}
               disabled={!connected}
               aria-expanded={identityVisible}
               aria-label="私下查看我的身份"
               onClick={() => setIdentityOpen(v => !v)}
             >
               {identityVisible ? '收起' : '真身'}
+              {Boolean(
+                g.selfBrawl && (
+                  g.selfBrawl.canWagerInspect ||
+                  g.selfBrawl.wagerInspectResult ||
+                  g.selfBrawl.shituoExcludedPlayerId ||
+                  (g.selfBrawl.skillAvailable && !g.selfBrawl.skillUsed && g.selfBrawl.skill.actionType !== 'passive')
+                )
+              ) && <span className="dock-pill-dot" aria-label="有可用技能或查验" />}
             </button>
           )}
-          {self && (
+          {!isBrawl && self && (
             <button
               type="button"
               className="secondary tool-pill dock-utility-btn treasure-trigger-btn"
@@ -1161,6 +1362,7 @@ export function GamePanel({
               onClick={openTreasure}
             >
               法宝
+              {privateResultPending && <span className="dock-pill-dot" aria-label="有未读法宝消息" />}
             </button>
           )}
           <button
@@ -1205,6 +1407,50 @@ export function GamePanel({
         <DragonPlinthDecor side="right" />
       </div>
 
+      {/* 八十一难 · 本难奇劫法则说明 + 公法不公人天机播报 */}
+      {isBrawl && !ended && (activeOrdeal || livePublicEvents.length > 0 || g.brawl?.ordeals?.shituoRevealedDemonName) && (
+        <div className="brawl-live-hud-stack">
+          {activeOrdeal && (
+            <div className="brawl-ordeal-banner" role="status" aria-label={`第${g.mission}难奇劫：${activeOrdeal.name}`}>
+              <div className="brawl-ordeal-main">
+                <span className="brawl-ordeal-tag">{activeOrdeal.icon} 第 {g.mission} 难奇劫 · {activeOrdeal.name}</span>
+                <span className="brawl-ordeal-desc">{activeOrdeal.description}</span>
+              </div>
+              {isCelestialSwappedRound && g.brawl?.ordeals?.lastSwap && (
+                <div className="brawl-swap-alert">
+                  🌀 天意篡改已生效：移出 <strong>{g.brawl.ordeals.lastSwap.removedSeat}号 {g.brawl.ordeals.lastSwap.removedNickname}</strong>，随机换入 <strong>{g.brawl.ordeals.lastSwap.addedSeat}号 {g.brawl.ordeals.lastSwap.addedNickname}</strong>（阵容已锁定，请论道表决）
+                </div>
+              )}
+              {g.brawl?.ordeals?.shituoRevealedDemonName && (
+                <div className="brawl-shituo-reveal">
+                  🦁 狮驼死战仙家重赏：本局潜伏妖魔含 <strong>【{g.brawl.ordeals.shituoRevealedDemonName}】</strong>
+                </div>
+              )}
+            </div>
+          )}
+          {livePublicEvents.length > 0 && (
+            <div className="brawl-live-events-strip">
+              <button
+                type="button"
+                className="brawl-live-events-toggle"
+                onClick={() => setLiveEventsOpen(v => !v)}
+              >
+                ⚡ 战局实况（{livePublicEvents.length} 条）{liveEventsOpen ? '▲ 收起' : '▼ 展开'}
+              </button>
+              {liveEventsOpen && (
+                <div className="brawl-live-events-list">
+                  {[...livePublicEvents].reverse().map(ev => (
+                    <div key={ev.id} className="brawl-live-event-row">
+                      <strong>[{ev.roleName}]</strong> {ev.summary}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <section className="avalon-quest-board game-mission-overview" data-sound="page" aria-label="五难进度与任务记录">
         <div className="mission-overview-heading"><h2>五难进度</h2><span>点击任务查看记录</span></div>
         {/* Top Row: 5 Large Circular Quest Medallions (Clickable to inspect that mission's team & vote history) */}
@@ -1214,7 +1460,7 @@ export function GamePanel({
             const missionProposals = g.rounds.filter(r => r.mission === missionNum);
             const result = missionProposals.find(r => r.result)?.result;
             const isCurrent = !ended && g.phase !== 'assassination' && missionNum === g.mission;
-            const twoFailsRequired = failuresRequiredFor(g.players.length, missionNum) >= 2;
+            const twoFailsRequired = failuresRequiredFor(g.players.length, missionNum, isBrawl) >= 2;
             return (
               <QuestMedallion
                 key={missionNum}
@@ -1298,7 +1544,8 @@ export function GamePanel({
                 disabled={disabled}
                 send={sendTreasure}
                 userId={userId}
-                treasuresEnabled={room.settings.treasuresEnabled}
+                treasuresEnabled={!isBrawl && room.settings.treasuresEnabled}
+                onUseBrawlSkill={(skillId, targetId) => send({ type: 'brawlCommand', payload: { action: 'useSkill', skillId, targetPlayerId: targetId } })}
               />
             <PrivateExtensions
               game={g}
@@ -1327,11 +1574,12 @@ export function GamePanel({
           players={publicPlayers}
           anonymous={room.settings.anonymousTeamVote}
           userId={userId}
+          isBrawl={isBrawl}
           onClose={() => setMissionReportRound(null)}
         />
       )}
 
-      {self && treasureOpen && treasureEntry.canOpen && connected && guanyinNotice.pageVisible && !privateResultPending && (
+      {!isBrawl && self && treasureOpen && treasureEntry.canOpen && connected && guanyinNotice.pageVisible && !privateResultPending && (
         <TreasureModal
           open
           onClose={() => setTreasureOpen(false)}
@@ -1344,7 +1592,7 @@ export function GamePanel({
           treasuresEnabled={room.settings.treasuresEnabled}
         />
       )}
-      {guanyinNotice.visible && guanyinResult && !abortConfirm && (
+      {!isBrawl && guanyinNotice.visible && guanyinResult && !abortConfirm && (
         <GuanyinResultDialog result={guanyinResult} players={publicPlayers} onClose={guanyinNotice.acknowledge} />
       )}
       {bellNotice.visible && bellMessage && !abortConfirm && (
@@ -1424,7 +1672,7 @@ export function GamePanel({
             <div className="table-modal-head">
               <strong className="chronicle-mission-heading">
                 {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>需 {g.missionSizes[inspectMission - 1]} 人
-                {failuresRequiredFor(g.players.length, inspectMission) === 2
+                {failuresRequiredFor(g.players.length, inspectMission, isBrawl) === 2
                   ? ' · 2 张失败牌才失败'
                   : ' · 1 张失败牌即失败'}</small>
               </strong>
@@ -1453,7 +1701,7 @@ export function GamePanel({
                 {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`} 尚未产生组队提案记录。
               </p>
             ) : (
-              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={room.settings.anonymousTeamVote} userId={userId} />
+              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
             )}</div>
           </div>
         </Modal>
@@ -1472,7 +1720,7 @@ export function GamePanel({
             <div className="chronicle-scroll-body">{g.rounds.length === 0 ? (
               <p className="muted">尚无已完成的组队提案。</p>
             ) : (
-              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={room.settings.anonymousTeamVote} userId={userId} />
+              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
             )}
             <ExtensionHistory game={g} name={name} />
             </div>

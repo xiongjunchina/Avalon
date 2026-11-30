@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { brawlCommandPayloadSchema, type BrawlGameState, type BrawlReplayAction, type SelfBrawlView } from './brawl.js';
 
 export const settingsSchema = z.object({
   playerCount: z.number().int().min(5).max(12),
   captainMode: z.enum(['seat_order', 'random_order']),
   anonymousTeamVote: z.boolean(),
-  rejectionScope: z.enum(['game', 'mission']),
+  rejectionScope: z.enum(['game', 'mission']).default('mission'),
   ladyEnabled: z.boolean().optional(),
   earlyAssassinationEnabled: z.boolean(),
   guardianPerksEnabled: z.boolean().default(false),
@@ -12,6 +13,9 @@ export const settingsSchema = z.object({
   autoRevealRoleEnabled: z.boolean().default(false),
   treasuresEnabled: z.boolean().default(false),
   rolePreferenceEnabled: z.boolean().default(false),
+  brawlModeEnabled: z.boolean().default(false),
+  brawlOrdealsEnabled: z.boolean().default(false),
+  brawlPhantomVisionEnabled: z.boolean().default(false),
 }).strict();
 export type Settings = z.infer<typeof settingsSchema>;
 export const specialCodeSchema = z.string().regex(/^[1-9]\d{5}$/);
@@ -49,7 +53,31 @@ export const defaultSettings: Settings = {
   autoRevealRoleEnabled: false,
   treasuresEnabled: false,
   rolePreferenceEnabled: false,
+  brawlModeEnabled: false,
+  brawlOrdealsEnabled: false,
+  brawlPhantomVisionEnabled: false,
 };
+export const defaultBrawlSettings: Settings = {
+  ...defaultSettings,
+  playerCount: 6,
+  captainMode: 'random_order',
+  anonymousTeamVote: true,
+  earlyAssassinationEnabled: true,
+  guardianPerksEnabled: false,
+  treasuresEnabled: false,
+  brawlModeEnabled: true,
+  brawlOrdealsEnabled: true,
+  brawlPhantomVisionEnabled: false,
+};
+export function normalizeBrawlSettings(settings: Settings): Settings {
+  return {
+    ...settings,
+    rejectionScope: 'mission',
+    brawlModeEnabled: true,
+    guardianPerksEnabled: false,
+    treasuresEnabled: false,
+  };
+}
 export const defaultAnonymousTeamVote = (playerCount: number) => playerCount < 8;
 export type TeamBallot = boolean | 'abstain';
 export const nicknameSchema = z.string().trim().min(1).max(20);
@@ -74,17 +102,18 @@ export type Role = z.infer<typeof roleSchema>;
 const base = { commandId: z.string().uuid(), expectedVersion: z.number().int().min(1) };
 export const commandSchema = z.discriminatedUnion('type', [
   z.object({ ...base, type: z.literal('setReady'), payload: z.object({ ready: z.boolean() }).strict() }).strict(),
-  z.object({ ...base, type: z.literal('setRolePreferences'), payload: z.object({ preferences: z.array(roleSchema).max(3).refine(arr => new Set(arr).size === arr.length, 'DUPLICATE_PREFERENCES') }).strict() }).strict(),
+  z.object({ ...base, type: z.literal('setRolePreferences'), payload: z.object({ preferences: z.array(z.string().min(1).max(32)).max(5).refine(arr => new Set(arr).size === arr.length, 'DUPLICATE_PREFERENCES') }).strict() }).strict(),
   z.object({ ...base, type: z.literal('updateSettings'), payload: settingsSchema }).strict(),
   z.object({ ...base, type: z.literal('setAdmission'), payload: z.object({ acceptingNewMembers: z.boolean() }).strict() }).strict(),
   ...(['startGame', 'confirmRole', 'startTeamVote', 'returnToLobby', 'requestAbort', 'endGame'] as const).map(type =>
     z.object({ ...base, type: z.literal(type), payload: z.object({}).strict() }).strict()),
-  z.object({ ...base, type: z.literal('proposeTeam'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(6), direction: z.enum(['clockwise', 'counterclockwise']) }).strict() }).strict(),
-  z.object({ ...base, type: z.literal('updateTeamDraft'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(6), direction: z.enum(['clockwise', 'counterclockwise']) }).strict() }).strict(),
+  z.object({ ...base, type: z.literal('proposeTeam'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(7), direction: z.enum(['clockwise', 'counterclockwise']), militaryWager: z.boolean().optional() }).strict() }).strict(),
+  z.object({ ...base, type: z.literal('updateTeamDraft'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(7), direction: z.enum(['clockwise', 'counterclockwise']) }).strict() }).strict(),
   z.object({ ...base, type: z.literal('teamVote'), payload: z.object({ approve: z.union([z.boolean(), z.literal('abstain')]) }).strict() }).strict(),
   z.object({ ...base, type: z.literal('missionVote'), payload: z.object({ success: z.boolean() }).strict() }).strict(),
   z.object({ ...base, type: z.literal('earlyAssassinationDecision'), payload: z.object({ attempt: z.boolean() }).strict() }).strict(),
   z.object({ ...base, type: z.literal('assassinate'), payload: z.object({ targetId: z.string().uuid() }).strict() }).strict(),
+  z.object({ ...base, type: z.literal('brawlCommand'), payload: brawlCommandPayloadSchema }).strict(),
   z.object({
     ...base,
     type: z.literal('useTreasure'),
@@ -280,8 +309,9 @@ export type Player = User & { seat: number };
 export interface RoundView {
   number: number; mission: number; captainId: string; team: string[];
   direction: 'clockwise' | 'counterclockwise';
-  vote?: { approvals: number; rejections: number; abstentions?: number; passed: boolean; ballots?: Record<string, TeamBallot> };
-  result?: { successes: number; failures: number; passed: boolean; savingHairSaved?: boolean; cards?: Record<string, boolean> };
+  militaryWager?: boolean;
+  vote?: { approvals: number; rejections: number; abstentions?: number; passed: boolean; forced?: boolean; ballots?: Record<string, TeamBallot> };
+  result?: { successes: number; failures: number; passed: boolean; savingHairSaved?: boolean; cards?: Record<string, boolean>; masked?: boolean };
 }
 export interface GameResult {
   winner: Team | null;
@@ -370,7 +400,10 @@ export interface GameView {
   humanBagBannedPlayerId?: string;
   bananaFanNotice?: string;
   result?: GameResult; revealedRoles?: Record<string, Role>;
+  revealedBrawlRoles?: Record<string, string>;
   abortPoll?: { requestedBy: string; approvals: number; required: number; voted: boolean };
+  brawl?: BrawlGameState;
+  selfBrawl?: SelfBrawlView;
   self?: { role: Role; loyalGuardian?: LoyalGuardian; femaleDemon?: FemaleDemon; team: Team; evilIds: string[]; merlinCandidates: string[]; guinevereCandidates?: string[];
     guardianClue?: GuardianClue;
     confirmed: boolean; teamVoted: boolean; missionVoted: boolean;
@@ -379,10 +412,10 @@ export interface GameView {
 }
 
 export interface Score { completed:number; wins:number; losses:number; aborted:number; winRate:number|null }
-export interface Statistics extends Score { byRole:Record<Role,Score>; byTeam:Record<Team,Score> }
+export interface Statistics extends Score { byRole:Record<Role,Score>; byBrawlRole?:Record<string,Score>; byTeam:Record<Team,Score> }
 export interface GameSummary {
   id:string; startedAt:string; endedAt:string; rulesetVersion:string; playerCount:number;
-  self: {nickname:string;seat:number;role:Role;team:Team}; result:GameResult; favorite:boolean;
+  self: {nickname:string;seat:number;role:Role;team:Team;brawlRoleId?:string;brawlRoleName?:string}; result:GameResult; favorite:boolean;
 }
 export interface HistoryPage { games:GameSummary[]; nextCursor:string|null }
 /** Server-side deal evidence; exposed only in an administrator's completed-game replay. */
@@ -408,6 +441,10 @@ export interface RoleAssignmentAudit {
 export interface Replay extends GameSummary {
   settings:Settings; players:Player[]; roles:Record<string,Role>; rounds:RoundView[];
   inspections:Inspection[]; earlyWindows:EarlyWindow[];
+  brawlRoles?: Record<string, string>;
+  brawlBonusRoles?: Record<string, string>;
+  brawlReplayTimeline?: BrawlReplayAction[];
   roleAssignmentAudit?: RoleAssignmentAudit;
 }
 export interface SettingPreset { id:string; name:string; settings:Settings; updatedAt:string }
+export * from './brawl.js';

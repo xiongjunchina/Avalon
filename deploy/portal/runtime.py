@@ -148,6 +148,8 @@ def verify_release(release):
     if '/avalon/assets/' not in get_url('/avalon/'):
         raise RuntimeError('Avalon frontend prefix verification failed')
     for game in json.loads((release / 'games.json').read_text()):
+        if game.get('hidden'):
+            continue
         health = json.loads(get_url(game['healthPath']))
         if not (health.get('status') == 'ok' or health.get('ok') is True):
             raise RuntimeError('Game health failed: ' + game['id'])
@@ -249,7 +251,7 @@ def migrate(repo, mafia, root, public_ready, local_verify=False):
             compose(['config', '--quiet'], next_env, files)
             compose(['build', 'server', 'gateway'], next_env, files)
             require_idle()
-            networks = {game['network'] for game in json.loads((release / 'games.json').read_text())}
+            networks = {game['network'] for game in json.loads((release / 'games.json').read_text()) if not game.get('hidden')}
             for network in networks:
                 if subprocess.run(['docker', 'network', 'inspect', network], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
                     run(['docker', 'network', 'create', network])

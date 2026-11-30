@@ -14,15 +14,15 @@ const games = JSON.parse(await readFile(new URL('../../deploy/portal/games.json'
 const caddy = process.env.CADDY_BIN;
 
 test('registry supports another independent game without changing existing game code', () => {
-  const registry = validateGames([...games, {...games[1], id:'chess', path:'/chess/', healthPath:'/chess/api/health', upstream:'chess-ingress:8080', network:'game-chess-ingress'}]);
+  const registry = validateGames([...games, {...games[0], id:'chess', path:'/chess/', healthPath:'/chess/api/health', upstream:'chess-ingress:8080', network:'game-chess-ingress'}]);
   assert.match(portalCaddy(registry), /handle \/chess\/\*/);
   assert.match(portalCompose(registry), /name: game-chess-ingress/);
-  assert.match(portalHtml(registry), /href="\/chess\/"/);
+  assert.match(portalHtml(registry, { includeHidden: true }), /href="\/chess\/"/);
   assert.doesNotMatch(portalHtml(registry), /mafia-ingress|avalon-ingress|healthPath/);
   for (const invalid of [
     [...games,games[0]], [{...games[0],id:'api',path:'/api/'}],
     [{...games[0],upstream:'evil.example/path'}], [{...games[0],network:'network\nservices:'}],
-    [{...games[0],path:'/'}],
+    [{...games[0],path:'/'}], [{...games[0],hidden:'not-a-bool'}],
   ]) assert.throws(() => validateGames(invalid));
   assert.match(portalHtml([{...games[0], name:'<script>unsafe</script>'}]), /&lt;script&gt;/);
 });
@@ -33,12 +33,15 @@ test('portal presents the approved copy with responsive local artwork and direct
   assert.match(html, /每个人都在说话，谁在说真话？/);
   assert.match(html, /两个悟空，你信哪一个？/);
   assert.match(html, /组队、表决、暗中试探，找出取经路上的妖。/);
-  assert.match(html, /天黑以后，谁还值得信任？/);
-  assert.match(html, /听发言、找破绽，在昼夜交替中辨出隐藏身份。/);
   assert.match(html, /<span>进入取经局<\/span>/);
-  assert.match(html, /<span>进入暗局<\/span>/);
-  assert.equal([...html.matchAll(/<a class="enter"/g)].length, 2);
-  for (const game of games) {
+  assert.doesNotMatch(html, /天黑以后，谁还值得信任？/);
+  assert.doesNotMatch(html, /听发言、找破绽，在昼夜交替中辨出隐藏身份。/);
+  assert.doesNotMatch(html, /<span>进入暗局<\/span>/);
+  assert.equal([...html.matchAll(/<a class="enter"/g)].length, 1);
+  const allHtml = portalHtml(validateGames(games), { includeHidden: true });
+  assert.match(allHtml, /天黑以后，谁还值得信任？/);
+  assert.equal([...allHtml.matchAll(/<a class="enter"/g)].length, 2);
+  for (const game of games.filter(g => !g.hidden)) {
     assert.ok(html.includes(`aria-labelledby="game-${game.id}"`));
     assert.ok(html.includes(`id="game-${game.id}"`));
     assert.ok(html.includes(`href="${game.path}"`));
@@ -54,7 +57,7 @@ test('optional promotional fields remain compatible with old and additional game
   const legacy = games.map(({hook, genre, action, ...game}) => game);
   assert.doesNotThrow(() => validateGames(legacy));
   assert.match(portalHtml(legacy), /<span>进入游戏<\/span>/);
-  const chess = {...legacy[1], id:'chess', path:'/chess/', healthPath:'/chess/api/health', upstream:'chess-ingress:8080', network:'game-chess-ingress'};
+  const chess = {...legacy[0], id:'chess', path:'/chess/', healthPath:'/chess/api/health', upstream:'chess-ingress:8080', network:'game-chess-ingress', hidden: false};
   const html = portalHtml(validateGames([...legacy, chess]));
   const card = html.match(/<article[^>]*data-game="chess"[\s\S]*?<\/article>/)?.[0];
   assert.ok(card);
@@ -74,8 +77,9 @@ test('entrance accessible names include their visible labels for custom and lega
   const escaped = [{...games[0], name:'<名字> & "名称"', action:'进入 <游戏> & "体验"'}];
   for (const registry of [games, legacy, escaped]) {
     const html = portalHtml(registry);
+    const visibleCount = registry.filter(g => !g.hidden).length;
     const entrances = [...html.matchAll(/<a class="enter"[^>]*aria-label="([^"]*)"><span>([\s\S]*?)<\/span>/g)];
-    assert.equal(entrances.length, registry.length);
+    assert.equal(entrances.length, visibleCount);
     for (const [, accessibleName, visibleLabel] of entrances) {
       assert.ok(accessibleName.startsWith(`${visibleLabel}：`), `${accessibleName} must start with ${visibleLabel}`);
     }
@@ -83,6 +87,16 @@ test('entrance accessible names include their visible labels for custom and lega
   assert.match(portalHtml(games), /aria-label="进入取经局：嘻游 · 真假猴王"/);
   assert.match(portalHtml(legacy), /aria-label="进入游戏：嘻游 · 真假猴王"/);
   assert.match(portalHtml(escaped), /aria-label="进入 &lt;游戏&gt; &amp; &quot;体验&quot;：&lt;名字&gt; &amp; &quot;名称&quot;"/);
+});
+
+test('Caddy redirects avalon_vs to avalon and hides mafia from ingress routing', () => {
+  const caddyConf = portalCaddy(games);
+  assert.match(caddyConf, /handle \/avalon_vs \{/);
+  assert.match(caddyConf, /rewrite \* \/avalon\//);
+  assert.match(caddyConf, /handle \/avalon_vs\/\* \{/);
+  assert.match(caddyConf, /uri strip_prefix \/avalon_vs/);
+  assert.doesNotMatch(caddyConf, /handle \/mafia\/\*/);
+  assert.doesNotMatch(portalCompose(games), /name: mafia-ingress/);
 });
 
 test('generated portal includes all four WebP covers without relying on game-service resources', async t => {
