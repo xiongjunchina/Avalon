@@ -84,32 +84,29 @@ export function LobbyHome({
       </div>
     </header>
 
-    <div className="lobby-game-mode-bar">
-      <div className="lobby-game-mode-switch" aria-label="游戏模式选择">
-        <button
-          type="button"
-          className={`lobby-game-mode-btn ${gameMode === 'classic' ? 'is-active' : ''}`}
-          aria-pressed={gameMode === 'classic'}
-          onClick={() => onGameModeChange?.('classic')}
-        >
-          <span className="mode-btn-badge">原版</span>
-          <span className="mode-btn-title">📜 经典模式</span>
-        </button>
-        <button
-          type="button"
-          className={`lobby-game-mode-btn ${gameMode === 'brawl' ? 'is-active is-brawl' : ''}`}
-          aria-pressed={gameMode === 'brawl'}
-          onClick={() => onGameModeChange?.('brawl')}
-        >
-          <span className="mode-btn-badge brawl-badge">30神魔</span>
-          <span className="mode-btn-title">⚔️ 仙魔大乱斗</span>
-        </button>
-      </div>
-    </div>
-
     <LobbyHero gameMode={gameMode} />
 
     <footer className={`mp-home-footer${freeAccess ? ' has-promotion' : ''}`}>
+      <div className="lobby-game-mode-switch" aria-label="游戏模式选择">
+        <button
+          type="button"
+          className={`lobby-game-mode-pill ${gameMode === 'classic' ? 'is-active' : ''}`}
+          aria-pressed={gameMode === 'classic'}
+          onClick={() => onGameModeChange?.('classic')}
+        >
+          📜 经典模式
+        </button>
+        <button
+          type="button"
+          className={`lobby-game-mode-pill is-brawl ${gameMode === 'brawl' ? 'is-active' : ''}`}
+          aria-pressed={gameMode === 'brawl'}
+          onClick={() => onGameModeChange?.('brawl')}
+        >
+          ⚔️ 仙魔大乱斗
+          <span className="mode-pill-badge">30神魔</span>
+        </button>
+      </div>
+
       <div className="lobby-mode-switch" role="radiogroup" aria-label="建房模式">
         <button type="button" role="radio" aria-checked={!voiceEnabled}
           className={`lobby-mode-pill ${!voiceEnabled ? 'is-active' : ''}`}
