@@ -17,7 +17,30 @@ const documentWidths=new Map<string,number>();
 let backdropFactory:(()=>HTMLCanvasElement)|undefined,fontRevision=0;
 const disabledTreasureButtons=new Map<string,HTMLCanvasElement>();
 const backdrops=new WeakMap<HTMLCanvasElement,{key:string;canvas:HTMLCanvasElement}>();
+const featheredTables=new WeakMap<object,HTMLCanvasElement>();
 export function setBackdropCanvasFactory(factory:()=>HTMLCanvasElement){backdropFactory=factory;}
+function featheredTable(ctx:CanvasRenderingContext2D,img:CanvasImageSource&{width:number;height:number}){
+  const cached=featheredTables.get(img);if(cached)return cached;
+  const factory=backdropFactory??(ctx.canvas?.ownerDocument?()=>ctx.canvas.ownerDocument.createElement('canvas'):undefined);
+  if(!factory)return img;
+  try{
+    const buffer=factory();buffer.width=img.width;buffer.height=img.height;
+    const bc=buffer.getContext('2d');if(!bc)return img;
+    bc.drawImage(img,0,0);bc.globalCompositeOperation='destination-in';bc.save();
+    // Match the DOM mask: preserve the far cups while softening the near rim.
+    bc.translate(img.width*.50,img.height*.46);bc.scale(img.width*.50,img.height*.58);
+    const mask=bc.createRadialGradient(0,0,0,0,0,1.10);
+    for(const [at,alpha]of [[0,1],[.70,1],[.78,.92],[.94,.45],[1.10,0]])mask.addColorStop(at!/1.10,'rgba(0,0,0,'+alpha+')');
+    bc.fillStyle=mask;bc.fillRect(-1,-1,2,2);bc.restore();bc.globalCompositeOperation='source-over';
+    featheredTables.set(img,buffer);return buffer;
+  }catch{return img;}
+}
+function tableMist(ctx:CanvasRenderingContext2D,n:WebNode){
+  ctx.save();ctx.translate(n.x+n.width*.48,n.y+n.height*.95);ctx.scale(n.width*.48,n.height*.15);
+  const mist=ctx.createRadialGradient(0,0,0,0,0,1);
+  mist.addColorStop(0,'rgba(255,243,207,.50)');mist.addColorStop(.50,'rgba(255,243,207,.20)');mist.addColorStop(1,'rgba(255,243,207,0)');
+  ctx.fillStyle=mist;ctx.fillRect(-1,-1,2,2);ctx.restore();
+}
 function drawBlurredBackdrop(canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,v:SafeViewport,underlay:ScreenModel,artwork?:Artwork,reuseOnly=false){
   const factory=backdropFactory??(canvas.ownerDocument?()=>canvas.ownerDocument.createElement('canvas'):undefined);if(!factory)return;
   const key=JSON.stringify([underlay,v.width,v.height,v.top,v.bottom,artwork?.revision??0,fontRevision]);let cached=backdrops.get(canvas);
@@ -302,7 +325,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     ctx.restore();
   };
   if(n.skin==='orbit-canvas')return;
-  if(n.skin==='pantao-table'){const img=artwork?.get(n.image!);if(img?.width&&img.height){const scale=Math.min(n.width/img.width,n.height/img.height);ctx.drawImage(img as CanvasImageSource,cx-img.width*scale/2,cy-img.height*scale/2,img.width*scale,img.height*scale);}return;}
+  if(n.skin==='pantao-table'){const img=artwork?.get(n.image!);if(img?.width&&img.height){const scale=Math.min(n.width/img.width,n.height/img.height);ctx.drawImage(featheredTable(ctx,img as CanvasImageSource&{width:number;height:number}),cx-img.width*scale/2,cy-img.height*scale/2,img.width*scale,img.height*scale);tableMist(ctx,n);}return;}
   if(n.skin==='core-utility'){
     const colors=['role','rematch'].includes(n.id)?['#b45309','#78350f']:n.id==='treasures'?['#0369a1','#075985']:['history','openReplay'].includes(n.id)?['#0f766e','#115e59']:['guide','practiceSeats'].includes(n.id)?['#7e22ce','#4c1d95']:['#be123c','#881337'];
     ctx.save();if(n.disabled)ctx.globalAlpha=.6;shadow(ctx,theme.shadow,5,2);fill(ctx,n,gradient(ctx,n,colors,180),10,'#fde68a');ctx.fillStyle='#ffffff44';ctx.fillRect(n.x+8,n.y+2,n.width-16,1);write(n.text,cx,cy,n.width-8,n.fontSize??12,'center',display,'700','#fff7df');ctx.restore();return;

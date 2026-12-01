@@ -989,7 +989,8 @@ export function GamePanel({
           >
             <div className="scheme-a-main-arena circular-ring-arena">
               {/* Pure B artwork carries its own perspective, contained inside the seats. */}
-              <div className="pantao-celestial-table-bg" aria-hidden="true">
+              <div className="pantao-celestial-table-bg" aria-hidden="true"
+                data-table-entity={arenaScene?.table.entityPolygon?JSON.stringify({polygon:arenaScene.table.entityPolygon,orbitWidth:arenaScene.orbit.width,entityWidthRatio:arenaScene.table.entityWidthRatio}):undefined}>
                 <picture className="pantao-celestial-table-picture">
                   <source srcSet={assetUrl(tableArtwork.webp)} type="image/webp" />
                   <img

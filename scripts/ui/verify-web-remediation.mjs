@@ -188,6 +188,13 @@ async (page) => {
           const arena=document.querySelector('.table-seats-grid.altar-dual-flank-arena'),table=document.querySelector('.pantao-celestial-table-bg'),tableImage=document.querySelector('.pantao-celestial-table-img');
           const orbit=arena?{...rect(arena),orientation:arena.dataset.orbitOrientation,layout:arena.dataset.orbitLayout,screenFraction:arena.getBoundingClientRect().height/innerHeight,table:table&&rect(table),tableImage:tableImage&&rect(tableImage),rotation:tableImage&&getComputedStyle(tableImage).transform}:null;
           const tablePlayerOverlaps=tableImage?seats.filter(el=>{const a=el.getBoundingClientRect(),b=tableImage.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5;}).map(el=>text(el.querySelector('.flank-seat-num'))):[];
+          const tableEntity=table?.dataset.tableEntity?JSON.parse(table.dataset.tableEntity):undefined;
+          const entityPolygon=tableEntity?.polygon?.map(p=>({x:p.x+arena.getBoundingClientRect().left,y:p.y+arena.getBoundingClientRect().top}));
+          const entityIntersects=(polygon,r)=>{
+            const corners=[{x:r.left,y:r.top},{x:r.right,y:r.top},{x:r.right,y:r.bottom},{x:r.left,y:r.bottom}];
+            return [{x:1,y:0},{x:0,y:1},...polygon.map((p,i)=>({x:polygon[(i+1)%polygon.length].y-p.y,y:p.x-polygon[(i+1)%polygon.length].x}))].every(axis=>{const a=polygon.map(p=>p.x*axis.x+p.y*axis.y),b=corners.map(p=>p.x*axis.x+p.y*axis.y);return Math.max(...a)>Math.min(...b)+1e-7&&Math.max(...b)>Math.min(...a)+1e-7;});
+          };
+          const opaqueTablePlayerOverlaps=entityPolygon?seats.filter(el=>entityIntersects(entityPolygon,el.getBoundingClientRect())).map(el=>text(el.querySelector('.flank-seat-num'))):[];
           const clockwiseSeats=arena?seats.map(el=>{const a=el.getBoundingClientRect(),b=arena.getBoundingClientRect();return{seat:Number(text(el.querySelector('.flank-seat-num')).replace(/\D/g,'')),angle:(Math.atan2(a.top+a.height/2-b.top-b.height/2,a.left+a.width/2-b.left-b.width/2)+Math.PI/2+Math.PI*2)%(Math.PI*2)};}).sort((a,b)=>a.angle-b.angle).map(p=>p.seat):[];
           const endedRematchActions = all('.ended-rematch-actions button,.ended-result-actions-bar button').map(el => ({ text: text(el), ...rect(el), firstScreen: inViewport(el), disabled: el.disabled }));
           const shortProblems = [];
@@ -249,7 +256,7 @@ async (page) => {
             return { ...rect(el), firstScreen: inViewport(el), circle: Math.abs(r.width - r.height) <= 1 && parseFloat(s.borderTopLeftRadius) >= r.width / 2 - 1, clippingParents };
           });
           return {
-            orbit,tablePlayerOverlaps,clockwiseSeats,
+            orbit,tablePlayerOverlaps,opaqueTablePlayerOverlaps,entityWidthRatio:tableEntity?.entityWidthRatio,clockwiseSeats,
             documentWidth: document.documentElement.scrollWidth,
             viewportWidth: innerWidth,
             playerCount: seats.length,

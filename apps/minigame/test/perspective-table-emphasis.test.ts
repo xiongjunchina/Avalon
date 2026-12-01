@@ -4,7 +4,7 @@ import {defaultSettings} from '@avalon/contracts';
 import {PracticeSession} from '../src/screens/practice.js';
 import {gameScreen} from '../src/screens/game.js';
 import {layoutWebScreen} from '../src/ui/web-layout.js';
-import {fitReadableRoundTableScene,PERSPECTIVE_TABLE_ASPECT_RATIO} from '../../web/src/round-table-layout.js';
+import {fitReadableRoundTableScene,PERSPECTIVE_TABLE_ASPECT_RATIO,convexPolygonIntersectsRect} from '../../web/src/round-table-layout.js';
 
 test('a continuous clockwise horizontal player ring leaves the complete perspective table outside every card',()=>{
  for(const width of [280,296,353,369,390,406,620])for(let count=5;count<=12;count++)for(const ended of [false,true]){
@@ -26,9 +26,16 @@ test('a continuous clockwise horizontal player ring leaves the complete perspect
    assert.ok(angle>previousAngle+1e-6,`${width}/${count}: seat ${i+1} must follow its preceding number clockwise`);previousAngle=angle;
    if(i===0)assert.ok(Math.abs(x)<1e-6&&y<-.9999,'seat 1 is at the top');
    for(const b of boxes.slice(i+1))assert.ok(Math.abs(a.x-b.x)>=scene.cardWidth||Math.abs(a.y-b.y)>=scene.cardHeight);
-   const t:{x:number;y:number;width:number;height:number}=scene.table;
-   assert.ok(a.x+scene.cardWidth+3<=t.x+.001||t.x+t.width+3<=a.x+.001||a.y+scene.cardHeight+3<=t.y+.001||t.y+t.height+3<=a.y+.001,'table must not cover avatar, nickname, role or badge footprint');
+   assert.ok(!convexPolygonIntersectsRect(scene.table.entityPolygon!,{...a,width:scene.cardWidth,height:scene.cardHeight},2.99),'the opaque table must not cover avatar, nickname, role or badge footprint');
   }
+ }
+});
+
+test('ordinary large phones and desktop give the actual twelve-player table a 55–60 percent visual width',()=>{
+ for(const width of [353,369,390,406,620])for(const ended of [false,true]){
+  const scene=fitReadableRoundTableScene(12,{width,maxHeight:480,ended})!;
+  assert.ok(scene.table.entityWidthRatio!>=.55&&scene.table.entityWidthRatio!<=.600001,`${width}/${ended}: visible table, not transparent PNG padding, sets the scale`);
+  assert.ok(scene.avatarSize>=(width>=560?52:width>=400?48:width>=369?44:36));
  }
 });
 

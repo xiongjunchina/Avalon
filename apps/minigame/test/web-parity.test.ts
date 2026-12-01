@@ -68,7 +68,9 @@ test('active round, surrounding seats and actions precede the full mission histo
   for(const seat of seats){
     const nx=(seat.x+seat.width/2-centerX)/(orbitWidth/2),ny=(seat.y+seat.height/2-centerY)/(orbitHeight/2);
     assert.ok(Math.abs(nx*nx+ny*ny-1)<.001,'every player group follows the shared ellipse');
-    assert.ok(seat.x+seat.width<=table.x+.001||table.x+table.width<=seat.x+.001||seat.y+seat.height<=table.y+.001||table.y+table.height<=seat.y+.001,'the complete card remains outside the table');
+    const {convexPolygonIntersectsRect}=await import('../../web/src/round-table-layout.js');
+    const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
+    assert.ok(!convexPolygonIntersectsRect(polygon,seat,2.99),'the complete card remains outside the opaque table');
     assert.ok(seat.width>=48&&seat.height>=44,'readable horizontal nameplates and avatar footprints remain reserved');
   }
   assert.ok(seats.every(n=>n.skin==='orbit-seat'));

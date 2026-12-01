@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstScreenArenaHeight,fitWebArenaScene,roundTableArtwork} from '../src/web-arena-layout.js';
+import {convexPolygonIntersectsRect} from '../src/round-table-layout.js';
 
 const metrics=(viewportWidth:number,viewportHeight:number,width:number,ended=false)=>({width,viewportWidth,viewportHeight,arenaTop:120,reservedBelow:130,ended});
 
@@ -12,11 +13,11 @@ function assertScene(count:number,input:ReturnType<typeof metrics>){
   assert.ok(scene.orbit.width>scene.orbit.height,'the seating ring remains horizontal on phones and desktop');
   assert.ok(input.arenaTop+scene.height+input.reservedBelow<=input.viewportHeight-12+.0001,'the complete roster and main controls stay on the first screen');
   assert.equal(scene.positions.length,count);
-  const table={x:scene.table.x,y:scene.table.y,right:scene.table.x+scene.table.width,bottom:scene.table.y+scene.table.height};
+  assert.ok(scene.table.entityPolygon&&scene.table.entityPolygon.length>=3,'the actual table contour must be available');
   const boxes=scene.positions.map(p=>({x:p.left/100*scene.width-scene.cardWidth/2,y:p.top/100*scene.height-scene.cardHeight/2,right:p.left/100*scene.width+scene.cardWidth/2,bottom:p.top/100*scene.height+scene.cardHeight/2}));
   for(const [i,box]of boxes.entries()){
     assert.ok(box.x>=-.0001&&box.y>=-.0001&&box.right<=scene.width+.0001&&box.bottom<=scene.height+.0001,`seat ${i+1} must stay in its arena`);
-    assert.ok(box.right<=table.x||box.x>=table.right||box.bottom<=table.y||box.y>=table.bottom,`seat ${i+1} must stay outside the contained painting`);
+    assert.equal(convexPolygonIntersectsRect(scene.table.entityPolygon,{x:box.x,y:box.y,width:scene.cardWidth,height:scene.cardHeight}),false,`seat ${i+1} must stay outside the opaque table; transparent PNG corners may overlap`);
     for(const other of boxes.slice(i+1))assert.ok(box.right<=other.x||box.x>=other.right||box.bottom<=other.y||box.y>=other.bottom,'horizontal name/role footprints cannot overlap');
   }
   return fitted;

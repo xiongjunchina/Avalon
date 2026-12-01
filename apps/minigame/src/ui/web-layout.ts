@@ -1,5 +1,5 @@
 import { treasureAccess } from '../../../web/src/treasure-access.js';
-import { fitReadableRoundTableScene,fitRoundTableScene } from '../../../web/src/round-table-layout.js';
+import { fitReadableRoundTableScene,fitRoundTableScene,TABLE_ART_ASPECT_RATIO,TABLE_ENTITY_FOOTPRINT } from '../../../web/src/round-table-layout.js';
 import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
@@ -220,15 +220,16 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const seatH=w<360?(ended?48:44):ended?(compactView?54:66):(compactView?44:54);
     const voiceControlsH=!web.practice&&web.voice&&count<=10?42:0;
     const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12-voiceControlsH);
-    const sceneOptions={width:arenaW,maxHeight:arenaLimit,cardHeight:seatH,preferredCardWidth:count>=9?(compactView?60:72):compactView?72:88,minCardWidth:w<360?(ended?44:46):48,gap:2};
+    const sceneOptions={width:arenaW,maxHeight:arenaLimit,cardHeight:seatH,preferredCardWidth:count>=9?(compactView?60:72):compactView?72:88,minCardWidth:w<360?(ended?44:46):48,gap:2,tableAspectRatio:TABLE_ART_ASPECT_RATIO,entityFootprint:TABLE_ENTITY_FOOTPRINT.polygon};
     // Keep one clockwise horizontal ring on both clients. Readable avatars get
     // priority over the old rigid axis ratio; the perspective table is contained
     // separately and shrinks before it can touch any complete player card.
     const readable=fitReadableRoundTableScene(count,{width:arenaW,maxHeight:arenaLimit,ended,compact:v.height<700});
     const orbit=readable??fitRoundTableScene(count,sceneOptions)??fitRoundTableScene(count,{...sceneOptions,maxHeight:Infinity})!;
     const arenaH=orbit.height,nodeW=orbit.cardWidth,nodeH=orbit.cardHeight,positions=orbit.positions;
-    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit})});
-    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:0});
+    const tableEntity={polygon:orbit.table.entityPolygon,orbitWidth:orbit.orbit.width,entityWidthRatio:orbit.table.entityWidthRatio,alphaThreshold:TABLE_ENTITY_FOOTPRINT.alphaThreshold,sourceSha256:TABLE_ENTITY_FOOTPRINT.sourceSha256};
+    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit,tableEntity})});
+    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:0,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
     [...game.players].sort((a,b)=>a.seat-b.seat).forEach((member,index)=>{const position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
       const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined),ballot=stage==='team_vote'&&!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[member.id]:undefined;
       add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:readable?.avatarSize,fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
@@ -253,8 +254,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       if(web.warning)add('label','mission-warning',web.warning,px,cardY+39,pw,18,{skin:'text',fontSize:11,tone:'red',align:'center'});
       add('button','submitMission',model.rows.find(r=>r.id==='submitMission')?.text??'确认提交',px,cardY+40+warningH,pw,44,{skin:'dragon-button',fontSize:13,primary:true,disabled:web.missionChoice===undefined});
     }else if(proposing&&captain?.id===web.user?.id){add('label','dock-rule',stage==='proposing'?'点击头像选人，确认后进入论道':'听取陈述，锁定阵容后发起表决',px,py,pw,16,{skin:'text',fontSize:11});
-      add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py+20,90,40,{fontSize:12,disabled:teamDraftLocked(game)});
-      add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定阵容 · 开启投票',px+98,py+20,pw-98,40,{fontSize:12,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')});
+      const contextW=(pw-8)/2;
+      add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py+20,contextW,40,{fontSize:12,disabled:teamDraftLocked(game)});
+      add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定并开启投票',px+contextW+8,py+20,contextW,40,{fontSize:12,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')});
       if(wager)add('button',wager.id,wager.text,px,py+63,pw,26,{skin:'pill',fontSize:11,selected:wager.text.startsWith('✓')});
     }else{const actions=model.rows.filter(r=>['confirmRole','openVote','openMission','inspect','confirmInspection','assassinate'].includes(r.id)).slice(0,2);
       if(web.practice&&proposing&&captain)add('button','practiceCaptain','切换到领队 · 继续选人',px,py+6,pw,44,{fontSize:13,primary:true});

@@ -20,6 +20,13 @@ async (page) => {
   }
   if(!['minimal','matrix','phones','desktop','small','large','emphasis'].includes(batch)||!configs.length||!scenes.length)throw Error('No real-practice cases for '+batch);
   const errors=[],results=[],rawResults=[],boots=[];
+  const entityIntersects=(polygon,r)=>{
+    const corners=[{x:r.x,y:r.y},{x:r.x+r.width,y:r.y},{x:r.x+r.width,y:r.y+r.height},{x:r.x,y:r.y+r.height}];
+    return [{x:1,y:0},{x:0,y:1},...polygon.map((p,i)=>({x:polygon[(i+1)%polygon.length].y-p.y,y:p.x-polygon[(i+1)%polygon.length].x}))].every(axis=>{
+      const a=polygon.map(p=>p.x*axis.x+p.y*axis.y),b=corners.map(p=>p.x*axis.x+p.y*axis.y);
+      return Math.max(...a)>Math.min(...b)+1e-7&&Math.max(...b)>Math.min(...a)+1e-7;
+    });
+  };
   const listener=error=>errors.push(String(error.message||error));page.on('pageerror',listener);
   page.setDefaultTimeout(6000);page.setDefaultNavigationTimeout(15000);
   async function settle(){
@@ -43,8 +50,11 @@ async (page) => {
     const overlaps=[];for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){const a=people[i],b=people[j],w=Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x),h=Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y);if(w>1&&h>1)overlaps.push({a:a.id,b:b.id,width:Math.round(w*10)/10,height:Math.round(h*10)/10});}
     const arena=nodes.find(n=>n.id==='arena-frame'),table=nodes.find(n=>n.id==='pantao-table');
     const tablePlayerOverlaps=table?people.filter(p=>Math.min(p.x+p.width,table.x+table.width)-Math.max(p.x,table.x)>.1&&Math.min(p.y+p.height,table.y+table.height)-Math.max(p.y,table.y)>.1).map(p=>p.count):[];
+    const tableEntity=arena?.detail?JSON.parse(arena.detail).tableEntity:undefined;
+    const entityPolygon=tableEntity?.polygon.map(p=>({x:p.x+arena.x,y:p.y+arena.y}));
+    const opaqueTablePlayerOverlaps=entityPolygon?people.filter(p=>entityIntersects(entityPolygon,p)).map(p=>p.count):[];
     const clockwiseSeats=arena?people.map(p=>({seat:p.count,angle:(Math.atan2(p.y+p.height/2-(arena.y+arena.height/2),p.x+p.width/2-(arena.x+arena.width/2))+Math.PI/2+Math.PI*2)%(Math.PI*2)})).sort((a,b)=>a.angle-b.angle).map(p=>p.seat):[];
-    return {state:raw.state,viewport:v,arena:arena&&{x:arena.x,y:arena.y,width:arena.width,height:arena.height,detail:arena.detail,screenFraction:arena.height/(v.height-v.top-v.bottom)},table,tablePlayerOverlaps,clockwiseSeats,players:people.length,playersInFirstScreen:people.filter(inside).length,members:raw.members?.map(m=>({seat:m.seat,nickname:m.nickname,avatarUrl:m.avatarUrl,category:m.avatarCategory})),controls:controls.map(n=>({id:n.id,text:n.text,x:n.x,y:n.y,width:n.width,height:n.height,firstScreen:inside(n),disabled:n.disabled,lines:n.lines})),mainMenuFirstScreen:menu.length?menu.every(inside):null,mainMenuCount:menu.length,seatSizes:people.map(n=>({id:n.id,width:n.width,height:n.height,role:n.roleText})),overlaps,horizontalOutside:outside,vertical,fonts:raw.fonts,badImages:raw.badImages,blockedRequests:raw.blockedRequests,canvas:raw.canvas,maxScroll:raw.layout.maxScroll};
+    return {state:raw.state,viewport:v,arena:arena&&{x:arena.x,y:arena.y,width:arena.width,height:arena.height,detail:arena.detail,screenFraction:arena.height/(v.height-v.top-v.bottom)},table,tablePlayerOverlaps,opaqueTablePlayerOverlaps,entityWidthRatio:tableEntity?.entityWidthRatio,clockwiseSeats,players:people.length,playersInFirstScreen:people.filter(inside).length,members:raw.members?.map(m=>({seat:m.seat,nickname:m.nickname,avatarUrl:m.avatarUrl,category:m.avatarCategory})),controls:controls.map(n=>({id:n.id,text:n.text,x:n.x,y:n.y,width:n.width,height:n.height,firstScreen:inside(n),disabled:n.disabled,lines:n.lines})),mainMenuFirstScreen:menu.length?menu.every(inside):null,mainMenuCount:menu.length,seatSizes:people.map(n=>({id:n.id,width:n.width,height:n.height,role:n.roleText})),overlaps,horizontalOutside:outside,vertical,fonts:raw.fonts,badImages:raw.badImages,blockedRequests:raw.blockedRequests,canvas:raw.canvas,maxScroll:raw.layout.maxScroll};
   }
   try{
     for(const config of configs){
@@ -101,7 +111,7 @@ async (page) => {
     players:[result.players,result.playersInFirstScreen],menus:[result.mainMenuCount,result.mainMenuFirstScreen],
     actions:result.controls?.filter(n=>!['role','treasures','history','practiceSeats','exitPractice'].includes(n.id)).map(n=>({id:n.id,bottom:Math.round((n.y+n.height)*10)/10,firstScreen:n.firstScreen,disabled:n.disabled})),
     avatarGroups:result.members?.reduce((counts,member)=>{counts[member.category||'custom']=(counts[member.category||'custom']||0)+1;return counts;},{}),
-    overlaps:result.overlaps,tablePlayerOverlaps:result.tablePlayerOverlaps,clockwiseSeats:result.clockwiseSeats,horizontalOutside:result.horizontalOutside,vertical:result.vertical,badImages:result.badImages,blockedRequests:result.blockedRequests,pageErrors:result.pageErrors,
+    overlaps:result.overlaps,tablePlayerOverlaps:result.tablePlayerOverlaps,opaqueTablePlayerOverlaps:result.opaqueTablePlayerOverlaps,entityWidthRatio:result.entityWidthRatio,clockwiseSeats:result.clockwiseSeats,horizontalOutside:result.horizontalOutside,vertical:result.vertical,badImages:result.badImages,blockedRequests:result.blockedRequests,pageErrors:result.pageErrors,
     voteInteraction:result.voteInteraction,missionInteraction:result.missionInteraction,missionSelection:result.missionSelection,
     warningActions:result.warningGeometry?.controls.filter(n=>n.id==='submitMission').map(n=>({id:n.id,bottom:Math.round((n.y+n.height)*10)/10,firstScreen:n.firstScreen})),
     warningScreenshot:result.warningScreenshot

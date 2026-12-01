@@ -4,6 +4,7 @@ import {defaultSettings} from '@avalon/contracts';
 import {PracticeSession} from '../src/screens/practice.js';
 import {gameScreen, syncGameUi, type GameUiState} from '../src/screens/game.js';
 import {layoutWebScreen} from '../src/ui/web-layout.js';
+import {convexPolygonIntersectsRect} from '../../web/src/round-table-layout.js';
 
 // Match main.model()'s real local practice branch rather than constructing a
 // synthetic online game with no bot activity or public battle events.
@@ -30,7 +31,8 @@ test('actual practice keeps the horizontal ring and contained table followed imm
    const x=(s.x+s.width/2-cx)/rx,y=(s.y+s.height/2-cy)/ry;
    assert.ok(Math.abs(x*x+y*y-1)<.00001,`${count}: ${s.id} is not on an ellipse`);
    assert.ok(s.height>=44,'live avatars must have room for at least 30px plus a readable name');
-   assert.ok(s.x+s.width<=table.x+.001||table.x+table.width<=s.x+.001||s.y+s.height<=table.y+.001||table.y+table.height<=s.y+.001,'table must not overlap any player card');
+   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
+   assert.ok(!convexPolygonIntersectsRect(polygon,s,2.99),'opaque table must not overlap any player card');
    if(count%2===0){const x=s.x+s.width/2,y=s.y+s.height/2;assert.ok(seats.some(other=>Math.abs(other.x+other.width/2-(2*cx-x))<.01&&Math.abs(other.y+other.height/2-y)<.01),'even rooms must mirror every seat across the vertical table axis');}
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
