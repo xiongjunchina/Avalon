@@ -48,7 +48,7 @@ await writeFile(join(directory,'README.txt'),[
  '开发者工具应导入：'+project,
  '工程名：'+config.projectname,
  '源码提交：'+revision,
- '对照 preview-manifest.json 核实 bundle 与全部32项手机素材。',
+ '对照 preview-manifest.json 核实 bundle 与全部'+Object.keys(artwork.assets).length+'项手机素材。',
  '只使用预览生成二维码；真机反馈、开发版本上传、提审和发布分别记录。',
 ].join('\n')+'\n');
 console.log(JSON.stringify({project,manifest:join(directory,'preview-manifest.json'),revision,bundleSha256:manifest.bundleSha256,mainPackageBytes:main,totalBytes:total},null,2));

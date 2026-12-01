@@ -48,12 +48,14 @@ test('dense positions are points on one ellipse rather than poles joined by stra
  assert.deepEqual(roundTableSeatPositions(12,{width:280,height:200,cardWidth:64,cardHeight:58}),[],'an impossible footprint must request more space instead of rendering overlapping cards');
 });
 
-const renderGame = (ended: boolean, brawl = false) => {
+const renderGame = (ended: boolean, brawl = false, reverseRoster = false) => {
   const players = Array.from({length:12}, (_,i)=>({id:'p'+i,seat:i+1,nickname:'测试长昵称'+(i+1)}));
   const g = createGame('mobile-core',players,{...defaultSettings,playerCount:12,brawlModeEnabled:brawl},a=>a);
   g.phase = ended ? 'finished' : 'proposing';
   if (ended) g.result={winner:'blue',reason:'merlin_survived'};
-  const room: RoomView = {id:'r',code:'123456',hostId:players[0]!.id,version:1,phase:ended?'finished':'playing',settings:g.settings,acceptingNewMembers:false,members:players.map(p=>({...p,ready:true,online:true})),game:projectGame(g,players[0]!.id)};
+  const game=projectGame(g,players[0]!.id);
+  if(reverseRoster)game.players.reverse();
+  const room: RoomView = {id:'r',code:'123456',hostId:players[0]!.id,version:1,phase:ended?'finished':'playing',settings:g.settings,acceptingNewMembers:false,members:players.map(p=>({...p,ready:true,online:true})),game};
   return renderToStaticMarkup(createElement(GamePanel,{room,userId:players[0]!.id,disabled:false,connected:true,send:()=>{},onOpenGuide:()=>{},onOpenChat:()=>{},onOpenReplay:()=>{}}));
 };
 
@@ -77,4 +79,10 @@ test('brawl retains five core menu entries and its own rejection rule', () => {
   const menu=html.slice(html.indexOf('class="dock-utility-row'),html.indexOf('class="dragon-plinth-decor'));
   assert.equal((menu.match(/dock-utility-btn/g)??[]).length,5);
   assert.match(html,/<strong>0\/2<\/strong>/);
+});
+
+test('seat numbers follow the clockwise geometry rather than roster transport order',()=>{
+  const html=renderGame(false,false,true);
+  const physicalSeats=[...html.matchAll(/class="flank-seat-num">(\d+)号<\/span>/g)].map(match=>Number(match[1]));
+  assert.deepEqual(physicalSeats,Array.from({length:12},(_,index)=>index+1));
 });

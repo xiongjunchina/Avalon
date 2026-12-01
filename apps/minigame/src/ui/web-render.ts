@@ -251,9 +251,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='setup-select'){
     fill(ctx,n,n.selected?gradient(ctx,n,['#e1f0f6','#cce7f0'],180):'#fefcf5f2',12,n.selected?'#b89d45':'#d6bd7e');
-    write(n.badge??'',n.x+21,cy,26,19,'center',sans);
-    write(n.text,n.x+41,n.y+17,n.width-49,n.fontSize??14,'left',sans,'700',n.selected?'#163f50':theme.text);
-    write(n.detail??'',n.x+12,n.y+35,n.width-24,11,'left',sans,'400',theme.muted);return;
+    write(n.text,cx,cy,n.width-20,n.fontSize??14,'center',sans,'600',n.selected?'#163f50':theme.text);return;
   }
   if(n.skin==='setup-submit'){fill(ctx,n,gradient(ctx,n,['#078da4','#006a80'],180),12,'#f6d77e');write(n.text,cx,cy,n.width-24,n.fontSize??16,'center',sans,'700','#fff7dc');return;}
   if(n.skin==='setup-link'){const width=Math.min(n.width,measureWebText(n.text,n.fontSize??12.5,'sans','600')+24);fill(ctx,{...n,x:cx-width/2,y:cy-13,width,height:26},'#fefcf5ed',10,'#d6bd7e99');write(n.text,cx,cy,n.width-16,n.fontSize??12.5,'center',sans,'600',theme.goldInk);return;}
@@ -317,16 +315,16 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(info.reason??'',n.x+12,n.y+(tight?27:42),n.width-24,tight?10:12,'left',sans,'500',theme.text);return;
   }
   if(n.skin==='orbit-seat'){
-    const role=!!n.roleText,d=Math.min(role?n.height-24:n.height-14,44),py=n.y;
+    const role=!!n.roleText,d=n.avatarSize??Math.min(role?n.height-24:n.height-14,44),py=n.y,nameH=n.avatarSize?17:13,nameSize=n.fontSize??11,roleH=n.avatarSize?14:11,roleSize=n.roleFontSize??10;
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#0284c7':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
     const numberX=cx-d/2+6;fill(ctx,{...n,x:numberX-10,y:py+d-10,width:20,height:10},theme.background,3,theme.rule);write(String(n.count)+'号',numberX,py+d-5,20,9,'center',sans,'700',theme.goldInk);
     if(n.badge||n.teamStatus){const label=n.badge?.includes('队长')?'冠':n.badge?.includes('胜')?'胜':n.teamStatus==='出征'?'征':'选';const bx=cx+d/2-2;circle(ctx,bx,py+6,5,theme.panel,n.badge?.includes('胜')?theme.success:theme.border);write(label,bx,py+6,9,8,'center',sans,'700',n.badge?.includes('胜')?theme.success:theme.goldInk);}
     if(n.micState)drawSeatMicBadge(ctx,cx+d/2-7,py+d-8,n.micState);
-    fill(ctx,{...n,y:py+d+1,height:13},'#fefcf5ed',5,'transparent');
-    write(n.text,cx,py+d+7,n.width-4,11,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
-    if(n.roleText){fill(ctx,{...n,y:n.y+n.height-11,height:11},'#fefcf5ed',4,'transparent');write(n.roleText,cx,n.y+n.height-6,n.width-2,10,'center',display,'600',ink);}
+    fill(ctx,{...n,y:py+d+1,height:nameH},'#fefcf5ed',5,'transparent');
+    write(n.text,cx,py+d+1+nameH/2,n.width-4,nameSize,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
+    if(n.roleText){fill(ctx,{...n,y:n.y+n.height-roleH,height:roleH},'#fefcf5ed',4,'transparent');write(n.roleText,cx,n.y+n.height-roleH/2,n.width-2,roleSize,'center',display,'600',ink);}
     if(n.detail)write(n.detail,cx+d/2-4,py+d-4,10,10,'center',sans,'700',theme.success);
     return;
   }
@@ -693,6 +691,15 @@ export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};
 }
 function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel, viewportWidth:number, artwork?: Artwork) {
+  // Scheme C: controls carry their own border; no second frame underneath.
+  if(n.id==='action-dock'&&model.web?.room?.game)return;
+  if(model.web?.room?.game&&n.kind==='button'&&['direction','propose','startTeamVote'].includes(n.id)){
+    const cx=n.x+n.width/2,cy=n.y+n.height/2;
+    ctx.save();if(n.disabled)ctx.globalAlpha*=.58;
+    shadow(ctx,theme.shadow,5,2);
+    fill(ctx,n,gradient(ctx,n,n.id==='direction'?goldButton:paper,180),n.height/2,theme.border);
+    ctx.shadowBlur=0;text(ctx,n.text,cx,cy,n.width-16,n.fontSize??13,theme.goldInk,'center',display,'600');ctx.restore();return;
+  }
   if(isNavigationControl(n)){ctx.save();shadow(ctx,theme.shadow,4,2);fill(ctx,n,gradient(ctx,n,paper,180),Math.min(12,n.height/2),theme.border);ctx.shadowBlur=0;const close=/关闭/.test(n.text),label=n.width<55?(close?'×':'‹'):(close?'× 关闭':n.text.startsWith('取消')?'取消':n.width<110?'‹ 返回':'‹ '+n.text.replace(/^[‹←]\s*/,''));text(ctx,label,n.x+n.width/2,n.y+n.height/2,n.width-10,n.width<55?Math.min(23,n.height*.75):13,theme.text,'center',sans,'700');ctx.restore();return;}
   if(n.skin){drawDocumentNode(ctx,n,model,artwork);return;}
   const cx = n.x + n.width / 2, cy = n.y + n.height / 2;

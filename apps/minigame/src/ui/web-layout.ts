@@ -1,5 +1,5 @@
 import { treasureAccess } from '../../../web/src/treasure-access.js';
-import { fitRoundTableScene } from '../../../web/src/round-table-layout.js';
+import { fitReadableRoundTableScene,fitRoundTableScene } from '../../../web/src/round-table-layout.js';
 import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
@@ -34,6 +34,7 @@ export interface WebSurface {
   authIntent?:'create'|'join';roleIndex?: number; selectedIds?: string[]; targetId?: string;
   guestHome?:boolean;
   setupAccessExpanded?:boolean;
+  setupDetailsExpanded?:boolean;
   nickname?: string; authMode?: 'create' | 'switch'; switchCode?: string;
   waitingMissionsExpanded?:boolean;
   friendRequests?:number;freeAccess?: boolean; practice?: boolean; sheet?: string;
@@ -52,6 +53,7 @@ export interface WebNode extends HitRegion {
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
+  avatarSize?:number; roleFontSize?:number; rotation?:0|90;
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
@@ -212,22 +214,24 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     }else if(!tightView){add('label','ribbon',phaseText,12,y,w-24,28,{fontSize:12});y+=32;}
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
     const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningH=web.warning?20:0;
-    const compactMission=compactView&&missionEligible;
+    const compactMission=missionEligible&&(compactView||w<600&&v.height>=760);
     const actionH=ended?46:missionEligible?(compactMission?66+warningH:112+warningH):proposing?66+(wager?30:0):64;
     const utilityH=ended?0:compactView?38:44,arenaTop=y;
     const seatH=w<360?(ended?48:44):ended?(compactView?54:66):(compactView?44:54);
     const voiceControlsH=!web.practice&&web.voice&&count<=10?42:0;
     const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12-voiceControlsH);
     const sceneOptions={width:arenaW,maxHeight:arenaLimit,cardHeight:seatH,preferredCardWidth:count>=9?(compactView?60:72):compactView?72:88,minCardWidth:w<360?(ended?44:46):48,gap:2};
-    // Short viewports may scroll; they must never rotate or stretch the orbit
-    // away from the table painting simply to consume spare portrait height.
-    const orbit=fitRoundTableScene(count,sceneOptions)??fitRoundTableScene(count,{...sceneOptions,maxHeight:Infinity})!;
-    const arenaH=orbit.height,nodeW=orbit.cardWidth,positions=orbit.positions;
-    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas'});
-    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table.png'});
-    game.players.forEach((member,index)=>{const position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-seatH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
+    // Keep one clockwise horizontal ring on both clients. Readable avatars get
+    // priority over the old rigid axis ratio; the perspective table is contained
+    // separately and shrinks before it can touch any complete player card.
+    const readable=fitReadableRoundTableScene(count,{width:arenaW,maxHeight:arenaLimit,ended,compact:v.height<700});
+    const orbit=readable??fitRoundTableScene(count,sceneOptions)??fitRoundTableScene(count,{...sceneOptions,maxHeight:Infinity})!;
+    const arenaH=orbit.height,nodeW=orbit.cardWidth,nodeH=orbit.cardHeight,positions=orbit.positions;
+    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit})});
+    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:0});
+    [...game.players].sort((a,b)=>a.seat-b.seat).forEach((member,index)=>{const position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
       const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined),ballot=stage==='team_vote'&&!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[member.id]:undefined;
-      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,seatH,{skin:'orbit-seat',count:member.seat,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:readable?.avatarSize,fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
         badge:ended&&game.result!.winner===team?'🏆 胜':!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:ballot===true?'✓':ballot===false?'×':ballot==='abstain'?'−':undefined,
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});

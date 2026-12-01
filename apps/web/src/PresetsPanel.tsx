@@ -6,9 +6,10 @@ import { api, describe } from './api';
 import { Modal } from './Modal';
 import { RoomVoiceHint } from './RoomVoiceHint';
 
-export function SettingsFields({settings,onChange,prefix='room'}:{settings:Settings;onChange:(patch:Partial<Settings>)=>void;prefix?:string}) {
+export function SettingsFields({settings,onChange,prefix='room',setupDetails=false}:{settings:Settings;onChange:(patch:Partial<Settings>)=>void;prefix?:string;setupDetails?:boolean}) {
   const isBrawl = Boolean(settings.brawlModeEnabled);
   return <>
+    {!setupDetails && <>
     <fieldset className="game-mode-field" style={{ marginBottom: '12px' }}>
       <legend style={{ fontWeight: 600 }}>玩法模式</legend>
       <div className="mode-toggle-group" style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
@@ -45,6 +46,7 @@ export function SettingsFields({settings,onChange,prefix='room'}:{settings:Setti
 
     <fieldset className="player-count-field"><legend>对局人数</legend><div className="count-medallions">{[5,6,7,8,9,10,11,12].map(n=><label key={n}><input type="radio" name={`${prefix}-count`} value={n} checked={settings.playerCount===n} onChange={()=>onChange({playerCount:n,anonymousTeamVote:defaultAnonymousTeamVote(n)})}/><span>{n}<small className="sr-only">人</small></span></label>)}</div></fieldset>
     <label htmlFor={`${prefix}-voice`}>房间类型</label><select id={`${prefix}-voice`} value={settings.voiceChatEnabled ? 'voice' : 'regular'} onChange={e=>onChange({voiceChatEnabled: e.target.value === 'voice'})}><option value="regular">普通房（线下或自行通话）</option><option value="voice">网页语音房（声网实时语音）</option></select>
+    </>}
     <RoomVoiceHint enabled={settings.voiceChatEnabled} />
     <label htmlFor={`${prefix}-captain`}>队长分配</label><select id={`${prefix}-captain`} value={settings.captainMode} onChange={e=>onChange({captainMode:e.target.value as Settings['captainMode']})}><option value="seat_order">按座位循环</option><option value="random_order">开局打乱一次，整局循环</option></select>
 

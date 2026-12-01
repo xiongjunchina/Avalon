@@ -9,12 +9,12 @@ import type {ScreenModel} from '../src/ui/widgets.js';
 const viewport={width:393,height:844,top:88,bottom:34};
 const setup=(brawl:boolean):ScreenModel=>({title:'开房',rows:[{id:'createRoom',text:'创建房间'},{id:'startPractice',text:'单人试玩'},{id:'chooseDedicated',text:'普通房 · 随机房号'},{id:'creationPassword',text:'无密码'}],web:{page:'setup',document:{kind:'settings',activeTab:'setup',settings:{...(brawl?defaultBrawlSettings:defaultSettings),playerCount:12}}}});
 
-test('setup separates gameplay and room choices with correct symbols and two text levels',()=>{
+test('setup separates gameplay and room choices as clear single-line selectors',()=>{
   for(const brawl of [false,true]){
     const nodes=layoutWebScreen(setup(brawl),viewport).nodes;
-    for(const [id,symbol] of [['gameMode:classic','📜'],['gameMode:brawl','⚔️'],['setup:offline','🏛️'],['setup:web','🎙️']]){
-      const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-select');assert.equal(n.badge,symbol);
-      assert.ok(n.detail);assert.ok(n.height>=44);assert.equal(n.fontFace,'sans');
+    for(const id of ['gameMode:classic','gameMode:brawl','setup:offline','setup:web']){
+      const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-select');assert.equal(n.badge,undefined);
+      assert.equal(n.detail,undefined);assert.equal(n.height,40);assert.equal(n.fontFace,'sans');
     }
     assert.equal(nodes.find(n=>n.id==='gameMode:brawl')!.selected,brawl);
     const create=nodes.find(n=>n.id==='createRoom')!,practice=nodes.find(n=>n.id==='startPractice')!;
@@ -25,7 +25,8 @@ test('setup separates gameplay and room choices with correct symbols and two tex
 });
 
 test('brawl switches reserve distinct title and explanation without oversized text',()=>{
-  const nodes=layoutWebScreen(setup(true),viewport).nodes;
+  const model=setup(true);model.web!.setupDetailsExpanded=true;
+  const nodes=layoutWebScreen(model,viewport).nodes;
   for(const id of ['brawlOrdealsEnabled','brawlPhantomVisionEnabled']){
     const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-setting');assert.ok(n.detail);
     assert.equal(n.fontSize,13);assert.ok(n.height<=66);assert.ok(n.width>=280);

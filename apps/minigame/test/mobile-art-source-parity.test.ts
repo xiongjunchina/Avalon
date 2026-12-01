@@ -41,9 +41,23 @@ test('generated first-screen and avatar pictures record the exact current web so
   const manifestUrl = new URL('mobile-ui-sources.json', compatible);
   assert.ok(existsSync(manifestUrl), 'generation must retain source hashes so an old same-name avatar cannot silently ship');
   const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8')) as { assets: Record<string, { source: string; sourceSha256: string; sha256: string }> };
-  assert.equal(Object.keys(manifest.assets).length, 32);
+  assert.equal(Object.keys(manifest.assets).length, 33);
   for (const [name, item] of Object.entries(manifest.assets)) {
     assert.equal(hash(readFileSync(new URL(item.source, root))), item.sourceSha256, `${name}: web source changed without regeneration`);
     assert.equal(hash(readFileSync(new URL(name, compatible))), item.sha256, `${name}: stale packaged artwork differs from the source generation`);
   }
+});
+
+test('the contained perspective table keeps compact indexed alpha PNG with native-compatible decoding',()=>{
+  const bytes=readFileSync(new URL('scenes/pantao-table-perspective.png',compatible));
+  assert.deepEqual([...bytes.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+  assert.equal(bytes[25],3,'use an indexed palette instead of the large original RGBA PNG');
+  assert.ok(bytes.includes(Buffer.from('tRNS')),'transparent edges must survive native packaging');
+  const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20);
+  assert.ok(width>=320&&width<=480&&height>=200&&height<=320,'supply real phone pixels without an HD-size table');
+  assert.ok(Math.abs(width/height-1.5)<.001,'contain the new source painting without changing its proportions');
+  const manifest=JSON.parse(readFileSync(new URL('mobile-ui-sources.json',compatible),'utf8'));
+  const asset=manifest.assets['scenes/pantao-table-perspective.png'];
+  assert.equal(asset.width,width);assert.equal(asset.height,height);
+  assert.ok(bytes.length<=150*1024,'keep the table within the remaining main-package budget');
 });

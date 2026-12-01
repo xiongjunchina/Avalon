@@ -114,10 +114,10 @@ test('touch navigation preserves the game mode and sends versioned public draft 
   const settle = () => new Promise<void>(resolve => setImmediate(resolve));
   const visibleHit = (id: string) => hits.find(hit => hit.id === id &&
     hit.y + hit.height > (hit.clipTop ?? 44) && hit.y < (hit.clipBottom ?? 810));
-  async function tap(id: string, scrollTo = false) {
+  async function tap(id: string, scrollTo = false,scrollDirection:'down'|'up'='down') {
     for (let attempt = 0; scrollTo && !visibleHit(id) && attempt < 8; attempt++) {
-      touchStart({ touches: [{ clientX: 365, clientY: 740 }] });
-      touchEnd({ changedTouches: [{ clientX: 365, clientY: 240 }] });
+      touchStart({ touches: [{ clientX: 365, clientY: scrollDirection==='up'?240:740 }] });
+      touchEnd({ changedTouches: [{ clientX: 365, clientY: scrollDirection==='up'?740:240 }] });
       await settle();
     }
     const hit = visibleHit(id);
@@ -147,9 +147,13 @@ test('touch navigation preserves the game mode and sends versioned public draft 
 
   await tap('create');
   assert.equal(frame.web?.document?.settings?.brawlModeEnabled, true);
+  assert.equal(frame.web?.setupDetailsExpanded,false);
+  assert.ok(!visibleHit('brawlOrdealsEnabled'),'reference controls stay out of the initial setup');
+  await tap('setupDetailsToggle',true);
+  assert.equal(frame.web?.setupDetailsExpanded,true);
   await tap('brawlOrdealsEnabled', true);
   await tap('brawlPhantomVisionEnabled', true);
-  await tap('createRoom', true);
+  await tap('createRoom', true,'up');
   assert.equal(created.length, 1);
   assert.equal(created[0]?.brawlModeEnabled, true);
   assert.equal(created[0]?.brawlOrdealsEnabled, false);

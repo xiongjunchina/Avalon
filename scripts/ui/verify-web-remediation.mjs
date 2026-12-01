@@ -6,6 +6,7 @@ async (page) => {
   const initialUrl = new URL(page.url().startsWith(origin) ? page.url() : origin);
   const batch = initialUrl.searchParams.get('batch') || 'core';
   const onlyScenes = initialUrl.searchParams.get('scenes')?.split(',');
+  const onlyWidths = initialUrl.searchParams.get('widths')?.split(',').map(Number);
   await page.goto(origin + '/@fs/Users/xjun/Gitrepo/Avalon/dist/ui-remediation/fixtures.json', { waitUntil: 'domcontentloaded' });
   const fixtures = await page.evaluate(async () => {
     const response = await fetch('/@fs/Users/xjun/Gitrepo/Avalon/dist/ui-remediation/fixtures.json');
@@ -59,9 +60,10 @@ async (page) => {
   });
   const coreSizes = [[320, 568], [393, 844], [1280, 800]];
   const coreScenes = ['waiting', 'game', 'mission', 'result'];
-  const secondaryScenes = ['home', 'setup', 'mode-switch', 'vote', 'warning', 'identity', 'treasures', 'friends', 'direct', 'profile', 'replay', 'guide', 'roles', 'sound', 'report'];
+  const secondaryScenes = ['home', 'setup', 'setup-expanded', 'mode-switch', 'vote', 'warning', 'identity', 'treasures', 'friends', 'direct', 'profile', 'replay', 'guide', 'roles', 'sound', 'report'];
   const cases = [];
   for (const mode of ['classic', 'brawl']) {
+    if (batch === 'composition') for (const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800],[1440,900]]) for (const scene of ['game','mission','result']) cases.push({mode,scene,width,height});
     if (['core', 'all'].includes(batch)) for (const [width, height] of coreSizes) for (const scene of coreScenes) cases.push({ mode, scene, width, height });
     if (['short', 'all'].includes(batch)) for (const scene of coreScenes) cases.push({ mode, scene, width: 393, height: 650 });
     if (['secondary-mobile', 'all'].includes(batch)) for (const scene of secondaryScenes) cases.push({ mode, scene, width: 393, height: 844 });
@@ -70,9 +72,9 @@ async (page) => {
   if (!cases.length) throw Error('Unknown batch: ' + batch);
   const results = [];
   try {
-    for (const test of cases.filter(test => !onlyScenes || onlyScenes.includes(test.scene))) {
+    for (const test of cases.filter(test => (!onlyScenes || onlyScenes.includes(test.scene)) && (!onlyWidths || onlyWidths.includes(test.width)))) {
       const { mode, scene, width, height } = test;
-      const key = mode + ':' + (scene === 'mode-switch' ? 'home' : scene);
+      const key = mode + ':' + (scene === 'mode-switch' ? 'home' : scene === 'setup-expanded' ? 'setup' : scene);
       current = { fixture: fixtures[key], activeRoom: ['waiting', 'game', 'vote', 'mission', 'warning', 'result', 'identity', 'treasures', 'report'].includes(scene) };
       const result = { case: `${mode}/${scene}/${width}x${height}`, visualReview: 'pending', screenshot: `${output}/web-${mode}-${scene}-${width}x${height}.png` };
       const errorStart = errors.length;
@@ -83,7 +85,10 @@ async (page) => {
         await page.locator(current.activeRoom ? '.room-table-screen' : '.mp-home-screen').waitFor({ state: 'visible' });
         await page.locator('.skeleton').waitFor({ state: 'detached' });
         if (current.activeRoom) await page.locator('.conn-inline-dot.is-online').waitFor({ state: 'visible' });
-        if (scene === 'setup') await page.getByRole('button', { name: '开常规房', exact: true }).click();
+        if (scene === 'setup' || scene === 'setup-expanded') {
+          await page.getByRole('button', { name: '开常规房', exact: true }).click();
+          if (scene === 'setup-expanded') await page.locator('.setup-more-options > summary').click();
+        }
         if (scene === 'mode-switch') {
           const target = mode === 'classic' ? 'brawl' : 'classic';
           await page.locator(target === 'brawl' ? '.lobby-game-mode-pill.is-brawl' : '.lobby-game-mode-pill:not(.is-brawl)').click();
@@ -180,6 +185,10 @@ async (page) => {
           }
           const menu = all('.dock-utility-row .dock-utility-btn').map(el => ({ text: text(el), ...rect(el), firstScreen: inViewport(el), background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
           const ended = Boolean(document.querySelector('.is-ended-grid'));
+          const arena=document.querySelector('.table-seats-grid.altar-dual-flank-arena'),table=document.querySelector('.pantao-celestial-table-bg'),tableImage=document.querySelector('.pantao-celestial-table-img');
+          const orbit=arena?{...rect(arena),orientation:arena.dataset.orbitOrientation,layout:arena.dataset.orbitLayout,screenFraction:arena.getBoundingClientRect().height/innerHeight,table:table&&rect(table),tableImage:tableImage&&rect(tableImage),rotation:tableImage&&getComputedStyle(tableImage).transform}:null;
+          const tablePlayerOverlaps=tableImage?seats.filter(el=>{const a=el.getBoundingClientRect(),b=tableImage.getBoundingClientRect();return Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5;}).map(el=>text(el.querySelector('.flank-seat-num'))):[];
+          const clockwiseSeats=arena?seats.map(el=>{const a=el.getBoundingClientRect(),b=arena.getBoundingClientRect();return{seat:Number(text(el.querySelector('.flank-seat-num')).replace(/\D/g,'')),angle:(Math.atan2(a.top+a.height/2-b.top-b.height/2,a.left+a.width/2-b.left-b.width/2)+Math.PI/2+Math.PI*2)%(Math.PI*2)};}).sort((a,b)=>a.angle-b.angle).map(p=>p.seat):[];
           const endedRematchActions = all('.ended-rematch-actions button,.ended-result-actions-bar button').map(el => ({ text: text(el), ...rect(el), firstScreen: inViewport(el), disabled: el.disabled }));
           const shortProblems = [];
           const intentionalTruncation = [];
@@ -240,6 +249,7 @@ async (page) => {
             return { ...rect(el), firstScreen: inViewport(el), circle: Math.abs(r.width - r.height) <= 1 && parseFloat(s.borderTopLeftRadius) >= r.width / 2 - 1, clippingParents };
           });
           return {
+            orbit,tablePlayerOverlaps,clockwiseSeats,
             documentWidth: document.documentElement.scrollWidth,
             viewportWidth: innerWidth,
             playerCount: seats.length,

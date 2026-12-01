@@ -61,6 +61,7 @@ function textWithin(node:WebNode,labels:Lettering[],copy:string){
 test('creation text is covered by its real local paper surface, including shared notes and the native header',()=>{
  for(const brawl of [false,true])for(const width of [320,393,430,1280])for(const native of [false,true]){
   const model=settingsScreen({...defaultSettings,brawlModeEnabled:brawl,playerCount:12});model.web!.document!.activeTab='setup';
+  model.web!.setupDetailsExpanded=true;
   model.rows.push({id:'createRoom',text:'创建房间'},{id:'startPractice',text:'单人试玩'});
   const v:SafeViewport={width,height:844,top:native?44:88,bottom:34,...(native?{menuButton:{left:width-94,right:width-7,top:48,bottom:80,width:87,height:32}}:{})};
   const base=layoutWebScreen(model,v);

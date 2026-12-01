@@ -87,8 +87,8 @@
   display: grid !important;
   grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)) !important;
   width: 100% !important; min-width: 0 !important;
-  padding: 3px !important; gap: 3px !important;
-  background: rgba(83, 53, 24, .16) !important;
+  padding: 0 !important; gap: 5px !important;
+  background: transparent !important;
   border: 0 !important; box-shadow: none !important;
 }
 .is-live-table .game-play-priority .table-action-dock > :is(.brawl-container,.treasure-unread-notice) { order: 7; }
@@ -97,7 +97,7 @@
   min-height: 44px !important; height: 44px !important;
   padding: 3px 1px !important; font-size: 12px !important;
   line-height: 1.2 !important; letter-spacing: 0 !important;
-  border: 1.6px solid #fde68a !important; color: #fffbeb !important;
+  border: 1px solid #d4af37 !important; border-radius: 11px !important; color: #fffbeb !important;
   box-shadow: inset 0 1px 0 #ffffff66, 0 2px 4px #51351529 !important;
 }
 .is-live-table .game-play-priority .dock-utility-btn.identity-trigger-btn { background: linear-gradient(#b45309, #78350f) !important; }
@@ -227,9 +227,8 @@
   .is-live-table .waiting-play-priority .waiting-dock .waiting-btn-text { font-size: 12px !important; line-height: 18px !important; white-space: nowrap !important; }
   .is-live-table .waiting-play-priority .waiting-dock button { min-height: 40px !important; padding: 5px 8px !important; }
   .mp-setup-screen { gap: 7px !important; }
-  .mp-setup-screen .mp-setup-mode-btn { padding: 6px 8px !important; min-height: 52px !important; }
-  .mp-setup-screen .mode-btn-icon { font-size: 22px !important; }
-  .mp-setup-screen .mode-btn-info strong { font-size: 13px !important; }
+  .mp-setup-screen .mp-setup-mode-btn { padding: 7px 8px !important; min-height: 40px !important; justify-content: center !important; }
+  .mp-setup-screen .mode-btn-info strong { font-size: 14px !important; }
   .mp-setup-screen .mode-btn-info small { font-size: 10.5px !important; }
   .mp-setup-screen .mp-shield-row { display: grid !important; grid-template-columns: repeat(4, 44px) !important; justify-content: center !important; gap: 6px 14px !important; padding: 0 !important; }
   .mp-setup-screen .mp-shield-btn { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; font-size: 22px !important; }
@@ -251,6 +250,20 @@
   .vote-flow-sheet .dedicated-submit-btn .btn-cloud-flourish { display: none !important; }
   .vote-flow-sheet .dedicated-submit-btn .btn-cta-text { font-size: 15px !important; line-height: 20px !important; letter-spacing: 0 !important; }
 }
+
+/* The setup opens as a short sequence of choices. Reference text and less-used
+ * rule switches remain available in one disclosure rather than filling the cover. */
+.mp-setup-screen .mp-setup-mode-btn { min-height: 40px; justify-content: center; gap: 0; }
+.mp-setup-screen .mode-btn-info { align-items: center; text-align: center; }
+.mp-setup-screen .mode-btn-info strong { white-space: nowrap; font-family: 'Noto Sans SC',sans-serif; font-size: 14px; line-height: 22px; }
+.mp-setup-screen .setup-more-options { border: 1px solid #d8bc70; border-radius: 12px; background: #fefcf5ed; color: #241208; margin: 0; }
+.mp-setup-screen .setup-more-options > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; line-height: 20px; font-weight: 600; }
+.mp-setup-screen .setup-more-body { padding: 4px 12px 12px; display: grid; gap: 8px; }
+.mp-setup-screen .setup-more-body > :is(label,select) { font-size: 13px; line-height: 20px; min-width: 0; }
+.mp-setup-screen .setup-more-options select { min-height: 40px; min-width: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box; background: #fefcf5 !important; color: #241208 !important; border: 1px solid #d8bc70; }
+.mp-setup-screen .setup-more-options option { background: #fefcf5 !important; color: #241208 !important; }
+.mp-setup-screen .setup-more-body .check { font-size: 13px; line-height: 20px; }
+.mp-setup-screen .setup-voice-constraint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fefcf5ed; color: #78350f; font-size: 11.5px; line-height: 17px; }
 @media (max-width: 600px) and (max-height: 650px) {
   .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) { --arena-height: 280px; }
 }
@@ -295,14 +308,115 @@
   .is-live-table .room-top-bar .tool-pill[aria-label="规则说明"]::before { content: "规则"; font-size: 10px; }
   .is-live-table .room-top-bar .room-code-badge { max-width: 84px !important; }
 }
-/* Both ellipses are uniform enlargements of the same source painting. Scene
- * height comes from the measured card footprint and width, not viewport height. */
+/* The reduced perspective painting is contained inside the horizontal seating
+ * ring. Its natural aspect is independent from the players' outer ellipse. */
 .is-live-table .game-play-priority .pantao-celestial-table-bg {
   width: var(--table-art-width,52%) !important;
   height: var(--table-art-height,auto) !important;
   max-width: none !important;
   aspect-ratio: 960 / 570 !important;
 }
+/* The source painting already contains its perspective and slight diagonal.
+ * Keep those pixels intact rather than rotating or stretching the image. */
+.is-live-table .game-play-priority .pantao-celestial-table-img {
+  width: var(--table-image-width,100%) !important;
+  height: var(--table-image-height,100%) !important;
+  max-width: none !important;
+  flex: 0 0 auto !important;
+  transform: none !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card {
+  height: var(--arena-card-height) !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+}
+.is-live-table .game-play-priority .is-ended-grid[data-orbit-layout="perspective"] .flank-seat-card {
+  gap: 1px !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-avatar-wrap {
+  width: var(--arena-avatar-size) !important;
+  height: var(--arena-avatar-size) !important;
+  flex: 0 0 var(--arena-avatar-size) !important;
+}
+/* Revealed brawl portraits carry intrinsic 160px attributes. Constrain both
+ * revealed-role variants and player photos to the actual circular avatar. */
+.is-live-table .game-play-priority .flank-avatar-wrap .seat-card-avatar img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: cover !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-nameplate {
+  height: 18px !important;
+  line-height: 16px !important;
+  font-size: 12px !important;
+  flex: 0 0 18px !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .ended-seat-role-pill {
+  height: 15px !important;
+  line-height: 14px !important;
+  font-size: 11px !important;
+  flex: 0 0 15px !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] :is(.flank-seat-num,.flank-me-pill) {
+  top: calc(var(--arena-avatar-size) - 11px) !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-num { left: calc(50% - var(--arena-avatar-half)) !important; }
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-me-pill { right: calc(50% - var(--arena-avatar-half)) !important; }
+/* Scheme C: every contextual action and semantic menu is its own button.
+ * Clear the legacy panel/row shells instead of drawing a second gold frame. */
+.is-live-table .game-play-priority .table-action-dock,
+.is-live-table .game-play-priority .table-action-dock .dock-panel,
+.is-live-table .game-play-priority .table-action-dock .dock-utility-row {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.is-live-table .game-play-priority .table-action-dock .dock-inline-controls {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important;
+  gap: 7px !important;
+}
+.is-live-table .game-play-priority .table-action-dock :is(.btn-direction-toggle,.btn-dragon-cta),
+.is-live-table .game-play-priority .table-action-dock .dock-inline-controls > :is(button,select) {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  border: 1px solid #d4af37 !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 #ffffff99, 0 2px 5px #51351526 !important;
+  color: #78350f !important;
+  text-shadow: none !important;
+  padding: 4px 8px !important;
+}
+.is-live-table .game-play-priority .table-action-dock .dock-inline-controls > :is(button,select) {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.is-live-table .game-play-priority .table-action-dock .dock-inline-controls select,
+.is-live-table .game-play-priority .table-action-dock .dock-inline-controls option {
+  background: #fefcf5 !important;
+  color: #78350f !important;
+}
+.is-live-table .game-play-priority .table-action-dock .btn-direction-toggle {
+  background: linear-gradient(#ffe78b,#f5cc5e) !important;
+  font-family: var(--display) !important;
+}
+.is-live-table .game-play-priority .table-action-dock .btn-dragon-cta {
+  background: linear-gradient(#fefcf5,#f5ebd2) !important;
+}
+.is-live-table .game-play-priority .table-action-dock .btn-dragon-cta:disabled {
+  color: #826f54 !important;
+  opacity: .72 !important;
+}
+.is-live-table .game-play-priority .table-action-dock .btn-cloud-flourish { display: none !important; }
 /* The packaged calligraphy face needs its full ascender/descender box at desktop size. */
 .report-flow-sheet .report-captain-compact { color: #78350f !important; text-shadow: none !important; }
 .report-flow-sheet .vote-conclusion.pass { color: #166534 !important; }

@@ -4,7 +4,7 @@ import {defaultSettings} from '@avalon/contracts';
 import {PracticeSession} from '../src/screens/practice.js';
 import {gameScreen} from '../src/screens/game.js';
 import {layoutWebScreen} from '../src/ui/web-layout.js';
-import {ROUND_TABLE_ASPECT_RATIO,fitRoundTableScene} from '../../web/src/round-table-layout.js';
+import {ROUND_TABLE_ASPECT_RATIO,PERSPECTIVE_TABLE_ASPECT_RATIO,fitRoundTableScene} from '../../web/src/round-table-layout.js';
 
 test('the player orbit and table use one horizontal aspect and centre at every viewport',()=>{
  for(const width of [296,369,406,676])for(const count of [5,6,8,10,12])for(const ended of [false,true]){
@@ -25,15 +25,17 @@ test('the player orbit and table use one horizontal aspect and centre at every v
  }
 });
 
-test('actual twelve-player practice keeps its table and player orbit similar on a tall phone',()=>{
+test('actual twelve-player practice contains the perspective painting inside a horizontal clockwise ring',()=>{
  const practice=new PracticeSession({...defaultSettings,playerCount:12,brawlModeEnabled:true},'微信仙友7962'),model=gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false});
  model.web!.practice=true;
  for(const [width,height]of [[320,568],[393,844],[430,932],[1280,800]]){
   const layout=layoutWebScreen(model,{width:width!,height:height!,top:88,bottom:34}),nodes=layout.nodes;
   const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),arena=nodes.find(n=>n.id==='arena-frame')!;
-  const radiusX=(arena.width-seats[0]!.width)/2,radiusY=(arena.height-seats[0]!.height)/2;
-  assert.ok(Math.abs(radiusX/radiusY-table.width/table.height)<.002,`${width}x${height}: the two ellipses must share one aspect`);
-  assert.ok(arena.height<arena.width,'a portrait screen must not stretch the seating orbit vertically');
+  const frame=JSON.parse(arena.detail!),radiusX=frame.orbit.width/2,radiusY=frame.orbit.height/2;
+  assert.ok(radiusX>radiusY,`${width}x${height}: the player ring stays horizontal`);
+  assert.ok(Math.abs(table.width/table.height-PERSPECTIVE_TABLE_ASPECT_RATIO)<.002,'the perspective painting retains its independent natural aspect');
+  assert.equal(table.rotation,0);assert.equal(table.image,'scenes/pantao-table-perspective.png');
+  for(const seat of seats)assert.ok(seat.x+seat.width<=table.x+.001||table.x+table.width<=seat.x+.001||seat.y+seat.height<=table.y+.001||table.y+table.height<=seat.y+.001,'keep the complete card outside the table');
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);assert.ok(menu.every(n=>n.y+n.height<=height!-34));
  }
 });

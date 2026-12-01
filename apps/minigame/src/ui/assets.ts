@@ -28,7 +28,7 @@ export function createArtwork(runtime: WxRuntime, redraw: () => void, baseUrl = 
         name='hd-art/'+role[1]+'-640.jpg';
       }else name='roles/'+role[1]+'-160.webp';
     } else if (role) name='roles/'+role[1]+'-160.webp';
-    if (!runtime.createImage || !/^(home\/(?:brawl-)?duel-mobile\.jpg|hd-art\/home-duel\.jpg|hd-art\/(?:[a-z-]+-640|scene-[a-z-]+)\.jpg|moonlit\.png|avatars\/wx-\d+\.webp|emblems\/[a-z0-9-]+\.png|scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp|scenes\/pantao-table\.png|roles\/[a-z-]+-160\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+|\/art\/[^\s]+)$/.test(name)) return undefined;
+    if (!runtime.createImage || !/^(home\/(?:brawl-)?duel-mobile\.jpg|hd-art\/home-duel\.jpg|hd-art\/(?:[a-z-]+-640|scene-[a-z-]+)\.jpg|moonlit\.png|avatars\/wx-\d+\.webp|emblems\/[a-z0-9-]+\.png|scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp|scenes\/pantao-table\.png|scenes\/pantao-table-perspective\.png|roles\/[a-z-]+-160\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+|\/art\/[^\s]+)$/.test(name)) return undefined;
     const existing = cache.get(name);
     if (existing && (!existing.retryAt || Date.now() < existing.retryAt)) return existing.ready ? existing.image : preview;
     const image = runtime.createImage();

@@ -12,9 +12,11 @@ test('ordinary home, scene and small portraits do not request optional subpackag
     return img as WxImage;
   }} as unknown as WxRuntime;
   const art=createArtwork(runtime,()=>{});
-  for(const name of ['home/duel-mobile.jpg','home/brawl-duel-mobile.jpg','scenes/gate.webp','roles/merlin-160.webp','scenes/pantao-table.png']) art.get(name);
+  for(const name of ['home/duel-mobile.jpg','home/brawl-duel-mobile.jpg','scenes/gate.webp','roles/merlin-160.webp','scenes/pantao-table.png','scenes/pantao-table-perspective.png']) art.get(name);
   assert.deepEqual(packages,[]);
   assert.ok(paths.includes('art/scenes/pantao-table.png'));
+  assert.ok(paths.includes('art/scenes/pantao-table-perspective.png'),'keep transparency in the local perspective table instead of rewriting it to JPEG');
+  assert.ok(!paths.some(path=>path.startsWith('https:')),'table choice must not add a remote/HD request');
 });
 
 test('font alignment loads only the existing font subpackage once and never HD artwork', () => {

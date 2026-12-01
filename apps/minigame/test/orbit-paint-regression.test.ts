@@ -5,18 +5,20 @@ import {gameScreen} from '../src/screens/game.js';
 import {layoutWebScreen} from '../src/ui/web-layout.js';
 import {renderWebScreen} from '../src/ui/web-render.js';
 import type {Artwork} from '../src/ui/assets.js';
+import {PERSPECTIVE_TABLE_ASPECT_RATIO} from '../../web/src/round-table-layout.js';
 
 function paintNode(model:ReturnType<typeof gameScreen>,viewport:{width:number;height:number;top:number;bottom:number},id:string){
  const layout=layoutWebScreen(model,viewport),node=layout.nodes.find(n=>n.id===id)!;
- const labels:{value:string;y:number;size:number}[]=[],images:number[][]=[];
+ const labels:{value:string;y:number;size:number}[]=[],images:number[][]=[],rotations:number[]=[];
  const target={font:'',measureText(value:string){return {width:Array.from(value).length*(Number(/([\d.]+)px/.exec(this.font)?.[1])||11)};},
   fillText(value:string,_x:number,y:number){labels.push({value,y,size:Number(/([\d.]+)px/.exec(this.font)?.[1])||11});},
   drawImage(_img:unknown,x:number,y:number,w:number,h:number){images.push([x,y,w,h]);},
+  rotate(angle:number){rotations.push(angle);},
   createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})};
  const ctx=new Proxy(target,{get:(o,k)=>o[k as keyof typeof target]??(()=>{})}),canvas={getContext:()=>ctx} as unknown as HTMLCanvasElement;
- const artwork={get:(path:string)=>path===node.image?{width:80,height:80}:undefined} as Artwork;
+ const artwork={get:(path:string)=>path===node.image?(node.skin==='pantao-table'?{width:PERSPECTIVE_TABLE_ASPECT_RATIO*1000,height:1000}:{width:80,height:80}):undefined} as Artwork;
  renderWebScreen(model,canvas,viewport,artwork,{...layout,nodes:[node]});
- return {node,labels,images};
+ return {node,labels,images,rotations};
 }
 
 test('online end-of-game return is painted as a room action rather than an anonymous back arrow',()=>{
@@ -34,8 +36,17 @@ test('orbit portraits remain readable and painted names and identities stay in s
   const result=paintNode(model,{width,height:width===320?568:844,top:88,bottom:34},'player:'+user.id),{node,labels,images}=result;
   const avatar=images.at(-1)!,minimum=ended&&width<360?22:28;
   assert.ok(avatar&&avatar[2]!>=minimum,'only the narrow terminal card uses the web-equivalent 24px portrait rim; live avatars remain at least 30px');assert.equal(avatar[2],avatar[3]);
-  const name=labels.find(l=>l.value===node.text)!;assert.ok(name);assert.equal(name.size,11);
+  const name=labels.find(l=>l.value===node.text)!;assert.ok(name);assert.equal(name.size,12);
   assert.ok(avatar[1]!+avatar[3]!<=name.y-name.size/2);
   if(ended){const role=labels.find(l=>l.value===node.roleText)!;assert.ok(role);assert.ok(name.y+name.size/2<=role.y-role.size/2);assert.ok(role.y+role.size/2<=node.y+node.height);}
  }
+});
+
+test('the perspective table and player labels retain their natural proportions without rotation',()=>{
+ const {room,user}=parityFixture('game',12),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false}),v={width:393,height:844,top:88,bottom:34};
+ const table=paintNode(model,v,'pantao-table'),draw=table.images.at(-1)!;
+ assert.equal(table.node.rotation,0);assert.equal(table.node.image,'scenes/pantao-table-perspective.png');assert.deepEqual(table.rotations,[]);
+ assert.ok(Math.abs(draw[2]!/draw[3]!-PERSPECTIVE_TABLE_ASPECT_RATIO)<1e-6,'do not stretch the independent perspective painting');
+ assert.ok(Math.abs(draw[2]!-table.node.width)<1e-6&&Math.abs(draw[3]!-table.node.height)<1e-6,'source fits its final table bounds');
+ const player=paintNode(model,v,'player:'+user.id);assert.deepEqual(player.rotations,[]);assert.ok(player.images.at(-1)![2]!>=36);
 });

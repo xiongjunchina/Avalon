@@ -1,21 +1,26 @@
 export interface RoundTableSeatPosition { left: number; top: number; flank: 'left' | 'right' }
 export interface RoundTableGeometry { width:number; height:number; cardWidth:number; cardHeight:number; gap?:number }
 
-// The source painting is 960 × 570. The seating ellipse is a uniform enlargement
-// of that painting, never an independent "fill the remaining screen" oval.
+// The original horizontal composition remains the seating reference. The new
+// perspective painting has its own natural aspect; it is contained inside the
+// ring, rather than stretched to imitate the players' ellipse.
 export const ROUND_TABLE_ASPECT_RATIO=960/570;
+export const TABLE_ART_ASPECT_RATIO=1.5;
+export const PERSPECTIVE_TABLE_ASPECT_RATIO=TABLE_ART_ASPECT_RATIO;
 export interface RoundTableSceneOptions {
   width:number; maxHeight:number; cardHeight:number; preferredCardWidth:number;
-  minCardWidth:number; gap?:number; tableScale?:number;
+  minCardWidth:number; gap?:number; tableScale?:number;tableAspectRatio?:number;
+  minOrbitAspectRatio?:number;
 }
 export interface RoundTableScene {
   width:number; height:number; cardWidth:number; cardHeight:number;
+  orientation:'landscape'|'portrait';
   positions:RoundTableSeatPosition[];
   orbit:{centerX:number;centerY:number;width:number;height:number};
-  table:{x:number;y:number;width:number;height:number};
+  table:{x:number;y:number;width:number;height:number;rotation:0|90};
 }
 
-/** Fit actual horizontal nameplates around the source painting's ellipse.
+/** Fit actual horizontal nameplates around a clockwise horizontal ellipse.
  * Only the nameplate width changes within the caller's readable budget. Avatar
  * and text height stay intact. If a viewport cannot fit that footprint, return
  * undefined rather than distorting either ellipse or silently overlapping IDs. */
@@ -26,16 +31,53 @@ export function fitRoundTableScene(count:number,options:RoundTableSceneOptions):
   const widths:number[]=[];
   for(let value=preferred;value>minCardWidth;value-=2)widths.push(value);
   widths.push(minCardWidth);
-  for(const cardWidth of widths){
-    const orbitWidth=width-cardWidth,orbitHeight=orbitWidth/ROUND_TABLE_ASPECT_RATIO;
+  const minimumAspect=Math.max(1.25,Math.min(ROUND_TABLE_ASPECT_RATIO,options.minOrbitAspectRatio??ROUND_TABLE_ASPECT_RATIO));
+  const aspects=[ROUND_TABLE_ASPECT_RATIO,1.55,1.4,1.25].filter(a=>a>=minimumAspect-.0001);
+  if(!aspects.includes(minimumAspect))aspects.push(minimumAspect);
+  for(const aspect of aspects)for(const cardWidth of widths){
+    const orbitWidth=Math.min(width-cardWidth,(maxHeight-cardHeight)*aspect);
+    if(orbitWidth<=0)continue;
+    const orbitHeight=orbitWidth/aspect;
     const height=orbitHeight+cardHeight;
     if(height>maxHeight+.0001)continue;
-    const positions=roundTableSeatPositions(count,{width,height,cardWidth,cardHeight,gap});
+    // Height-limited desktop frames may be narrower than their host. Always fit
+    // cards against the physical ring, then centre that frame in the host.
+    const frameWidth=orbitWidth+cardWidth,offsetX=(width-frameWidth)/2;
+    const positions=roundTableSeatPositions(count,{width:frameWidth,height,cardWidth,cardHeight,gap})
+      .map(p=>({...p,left:(offsetX+p.left/100*frameWidth)/width*100}));
     if(positions.length!==count)continue;
-    const tableWidth=orbitWidth*Math.max(.45,Math.min(.78,options.tableScale??.66)),tableHeight=tableWidth/ROUND_TABLE_ASPECT_RATIO;
-    return {width,height,cardWidth,cardHeight,positions,
+    const scale=Math.max(.1,Math.min(.78,options.tableScale??.66));
+    const tableAspect=options.tableAspectRatio??ROUND_TABLE_ASPECT_RATIO;
+    if(!Number.isFinite(tableAspect)||tableAspect<=0)return;
+    let tableWidth=Math.min(orbitWidth*scale,orbitHeight*scale*tableAspect),tableHeight=tableWidth/tableAspect;
+    // A card includes the avatar, nickname, badge and final role row. Limit a
+    // centred table analytically against every complete box, not just avatars.
+    // This conservative box test also protects the opaque edges of new art.
+    let clearanceScale=1;
+    for(const p of positions){
+      const dx=Math.max(0,Math.abs(p.left/100*width-width/2)-cardWidth/2-3);
+      const dy=Math.max(0,Math.abs(p.top/100*height-height/2)-cardHeight/2-3);
+      clearanceScale=Math.min(clearanceScale,Math.max(dx/(tableWidth/2),dy/(tableHeight/2)));
+    }
+    tableWidth*=clearanceScale;tableHeight*=clearanceScale;
+    return {width,height,cardWidth,cardHeight,positions,orientation:'landscape',
       orbit:{centerX:width/2,centerY:height/2,width:orbitWidth,height:orbitHeight},
-      table:{x:(width-tableWidth)/2,y:(height-tableHeight)/2,width:tableWidth,height:tableHeight}};
+      table:{x:(width-tableWidth)/2,y:(height-tableHeight)/2,width:tableWidth,height:tableHeight,rotation:0}};
+  }
+}
+
+/** One readable profile policy is shared by DOM and Canvas. Prefer the original
+ * wide oval; use a mildly taller horizontal oval before reducing real avatars.
+ * Narrow/short phones fall back within the same first-screen height budget. */
+export function fitReadableRoundTableScene(count:number,options:{width:number;maxHeight:number;ended:boolean;compact?:boolean;tableAspectRatio?:number}):(RoundTableScene&{avatarSize:number})|undefined {
+  const preferred=options.width>=560?52:options.width>=400?48:options.width>=320?44:32;
+  for(let avatarSize=preferred;avatarSize>=24;avatarSize-=4){
+    const scene=fitRoundTableScene(count,{
+      width:options.width,maxHeight:options.maxHeight,cardHeight:avatarSize+(options.ended?36:22),
+      preferredCardWidth:Math.max(56,avatarSize+24),minCardWidth:avatarSize+12,gap:2,
+      minOrbitAspectRatio:1.25,tableAspectRatio:options.tableAspectRatio??PERSPECTIVE_TABLE_ASPECT_RATIO,
+    });
+    if(scene)return {...scene,avatarSize};
   }
 }
 

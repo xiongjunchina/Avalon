@@ -7,6 +7,10 @@ import { hitTest } from '../src/ui/layout.js';
 const v={width:320,height:568,top:24,bottom:18};
 test('creation setup renders selectable brawl mode, rules and correct random lineup on a small phone',()=>{
   const model:ScreenModel={title:'开坛',rows:[],web:{page:'setup',document:{kind:'settings',activeTab:'setup',settings:defaultBrawlSettings}}};
+  const initial=layoutDocument(model,v).nodes;
+  assert.ok(initial.some(n=>n.id==='setupDetailsToggle'));
+  assert.ok(!initial.some(n=>n.id==='brawlOrdealsEnabled'));
+  model.web!.setupDetailsExpanded=true;
   const {nodes}=layoutDocument(model,v);
   const b=nodes.find(n=>n.id==='gameMode:brawl');
   assert.ok(b?.selected);

@@ -13,7 +13,8 @@ test('builds an importable project without server or admin secrets', async t => 
   const outDir = await mkdtemp(join(tmpdir(), 'avalon-minigame-'));
   t.after(() => rm(outDir, { recursive: true, force: true }));
   await buildMiniGame({ outDir, appId: 'wx1111111111111111' });
-  for(const dir of ['scenes','avatars','roles'])for(const name of await readdir('apps/minigame/assets/compatible/'+dir)){if(!name.endsWith('.jpg'))continue;assert.deepEqual(await readFile(join(outDir,'art',dir,name)),await readFile('apps/minigame/assets/compatible/'+dir+'/'+name),'packaged compatible asset '+name);}
+  for(const dir of ['scenes','avatars','roles'])for(const name of await readdir('apps/minigame/assets/compatible/'+dir)){if(!name.endsWith('.jpg')&&name!=='pantao-table-perspective.png')continue;assert.deepEqual(await readFile(join(outDir,'art',dir,name)),await readFile('apps/minigame/assets/compatible/'+dir+'/'+name),'packaged compatible asset '+name);}
+  assert.ok(!(await readdir(join(outDir,'art/scenes'))).some(name=>name.startsWith('pantao-table-portrait.')),'retired portrait artwork must not remain in the native package');
   const entries = await readdir(outDir);
   for (const name of ['game.js', 'game.json', 'project.config.json', 'art']) assert.ok(entries.includes(name), name);
   const config = JSON.parse(await readFile(join(outDir, 'project.config.json'), 'utf8'));

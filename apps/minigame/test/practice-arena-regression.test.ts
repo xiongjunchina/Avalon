@@ -18,18 +18,19 @@ function practiceModel(count:number,brawl:boolean){
  return {practice,room,ui,model};
 }
 
-test('actual practice keeps a horizontal table orbit and follows it immediately with core controls',()=>{
+test('actual practice keeps the horizontal ring and contained table followed immediately by core controls',()=>{
  for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]])for(const count of [5,6,9,12])for(const brawl of [false,true]){
   const {model}=practiceModel(count,brawl),v={width:width!,height:height!,top:88,bottom:34};
   const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
-  const rx=(arena.width-seats[0]!.width)/2,ry=(arena.height-seats[0]!.height)/2,cx=arena.x+arena.width/2,cy=arena.y+arena.height/2;
+  const geometry=JSON.parse(arena.detail!),rx=geometry.orbit.width/2,ry=geometry.orbit.height/2,cx=arena.x+arena.width/2,cy=arena.y+arena.height/2;
   assert.equal(seats.length,count);
-  assert.ok(Math.abs(rx/ry-table.width/table.height)<.002,`${width}x${height}: spare screen height must not distort the outer oval`);
+  assert.ok(rx>ry,`${width}x${height}: spare screen height must not restore a tall oval`);
   assert.ok(Math.abs(dock.y-(arena.y+arena.height)-4)<.1);
   for(const s of seats){
    const x=(s.x+s.width/2-cx)/rx,y=(s.y+s.height/2-cy)/ry;
    assert.ok(Math.abs(x*x+y*y-1)<.00001,`${count}: ${s.id} is not on an ellipse`);
    assert.ok(s.height>=44,'live avatars must have room for at least 30px plus a readable name');
+   assert.ok(s.x+s.width<=table.x+.001||table.x+table.width<=s.x+.001||s.y+s.height<=table.y+.001||table.y+table.height<=s.y+.001,'table must not overlap any player card');
    if(count%2===0){const x=s.x+s.width/2,y=s.y+s.height/2;assert.ok(seats.some(other=>Math.abs(other.x+other.width/2-(2*cx-x))<.01&&Math.abs(other.y+other.height/2-y)<.01),'even rooms must mirror every seat across the vertical table axis');}
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);

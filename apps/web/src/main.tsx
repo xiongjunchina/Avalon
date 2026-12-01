@@ -954,10 +954,8 @@ function App() {
                     brawlPhantomVisionEnabled: false, rolePreferenceEnabled: false, guardianPerksEnabled: false }));
                 }}
               >
-                <span className="mode-btn-icon">📜</span>
                 <span className="mode-btn-info">
                   <strong>经典模式</strong>
-                  <small>经典嘻游 · 辨妖刺杀</small>
                 </span>
               </button>
               <button
@@ -974,10 +972,8 @@ function App() {
                   }));
                 }}
               >
-                <span className="mode-btn-icon">⚔️</span>
                 <span className="mode-btn-info">
                   <strong>仙魔大乱斗</strong>
-                  <small>30神魔 · 弱技能盲盒</small>
                 </span>
               </button>
             </div>
@@ -991,10 +987,8 @@ function App() {
                 className={`mp-setup-mode-btn ${!setupSettings.voiceChatEnabled ? 'is-active' : ''}`}
                 onClick={() => setSetupSettings(s => ({ ...s, voiceChatEnabled: false }))}
               >
-                <span className="mode-btn-icon">🏛️</span>
                 <span className="mode-btn-info">
                   <strong>线下常规房</strong>
-                  <small>同桌交流 · 或自行通话</small>
                 </span>
               </button>
               <button
@@ -1004,10 +998,8 @@ function App() {
                 className={`mp-setup-mode-btn ${setupSettings.voiceChatEnabled ? 'is-active' : ''}`}
                 onClick={() => setSetupSettings(s => ({ ...s, voiceChatEnabled: true }))}
               >
-                <span className="mode-btn-icon">🎙️</span>
                 <span className="mode-btn-info">
                   <strong>远端语音房</strong>
-                  <small>5–12 人 · 全员使用网页</small>
                 </span>
               </button>
             </div>
@@ -1058,7 +1050,14 @@ function App() {
               </button>
             </footer>
             <RoomCreationAccess onChange={setCreationAccess} onSettings={setSetupSettings}/>
-            <RoomVoiceHint enabled={setupSettings.voiceChatEnabled} />
+            {setupSettings.voiceChatEnabled && <p className="setup-voice-constraint">网页语音需全员使用网页版；与微信语音不互通。</p>}
+            <details className="setup-more-options">
+              <summary>更多设置与角色配置</summary>
+              <div className="setup-more-body">
+                <SettingsFields settings={setupSettings} prefix="setup-details" setupDetails onChange={patch => {
+                  if (patch.brawlModeEnabled !== undefined) setSelectedMode(patch.brawlModeEnabled ? 'brawl' : 'classic');
+                  setSetupSettings(s => ({ ...s, ...patch }));
+                }} />
             <section className="setup-role-preview" aria-labelledby="setup-role-heading">
               <h2 id="setup-role-heading">本局角色配置（{setupSettings.playerCount} 人）</h2>
               {setupSettings.brawlModeEnabled ? (
@@ -1152,6 +1151,8 @@ function App() {
                 </div>
               )}
             </section>
+              </div>
+            </details>
 
           </div>
         ) : (

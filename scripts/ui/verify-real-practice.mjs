@@ -5,7 +5,9 @@ async (page) => {
   const phases=['proposing','discussion','team_vote','mission','finished'];
   const sceneFilter=params.get('scenes')?.split(','),modeFilter=params.get('modes')?.split(','),countFilter=params.get('counts')?.split(',').map(Number);
   const scenes=batch==='minimal'?['proposing']:phases.filter(scene=>!sceneFilter||sceneFilter.includes(scene));
-  const combinations=batch==='minimal'?[[12,393,844]]:[
+  const combinations=batch==='minimal'?[[12,393,844]]:batch==='emphasis'?[
+    [6,393,844],[12,320,568],[12,393,650],[12,393,844],[12,430,932],[12,1280,800],[12,1440,900]
+  ]:[
     [5,320,568],[6,393,650],[8,393,844],[10,430,932],
     [12,320,568],[12,393,650],[12,393,844],[12,430,932],[12,1280,800],[12,1440,900]
   ];
@@ -16,7 +18,7 @@ async (page) => {
     if(batch==='small'&&!(width<=393&&height<=650)||batch==='large'&&!(width<700&&height>=844))continue;
     configs.push({mode,count,width,height});
   }
-  if(!['minimal','matrix','phones','desktop','small','large'].includes(batch)||!configs.length||!scenes.length)throw Error('No real-practice cases for '+batch);
+  if(!['minimal','matrix','phones','desktop','small','large','emphasis'].includes(batch)||!configs.length||!scenes.length)throw Error('No real-practice cases for '+batch);
   const errors=[],results=[],rawResults=[],boots=[];
   const listener=error=>errors.push(String(error.message||error));page.on('pageerror',listener);
   page.setDefaultTimeout(6000);page.setDefaultNavigationTimeout(15000);
@@ -35,11 +37,14 @@ async (page) => {
     rawResults.push({case:key,variant,...raw});
     const v=raw.viewport,inside=n=>n.x>=-.5&&n.x+n.width<=v.width+.5&&n.y>=Math.max(v.top,n.clipTop??v.top)-.5&&n.y+n.height<=Math.min(v.height-v.bottom,n.clipBottom??v.height-v.bottom)+.5;
     const nodes=raw.layout.nodes,people=nodes.filter(n=>n.kind==='seat'),controls=nodes.filter(n=>['role','treasures','history','practiceSeats','exitPractice','propose','startTeamVote','submitMission','submitVote','rematch','confirmRole','mission-choice:success','mission-choice:fail'].includes(n.id));
-    const menu=controls.filter(n=>['role','treasures','history','practiceSeats','exitPractice'].includes(n.id));
+    const menu=nodes.filter(n=>n.skin==='core-utility'&&['role','treasures','history','practiceSeats','exitPractice'].includes(n.id));
     const outside=nodes.filter(n=>['seat','label','button','choice','portrait','tab'].includes(n.kind)&&(n.x<-.5||n.x+n.width>v.width+.5)&&!(n.clipLeft!==undefined&&n.clipRight!==undefined&&n.clipLeft>=0&&n.clipRight<=v.width)).map(n=>({id:n.id,x:n.x,width:n.width,right:n.x+n.width,text:n.text}));
     const vertical=raw.measured.filter(n=>n.lines.length>=3&&n.lines.every(line=>[...line.trim()].length===1));
     const overlaps=[];for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){const a=people[i],b=people[j],w=Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x),h=Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y);if(w>1&&h>1)overlaps.push({a:a.id,b:b.id,width:Math.round(w*10)/10,height:Math.round(h*10)/10});}
-    return {state:raw.state,viewport:v,players:people.length,playersInFirstScreen:people.filter(inside).length,members:raw.members?.map(m=>({seat:m.seat,nickname:m.nickname,avatarUrl:m.avatarUrl,category:m.avatarCategory})),controls:controls.map(n=>({id:n.id,text:n.text,x:n.x,y:n.y,width:n.width,height:n.height,firstScreen:inside(n),disabled:n.disabled,lines:n.lines})),mainMenuFirstScreen:menu.length?menu.every(inside):null,mainMenuCount:menu.length,seatSizes:people.map(n=>({id:n.id,width:n.width,height:n.height,role:n.roleText})),overlaps,horizontalOutside:outside,vertical,fonts:raw.fonts,badImages:raw.badImages,blockedRequests:raw.blockedRequests,canvas:raw.canvas,maxScroll:raw.layout.maxScroll};
+    const arena=nodes.find(n=>n.id==='arena-frame'),table=nodes.find(n=>n.id==='pantao-table');
+    const tablePlayerOverlaps=table?people.filter(p=>Math.min(p.x+p.width,table.x+table.width)-Math.max(p.x,table.x)>.1&&Math.min(p.y+p.height,table.y+table.height)-Math.max(p.y,table.y)>.1).map(p=>p.count):[];
+    const clockwiseSeats=arena?people.map(p=>({seat:p.count,angle:(Math.atan2(p.y+p.height/2-(arena.y+arena.height/2),p.x+p.width/2-(arena.x+arena.width/2))+Math.PI/2+Math.PI*2)%(Math.PI*2)})).sort((a,b)=>a.angle-b.angle).map(p=>p.seat):[];
+    return {state:raw.state,viewport:v,arena:arena&&{x:arena.x,y:arena.y,width:arena.width,height:arena.height,detail:arena.detail,screenFraction:arena.height/(v.height-v.top-v.bottom)},table,tablePlayerOverlaps,clockwiseSeats,players:people.length,playersInFirstScreen:people.filter(inside).length,members:raw.members?.map(m=>({seat:m.seat,nickname:m.nickname,avatarUrl:m.avatarUrl,category:m.avatarCategory})),controls:controls.map(n=>({id:n.id,text:n.text,x:n.x,y:n.y,width:n.width,height:n.height,firstScreen:inside(n),disabled:n.disabled,lines:n.lines})),mainMenuFirstScreen:menu.length?menu.every(inside):null,mainMenuCount:menu.length,seatSizes:people.map(n=>({id:n.id,width:n.width,height:n.height,role:n.roleText})),overlaps,horizontalOutside:outside,vertical,fonts:raw.fonts,badImages:raw.badImages,blockedRequests:raw.blockedRequests,canvas:raw.canvas,maxScroll:raw.layout.maxScroll};
   }
   try{
     for(const config of configs){
@@ -62,6 +67,7 @@ async (page) => {
         await settle();boot.setupScreenshot=out+'/real-'+configKey+'-setup.png';await page.screenshot({path:boot.setupScreenshot});
         await page.evaluate(()=>window.RealPracticeQa.action('startPractice'));
         const state=await page.evaluate(()=>window.RealPracticeQa.state());if(state.mode!==mode||state.count!==count)throw Error('Main started a different mode/count: '+JSON.stringify(state));
+        boot.initial=await snapshot(configKey,'initial');boot.initialScreenshot=out+'/real-'+configKey+'-initial.png';await page.screenshot({path:boot.initialScreenshot});
       }catch(error){boot.error=String(error.message||error).split('\n')[0];boots.push(boot);continue;}
       boots.push(boot);
       for(const scene of scenes){
@@ -91,11 +97,11 @@ async (page) => {
     }catch(error){results.push({artifactError:String(error.message||error).split('\n')[0]});}
   }finally{page.off('pageerror',listener);}
   const compact=results.map(result=>result.artifactError?result:{
-    case:result.case,visualReview:result.visualReview,screenshot:result.screenshot,error:result.error,state:result.state,
+    case:result.case,visualReview:result.visualReview,screenshot:result.screenshot,error:result.error,state:result.state,arena:result.arena,
     players:[result.players,result.playersInFirstScreen],menus:[result.mainMenuCount,result.mainMenuFirstScreen],
     actions:result.controls?.filter(n=>!['role','treasures','history','practiceSeats','exitPractice'].includes(n.id)).map(n=>({id:n.id,bottom:Math.round((n.y+n.height)*10)/10,firstScreen:n.firstScreen,disabled:n.disabled})),
     avatarGroups:result.members?.reduce((counts,member)=>{counts[member.category||'custom']=(counts[member.category||'custom']||0)+1;return counts;},{}),
-    overlaps:result.overlaps,horizontalOutside:result.horizontalOutside,vertical:result.vertical,badImages:result.badImages,blockedRequests:result.blockedRequests,pageErrors:result.pageErrors,
+    overlaps:result.overlaps,tablePlayerOverlaps:result.tablePlayerOverlaps,clockwiseSeats:result.clockwiseSeats,horizontalOutside:result.horizontalOutside,vertical:result.vertical,badImages:result.badImages,blockedRequests:result.blockedRequests,pageErrors:result.pageErrors,
     voteInteraction:result.voteInteraction,missionInteraction:result.missionInteraction,missionSelection:result.missionSelection,
     warningActions:result.warningGeometry?.controls.filter(n=>n.id==='submitMission').map(n=>({id:n.id,bottom:Math.round((n.y+n.height)*10)/10,firstScreen:n.firstScreen})),
     warningScreenshot:result.warningScreenshot

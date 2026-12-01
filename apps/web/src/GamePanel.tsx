@@ -38,7 +38,8 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
-import { fitRoundTableScene, roundTableSeatPositions } from './round-table-layout';
+import { roundTableSeatPositions } from './round-table-layout';
+import { fitWebArenaScene, roundTableArtwork, type WebArenaMetrics } from './web-arena-layout';
 export { roleNames } from './roles';
 
 const phaseNames: Record<GameView['phase'], string> = {
@@ -93,35 +94,50 @@ export function GamePanel({
   const round = g.rounds.at(-1);
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
-  const [arenaGeometry, setArenaGeometry] = useState<{width:number;cardHeight:number;preferredCardWidth:number}>();
+  const [arenaGeometry, setArenaGeometry] = useState<WebArenaMetrics>();
   useEffect(() => {
     const arena = arenaRef.current;
     if (!arena) return;
+    const game=arena.closest<HTMLElement>('.game-play-priority');
     const measure = () => {
-      const card = arena.querySelector<HTMLElement>('.flank-seat-card');
-      if (!card || !arena.clientWidth || !card.offsetHeight) return;
-      const preferredCardWidth=Number.parseFloat(getComputedStyle(arena).getPropertyValue('--seat-card-preferred-width'))||80;
-      const next={width:arena.clientWidth,cardHeight:card.offsetHeight,preferredCardWidth};
-      setArenaGeometry(previous=>previous&&previous.width===next.width&&previous.cardHeight===next.cardHeight&&previous.preferredCardWidth===next.preferredCardWidth?previous:next);
+      if (!arena.clientWidth) return;
+      const rect=arena.getBoundingClientRect(),footer=game?.querySelector<HTMLElement>(ended?'.ended-result-actions-bar':'.dock-utility-row');
+      let scrollOffset=window.scrollY;
+      for(let parent=arena.parentElement;parent&&parent!==document.body&&parent!==document.documentElement;parent=parent.parentElement)scrollOffset+=parent.scrollTop;
+      const reservedBelow=footer?Math.max(0,footer.getBoundingClientRect().bottom-rect.bottom):100;
+      setArenaGeometry(previous=>{
+        // Profiles specify the entire avatar/name/role footprint. Measuring a
+        // fitted child back into its next fit would create resize feedback.
+        const next={width:arena.clientWidth,viewportWidth:window.innerWidth,viewportHeight:window.visualViewport?.height??window.innerHeight,arenaTop:Math.round((rect.top+scrollOffset)*100)/100,reservedBelow:Math.round(reservedBelow*100)/100,ended};
+        return previous&&Object.keys(next).every(key=>previous[key as keyof WebArenaMetrics]===next[key as keyof WebArenaMetrics])?previous:next;
+      });
     };
     measure();
     const resize = () => measure();
     window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize',resize);
     const observer = new ResizeObserver(measure);
     observer.observe(arena);
-    const card = arena.querySelector<HTMLElement>('.flank-seat-card');
-    if (card) observer.observe(card);
-    return () => { observer.disconnect(); window.removeEventListener('resize', resize); };
-  }, [g.players.length, ended, g.phase==='assassination', self?.role]);
-  const arenaScene=arenaGeometry?fitRoundTableScene(g.players.length,{
-    ...arenaGeometry,maxHeight:Infinity,minCardWidth:arenaGeometry.width<294?40:arenaGeometry.width<320?42:48,gap:1,
-  }):undefined;
+    if(game)observer.observe(game);
+    return () => { observer.disconnect(); window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize); };
+  }, [g.players.length, ended, g.phase, self?.role]);
+  const fittedArena=arenaGeometry?fitWebArenaScene(g.players.length,{...arenaGeometry,ended}):undefined;
+  const arenaScene=fittedArena?.scene;
+  const tableArtwork=roundTableArtwork();
   const seats=arenaScene?.positions??roundTableSeatPositions(g.players.length);
+  // Roster transport order is not the seating order. Keep physical seats
+  // continuous clockwise even after reconnect/projection reorders players.
+  const arenaPlayers=[...g.players].sort((a,b)=>a.seat-b.seat);
   const arenaStyle=arenaScene?{
     '--arena-height':`${arenaScene.height}px`,
     '--seat-card-width':`${arenaScene.cardWidth}px`,
     '--table-art-width':`${arenaScene.table.width}px`,
     '--table-art-height':`${arenaScene.table.height}px`,
+    '--table-image-width':`${arenaScene.table.width}px`,
+    '--table-image-height':`${arenaScene.table.height}px`,
+    '--arena-avatar-size':fittedArena?.avatarSize?`${fittedArena.avatarSize}px`:undefined,
+    '--arena-avatar-half':fittedArena?.avatarSize?`${fittedArena.avatarSize/2}px`:undefined,
+    '--arena-card-height':`${arenaScene.cardHeight}px`,
   } as React.CSSProperties:undefined;
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
@@ -965,18 +981,19 @@ export function GamePanel({
               ended ? 'is-ended-grid' : g.phase === 'assassination' ? 'is-assassin-picker-grid' : ''
             }`}
             data-player-count={g.players.length}
-            data-orbit-layout={arenaScene?'homothetic':arenaGeometry?'unfitted':'pending'}
+            data-orbit-layout={arenaScene?'perspective':arenaGeometry?'unfitted':'pending'}
+            data-orbit-orientation={arenaScene?.orientation??'landscape'}
             aria-label="对局座位表"
             ref={arenaRef}
             style={arenaStyle}
           >
             <div className="scheme-a-main-arena circular-ring-arena">
-              {/* Central Pantao Feast Table: 420px pure feathered ellipse with zero rectangular corners and 100% complete platters */}
+              {/* Pure B artwork carries its own perspective, contained inside the seats. */}
               <div className="pantao-celestial-table-bg" aria-hidden="true">
                 <picture className="pantao-celestial-table-picture">
-                  <source srcSet={assetUrl('/art/scenes/pantao_table_ellipse.webp')} type="image/webp" />
+                  <source srcSet={assetUrl(tableArtwork.webp)} type="image/webp" />
                   <img
-                    src={assetUrl('/art/scenes/pantao_table_ellipse.png')}
+                    src={assetUrl(tableArtwork.png)}
                     alt=""
                     className="pantao-celestial-table-img"
                     loading="eager"
@@ -985,7 +1002,7 @@ export function GamePanel({
                 </picture>
               </div>
 
-              {g.players.map((p, idx) => {
+              {arenaPlayers.map((p, idx) => {
                 const position = seats[idx]!;
                 return renderSeat(p, position.flank, {
                   left: `${position.left.toFixed(1)}%`,

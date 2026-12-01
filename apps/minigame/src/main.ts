@@ -103,6 +103,7 @@ let roleIndex = 0;
 let horizontalScroll=0, horizontalContext="", roomChatScrollKey="";
 let activeRound:number|undefined;
 let setupAccessExpanded=false;
+let setupDetailsExpanded=false;
 let nickname = '';
 let switchCode = '';
 let guestHomeVisible=true;let authIntent:'create'|'join'|undefined;
@@ -179,7 +180,7 @@ function model(): ScreenModel {
   else if (view === 'settings') {
     result = settingsScreen(editableSettings);
     const roomSettings = setupIntent === 'room';
-    result.web = { ...result.web!, setupAccessExpanded, background:'library',backId:'cancelSettings',
+    result.web = { ...result.web!, setupAccessExpanded, setupDetailsExpanded, background:'library',backId:'cancelSettings',
       document: { ...result.web!.document!, activeTab: roomSettings ? 'room' : 'setup', modal: roomSettings },
       underlay: roomSettings && room && user ? (room.game ? gameUnderlay(room,user) : lobbyScreen(room,user)) : undefined };
     if (setupIntent === 'create') result.rows.unshift({id:'chooseDedicated',text:selectedDedicated?selectedDedicated.code+' · '+selectedDedicated.name:'普通房 · 选择专属房'},{id:'creationPassword',text:creationAccess.password===null?'入房密码：不设置':typeof creationAccess.password==='string'?'入房密码：已设置':selectedDedicated?'入房密码：沿用已保存设置':'入房密码：不设置'});
@@ -276,6 +277,7 @@ function openRoomSetup() {
   creationAccess = {};
   selectedDedicated = undefined;
   setupIntent = 'create';
+  setupDetailsExpanded = false;
   editableSettings = entrySettings;
   navigate('settings');
 }
@@ -460,7 +462,7 @@ async function select(id: string) {
       else hideGameSensitiveView();
       navigate(room ? room.game ? 'game' : 'lobby' : 'entry'); return;
     }
-    if (id === 'practiceSettings') { setupIntent = 'practice'; editableSettings = { ...practice.settings }; navigate('settings'); return; }
+    if (id === 'practiceSettings') { setupIntent = 'practice'; setupDetailsExpanded=false; editableSettings = { ...practice.settings }; navigate('settings'); return; }
     if (id === 'bot') { applyPracticeAction(local => local.stepBot(true)); return; }
     if (id === 'direction' || id.startsWith('player:')) {
       const draft = id === 'direction' ? draftEdit(activeRoom, practice.user) : selectGameTarget(activeRoom, practice.user, id.slice(7));
@@ -528,6 +530,7 @@ async function select(id: string) {
   if (view === 'settings') {
     if (id === 'setup:offline' || id === 'setup:web') { updateEditableSettings({ ...editableSettings, voiceChatEnabled: id === 'setup:web' }); render(); return; }
     if(id==='setupAccessToggle'){setupAccessExpanded=!setupAccessExpanded;render();return;}
+    if(id==='setupDetailsToggle'){setupDetailsExpanded=!setupDetailsExpanded;render();return;}
     if (id.startsWith('setupRole:')) { guideReturn='settings'; guideRoleId=id.slice(10); guideSection='roles'; guideArt=false; navigate('guide'); return; }
     if (id === 'cancelSettings') { navigate(setupIntent === 'practice' && practice ? 'practice' : setupIntent === 'room' && room ? 'lobby' : 'entry'); return; }
     if (id.startsWith('count:')) { const count = Number(id.slice(6)); if (count >= 5 && count <= 12) updateEditableSettings({ ...editableSettings, playerCount: count, anonymousTeamVote: defaultAnonymousTeamVote(count) }); render(); return; }
