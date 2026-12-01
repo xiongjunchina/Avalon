@@ -2,7 +2,7 @@
 
 本页是本轮整改的实现与证据索引。有效 UI 规范只有 [avalon-ui](../skills/avalon-ui/SKILL.md) 目录内的一份正文；40项定义见 [R01–R40](../skills/avalon-ui/references/requirements.md)，核验方式见 [渲染核验](../skills/avalon-ui/references/verification.md)，美术选择见 [视觉基准](../skills/avalon-ui/references/visual-baseline.md)。本页不另立要求，也不把待审产品截图改作新的设计基准。
 
-本页汇总实际自动检查、当前代码浏览器/生产Canvas实渲染及代表截图审看结果。自动截取覆盖多个视口与状态，人工只审看了代表截图，并未逐张人工全审；不能把生成了截图等同于所有状态视觉达标。微信开发者工具连接未成功，没有微信模拟器或真机成功运行记录。修改位置按文件记录；R27末轮固定施法区已补相关检查与320/393等最新截图。
+本页汇总实际自动检查、当前代码浏览器/生产Canvas实渲染及代表截图审看结果。自动截取覆盖多个视口与状态，人工只审看了代表截图，并未逐张人工全审；不能把生成了截图等同于所有状态视觉达标。微信开发者工具早一轮连接失败，后续新CUA会话已连接并运行当前包首页；其余开发者工具状态与真机仍待核验。修改位置按文件记录；R27末轮固定施法区已补相关检查与320/393等最新截图。
 
 ## 共享 skill 与跨工具入口
 
@@ -97,7 +97,7 @@
 | W-DOC | 网页两模式393×844/1280×800的首页/设置/私聊及文档弹窗 | [私聊](ui-remediation-20261201/web-classic-direct-393x844.webp)、[建房](ui-remediation-20261201/web-brawl-setup-393x844.webp)、[图鉴下滚](ui-remediation-20261201/web-brawl-roles-393x844-scrolled.webp)、[复盘下滚](ui-remediation-20261201/web-brawl-replay-393x844-scrolled.webp) | [web-secondary-mobile.json](ui-remediation-20261201/web-secondary-mobile.json)；截图含模式切换与展开/滚动状态 | 登录/管理员未逐页打开；真实后台/网络回执/剪贴板未验。 |
 | C-CORE | Canvas浏览器实渲染，7种视口，两模式8核心状态 | [320任务警告](ui-remediation-20261201/native-brawl-warning-320x568.webp)、[393短屏主界面](ui-remediation-20261201/native-classic-game-393x650.webp)、[430等待](ui-remediation-20261201/native-classic-waiting-430x932.webp)、[1440终局](ui-remediation-20261201/native-brawl-result-1440x900.webp) | [native-core.json](ui-remediation-20261201/native-core.json)、[native-short.json](ui-remediation-20261201/native-short.json)、[native-setup.json](ui-remediation-20261201/native-setup.json) | 浏览器运行生产Canvas，不是微信开发者工具/模拟器/真机；仅代表图人工审看。 |
 | C-DOC | Canvas393×844/1280×800文档弹窗与部分额外复盘尺寸 | [好友](ui-remediation-20261201/native-classic-friends-393x844.webp)、[私聊](ui-remediation-20261201/native-classic-direct-393x844.webp)、[320复盘下滚](ui-remediation-20261201/native-brawl-replay-320x568-seven-scrolled.webp)、[建房](ui-remediation-20261201/native-brawl-setup-393x844.webp) | [native-secondary.json](ui-remediation-20261201/native-secondary.json)；关闭、选择/切换、滚动为浏览器检查范围 | R27固定施法区已补320×568/393×844等实图，目标与心法独立滚动；未逐弹窗全尺寸人工审看，未执行真实剪贴板或后台保存。 |
-| WX-TOOLS | 尝试连接微信开发者工具 | 未连接成功；CUA返回`unknown/expired continuation` | 没有成功运行/截图记录 | 无微信模拟器成功记录，不能称开发者工具通过。 |
+| WX-TOOLS | 微信开发者工具，仅当前包首页 | 新CUA会话已连接，导入`dist/minigame`后首页实际运行；控制台0 error、1条Harmony平台提示 | DevTools `2.02.2609240`、基础库`3.18.2`。早一轮CUA曾返回`unknown/expired continuation`，该失败保留为历史记录 | 仅首页有开发者工具运行证据；此前Canvas的其他页面/状态未在开发者工具逐项复核，手机预览码已生成，扫描与真机操作仍待用户。 |
 | WX-DEVICE | 微信真机 | 待真机 | 没有设备/系统/微信版本或成功截图记录 | 所有C端项保留待真机；字体、安全区、原生输入/语音、触摸命中未验。 |
 
 本轮从真实画面发现并修复的缺陷包括：网页等待页原2列改4列3排，0宽昵称改独立宽度预算，终局角色越框与核心动作过低，网页私聊头像过大/昵称竖排/暗底，建房文字暗压原画；Canvas复盘6列造成竖字改为动态3/4列，补齐缺失18张压缩头像共71752B，私聊刷新竖字改为图标，建房采用局部浅底。上述修复以当前代表截图和相关测试为证据，不扩大为所有40项完整达标。
@@ -108,10 +108,10 @@
 
 | 项目 | 本轮事实 |
 | --- | --- |
-| 实现提交/分支 | `main`，实现提交`2e12cf9`。本结果记录随其后的文档提交保存。 |
-| GitHub推送结果 | 本轮尚未推送成功：HTTPS未提供凭据，`gh auth status`确认现有令牌失效，SSH身份未获授权，GitHub Desktop工具连接失败；已请求用户本机重新登录，未强推或更换仓库。 |
+| 实现提交/分支 | `main`，实现提交`2e12cf9`，前一轮结果文档提交`6dac6d8`；两者已推送。本次恢复认证与首页复核记录待根代理最终提交。 |
+| GitHub推送结果 | 2026-12-01用户恢复`gh`认证后，推送成功：`b70448e..6dac6d8 main -> main`；`main...origin/main`为`0 0`。此前HTTPS缺凭据、CLI令牌失效、SSH未授权及GitHub Desktop连接失败均为恢复前的失败记录；本次未强推或更换仓库。 |
 | ECS部署 | 本轮未部署。 |
-| 微信包上传/审核 | 本轮未上传微信包。 |
+| 微信包上传/审核 | 已完成手机临时预览代码上传并生成二维码；未点击开发版本的“上传”、提交审核或发布。 |
 | 本地Docker/ngrok | 本轮未构建、启动或发布Docker/ngrok内测实例。 |
 
 ## 最后收尾记录
@@ -119,3 +119,13 @@
 R27固定底部操作区之后，`brawl-private-layout.test.ts`、`document-ui-remediation.test.ts`、`secondary-parity.test.ts`、`light-theme.test.ts`共54项通过（无失败/跳过）；`npm run typecheck`与`git diff --check`通过。重新构建小游戏总9,424,932B；主包3,965,071B，低于4MiB。随后用最新bundle补20个私密面板样本，包含320×568、393×844与桌面尺寸，未出现加载错误，大图关闭返回原真身/法宝。施法与法相入口固定，目标与心法在独立正文区滚动，操作不随正文滚出首屏。
 
 当前合并证据为92个网页样本与174个生产Canvas浏览器样本（266个自动实渲染样本）；所有样本没有执行异常，Canvas最终样本没有资源加载失败。人工检查为代表图，未把266张都标成逐图人工通过。私聊快捷语是有裁切边界的横向滚动区，不能把其区内未滚到的按钮等同页面越框。临时本机预览服务已停止。
+
+## 2026-12-01 认证恢复与开发者工具首页复核
+
+用户恢复`gh`认证后，实际执行`git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main`成功，输出`b70448e..6dac6d8 main -> main`。随后核对`git rev-list --left-right --count main...origin/main`为`0 0`。任务7的实现/结果文档提交与推送已完成；本节新增事实由根代理另行提交并推送。
+
+新的CUA会话成功连接微信开发者工具。工具原先打开旧的`dist/releases/minigame-1.0.2-mhZbxc/project`；随后通过UI Import导入当前`dist/minigame`，沿用同一AppID、未开启CloudBase。新工程首页已实际运行，DevTools版本`2.02.2609240`、基础库`3.18.2`，控制台0 error，另有1条Harmony平台提示。本次只证明当前包首页在开发者工具运行；没有将此前266个浏览器/Canvas样本改称开发者工具通过。
+
+随后在当前工程点击Preview，构建日志出现`Upload completed, cost: 7371ms`，UI已显示手机预览二维码，代码包总量`9262 KB`，显示到期时间为12月1日16:49。二维码与临时访问内容不写入Git。已请求用户手机微信扫码并提供手机型号、微信版本及进入结果。临时预览上传不等于开发版本上传、提交审核或发布；ECS未部署，Docker/ngrok未启动。
+
+手机首轮验收范围：①首页人物、文字、按钮、安全区与双模式切换；②两模式各开12人单人试玩，核对全员、五菜单、任务提交及终局；③主动角色真身/法宝的固定施法区、正文滚动、大图及返回。按项记录结果，不把单一“正常”扩展为未执行的多人同步、重连和双设备语音通过。

@@ -33,13 +33,17 @@
 - [x] 4. 网页资料/反馈与资源：AccountPanel、BattleRound、BrawlPanel 的展开/去重/对比；微信assets/fonts按需，小图与字体许可。Owner root。
 - [x] 5. 整合相关测试/typecheck/build与独立review；保留所有失败边界。
 - [x] 6. 真实浏览器电脑/手机实渲染及交互，修正视觉发现，保存紧凑截图与40项证据表。
-- [ ] 7. 仅暂存本轮文件，commit/push当前分支，核对远端提交并逐项汇报。
+- [x] 7. 仅暂存本轮文件，commit/push当前分支，核对远端提交并逐项汇报。2026-12-01恢复认证后已将main推送至`6dac6d8`，本地/远端差异`0 0`。
 
 ## Review ledger
 
 - Baseline: b70448e；已有备案素材变更保留。本轮开始前已完成只读历史与实现审查。
 
-- 实渲染收尾：92个网页+174个Canvas浏览器样本；代表图人工审看，实图缺陷修正。微信开发者工具连接失败，真机、真实后台施法/保存与剪贴板计时等仍待核，详见 docs/ui-remediation-20261201.md。
+- 实渲染收尾：92个网页+174个Canvas浏览器样本；代表图人工审看，实图缺陷修正。微信开发者工具早一轮连接失败，后续新CUA会话已连接并仅运行当前包首页；其余开发者工具状态、手机预览、真机、真实后台施法/保存与剪贴板计时等仍待核，详见 docs/ui-remediation-20261201.md。
 - 共享skill：唯一正文、Codex/Gemini入口及4个链接已验证；按用户选择只安装，Gemini模型调用不执行。
 
-- 提交状态：实现已提交为 main/2e12cf9。HTTPS推送失败，CLI令牌失效，SSH未授权；已请用户本机重新登录。任务7中commit已完成，push待认证恢复；未强制覆盖远端或动备案素材既有变更。
+- 恢复前提交状态：实现已提交为main/`2e12cf9`，结果文档提交为`6dac6d8`。当时HTTPS推送失败、CLI令牌失效、SSH未授权，已请用户本机重新登录；这是恢复前的失败记录，未强制覆盖远端或动备案素材既有变更。
+- 2026-12-01认证恢复后：用户恢复`gh`认证，实际执行`git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main`成功，`b70448e..6dac6d8 main -> main`；核对`git rev-list --left-right --count main...origin/main`为`0 0`，任务7完成。本次新增事实由根代理最终提交并推送。
+- 2026-12-01开发者工具复核：新CUA会话已连接，原工程为旧`dist/releases/minigame-1.0.2-mhZbxc/project`，随后UI Import当前`dist/minigame`，同一AppID且未开启CloudBase。新工程首页实际运行，DevTools `2.02.2609240`、基础库`3.18.2`，控制台0 error与1条Harmony平台提示。只核首页，不将此前Canvas其他状态改记开发者工具通过；手机预览码随后已生成，真机待用户扫描；未执行开发版本上传或提审，未部署ECS或启动Docker/ngrok。
+
+- 手机预览：当前工程Preview日志上传完成7371ms，代码包总量9262KB，二维码显示12月1日16:49到期。仅临时预览，不是开发版本上传/提审/发布；已请用户扫码反馈设备与进入结果。
