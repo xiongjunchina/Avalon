@@ -306,13 +306,13 @@ export function ReplayView({replay:g}:{replay:Replay}) {
   const roleName = g.self.brawlRoleName || roleNames[g.self.role];
   return <>
     <div className={`replay-result result-${outcomeKind(g)}`}><div className="replay-result-heading"><h2>{outcome(g)}</h2><span>{g.playerCount} 人局 · {g.result.winner===null?'本局中断':`${g.result.winner==='blue'?'蓝方':'红方'}获胜`}</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div><p><strong>{roleName}</strong> · {g.self.team==='blue'?'蓝方':'红方'} · {g.self.seat} 号位</p><p className="replay-result-reason">{reasons[g.result.reason]}{g.result.targetId?` · 刺杀目标：${name(g.result.targetId)}`:''}</p></div>
-    <details className="replay-identities chronicle-details"><summary>全员最终身份 <span>{g.players.length} 人</span></summary><HistoryRoster replay={g}/></details>
+    <details className="replay-identities chronicle-details" open><summary>全员最终身份 <span>{g.players.length} 人</span></summary><HistoryRoster replay={g}/></details>
     <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><p className="hint game-uid-line">对局编号 ID：<span>{g.id}</span></p>
     <p className="hint">{settingsText(g.settings,g.rulesetVersion)}<br/>规则版本：{g.rulesetVersion}</p>
     <p className="notice">仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。</p>
 </details>
     {g.brawlReplayTimeline && g.brawlReplayTimeline.length > 0 && (
-      <BrawlReplayTimeline actions={g.brawlReplayTimeline} />
+      <BrawlReplayTimeline actions={g.brawlReplayTimeline.filter(action=>action.roundNumber===0||action.phase==='assassination'||!g.rounds.some(round=>round.number===action.roundNumber))} />
     )}
     <div className="chronicle-section-heading"><h3>逐轮记录</h3><span>{g.rounds.length} 次提案</span></div>{!g.rounds.length&&<p className="muted">本局在第一次组队前结束。</p>}
     <BattleHistory rounds={g.rounds} players={g.players} anonymous={false} userId={selfId} replay={true} brawlActions={g.brawlReplayTimeline}/>

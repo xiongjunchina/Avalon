@@ -2,6 +2,7 @@ import { BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
 import type { ScreenModel } from './widgets.js';
 import type { WebLayout, WebNode } from './web-layout.js';
 import { wrapText, type SafeViewport } from './layout.js';
+import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
 
 type Measure=(text:string,size:number,face?:WebNode['fontFace'],weight?:string)=>number;
 
@@ -26,13 +27,28 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     y=para('brawl-guide-role-name',role.fullName+' · '+role.title,y,17);
     y=para('brawl-guide-motto',role.motto,y);
     for(const row of model.rows.filter(r=>r.id!=='guide:roles'))y=para(row.id,row.text,y);
-    if(doc.kind==='art'){
+    if(doc.kind==='art'&&doc.game){
+      button(model.web!.backId??'back','返回真身',pad,y,w);y+=48;
+    }else if(doc.kind==='art'){
       button('guideArtPrev','上一位',pad,y,(w-8)/2);button('guideArtNext','下一位',pad+(w+8)/2,y,(w-8)/2);y+=48;
     }else{button('guide:roles','返回三十神魔图鉴',pad,y,w);y+=48;}
   }else if(doc.activeTab==='roles'){
-    const cardW=(w-10)/2,roles=Object.values(BRAWL_ROLE_REGISTRY);
-    roles.forEach((r,i)=>add('button','guide-role:brawl:'+r.id,r.name,pad+i%2*(cardW+10),y+Math.floor(i/2)*182,cardW,170,{skin:'guide-variant',image:'roles/'+r.artPrefix+'-160.webp',team:r.camp,detail:r.title}));
-    y+=Math.ceil(roles.length/2)*182;
+    const roles=Object.values(BRAWL_ROLE_REGISTRY);
+    for(const r of roles){
+      const start=y,frame=add('panel','guide-role-frame:'+r.id,'',pad,y,w,1,{skin:'card',team:r.camp});
+      add('portrait','guide-role-portrait:'+r.id,'',pad+12,y+12,60,60,{skin:'avatar',image:'roles/'+r.artPrefix+'-160.webp',team:r.camp});
+      button('guide-role:brawl:'+r.id,r.fullName,pad+82,y+12,w-94,34,{fontFace:'display',fontSize:16,tone:r.camp});
+      add('label','guide-role-title:'+r.id,r.title+' · '+(r.camp==='blue'?'取经仙佛':'混世妖魔'),pad+82,y+50,w-94,20,{skin:'text',fontSize:12,lines:[r.title+' · '+(r.camp==='blue'?'取经仙佛':'混世妖魔')],align:'left'});y+=84;
+      for(const [kind,text] of [
+        ['timing','施法时机：'+(BRAWL_PHASE_NAMES[r.skill.triggerPhase]??r.skill.triggerPhase)+' · '+(r.skill.actionType==='passive'?'常驻被动':'整局限用 1 次')],
+        ['ability','【'+r.skill.skillName+'】'+r.skill.description],
+        ['tip','嘻游战术：'+getBrawlTacticalTip(r.id)],
+      ]){
+        const lines=wrapText(text!,w-24,t=>measure(t,13,'sans')),height=lines.length*20;
+        add('label','guide-role-'+kind+':'+r.id,text!,pad+12,y,w-24,height,{skin:'text',fontSize:13,lineHeight:20,lines,align:'left'});y+=height+8;
+      }
+      frame.height=y-start+4;y+=14;
+    }
   }else for(const row of model.rows)y=para(row.id,row.text,y);
   const maxScroll=Math.max(0,y-bottom),scroll=Math.min(maxScroll,Math.max(0,model.scroll??0));
   for(const node of nodes)if(!node.fixed){node.y-=scroll;node.clipTop=contentTop;node.clipBottom=bottom;}

@@ -120,14 +120,14 @@ export function BrawlPanel({
 
               {/* 盲盒窥视情报（二郎神、百眼魔君、老鼠精） */}
               {selfBrawl.peekedRoles && selfBrawl.peekedRoles.length > 0 && (
-                <div style={{ marginTop: '6px', fontSize: '12px', color: '#38bdf8' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', color: '#0369a1' }}>
                   🔍 盲盒天机：本局敌对潜伏底牌包含【{selfBrawl.peekedRoles.map(r => r.roleName).join('、')}】
                 </div>
               )}
 
               {/* 托塔李天王专属：照妖宝镜探查结果 */}
               {selfBrawl.zhaoyaoResult !== undefined && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: selfBrawl.zhaoyaoResult ? '#f87171' : '#4ade80' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: selfBrawl.zhaoyaoResult ? '#991b1b' : '#166534' }}>
                   {selfBrawl.zhaoyaoResult ? '🪞 照妖镜探照天机：当前车队中【有妖魔潜伏！】' : '🪞 照妖镜探照天机：当前车队中【无妖魔，皆是正道仙友！】'}
                 </div>
               )}
@@ -136,7 +136,7 @@ export function BrawlPanel({
               {selfBrawl.dapengExcludedPlayerId && (() => {
                 const excluded = players.find(p => p.id === selfBrawl.dapengExcludedPlayerId);
                 return excluded ? (
-                  <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#fb923c' }}>
+                  <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#92400e' }}>
                     🦅 云程万里俯瞰天机：已为红孩儿暗中排除【{excluded.seat}号 · {excluded.nickname}】（此人绝非孙悟空）！
                   </div>
                 ) : null;
@@ -144,74 +144,74 @@ export function BrawlPanel({
 
               {/* 菩提祖师专属私密点化天机 */}
               {selfBrawl.putiDianhuaNotice && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#c084fc' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#6b21a8' }}>
                   {selfBrawl.putiDianhuaNotice}
                 </div>
               )}
 
               {/* 观音菩萨专属：净瓶甘露探查结果与状态 */}
               {selfBrawl.guanyinGanluResult ? (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: selfBrawl.guanyinGanluResult.success ? '#4ade80' : '#f87171' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: selfBrawl.guanyinGanluResult.success ? '#166534' : '#991b1b' }}>
                   🪷 净瓶甘露探照天机：目标【{selfBrawl.guanyinGanluResult.targetSeat}号 · {selfBrawl.guanyinGanluResult.targetNickname}】在方才出征任务中投出了【{selfBrawl.guanyinGanluResult.success ? '成功牌 🟢' : '失败牌 🔴'}】！
                 </div>
               ) : selfBrawl.guanyinNotice ? (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#67e8f9' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#0e7490' }}>
                   {selfBrawl.guanyinNotice}
                 </div>
               ) : null}
 
               {/* 黄风怪专属：三昧神风窥探天机 */}
               {selfBrawl.huangfengSecret && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#fde047' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#78350f' }}>
                   🌪️ {selfBrawl.huangfengSecret}
                 </div>
               )}
 
               {/* 铁扇公主专属：芭蕉神风窥破仙阶 */}
               {selfBrawl.tieshanSecret && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#34d399' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#166534' }}>
                   {selfBrawl.tieshanSecret}
                 </div>
               )}
 
               {/* 黄眉老怪专属：假设雷音假传佛旨状态 */}
               {selfBrawl.huangmeiNotice && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#fbbf24' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#78350f' }}>
                   {selfBrawl.huangmeiNotice}
                 </div>
               )}
 
               {/* 白骨精专属：画皮离间虚增败数状态 */}
               {selfBrawl.baiguLijianStatus && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#f43f5e' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#9f1239' }}>
                   {selfBrawl.baiguLijianStatus}
                 </div>
               )}
 
               {/* 百眼魔君专属：黄花毒茶状态 */}
               {selfBrawl.baiyanDuchaStatus && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#f59e0b' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#92400e' }}>
                   {selfBrawl.baiyanDuchaStatus}
                 </div>
               )}
 
               {/* 金角大王专属：紫金葫芦状态 */}
               {selfBrawl.jinjiaoNotice && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#eab308' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#78350f' }}>
                   {selfBrawl.jinjiaoNotice}
                 </div>
               )}
 
               {/* 玉兔精专属：捣药迷魂状态 */}
               {selfBrawl.yutuNotice && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#ec4899' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#9d174d' }}>
                   {selfBrawl.yutuNotice}
                 </div>
               )}
 
               {/* 通用神魔法宝施法回执与生效确认 */}
               {selfBrawl.generalFeedback && (
-                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#38bdf8' }}>
+                <div style={{ marginTop: '6px', fontSize: '12px', fontWeight: 'bold', color: '#0369a1' }}>
                   {selfBrawl.generalFeedback}
                 </div>
               )}
@@ -291,7 +291,7 @@ export function BrawlPanel({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#38bdf8',
+              color: '#0369a1',
               fontSize: '12px',
               cursor: 'pointer',
               padding: '2px 4px',

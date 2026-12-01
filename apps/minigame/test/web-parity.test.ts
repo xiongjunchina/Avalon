@@ -13,16 +13,17 @@ test('home preserves latest web duel artwork, paired room actions and compact ac
   assert.ok(nodes.some(node => node.id === 'home-duel' && node.image === 'home/duel-mobile.jpg'));
   assert.equal(nodes.find(node => node.id === 'create')?.y, nodes.find(node => node.id === 'join')?.y);
   assert.ok(nodes.find(node=>node.id==='brand')!.y>nodes.find(node=>node.id==='account')!.y);
-  assert.ok(!nodes.some(n=>n.id==='home-headline'||n.id==='home-description'));
+  assert.ok(nodes.some(n=>n.id==='home-headline'&&/两个悟空/.test(n.text)));
+  assert.ok(nodes.some(n=>n.id==='home-description'));
   assert.ok(nodes.find(n=>n.id==='home-subtitle')!.y+nodes.find(n=>n.id==='home-subtitle')!.height<nodes.find(n=>n.id==='mode-frame')!.y);
   assert.ok(nodes.find(node=>node.id==='home-subtitle')!.y>nodes.find(node=>node.id==='account')!.y+nodes.find(node=>node.id==='account')!.height);
 });
 
-test('waiting table folds mission details after readiness and preserves vacant seats', () => {
+test('waiting table directly shows mission configuration and preserves vacant seats', () => {
   const room = { id: 'r', code: '123456', hostId: 'u', settings: defaultSettings, acceptingNewMembers: true, members: [{ id: 'u', nickname: '行者', seat: 1, online: true, ready: false }] } as any;
   const model = lobbyScreen(room, room.members[0]);
   const result = layoutWebScreen(model, { width: 390, height: 844, top: 44, bottom: 34 });
-  assert.equal(result.nodes.filter(node => node.kind === 'quest').length, 0);
+  assert.equal(result.nodes.filter(node => node.kind === 'quest').length, 5);
   const expanded=layoutWebScreen({...model,web:{...model.web!,waitingMissionsExpanded:true}},{width:390,height:844,top:44,bottom:34});
   assert.equal(expanded.nodes.filter(node=>node.kind==='quest').length,5);
   assert.equal(result.nodes.filter(node => node.kind === 'seat').length, defaultSettings.playerCount);
@@ -31,17 +32,18 @@ test('waiting table folds mission details after readiness and preserves vacant s
 });
 
 
-test('390px home geometry follows the web CSS instead of a separate mini game composition', () => {
+test('390px home keeps the brand above the portraits and the headline above primary actions', () => {
   const model = entryScreen({ id: 'u', nickname: '行者', playerCode: '123456' });
   const { nodes } = layoutWebScreen(model, { width: 390, height: 844, top: 0, bottom: 0 });
   const role = nodes.find(n => n.id === 'home-duel')!;
   assert.ok(Math.abs(role.width - 390) < 1);
   assert.ok(Math.abs(role.y - 0) < 1);
-  assert.ok(nodes.find(n=>n.id==='brand')!.y>400);
-  assert.ok(Math.abs(nodes.find(n => n.id === 'create')!.y - 662) < 1);
+  assert.ok(nodes.find(n=>n.id==='brand')!.y<280);
+  assert.ok(nodes.find(n=>n.id==='home-headline')!.y<nodes.find(n=>n.id==='create')!.y);
+  assert.ok(nodes.find(n=>n.id==='create')!.y+nodes.find(n=>n.id==='create')!.height<=844);
 });
 
-test('active round, alternating seats and actions precede the full mission history', async () => {
+test('active round, surrounding seats and actions precede the full mission history', async () => {
   const { parityFixture } = await import('../scripts/parity-fixture.js');
   const { gameScreen } = await import('../src/screens/game.js');
   const { user, room } = parityFixture();
@@ -57,7 +59,8 @@ test('active round, alternating seats and actions precede the full mission histo
   assert.ok(dock.y+dock.height<=844, 'main actions fit in the first screen');
   assert.equal(quests.length,5);
   assert.ok(arena.height<210, 'six players do not leave a large empty arena');
-  assert.deepEqual(nodes.filter(n => n.kind === 'seat' && n.x < 100).map(n => n.count), [1, 3, 5]);
+  assert.ok(nodes.some(n=>n.id==='pantao-table'));
+  assert.ok(nodes.filter(n=>n.kind==='seat').every(n=>n.skin==='orbit-seat'));
   assert.equal(nodes.filter(n => n.kind === 'seat').length, 6);
   assert.ok(nodes.some(n => n.id === 'endGame'));
   assert.equal(nodes.find(n => n.id === 'propose')!.disabled, true);
@@ -65,7 +68,7 @@ test('active round, alternating seats and actions precede the full mission histo
 });
 
 
-test('small and safe-area screens can scroll the live dock into view without offscreen targets', async () => {
+test('small safe-area screens expose primary actions immediately and preserve scrollable history', async () => {
   const { PracticeSession }=await import('../src/screens/practice.js');
   const { gameScreen }=await import('../src/screens/game.js');
   for(const width of [320,390,430]) for(const count of [5,6,7,8,9,10,11,12]) {
@@ -78,7 +81,7 @@ test('small and safe-area screens can scroll the live dock into view without off
     for(const node of last.nodes.filter(n=>n.kind==='button'||n.kind==='seat')) {
       assert.ok(node.x>=0 && node.x+node.width<=width+.1,`${width}/${count}: ${node.id} offscreen horizontally`);
     }
-    const action=last.nodes.find(n=>n.id==='confirmRole');
+    const action=first.nodes.find(n=>n.id==='confirmRole');
     assert.ok(action && action.y>=viewport.top && action.y+action.height<=viewport.height-viewport.bottom);
   }
 });
@@ -113,10 +116,10 @@ test('home background remains unclipped behind the safe area while controls stay
  assert.ok(nodes.find(n=>n.id==='create')!.y>=44);
 });
 
-test('narrow live docks keep all six utility actions in two reachable rows', async()=>{
+test('narrow live docks keep five core actions in one row with chat in the toolbar', async()=>{
  const {parityFixture}=await import('../scripts/parity-fixture.js');const {gameScreen}=await import('../src/screens/game.js');
  const {room,user}=parityFixture();const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false,selectedIds:[]});
- for(const width of [320,360]){const layout=layoutWebScreen(model,{width,height:568,top:0,bottom:0}),buttons=layout.nodes.filter(n=>n.badge==='utility');assert.equal(buttons.length,6);assert.equal(new Set(buttons.map(n=>n.y)).size,2);for(const b of buttons)assert.ok(b.width>=80);}
+ for(const width of [320,360]){const layout=layoutWebScreen(model,{width,height:568,top:0,bottom:0}),buttons=layout.nodes.filter(n=>n.badge==='utility');assert.equal(buttons.length,5);assert.equal(new Set(buttons.map(n=>n.y)).size,1);for(const b of buttons)assert.ok(b.width>=50);assert.ok(layout.nodes.some(n=>n.id==='chat'&&n.fixed));}
 });
 
 test('waiting rooms use the web four-column layout and center incomplete final rows',()=>{
@@ -125,19 +128,19 @@ test('waiting rooms use the web four-column layout and center incomplete final r
  const {room,user}=parityFixture('lobby',count),nodes=layoutWebScreen(lobbyScreen({...room,game:undefined},user),viewport).nodes,seats=nodes.filter(n=>n.kind==='seat'),columns=count>=7?4:3;
  assert.equal(seats.filter(n=>n.y===seats[0]!.y).length,columns);
  const last=seats.filter(n=>n.y===seats.at(-1)!.y);assert.ok(Math.abs((last[0]!.x+last.at(-1)!.x+last.at(-1)!.width)/2-viewport.width/2)<.01);
- if(count>=9)assert.equal(seats[4]!.y-seats[0]!.y,120);
+ if(count>=9)assert.ok(seats[4]!.y-seats[0]!.y>=74);
  }
 });
 
 
-test('narrow results wrap the role below the headline without shrinking the headline or covering result actions',async()=>{
+test('compact results place all revealed players before rematch without repeating verdicts',async()=>{
  const {gameScreen}=await import('../src/screens/game.js');
  const {room,user}=parityFixture('result',6),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
- const small=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}).nodes,wide=layoutWebScreen(model,{width:390,height:844,top:0,bottom:0}).nodes;
- assert.equal(small.find(n=>n.id==='result-hero')!.height,173.75);
- assert.equal(wide.find(n=>n.id==='result-hero')!.height,121);
- assert.equal(small.find(n=>n.id==='treasures')!.disabled,true);
- assert.ok(small.find(n=>n.id==='result-actions')!.y>=small.find(n=>n.id==='result-hero')!.y+173.75);
+ for(const width of [320,390]){const nodes=layoutWebScreen(model,{width,height:width===320?568:844,top:0,bottom:0}).nodes;
+  const hero=nodes.find(n=>n.id==='result-hero')!,seats=nodes.filter(n=>n.kind==='seat'),replay=nodes.find(n=>n.id==='openReplay')!;
+  assert.ok(hero.height<=64);assert.ok(seats.every(n=>n.roleText));assert.ok(seats.every(n=>n.y+n.height<=replay.y));
+  assert.equal(nodes.find(n=>n.id==='treasures')!.disabled,true);assert.ok(!nodes.some(n=>n.id==='result-summary'));
+ }
 });
 
 test('home sound control reflects music and effects preferences',()=>{

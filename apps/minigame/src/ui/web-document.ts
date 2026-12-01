@@ -5,7 +5,8 @@ export interface WebDocument {
   brawlMode?: boolean;
   brawlRoleId?: string;
   brawlItems?: import('../screens/brawl.js').BrawlItem[];
-  brawlIdentity?: Pick<NonNullable<GameView['selfBrawl']>, 'roleName'|'roleTitle'|'artPrefix'|'motto'|'camp'>;
+  brawlIdentity?: Pick<NonNullable<GameView['selfBrawl']>, 'roleName'|'roleTitle'|'artPrefix'|'motto'|'camp'>
+    & Partial<Pick<NonNullable<GameView['selfBrawl']>,'roleId'|'bonusRoleId'|'skill'|'skillUsed'>>;
   adminReplay?:boolean;
   settingChoice?:{id:string;key:"captainMode"|"rejectionScope"|"voiceChatEnabled";value:string};
   noticeKind?:'mirror'|'bell'|'jingu';
@@ -52,6 +53,7 @@ export interface WebDocument {
   canApplyPreset?: boolean;
   roomPreset?:boolean;
   profileEditing?: boolean;
+  profileAvatarCategory?: import('../../../web/src/avatar-catalog.js').AvatarCategoryId;
   redeemCode?: string;
   profileDraft?: { nickname: string; avatar: Avatar; avatarUrl?: string|null; wechatAvatarUrl?: string|null };
   friends?: FriendSummary[];

@@ -49,6 +49,7 @@ export interface WebNode extends HitRegion {
   fixed?: boolean; primary?: boolean; selected?: boolean; disabled?: boolean; muted?: boolean;
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
+  roleText?: string;
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
@@ -63,6 +64,7 @@ export function playerMicState(web:WebSurface,id:string):WebNode['micState']{
 
 export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout {
   if (model.web?.document) return layoutDocument(model,v);
+  if(v.width>760){const width=720,offset=(v.width-width)/2,result=layoutWebScreen(model,{...v,width});for(const node of result.nodes){node.x+=offset;if(node.clipLeft!==undefined)node.clipLeft+=offset;if(node.clipRight!==undefined)node.clipRight+=offset;}return result;}
   const web = model.web!, nodes: WebNode[] = [];
   const w = v.width, bottom = v.height - v.bottom - 10, pad = 16, full = w - pad * 2;
   let top = v.top + 12, y = top + 60, contentBottom = bottom;
@@ -84,9 +86,12 @@ export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout 
     for(const [i,mode] of ['classic','brawl'].entries())add('tab','gameMode:'+mode,i?'仙魔大乱斗':'经典推理',gameplayX+i*(gameplayW+6)/2,top+toolbarH+8,(gameplayW-6)/2,32,{fixed:true,selected:brawlMode===(mode==='brawl'),fontSize:13});
     const logoSize=compact?28:cssClamp(28,w*.088,36),logoH=logoSize*1.2,subSize=compact?11:cssClamp(11,w*.033,14);
     const hasInvitation=model.rows.some(r=>r.id==='invitation'),promotion=web.freeAccess!==false,inviteH=hasInvitation?16.8+fg:0,footerH=(compact?202:230)+inviteH+(promotion?0:-5),footer=v.height-v.bottom-(compact?8:14)-footerH;
-    const brandY=footer-(compact?22:30)-logoH-(compact?8:12)-subSize*1.45;
-    add('label','brand','嘻游 · 谁是真悟空',homePad,brandY,homeW,logoH,{fontSize:logoSize});
+    const brandY=top+toolbarH+48;
+    add('label','brand',brawlMode?'嘻游 · 仙魔大乱斗':'嘻游 · 谁是真悟空',homePad,brandY,homeW,logoH,{fontSize:logoSize});
     add('label','home-subtitle',brawlMode?'三界神魔同局，法宝奇劫辨真身':'一念佛魔皆幻相，谁是修道取经人',homePad,brandY+logoH+(compact?8:12),homeW,subSize*1.45,{skin:'home-copy',fontSize:subSize});
+    const headlineY=Math.max(brandY+logoH+subSize*1.45+24,footer-(compact?62:84));
+    add('label','home-headline',brawlMode?'三界全明星，谁执天命？':'两个悟空，你信哪一个？',homePad,headlineY,homeW,compact?26:34,{skin:'home-copy',fontSize:compact?22:28,fontFace:'calligraphy'});
+    add('label','home-description',brawlMode?'法宝奇劫藏玄机，识破三界众仙魔。':'组队、表决、暗中试探，找出取经路上的妖。',homePad,headlineY+(compact?28:38),homeW,20,{skin:'home-copy',fontSize:compact?10:12});
     add('panel','mode-frame','',homePad,footer,homeW,52);
     const modeSize=cssClamp(12,w*.036,15);
     add('tab','mode:offline','🏛️ 线下常规房',homePad+4,footer+4,(homeW-14)/2,44,{selected:!web.settings?.voiceChatEnabled,fontSize:modeSize});
@@ -116,30 +121,20 @@ export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout 
     const room = web.room, game = room.game, count = room.settings.playerCount;
     const availableH = v.height - v.top - v.bottom;
     top = Math.max(6, v.top);
-    add('panel','table-toolbar-frame','',10,top,w-20,32,{fixed:true,skin:'table-toolbar-frame'});
-    add('button', web.practice ? 'exitPractice' : 'leave', '↶', 16, top + 3, 26, 26, { fixed: true });
-    add('button', 'copyRoom', web.practice ? '幻境演练' : '房号 ' + room.code, 45, top + 3, 111.5625, 26, { fixed: true, detail: room.members.length + '/' + count + '人 · 复制' });
-    const toolScale = 1;
-    let tx = Math.max(130.2,w-210.8);
-    nodes.find(n=>n.id==='copyRoom')!.width=Math.min(111.5625,tx-48);
-    (web.practice ? [['bot','代操',26], ['practiceSeats','视角',51.6], ['practiceSettings','配置',51.6], ['guide','📖 规则',51.6]] : [['sound','sound',26], ['chat','💬 传音',51.6], ['more','⚙️ 设置',51.6], ['guide','📖 规则',51.6]]).forEach(([id,title,width]) => {
-      add('button', String(id), String(title), tx, top + 3, Number(width) * toolScale, 26, { fixed: true }); tx += (Number(width) + 3) * toolScale;
-    });
-    for(const node of nodes){node.badge='table-toolbar';if(game)node.y-=2;}
-    y = top + (game?34:48);
-    const drawVoiceControls=()=>{if(!web.practice && web.voice){
-      const voice=web.voice;
-      if(count>10)add('label','voice-limit','微信语音最多10人',16,y,w-32,32,{fontSize:12});
-      else if(!voice.joined){add('button',voice.connecting?'voice:leave':'voice:join',voice.connecting?'连接中… · 取消':'🎙 开启语音',16,y,w-32,32,{skin:'waiting-social',fontSize:13});}
-      else {
-        const gap=6,bw=(w-32-gap*2)/3;
-        [['voice:microphone',voice.muted?'🔇 开麦':'🎙 静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']].forEach(([id,text],i)=>add('button',id!,text!,16+i*(bw+gap),y,bw,32,{skin:'waiting-social',fontSize:12}));
-        y+=35;add('label','voice-members','语音 '+voice.members+' 人 · 正在说话 '+voice.speakers+' 人',16,y,w-32,22,{fontSize:11});
-      }
-      y+=40;
-      if(!voice.joined&&voice.message&&!/^(未加入|正在加入)/.test(voice.message)){const lines=wrapText(voice.message,w-32),height=lines.length*18+8;add('label','voice-status',voice.message,16,y,w-32,height,{fontSize:12,lines,lineHeight:18});y+=height;}
+    const compactView=availableH<530;
+    add('panel','table-toolbar-frame','',10,top,w-20,30,{fixed:true,skin:'table-toolbar-frame'});
+    add('button',web.practice?'exitPractice':'leave','↶',14,top+3,24,24,{fixed:true,badge:'table-toolbar'});
+    const tools=web.practice?[['bot','代操'],['practiceSeats','视角'],['practiceSettings','配置'],['guide','规则']]:[['sound','声音'],['chat','传音'],['friends','仙友'],['more','设置'],['guide','规则']];
+    const toolW=w<360?30:36,gap=3,toolsW=tools.length*(toolW+gap),tx=w-14-toolsW;
+    add('button','copyRoom',web.practice?'幻境演练':'房号 '+room.code,42,top+3,Math.min(112,Math.max(52,tx-46)),24,{fixed:true,badge:'table-toolbar',detail:room.members.length+'/'+count+'人 · 复制'});
+    tools.forEach(([id,title],i)=>add('button',id!,title!,tx+i*(toolW+gap),top+3,toolW,24,{fixed:true,badge:'table-toolbar',fontSize:10,count:id==='friends'?web.friendRequests:undefined}));
+    y=top+34;
+    const drawVoiceControls=()=>{if(!web.practice&&web.voice){const voice=web.voice;
+      if(count>10)add('label','voice-limit','微信语音最多10人',16,y,w-32,24,{fontSize:12});
+      else if(!voice.joined)add('button',voice.connecting?'voice:leave':'voice:join',voice.connecting?'连接中 · 取消':'开启语音',16,y,w-32,36,{skin:'waiting-social',fontSize:13});
+      else {const bw=(w-44)/3;[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']].forEach(([id,title],i)=>add('button',id!,title!,16+i*(bw+6),y,bw,36,{skin:'waiting-social',fontSize:12}));}
+      y+=42;if(voice.message&&!/^(未加入|正在加入)/.test(voice.message)){const lines=wrapText(voice.message,w-40,t=>measureWebText(t,12)),height=lines.length*18+4;add('label','voice-status',voice.message,20,y,w-40,height,{skin:'text',fontSize:12,lines,lineHeight:18});y+=height+4;}
     }};
-    if(game)drawVoiceControls();
     const boardX = 12, boardW = w - 24, questW = (boardW - 24) / 5;
     const questH = 67.3 + cssClamp(36, availableH * .055, 44);
     const drawQuests = (atY: number) => {
@@ -150,155 +145,89 @@ export function layoutWebScreen(model: ScreenModel, v: SafeViewport): WebLayout 
           detail: failuresRequiredFor(count, index + 1,room.settings.brawlModeEnabled) >= 2 ? '需2败' : game?.mission === index + 1 ? '进行中' : '第' + (index + 1) + '难' });
     });
     };
-    if (!game) {
-      const host=room.hostId===web.user?.id, me=room.members.find(m=>m.id===web.user?.id);
-      y=top+34;
-      add('button','settings',(room.settings.brawlModeEnabled?'乱斗 · ':'')+count+' 人局 · '+(room.settings.anonymousTeamVote?'匿名表决':'公开表决')+' · '+(count<=10?'微信语音':'语音限10人')+' · 房间设置',10,y,w-20,30,{skin:'pill',fontSize:12});y+=38;
-      drawVoiceControls();
-      add('label','ribbon','等待仙友入座 '+room.members.length+'/'+count,10,y-4,w-20,36);y+=32;
-      const compact=count>=9,cols=count>=7?4:3,gap=compact?6:8,seatX=compact?12:14,cellW=(w-seatX*2-(cols-1)*gap)/cols,cellH=compact?120:133;if(compact)y-=2;
-      const seatLeft=(i:number)=>seatX+(i%cols)*(cellW+gap)+(Math.floor(i/cols)===Math.floor((count-1)/cols)?(cols-(count%cols||cols))*(cellW+gap)/2:0);
-      for(let i=0;i<count;i++){
-        const m=room.members.find(p=>p.seat===i+1);
-        add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'虚位以待',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',micState:m?playerMicState(web,m.id):undefined,disabled:!!m,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':host&&m?'踢出':undefined,detail:m?(m.ready?'✓ 已准备':'未准备'):'邀请仙友',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined});
-      }
-      if(host)for(const m of room.members.filter(m=>m.id!==web.user?.id)){const i=m.seat-1;add('hitbox','member:'+m.id,'踢出',seatLeft(i)+cellW/2-24,y+Math.floor(i/cols)*cellH+7,48,17,{skin:'hitbox'});}
-      y+=Math.ceil(count/cols)*cellH+(compact?0:4);
-      const canStart=host&&room.members.length===count&&room.members.every(m=>m.ready);
-      const naturalDockY=y+12,dockY=Math.min(naturalDockY,bottom-76),pinned=dockY<naturalDockY;
-      add('panel','action-dock','',10,dockY,w-20,64,{fixed:pinned});
-      const actions=[['ready',me?.ready?'取消取经':'✋ 出发取经'],[canStart?'start':'practice',canStart?'📜 仙友齐聚 · 敕令发牌':'🐒 幻化分身试玩 ('+count+'人局)']];
-      const aw=(w-40-8*(actions.length-1))/actions.length;
-      actions.forEach(([id,title],i)=>add('button',id!,title!,20+i*(aw+8),dockY+8,aw,48,{skin:'waiting-primary',fontSize:id==='ready'?cssClamp(14,w*.038,16):cssClamp(12,w*.034,14),selected:id==='ready'&&!!me?.ready,fixed:pinned}));
-      y=naturalDockY+68;
-      add('panel','waiting-tools','',10,y,w-20,44,{skin:'tabs'});
-      const socialW=(w-46)/2;
-      add('button','chat','💬 传音',19,y+6,socialW,32,{skin:'waiting-social',fontSize:12});add('button','friends','👥 仙友',27+socialW,y+6,socialW,32,{skin:'waiting-social',fontSize:12,count:web.friendRequests});y+=50;
-      add('button','waiting:missions',(web.waitingMissionsExpanded?'▾':'▸')+' 五难人数与本局配置',10,y,w-20,70,{skin:'waiting-accordion',fontSize:13});y+=78;
-      if(web.waitingMissionsExpanded){drawQuests(y);y+=questH+8;}
-      const listBottom=pinned?dockY-8:bottom,maxScroll=Math.max(0,y-listBottom),offset=Math.min(model.scroll??0,maxScroll);
-      for(const n of nodes)if(!n.fixed){n.y-=offset;n.clipTop=top+38;n.clipBottom=listBottom;}
-      appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:top+38,contentBottom:listBottom};
+    if(!game){
+      const host=room.hostId===web.user?.id,me=room.members.find(m=>m.id===web.user?.id);
+      add('button','settings',(room.settings.brawlModeEnabled?'乱斗':'经典')+' · '+count+'人 · '+(room.settings.anonymousTeamVote?'匿名表决':'公开表决')+' · 房间设置',10,y,w-20,28,{skin:'pill',fontSize:12});y+=32;
+      add('label','ribbon','等待仙友入座 '+room.members.length+'/'+count,10,y,w-20,30,{fontSize:17});y+=34;
+      const cols=count>=7?4:3,rows=Math.ceil(count/cols),gap=6,cellW=(w-24-(cols-1)*gap)/cols;
+      const cellH=Math.min(118,Math.max(74,(availableH-166)/rows));
+      const seatLeft=(i:number)=>12+i%cols*(cellW+gap)+(Math.floor(i/cols)===rows-1?(cols-(count%cols||cols))*(cellW+gap)/2:0);
+      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':host&&m?'踢出':undefined,detail:m?(m.ready?'✓ 已准备':'未准备'):'虚位以待',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:!!m});}
+      if(host)for(const m of room.members.filter(m=>m.id!==web.user?.id)){const i=m.seat-1;add('hitbox','member:'+m.id,'踢出',seatLeft(i)+cellW/2-22,y+Math.floor(i/cols)*cellH,44,16,{skin:'hitbox'});}
+      y+=rows*cellH+4;
+      const canStart=host&&room.members.length===count&&room.members.every(m=>m.ready),dockY=y;
+      add('panel','action-dock','',10,y,w-20,60,{skin:'card'});
+      const aw=(w-48)/2;
+      add('button','ready',me?.ready?'取消取经':'出发取经',18,y+8,aw,44,{skin:'waiting-primary',fontSize:14,selected:!!me?.ready});
+      add('button',canStart?'start':'practice',canStart?'敕令发牌':'幻化分身试玩',26+aw,y+8,aw,44,{skin:'gold-button',fontSize:14,primary:true});y+=66;
+      add('label','waiting-missions-heading','五难人数与本局配置',12,y,w-24,28,{skin:'section-title',fontSize:15,fontFace:'display'});y+=32;
+      drawQuests(y);y+=questH+8;drawVoiceControls();
+      const maxScroll=Math.max(0,y-bottom),scroll=Math.min(model.scroll??0,maxScroll);
+      for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=top+32;n.clipBottom=bottom;}
+      appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:top+32,contentBottom:bottom};
     }
-    const wins = game?.rounds.filter(round => round.result?.passed).length ?? 0;
-    const losses = game?.rounds.filter(round => round.result && !round.result.passed).length ?? 0;
-    const blue = (game.brawl?BRAWL_BASE_ROLE_CONFIG:ROLE_CONFIG)[count]!.filter(role => teamOf(role) === 'blue').length;
-    const rejectionText=game.brawl?'♨ 流局 '+game.rejectionCount+'/2 · 两流必发':'♨ 流局 '+game.rejectionCount+'/5';
-    const scoreParts=['⚔ 护经 '+wins+':'+losses+' 群妖','◇',rejectionText,'◇','👥 '+count+'人局','◇','仙'+blue+' 妖'+(count-blue)];
-    const scoreWidths=scoreParts.map((text,i)=>i===6?measureWebText('仙'+blue+'妖'+(count-blue),11,'display')+6:i===2?measureWebText('♨',11,'system')+measureWebText(text.slice(1),11,'display'):measureWebText(text,11,i%2?'system':'display'));
-    const scoreH=scoreWidths.reduce((a,b)=>a+b,0)+48>boardW-12?43:24;
-    const drawScore = (scoreY: number) => add('label', 'score', scoreParts.join('  '), boardX, scoreY, boardW, scoreH,{detail:JSON.stringify({parts:scoreParts,widths:scoreWidths})});
-    const selected = ['discussion','team_vote','guanyin_window','mission'].includes(game.phase) ? game.rounds.at(-1)?.team ?? [] : web.selectedIds ?? game.draftTeam?.playerIds ?? [];
-    const captain = game?.players.find(player => player.id === game.captainId);
-    const baseSize=game.missionSizes[game.mission-1]??0,size=gameTeamSize(game),sizeLabel=game.phase==='discussion'&&size>baseSize?baseSize+'–'+size:String(size);
-    const validTeamSize=game.phase==='discussion'?selected.length>=baseSize&&selected.length<=size:selected.length===size;
-    const stage = game?.phase;
-    const proposing = stage === 'proposing' || stage === 'discussion';
-    const phaseText = proposing ? (stage === 'proposing' ? '👑 队长【' : '🗣️ 论道中【') + (captain ? captain.seat + '号 ' + captain.nickname : '') + '】\n' + (stage === 'proposing' ? '正在点将' : '真假论道') + '（已选 ' + selected.length + '/' + size + '人）'
-      : stage==='mission'?'⚔️ 取经出征中 · 已出牌 '+(game?.progress.missionVotes??0)+'/'+(game?.rounds.at(-1)?.team.length??0)+' 人':model.rows.find(row => row.id === 'status')?.text ?? '仙友齐聚，静候敕令发牌';
-    add('label','current-round','第 '+game.mission+' 难 · '+sizeLabel+' 人出征'+(game.failuresRequired>=2?' · 需2败':'')+'    护经 '+wins+':'+losses+' 群妖',12,y,w-24,30,{skin:'current-summary',fontSize:12});
-    const ribbonY = y + 34, ribbonH=proposing?Math.round(cssClamp(12.5,w*.034,15)*1.35*64)/32+12:36;
-    const phaseSize=cssClamp(12.5,w*.034,15),ribbonW=stage==='mission'?Math.min(w-20,measureWebText(phaseText,phaseSize,'calligraphy')+textGraphemes(phaseText).length*.8+88):w-20;add('label','ribbon',phaseText,(w-ribbonW)/2,ribbonY,ribbonW,ribbonH,{fontSize:phaseSize,letterSpacing:stage==='mission'?.8:undefined});
-    const ended=Boolean(game?.result);let resultHeroH=121;
-    if(ended&&game){
-      const role=game.revealedRoles?.[web.user?.id??''];const ownTeam=role?teamOf(role):web.ownTeam;
-      const headline=game.result!.winner===null?'本局不计胜负':game.result!.winner===ownTeam?'本局胜利！':'本局失败';
-      const guardian=game.revealedRoles?assignLoyalGuardians(game.id,game.players,game.revealedRoles,game.rulesetVersion):{};
-      const demons=game.revealedRoles?assignFemaleDemons(game.id,game.players,game.revealedRoles):{};
-      nodes.splice(nodes.findIndex(n=>n.id==='ribbon'),1);
-      const revealedName=(id:string)=>{const brawlRole=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''];const classic=game.revealedRoles?.[id];return brawlRole?.name??(classic?formatRoleName(classic,guardian[id],demons[id]):'未知身份');};
-      const self=role?revealedName(web.user?.id??'')+'（'+(ownTeam==='blue'?'蓝方':'红方')+'）':'';
-      resultHeroH=resultHeroGeometry(w-20,self,(reasons[game.result!.reason]??game.result!.reason)+'。').height;
-      add('label','result-hero',headline,10,ribbonY,w-20,resultHeroH,{skin:'result-hero',team:game.result!.winner??undefined,
-        detail:JSON.stringify({won:game.result!.winner===ownTeam,self,reason:reasons[game.result!.reason]??game.result!.reason,teams:['blue','red'].map(team=>({team,players:game.players.filter(p=>game.revealedRoles?.[p.id]&&teamOf(game.revealedRoles[p.id]!)===team).map(p=>{const bonus=BRAWL_ROLE_REGISTRY[game.brawl?.playerStates?.[p.id]?.bonusRoleId??''];return p.seat+'号 '+p.nickname+' · '+revealedName(p.id)+(bonus?' · 附带'+bonus.skill.skillName:'');})}))})});
+    const ended=Boolean(game.result),wins=game.rounds.filter(r=>r.result?.passed).length,losses=game.rounds.filter(r=>r.result&&!r.result.passed).length;
+    const blue=(game.brawl?BRAWL_BASE_ROLE_CONFIG:ROLE_CONFIG)[count]!.filter(role=>teamOf(role)==='blue').length;
+    const scoreParts=['护经 '+wins+':'+losses+' 群妖','◇','流局 '+game.rejectionCount+'/'+(game.brawl?2:5),'◇',count+'人','◇','仙'+blue+' 妖'+(count-blue)];
+    const drawScore=(at:number)=>add('label','score',scoreParts.join('  '),12,at,w-24,28,{skin:'text',fontSize:11,align:'center',lines:[scoreParts.join('  ')]});
+    const stage=game.phase,proposing=stage==='proposing'||stage==='discussion',captain=game.players.find(p=>p.id===game.captainId);
+    const selected=['discussion','team_vote','guanyin_window','mission'].includes(stage)?game.rounds.at(-1)?.team??[]:web.selectedIds??game.draftTeam?.playerIds??[];
+    const baseSize=game.missionSizes[game.mission-1]??0,size=gameTeamSize(game),sizeLabel=stage==='discussion'&&size>baseSize?baseSize+'–'+size:String(size),validTeamSize=stage==='discussion'?selected.length>=baseSize&&selected.length<=size:selected.length===size;
+    const phaseText=proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
+    add('label','table-mode',game.brawl?'仙魔乱斗':'经典推理',12,y,65,24,{skin:'badge',fontSize:10,tone:'gold'});
+    add('label','current-round','第'+game.mission+'难 · '+sizeLabel+' 人出征'+(game.failuresRequired>=2?' · 需2败':'')+' · '+wins+':'+losses,81,y,w-93,24,{skin:'current-summary',fontSize:11});y+=28;
+    const guardian=ended&&game.revealedRoles?assignLoyalGuardians(game.id,game.players,game.revealedRoles,game.rulesetVersion):{},demons=ended&&game.revealedRoles?assignFemaleDemons(game.id,game.players,game.revealedRoles):{};
+    const revealedName=(id:string)=>{const b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''],r=game.revealedRoles?.[id];return b?.name??(r?formatRoleName(r,guardian[id],demons[id]):'未知身份');};
+    if(ended){const own=game.revealedRoles?.[web.user?.id??''],ownTeam=own?teamOf(own):web.ownTeam,headline=game.result!.winner===null?'本局不计胜负':game.result!.winner===ownTeam?'本局胜利！':'本局失败';
+      add('label','result-hero',headline,12,y,w-24,58,{skin:'compact-result',team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=62;
+    }else{add('label','ribbon',phaseText,12,y,w-24,28,{fontSize:12});y+=32;}
+    const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
+    const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningH=web.warning?20:0;
+    const actionH=ended?48:missionEligible?112+warningH:proposing?66+(wager?30:0):64;
+    const utilityH=compactView?38:44,arenaTop=y;
+    const seatH=ended?(compactView?40:48):(compactView?34:42);
+    const remaining=bottom-y-actionH-utilityH-20;
+    const arenaH=Math.max(seatH*(count<=6?3:5),Math.min(count<=6?200:ended?300:310,remaining)),arenaW=w-24;
+    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas'});
+    const nodeW=Math.min(compactView?72:88,(w-36)/3),left=12+nodeW/2,right=w-12-nodeW/2,mid=w/2;
+    const slots:[[number,number],...[number,number][]]=[[left,0],[mid,0],[right,0],[right,1],[right,2],[right,3],[right,4],[mid,4],[left,4],[left,3],[left,2],[left,1]];
+    const positions=Array.from({length:count},(_,i)=>slots[Math.floor(i*12/count)]!);
+    const tableW=Math.min(360,Math.max(90,(right-left)-nodeW-16)),tableH=Math.min(arenaH*.52,tableW*.63);
+    add('panel','pantao-table','',mid-tableW/2,arenaTop+(arenaH-tableH)/2,tableW,tableH,{skin:'pantao-table',image:'scenes/pantao-table.png'});
+    game.players.forEach((member,index)=>{const [cx,row]=positions[index]!,py=arenaTop+row*(arenaH-seatH)/4,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
+      const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined),ballot=stage==='team_vote'&&!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[member.id]:undefined;
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,seatH,{skin:'orbit-seat',count:member.seat,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+        badge:ended&&game.result!.winner===team?'🏆 胜':!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
+        disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:ballot===true?'✓':ballot===false?'×':ballot==='abstain'?'−':undefined,
+        image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});
+    });
+    const dockY=arenaTop+arenaH+4;
+    add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});
+    const px=20,pw=w-40,py=dockY+5;
+    if(ended){const canRematch=web.practice||room.hostId===web.user?.id,items=canRematch?[["rematch",web.practice?'再演练一局':'回到等待区'],['openReplay','完整复盘']]:[['openReplay','完整复盘']];
+      items.forEach(([id,title],i)=>add('button',id!,title!,px+i*(pw+8)/items.length,py,(pw-8*(items.length-1))/items.length,38,{skin:id==='rematch'?'gold-button':'pill',fontSize:13,primary:id==='rematch'}));
+    }else if(missionEligible){add('label','mission-hint',game.failuresRequired>=2?'本难需2张失败牌':'本难1张失败牌即失败',px,py,pw,16,{skin:'text',fontSize:11,align:'center'});
+      const cw=(pw-8)/2,cardY=py+20;add('choice','mission-choice:success','任务成功',px,cardY,cw,36,{skin:'mission-card',selected:web.missionChoice===true,tone:'green'});add('choice','mission-choice:fail','任务失败',px+cw+8,cardY,cw,36,{skin:'mission-card',selected:web.missionChoice===false,tone:'red'});
+      if(web.warning)add('label','mission-warning',web.warning,px,cardY+39,pw,18,{skin:'text',fontSize:11,tone:'red',align:'center'});
+      add('button','submitMission',model.rows.find(r=>r.id==='submitMission')?.text??'确认提交',px,cardY+40+warningH,pw,44,{skin:'dragon-button',fontSize:13,primary:true,disabled:web.missionChoice===undefined});
+    }else if(proposing&&captain?.id===web.user?.id){add('label','dock-rule',stage==='proposing'?'点击头像选人，确认后进入论道':'听取陈述，锁定阵容后发起表决',px,py,pw,16,{skin:'text',fontSize:11});
+      add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py+20,90,40,{fontSize:12,disabled:teamDraftLocked(game)});
+      add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定阵容 · 开启投票',px+98,py+20,pw-98,40,{fontSize:12,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')});
+      if(wager)add('button',wager.id,wager.text,px,py+63,pw,26,{skin:'pill',fontSize:11,selected:wager.text.startsWith('✓')});
+    }else{const actions=model.rows.filter(r=>['confirmRole','openVote','openMission','inspect','confirmInspection','assassinate'].includes(r.id)).slice(0,2);
+      if(web.practice&&proposing&&captain)add('button','practiceCaptain','切换到领队 · 继续选人',px,py+6,pw,44,{fontSize:13,primary:true});
+      else if(actions.length)actions.forEach((a,i)=>add('button',a.id,a.text,px+i*(pw+8)/actions.length,py+5,(pw-8*(actions.length-1))/actions.length,44,{fontSize:13,primary:true}));
+      else add('label','dock-waiting',proposing?'候任静观 · 等待领队点将':model.rows.find(r=>r.id==='submitted')?.text??'等待仙友完成当前操作',px,py+4,pw,44,{skin:'text',fontSize:12,align:'center'});
     }
-    const resultExtra=ended&&w<=380&&!web.practice&&room.hostId===web.user?.id?11.1875:0;
-    const arenaTop = ended?ribbonY+resultHeroH+134.6875+resultExtra:ribbonY + ribbonH + 4;
-    const flankRows = Math.ceil(count / 2), cellH = Math.floor(cssClamp(38,v.height*.05,46)*64)/64, gap = 10;
-    const avatarSize = 40;
-    const flankH = flankRows * cellH + (flankRows - 1) * gap;
-    const arenaH = flankH + 24, arenaInset = 9;
-    const altarW = w < 360 ? 36 : cssClamp(48,w*.15,72);
-    const flankW = (w - 20 - 2 * arenaInset - altarW - 8) / 2;
-    const seatW = Math.min(flankW,avatarSize+5+105);
-    const rightEnd = w-10-arenaInset;
-    add('panel', 'arena-frame', '', 10, arenaTop, w - 20, arenaH);
-    for (let index = 0; index < count; index++) {
-      const member = game?.players[index] ?? room.members.find(item => item.seat === index + 1);
-      const left = index % 2 === 0, row = Math.floor(index / 2);
-      const px = left ? 10 + arenaInset : rightEnd - seatW;
-      const py = arenaTop + 15 + row * (cellH + gap);
-      const roomMember = room.members.find(item => item.id === member?.id);
-      const memberView = member?.id === web.user?.id ? { ...roomMember, ...web.user, online:roomMember?.online, ready:roomMember?.ready } : roomMember;
-      const revealed = game?.revealedRoles?.[member?.id ?? ''];
-      const revealedBrawl=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member?.id??'']??''];
-      const ballot = game?.phase === 'team_vote' && !room.settings.anonymousTeamVote ? game.teamVote?.ballots?.[member?.id ?? ''] : undefined;
-          const isWinnerSeat = ended && Boolean(game?.result?.winner && revealed && teamOf(revealed) === game.result.winner);
-          const micState = member?playerMicState(web,member.id):undefined;
-          add('seat', member ? (game ? 'player:' : 'member:') + member.id : 'share', member?.nickname ?? '虚位以待', px, py, seatW, cellH,
-            { count: index + 1, selected: Boolean(member && (selected.includes(member.id) || web.targetId === member.id)), selfPlayer: member?.id === web.user?.id, online: memberView?.online,
-              micState,lineHeight:cssClamp(26,v.height*.038,32),team:revealed?teamOf(revealed):undefined,
-              teamStatus: !ended && member && selected.includes(member.id) && ['proposing','discussion','team_vote','guanyin_window','mission'].includes(stage) ? (['guanyin_window','mission'].includes(stage) ? '出征' : '已选') : undefined,
-              badge: isWinnerSeat ? '🏆 胜' : (!ended && member?.id === game?.captainId ? '👑 队长' : (!game && member?.id === room.hostId ? '房主' : undefined)),
-              disabled:proposing&&game.captainId===web.user?.id&&!!member&&!canSelectGamePlayer(game,web.user.id,member.id),
-              detail: !game ? memberView?.ready ? '已就位' : '待出发' : ballot === true ? '✓' : ballot === false ? '×' : ballot === 'abstain' ? '−' : undefined,
-              image: revealedBrawl?'roles/'+revealedBrawl.artPrefix+'-160.webp':revealed ? 'roles/' + getRoleGalleryItem(revealed,assignLoyalGuardians(game!.id,game!.players,game!.revealedRoles!,game!.rulesetVersion)[member!.id],assignFemaleDemons(game!.id,game!.players,game!.revealedRoles!)[member!.id]).artPrefix + '-160.webp' : memberView?.avatarUrl ?? memberView?.wechatAvatarUrl ?? (member ? 'emblems/' + (memberView?.avatar ?? 'cards') + '.png' : undefined) });
-        }
-        add('altar','altar','☯',(10+arenaInset+rightEnd-altarW)/2,arenaTop + 15 + (flankH - altarW)/2,altarW,altarW,{ detail: (game?.draftTeam?.direction === 'counterclockwise' ? '⟲ 逆时针' : '⟳ 顺时针'), count: ended ? undefined : (game?.mission ?? 1) });
-    const missionEligible=game?.phase==='mission'&&model.rows.some(row=>row.id==='mission-choice:success');
-    const brawlDockRows=!ended?model.rows.filter(r=>r.id==='brawl-private-prompt'||r.id==='brawl:wager:toggle'):[],brawlDockExtra=brawlDockRows.length*34;
-    const missionRule='—◇ '+(game?.failuresRequired===2?'需至少 2 张失败牌，任务方告失败':'只要出现 1 张失败牌，任务即失败')+' ◇—',missionRuleLines=wrapText(missionRule,w-58,t=>measureWebText(t,13,'display')+Array.from(t).length-1),missionRuleExtra=missionEligible?(missionRuleLines.length-1)*16.890625:0;const utilityExtra=!ended&&w<=360?50:0;const dockY = arenaTop + arenaH + 4, dockH = (ended?70:missionEligible?220.890625+missionRuleExtra+(web.warning?44:0):w < 360 ? 171.78125 : 154.890625)+utilityExtra+brawlDockExtra;
-    add('panel','action-dock','',10,dockY,w-20,dockH);
-    const panelX = 20, panelW = w - 40, panelY = dockY + 8, panelH = dockH - 76 - utilityExtra;
-    if(!ended)add('panel','dock-inner','',panelX,panelY,panelW,panelH);
-    if(game?.result){
-      const ry=ribbonY+resultHeroH+4;
-      add('panel','result-actions','',10,ry,w-20,126.6875+resultExtra,{skin:'card'});
-      add('label','result-summary',game.result.winner===null?'本局不计胜负':game.result.winner==='blue'?'蓝方获胜':'红方获胜',22,ry+12,w-44,25,{skin:'text',fontSize:18,fontFace:'display',tone:'gold',align:'left'});
-      add('label','result-reason',reasons[game.result.reason]??'',22,ry+42,w-44,20,{skin:'text',fontSize:13,align:'left'});
-      const replayW=w<=380?(w-54)/2:110;
-      if(!web.practice)add('button','openReplay','查看完整复盘',23,ry+69.6875+resultExtra/2,replayW,44,{skin:'pill',fontSize:14,weight:'700'});
-      if(web.practice||room.hostId===web.user?.id)add('button','rematch',web.practice?'再演练一局':'回到仙境等待区，再开一局',web.practice?23:31+replayW,ry+69.6875,web.practice?w-46:w<=380?replayW:194,44+resultExtra,{skin:'gold-button',fontSize:14,weight:'700',primary:true});
-    } else if(missionEligible&&game){
-      add('label','mission-hint',missionRule,panelX+9,panelY+8,panelW-18,16.890625+missionRuleExtra,{skin:'text',fontSize:13,fontFace:'display',tone:'gold',align:'center',lines:missionRuleLines,lineHeight:16.890625,letterSpacing:1});
-      const cw=(panelW-28)/2,cardY=panelY+29.890625+missionRuleExtra;
-      add('choice','mission-choice:success','任务成功',panelX+9,cardY,cw,54,{skin:'mission-card',selected:web.missionChoice===true,tone:'green',detail:'诚心助道 · 愿力圆满'});
-      add('choice','mission-choice:fail','任务失败',panelX+19+cw,cardY,cw,54,{skin:'mission-card',selected:web.missionChoice===false,tone:'red',detail:web.ownTeam==='blue'?'蓝方阵营不可出失败牌':'妖魔作祟 · 破坏任务'});
-      if(web.warning)add('label','mission-warning',web.warning,panelX+13,cardY+112,panelW-26,36,{skin:'warning',fontSize:11,tone:'red'});
-      const submit=model.rows.find(row=>row.id==='submitMission');
-      add('button','submitMission',submit?.text??'确认提交任务牌',panelX+9,cardY+60+(web.warning?44:0),panelW-18,48,{skin:'dragon-button',primary:true,fontFace:'calligraphy',fontSize:cssClamp(13,w*.038,17),letterSpacing:.5,disabled:web.missionChoice===undefined});
-    } else if (proposing && captain?.id === web.user?.id) {
-      add('label','dock-rule',stage === 'proposing' ? '—◇ 点击头像选人 · 预选阵容后进入论道 ◇—' : '—◇ 真假论道 · 听取陈述后发起表决 ◇—',panelX+9,panelY+7,panelW-18,w<360?33.78125:16.890625);
-      const directionW=cssClamp(100,w*.28,118), controlsX=panelX+9, controlsW=panelW-18;
-      add('button','direction',(game?.draftTeam?.direction === 'counterclockwise' ? '逆时针' : '顺时针')+'发言',controlsX,panelY+23.890625+(w<360?14.828125:0),directionW,48,{disabled:teamDraftLocked(game)});
-      add('button',stage === 'proposing' ? 'propose' : 'startTeamVote',stage === 'proposing' ? (validTeamSize?'确认阵容':'待选队员')+' ('+selected.length+'/'+sizeLabel+')' : '锁定阵容 · 发起表决', controlsX+directionW+10,panelY+23.890625+(w<360?14.828125:0),controlsW-directionW-10,48,{ primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain') });
-    } else if(web.practice&&proposing&&captain){
-      add('label','practice-captain-hint','本轮领队：'+captain.nickname,panelX+10,panelY+7,panelW-20,24,{fontSize:13});
-      add('button','practiceCaptain','切换到领队 · 继续选人',panelX+10,panelY+36,panelW-20,44,{primary:true});
-    } else {
-      const actions=model.rows.filter(row => (row.id!=='rematch'||ended)&&['confirmRole','openVote','openMission','inspect','confirmInspection','assassinate','rematch',...(!game?['ready',...(room.hostId===web.user?.id?['start']:['practice'])]:[])].includes(row.id)).slice(0,2);
-      if (actions.length) actions.forEach((action,index)=>add('button',action.id,action.text,panelX+10+index*(panelW-14)/actions.length,panelY+21,(panelW-20)/actions.length-4,48,{primary:true}));
-      else add('label','dock-waiting',proposing ? '⏳ 候任静观 · 正在点将\n等待领队 '+(captain?.nickname??'')+' 钦点同行人，方案实时同步' : model.rows.find(row=>row.id==='submitted')?.text??'静候仙友完成当前操作',panelX+8,panelY+10,panelW-16,panelH-20);
-    }
-    brawlDockRows.forEach((r,i)=>add('button',r.id,r.text,panelX+9,panelY+panelH-brawlDockExtra-4+i*34,panelW-18,30,{skin:'pill',fontSize:11.5,selected:r.text.startsWith('✓')}));
-    const utilityY=dockY+dockH-53-utilityExtra;
-    add('label','dock-divider','',26,utilityY-9,w-52,1);
-    const utility=game ? [...(!ended?[['role','真身'],['treasures','法宝']]:[['treasures','法宝']]),['history','取经录'],['chat','传音'],[web.practice?'practiceSeats':'guide',web.practice?'切换视角':'识妖谱'],...(!ended?[[web.practice?'exitPractice':room.hostId===web.user?.id?'endGame':'requestAbort',web.practice?'结束演练':room.hostId===web.user?.id?'结束':'申请结束']]:[])]
-      : [['settings','房间设置'],['share','邀请仙友'],['chat','传音'],['friends','仙友']];
-    const utilityCols=utilityExtra?3:utility.length,uw=(w-40-(utilityCols-1)*6)/utilityCols;
-    utility.forEach(([id,title],index)=>add('button',id!,title!,20+index%utilityCols*(uw+6),utilityY+Math.floor(index/utilityCols)*50,uw,44,{badge:'utility',disabled:id==='treasures'&&Boolean(game&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen)}));
-    let publicY=dockY+dockH+10;
-    for(const r of model.rows.filter(r=>r.id.startsWith('brawl-public:'))){const lines=wrapText(r.text,w-48,t=>measureWebText(t,12)),height=lines.length*18+16;add('label',r.id,r.text,16,publicY,w-32,height,{skin:'text',fontSize:12,lines,lineHeight:18,align:'left'});publicY+=height+4;}
-    const historyY=(game.brawl?publicY:dockY+dockH)+16.390625;
-    add('label','mission-overview-heading','五难进度 · 点击任务查看记录',12,historyY,w-24,30,{skin:'current-summary',fontSize:12});
-    drawQuests(historyY+41);
-    drawScore(historyY+41+questH+8);
-    const maxScroll=Math.max(0,historyY+41+questH+8+scoreH+51.6875-(v.height-v.bottom));
-    const scroll=Math.min(model.scroll??0,maxScroll);
-    for(const node of nodes){node.fixed=false;node.y-=scroll;node.clipTop=v.top;node.clipBottom=v.height-v.bottom;}
-    contentBottom=v.height-v.bottom;
-    appendAlerts();
-    appendBubbles();return {nodes,maxScroll,contentTop:v.top,contentBottom};
+    const utilityY=dockY+actionH+4,utility=ended?[['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱']]:[['role','真身'],['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱'],[web.practice?'exitPractice':room.hostId===web.user?.id?'endGame':'requestAbort','结束']];
+    const uw=(w-32-(utility.length-1)*4)/utility.length;
+    utility.forEach(([id,title],i)=>add('button',id!,title!,16+i*(uw+4),utilityY,uw,utilityH,{skin:'core-utility',badge:'utility',fontSize:12,disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
+    y=utilityY+utilityH+8;drawVoiceControls();
+    for(const r of model.rows.filter(r=>r.id.startsWith('brawl-public:')||r.id==='brawl-private-prompt')){const lines=wrapText(r.text,w-40,t=>measureWebText(t,12)),h=lines.length*18+8;add(r.id==='brawl-private-prompt'?'button':'label',r.id,r.text,16,y,w-32,h,{skin:r.id==='brawl-private-prompt'?'pill':'text',fontSize:12,lines,lineHeight:18,align:'left'});y+=h+4;}
+    add('label','mission-overview-heading','五难进度 · 点击查看记录',12,y,w-24,28,{skin:'current-summary',fontSize:12});y+=32;drawQuests(y);y+=questH+8;drawScore(y);y+=36;
+    const maxScroll=Math.max(0,y-(v.height-v.bottom)),scroll=Math.min(model.scroll??0,maxScroll);
+    for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=top+32;n.clipBottom=v.height-v.bottom;}
+    appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:top+32,contentBottom:v.height-v.bottom};
   }
   // Setup and secondary pages use the same lacquer sheet, tabs, fields and portrait cards as web.
   add('panel', 'sheet-frame', '', 8, top + 46, w - 16, bottom - top - 44, { fixed: true });

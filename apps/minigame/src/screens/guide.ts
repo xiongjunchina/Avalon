@@ -1,7 +1,7 @@
 import type { ScreenModel } from '../ui/widgets.js';
 import { ALL_GALLERY_ROLES, WUYUE_MISSIONS } from '../../../web/src/roles.js';
 import { roleDescriptions, roleTreasures } from '../../../web/src/role-descriptions.js';
-import { BRAWL_ROLE_REGISTRY, BRAWL_ORDEAL_REGISTRY, missionSizesFor, ROLE_CONFIG, MISSION_SIZES } from '@avalon/game-core';
+import { BRAWL_ROLE_REGISTRY, BRAWL_ORDEAL_REGISTRY, BRAWL_PLAYER_CONFIG, missionSizesFor, ROLE_CONFIG, MISSION_SIZES } from '@avalon/game-core';
 import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
 
 export function guideGalleryRoleIds(brawlMode=false):string[]{return brawlMode?Object.keys(BRAWL_ROLE_REGISTRY).map(id=>'brawl:'+id):ALL_GALLERY_ROLES.map(role=>role.id);}
@@ -43,13 +43,13 @@ function brawlGuideScreen(roleId:string|undefined,section:'rules'|'roles'|'confi
   const role=BRAWL_ROLE_REGISTRY[roleId?.replace(/^brawl:/,'')??''];
   if(role)return {title:role.fullName,portrait:role.artPrefix+'-160.webp',rows:[
     {id:'role-ability',text:'神魔法宝：'+role.skill.skillName+'\n'+role.skill.description},
-    {id:'role-timing',text:'发动时机：'+(BRAWL_PHASE_NAMES[role.skill.triggerPhase]??role.skill.triggerPhase)+'；具体可用性与目标以本局私密面板提示为准。'},
+    {id:'role-timing',text:'发动时机：'+(BRAWL_PHASE_NAMES[role.skill.triggerPhase]??role.skill.triggerPhase)+' · '+(role.skill.actionType==='passive'?'常驻被动':'整局限用 1 次')+'；具体可用目标以本局私密面板提示为准。'},
     {id:'role-tip',text:getBrawlTacticalTip(role.id)},
     {id:'guide:roles',text:'返回乱斗角色图鉴'},
   ],web:{page:'sheet',background:'library',backId:art?'guideArtClose':'guide:roles',underlay:art?{...brawlGuideScreen(undefined,'roles',false,0),scroll:galleryScroll}:undefined,document:{kind:art?'art':'guide-role',modal:art,brawlMode:true,brawlRoleId:role.id,activeTab:section}}};
   const rows:ScreenModel['rows']=section==='roles'?Object.values(BRAWL_ROLE_REGISTRY).map(item=>({id:'guide-role:brawl:'+item.id,text:item.name})):section==='config'?[
     {id:'guide:config:core',text:'5–8 人固定孙悟空、唐三藏、六耳猕猴和红孩儿四位核心，各附带同阵营副法宝；9–12 人加入观音菩萨与黄眉老怪，其他席位随机抽取神魔。'},
-    ...Array.from({length:8},(_,i)=>i+5).map(count=>({id:'guide:config:'+count,text:count+' 人局五难出征人数：'+missionSizesFor(count,true).join(' / ')})),
+    ...Array.from({length:8},(_,i)=>i+5).map(count=>({id:'guide:config:'+count,text:count+' 人局：仙佛 '+BRAWL_PLAYER_CONFIG[count]!.blueTotal+' 人 · 妖魔 '+BRAWL_PLAYER_CONFIG[count]!.redTotal+' 人\n五难出征人数：'+missionSizesFor(count,true).join(' / ')})),
     {id:'guide:config:extra',text:'仙魔法宝可能临时增加队伍人数上限、禁止特定成员入队或调整投票。以本局当前人数、禁选提示和服务端结算为准。'},
   ]:[
     {id:'guide:win',text:'仙魔大乱斗：5–12 位玩家，30 位西游神魔参与隐藏身份推理。蓝方完成三次取经任务，并护住孙悟空躲过红孩儿终局刺杀获胜；红方破坏三次任务或刺中孙悟空获胜。'},

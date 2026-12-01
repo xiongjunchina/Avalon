@@ -1,0 +1,6 @@
+interface:
+  display_name: "Avalon 双端 UI 规范"
+  short_description: "统一西游游戏双端界面规范，检查文字边界、首屏操作与真实渲染画面"
+  default_prompt: "请使用 $avalon-ui 完成本次迭代，按受影响要求逐项整改并分别记录测试与实际画面核验结果。"
+policy:
+  allow_implicit_invocation: true

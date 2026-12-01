@@ -20,6 +20,8 @@ export function SettingsFields({settings,onChange,prefix='room'}:{settings:Setti
             brawlModeEnabled: false,
             brawlOrdealsEnabled: false,
             brawlPhantomVisionEnabled: false,
+            rolePreferenceEnabled: false,
+            guardianPerksEnabled: false,
           })}
         >
           📜 经典模式（经典嘻游）

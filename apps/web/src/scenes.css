@@ -2370,7 +2370,6 @@ main.app-shell.is-live-table {
   opacity: 0.88 !important;
 }
 /* Scheme 6: Five-Element Jewels (五彩仙珍·分色琉璃) */
-.is-live-table .dock-utility-row > button:nth-child(1),
 .is-live-table .dock-utility-btn.identity-trigger-btn,
 .dock-utility-btn.identity-trigger-btn {
   background: linear-gradient(180deg, #f59e0b 0%, #d97706 50%, #92400e 100%) !important;
@@ -2378,7 +2377,6 @@ main.app-shell.is-live-table {
   color: #fffbeb !important;
   box-shadow: 0 4px 10px rgba(146, 64, 14, 0.5), inset 0 1.5px 0 rgba(254, 240, 138, 0.7) !important;
 }
-.is-live-table .dock-utility-row > button:nth-child(2),
 .is-live-table .dock-utility-btn.treasure-trigger-btn,
 .dock-utility-btn.treasure-trigger-btn {
   background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 50%, #075985 100%) !important;
@@ -2386,7 +2384,6 @@ main.app-shell.is-live-table {
   color: #fffbeb !important;
   box-shadow: 0 4px 10px rgba(7, 89, 133, 0.5), inset 0 1.5px 0 rgba(186, 230, 253, 0.65) !important;
 }
-.is-live-table .dock-utility-row > button:nth-child(3),
 .is-live-table .dock-utility-btn.history-trigger-btn,
 .dock-utility-btn.history-trigger-btn {
   background: linear-gradient(180deg, #14b8a6 0%, #0d9488 50%, #115e59 100%) !important;
@@ -2401,7 +2398,6 @@ main.app-shell.is-live-table {
   color: #fffbeb !important;
   box-shadow: 0 4px 10px rgba(21, 94, 117, 0.5), inset 0 1.5px 0 rgba(165, 243, 252, 0.65) !important;
 }
-.is-live-table .dock-utility-row > button:nth-child(4),
 .is-live-table .dock-utility-btn.guide-trigger-btn,
 .dock-utility-btn.guide-trigger-btn {
   background: linear-gradient(180deg, #a855f7 0%, #7e22ce 50%, #4c1d95 100%) !important;
@@ -2409,7 +2405,6 @@ main.app-shell.is-live-table {
   color: #fffbeb !important;
   box-shadow: 0 4px 10px rgba(76, 29, 149, 0.5), inset 0 1.5px 0 rgba(233, 213, 255, 0.65) !important;
 }
-.is-live-table .dock-utility-row > button:last-child,
 .is-live-table .dock-utility-btn.abort-trigger-btn,
 .dock-utility-btn.abort-trigger-btn {
   background: linear-gradient(180deg, #f43f5e 0%, #be123c 50%, #881337 100%) !important;

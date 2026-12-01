@@ -152,12 +152,12 @@ test('public room bubbles replace per player, expire and never cross rooms or ba
 });
 
 
-test('small-screen vote instructions reserve both lines before the expedition card',()=>{
+test('small-screen vote instructions stay on one line above the compact expedition card',()=>{
  const {room,user}=parityFixture('vote');const model=gameScreen(room,user,{...state(),overlay:'vote'});
  const nodes=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}).nodes;
  const rule=nodes.find(n=>n.id==='vote-rule')!,copy=nodes.find(n=>n.id==='guide:vote-rule')!,party=nodes.find(n=>n.id==='vote-team-panel')!;
- assert.equal(copy.lines?.length,2);assert.ok(rule.height>=copy.height+10);assert.ok(party.y>=rule.y+rule.height+10);
- const submit=nodes.find(n=>n.id==='submitVote')!;assert.equal(submit.fontSize,13);assert.equal(submit.letterSpacing,.5); // The inner .btn-cta-text overrides the button font.
+ assert.equal(copy.lines?.length,1);assert.ok(rule.height>=copy.height+8);assert.ok(party.y>=rule.y+rule.height+6);
+ const submit=nodes.find(n=>n.id==='submitVote')!;assert.ok(submit.fontSize!>=13);assert.ok(submit.y+submit.height<=568);
 });
 
 
@@ -249,17 +249,15 @@ test('admin allocation timestamps move as a readable unit instead of leaving sec
  assert.deepEqual(wrapText('分配时间：'+stamp,210,t=>Array.from(t).length*10),['分配时间：',stamp]);
 });
 
-test('live seat geometry follows web viewport heights for six and twelve players',()=>{
- for(const [width,height,cell,arena6] of [[320,568,38,158],[390,844,42.1875,170.5625],[430,932,46,182]]){
-  for(const count of [6,12]){
-   const {room,user}=parityFixture('game',count);
-   const nodes=layoutWebScreen(gameScreen(room,user,state()),{width,height,top:0,bottom:0}).nodes;
-   const seats=nodes.filter(n=>n.kind==='seat'),arena=nodes.find(n=>n.id==='arena-frame')!;
-   assert.equal(seats[0]!.height,cell);
-   assert.equal(seats[0]!.y-arena.y,15);
-   assert.equal(seats[2]!.y-seats[0]!.y,cell+10);
-   assert.equal(arena.height,arena6+(count===12?3*(cell+10):0));
-  }
+test('live orbit seats preserve proportions and stay inside the arena at multiple viewport sizes',()=>{
+ for(const [width,height] of [[320,568],[390,844],[430,932]])for(const count of [6,12]){
+  const {room,user}=parityFixture('game',count),nodes=layoutWebScreen(gameScreen(room,user,state()),{width,height,top:0,bottom:0}).nodes;
+  const seats=nodes.filter(n=>n.kind==='seat'),arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!;
+  assert.equal(seats.length,count);assert.ok(seats.every(n=>n.skin==='orbit-seat'));
+  assert.ok(seats.every(n=>n.y>=arena.y&&n.y+n.height<=arena.y+arena.height+.01));
+  assert.ok(table.x>arena.x&&table.x+table.width<arena.x+arena.width);
+  assert.ok(table.y>=arena.y&&table.y+table.height<=arena.y+arena.height);
+  assert.ok(nodes.find(n=>n.id==='action-dock')!.y>=arena.y+arena.height);
  }
 });
 
@@ -338,20 +336,20 @@ test('admin replay opens real replay sections and gates audit to admin views',as
  await panel.handle('page:games',async()=>undefined);assert.equal(panel.model().web?.activeTab,'page:games');
 });
 
-test('narrow social dialog wraps its complete title instead of ellipsizing it',async()=>{
+test('narrow social dialog uses a compact complete title on one line',async()=>{
  const {user}=parityFixture('game'),panel=new PlayerPanel({friends:async()=>({friends:parityPlayerData().friends})} as any,user);await panel.open('friends');
  const narrow=layoutWebScreen(panel.model(),{width:320,height:568,top:0,bottom:0}),title=narrow.nodes.find(n=>n.id==='dialog-title')!;
- assert.equal(title.lines?.join(''),'仙友录 · 召集与好友');assert.equal(title.height,72);assert.ok(narrow.nodes.find(n=>n.id==='friendTab:invite')!.y>=title.y+title.height);
+ assert.equal(title.lines?.join(''),'仙友录');assert.equal(title.height,36);assert.ok(narrow.nodes.find(n=>n.id==='friendTab:invite')!.y>=title.y+title.height);
 });
 
 
 test('narrow avatar editor grows its preview and keeps presets below wrapped help',async()=>{
  const {user}=parityFixture('game'),d=parityPlayerData(),panel=new PlayerPanel({statistics:async()=>d.stats} as any,user);await panel.open('account');await panel.handle('profileToggle',async()=>undefined);
- for(const width of [320,390,430]){const layout=layoutWebScreen(panel.model(),{...viewport,width}),nodes=layout.nodes,frame=nodes.find(n=>n.id==='profile-preview')!,help=nodes.find(n=>n.id==='avatar-help')!,upload=nodes.find(n=>n.id==='uploadAvatar')!,hint=nodes.find(n=>n.id==='avatar-hint')!,first=nodes.find(n=>n.id==='profile:builtin:0')!;assert.ok(upload.y>=help.y+help.height+9);assert.ok(upload.y+upload.height<frame.y+frame.height);assert.ok(first.y>=hint.y+hint.height+7);}
+ for(const width of [320,390,430]){const layout=layoutWebScreen(panel.model(),{...viewport,width}),nodes=layout.nodes,frame=nodes.find(n=>n.id==='profile-preview')!,help=nodes.find(n=>n.id==='avatar-help')!,upload=nodes.find(n=>n.id==='uploadAvatar')!,hint=nodes.find(n=>n.id==='avatar-hint')!,first=nodes.find(n=>n.id==='profile:builtin:20')!;assert.ok(upload.y>=help.y+help.height+9);assert.ok(upload.y+upload.height<frame.y+frame.height);assert.ok(first.y>=hint.y+hint.height+7);}
 });
 
 test('submitted vote explanation stays inside its responsive card',()=>{
- const {room,user}=parityFixture('vote-submitted');for(const width of [320,390,430]){const nodes=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width}).nodes,card=nodes.find(n=>n.id==='vote-submitted')!,copy=nodes.find(n=>n.id==='submitted')!;assert.ok(card);assert.ok(copy.y+copy.height<=card.y+card.height-18);}
+ const {room,user}=parityFixture('vote-submitted');for(const width of [320,390,430]){const nodes=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width}).nodes,card=nodes.find(n=>n.id==='vote-submitted')!,copy=nodes.find(n=>n.id==='submitted')!;assert.ok(card);assert.ok(copy.y+copy.height<=card.y+card.height-8);}
 });
 
 
@@ -373,11 +371,11 @@ test('vote progress uses CSS auto-fill columns without cutting wrapped statuses'
  const {room,user}=parityFixture('vote');for(const [width,columns] of [[320,2],[390,3],[430,4]]){const nodes=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width:width!}).nodes,ballots=nodes.filter(n=>n.id.startsWith('ballot:')),first=ballots[0]!;assert.equal(ballots.filter(n=>n.y===first.y).length,columns);assert.ok(ballots.every(n=>n.width>=80));if(width===430)assert.equal(first.height,36);}
 });
 
-test('three-person expedition wraps on narrow phones and centers its final row',()=>{
+test('three-person expedition keeps a readable centered row on narrow phones',()=>{
  const {room,user}=parityFixture('vote',12);
  const narrow=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{width:320,height:568,top:0,bottom:0}).nodes;
  const cards=narrow.filter(n=>n.id.startsWith('party:'));
- assert.equal(cards.length,3);assert.equal(cards[0]!.y,cards[1]!.y);assert.ok(cards[2]!.y>=cards[0]!.y+cards[0]!.height+10);assert.equal(cards[2]!.x+cards[2]!.width/2,160);
+ assert.equal(cards.length,3);assert.equal(new Set(cards.map(n=>n.y)).size,1);assert.ok(cards.every(n=>n.width>=70&&n.x>=0&&n.x+n.width<=320));assert.equal((cards[0]!.x+cards[2]!.x+cards[2]!.width)/2,160);
  const wide=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),viewport).nodes.filter(n=>n.id.startsWith('party:'));assert.equal(new Set(wide.map(n=>n.y)).size,1);
 });
 

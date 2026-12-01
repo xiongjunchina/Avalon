@@ -78,7 +78,7 @@ test('lobby, live game, practice and setup keep back controls within their core 
   }
   const setup=settingsScreen(room.settings);setup.web={page:'setup',document:{kind:'settings',settings:room.settings,activeTab:'setup'}};
   const {nodes}=layoutWebScreen(setup,viewport),back=nodes.find(n=>n.id==='cancelSettings')!,title=nodes.find(n=>n.id==='setup-title')!;
-  assert.equal(back.width,38);assert.equal(back.height,38);
+  assert.equal(back.width,back.height);assert.ok(back.width>=36);
   assert.ok(back.x+back.width<title.x,'heading wraps without shrinking the back control');
  }
 });

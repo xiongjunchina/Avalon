@@ -486,12 +486,17 @@
 }
 
 .direct-chat-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px;
-  background: rgba(22, 16, 28, 0.95);
-  border-bottom: 1px solid rgba(255, 216, 117, 0.25);
+  display: grid !important;
+  grid-template-columns: 56px minmax(0,1fr) 36px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 8px 10px !important;
+  background: #fbf4e2 !important;
+  color: #241208 !important;
+  border-bottom: 1px solid #d4af37 !important;
+  box-sizing: border-box !important;
 }
 
 .direct-back-btn {
@@ -521,6 +526,68 @@
   font-weight: 700;
   color: #ffd875;
 }
+
+.direct-chat-topbar > .direct-back-btn {
+  width: 56px !important;
+  min-width: 56px !important;
+  max-width: 56px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 4px !important;
+  color: #78350f !important;
+  background: #fefcf5 !important;
+  border: 1px solid #d4af37 !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
+  white-space: nowrap !important;
+  justify-content: center !important;
+}
+.direct-chat-topbar > .direct-refresh-btn {
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  padding: 0 !important;
+  font-size: 15px !important;
+}
+.direct-chat-topbar > .direct-target-info {
+  display: flex !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  gap: 6px !important;
+  color: #241208 !important;
+  overflow: hidden !important;
+}
+.direct-chat-topbar .direct-target-info > .friend-avatar {
+  width: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  flex: 0 0 36px !important;
+  object-fit: cover !important;
+}
+.direct-target-info > .direct-target-name {
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+  color: #241208 !important;
+}
+.direct-chat-topbar .online-status-dot { flex: 0 0 8px !important; }
+.direct-chat-sheet .direct-quick-chips { background: #f5ebd2; border-color: #d4af37; }
+.direct-chat-sheet .direct-quick-chip { background: #fefcf5; color: #075985; border-color: #d4af37; box-shadow: none; }
+.direct-chat-sheet .direct-bubble-row.is-self .direct-bubble { background: #dbeafe; color: #1e3a8a; border-color: #93c5fd; }
+.direct-chat-sheet .direct-bubble-row.is-friend .direct-bubble { background: #ffffff; color: #241208; border-color: #d6bd7e; }
 
 .direct-quick-chips {
   display: flex;

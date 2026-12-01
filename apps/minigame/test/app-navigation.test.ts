@@ -152,7 +152,7 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   socketMessage({data:JSON.stringify({type:'snapshot',room})}); await settle();
   await tap('1号'); await tap('2号');
   assert.equal(commands.filter(command => command.type === 'updateTeamDraft').length, 2);
-  await tap('确认阵容 (2/2)');
+  await tap('进入论道 (2/2)');
   assert.deepEqual(commands.find(command => command.type === 'proposeTeam')?.payload.playerIds, room.game.players.slice(0,2).map((player: any) => player.id));
   assert.equal(room.game.phase, 'discussion');
   socketMessage({data:JSON.stringify({type:'roomChat',messageId:'public-chat',fromUserId:user.id,nickname:user.nickname,seat:1,text:'我来带队',timestamp:new Date().toISOString()})});await settle();

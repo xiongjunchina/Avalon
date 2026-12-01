@@ -53,9 +53,9 @@ export function BattleRound({ round: r, players, anonymous, userId, replay, braw
               const p = playerById(id);
               const card = r.result!.cards![id];
               return (
-                <div key={id} className={`battle-card-badge battle-member-card is-${card ? 'pass' : 'fail'}`} aria-label={`${p.seat > 0 ? `${p.seat} 号 ` : ''}${p.nickname}：${card ? '护经（成功）' : '作祟（失败）'}`}>
+                <div key={id} className={`battle-card-badge battle-member-card is-${card === undefined ? 'unknown' : card ? 'pass' : 'fail'}`} aria-label={`${p.seat > 0 ? `${p.seat} 号 ` : ''}${p.nickname}：${card === undefined ? '无记录' : card ? '护经（成功）' : '作祟（失败）'}`}>
                   <span className="card-player battle-member-name">{p.seat > 0 ? `${p.seat} 号 ` : ''}{p.nickname}</span>
-                  <span className="card-val">{card ? '✓ 护经' : '× 作祟'}</span>
+                  <span className="card-val">{card === undefined ? '无记录' : card ? '✓ 护经' : '× 作祟'}</span>
                 </div>
               );
             })}
@@ -83,6 +83,7 @@ export function BattleRound({ round: r, players, anonymous, userId, replay, braw
               <span className={`brawl-summary-badge is-${action.outcome}`}>
                 {action.outcome === 'success' ? '✓ 生效' : action.outcome === 'blocked' ? '🛡️ 被化解' : action.outcome === 'info' ? '👁️ 天机' : '× 未触发'}
               </span>
+              <p className="brawl-summary-detail">{action.detail}</p>
             </div>
           ))}
         </div>

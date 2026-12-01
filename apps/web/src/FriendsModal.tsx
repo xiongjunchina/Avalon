@@ -340,19 +340,21 @@ export function FriendsModal({
                 type="button"
                 className="direct-back-btn"
                 onClick={() => setActiveChatFriend(null)}
+                aria-label="返回仙友录"
               >
-                ← 返回仙友录
+                ← 返回
               </button>
               <div className="direct-target-info">
                 <PlayerAvatar avatar={activeChatFriend.avatar} avatarUrl={activeChatFriend.avatarUrl} className="friend-avatar" />
-                <span>{activeChatFriend.nickname}</span>
+                <span className="direct-target-name" title={activeChatFriend.nickname}>{activeChatFriend.nickname}</span>
                 <span className={`online-status-dot ${activeChatFriend.online ? 'online' : 'offline'}`} />
               </div>
               <button
                 type="button"
-                className="direct-back-btn"
+                className="direct-back-btn direct-refresh-btn"
                 onClick={() => void loadDirectMessages(activeChatFriend.id)}
                 title="刷新密信"
+                aria-label="刷新密信"
               >
                 🔄
               </button>

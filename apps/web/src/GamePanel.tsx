@@ -17,7 +17,7 @@ import {
 import { BrawlPanel } from './BrawlPanel';
 import { Emblem, PlayerAvatar, WuYueBackdrop, roleTeam, CloudFlourish, DragonPlinthDecor } from './Heraldry';
 import { RolePortrait } from './RolePortrait';
-import { WUYUE_MISSIONS, formatRoleName, roleNames } from './roles';
+import { WUYUE_MISSIONS, formatRoleName, getRoleGalleryItem, roleNames } from './roles';
 import { DealCountdown } from './DealCountdown';
 import { QuestMedallion } from './QuestMedallion';
 import { BattleHistory } from './BattleRound';
@@ -38,6 +38,7 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
+import { roundTableSeatPositions } from './round-table-layout';
 export { roleNames } from './roles';
 
 const phaseNames: Record<GameView['phase'], string> = {
@@ -426,7 +427,7 @@ export function GamePanel({
           {isBrawl ? '⚔️ 仙魔大乱斗' : '📜 经典模式'}
         </span>
         <strong>第 {g.mission} 难 · {size} 人出征</strong>
-        {failuresRequiredFor(g.players.length, g.mission) >= 2 && <span className="current-two-fails">需 2 败</span>}
+        {failuresRequiredFor(g.players.length, g.mission, isBrawl) >= 2 && <span className="current-two-fails">需 2 败</span>}
         <span>护经 <b>{successes}:{failures}</b> 群妖</span>
       </div>
 
@@ -435,7 +436,11 @@ export function GamePanel({
         (() => {
           const myRevealedRole = g.revealedRoles?.[userId] ?? self?.role;
           const myLoyalGuardian = revealedLoyalGuardians[userId] ?? self?.loyalGuardian;
-          const myTeam = myRevealedRole ? roleTeam(myRevealedRole) : self?.team;
+          const myBrawlRoleId = g.revealedBrawlRoles?.[userId] ?? g.brawl?.playerStates?.[userId]?.roleId;
+          const myBrawlRole = myBrawlRoleId ? BRAWL_ROLE_REGISTRY[myBrawlRoleId] : undefined;
+          const myRoleShortName = myBrawlRole?.name ?? (myRevealedRole
+            ? getRoleGalleryItem(myRevealedRole, myLoyalGuardian, revealedFemaleDemons[userId] ?? self?.femaleDemon).name : '');
+          const myTeam = myBrawlRole?.camp ?? (myRevealedRole ? roleTeam(myRevealedRole) : self?.team);
           const winnerTeam = g.result.winner;
           const isPersonalWin = winnerTeam && myTeam ? winnerTeam === myTeam : null;
           const targetRole =
@@ -482,9 +487,9 @@ export function GamePanel({
                 </div>
                 {myRevealedRole && (
                   <div className={`ended-my-role-pill team-${myTeam}`}>
-                    <span>我的底牌</span>
-                    <strong>
-                      {formatRoleName(myRevealedRole, myLoyalGuardian)}（{myTeam === 'blue' ? '蓝方' : '红方'}）
+                    <span>我的{myTeam === 'blue' ? '蓝方' : '红方'}底牌</span>
+                    <strong title={myBrawlRole?.fullName ?? formatRoleName(myRevealedRole, myLoyalGuardian)}>
+                      {myRoleShortName}
                     </strong>
                   </div>
                 )}
@@ -517,31 +522,6 @@ export function GamePanel({
                 </p>
               </div>
 
-              {/* Action buttons: Restart & Replay */}
-              <div className="ended-result-actions-bar">
-                {room.hostId === userId ? (
-                  <button
-                    disabled={disabled}
-                    className="btn-replay-restart"
-                    onClick={() => send({ type: 'returnToLobby', payload: {} })}
-                  >
-                    回到仙境等待区，再开一局
-                  </button>
-                ) : (
-                  <div className="ended-waiting-host-pill">
-                    <span>⏳ 等待房主返回等待区</span>
-                  </div>
-                )}
-                {onOpenReplay && (
-                  <button
-                    type="button"
-                    className="btn-replay-history secondary"
-                    onClick={() => onOpenReplay(g.id)}
-                  >
-                    查看完整复盘
-                  </button>
-                )}
-              </div>
             </section>
           );
         })()
@@ -735,6 +715,8 @@ export function GamePanel({
             : revealedRole
               ? formatRoleName(revealedRole, revealedLoyalGuardians[p.id], revealedFemaleDemons[p.id])
               : undefined;
+          const revealedRoleShortName = revealedBrawlRole?.name ?? (revealedRole
+            ? getRoleGalleryItem(revealedRole, revealedLoyalGuardians[p.id], revealedFemaleDemons[p.id]).name : undefined);
           const revealedTeam = revealedBrawlRole ? revealedBrawlRole.camp : (revealedRole ? roleTeam(revealedRole) : undefined);
           const isWinnerSeat =
             ended && Boolean(g.result?.winner && revealedTeam && g.result.winner === revealedTeam);
@@ -910,7 +892,7 @@ export function GamePanel({
               </div>
               {ended && revealedRoleName && (
                 <span className={`ended-seat-role-pill team-${revealedTeam ?? 'blue'}`} title={revealedRoleName}>
-                  {revealedRoleName}
+                  {revealedRoleShortName}
                 </span>
               )}
 
@@ -969,24 +951,24 @@ export function GamePanel({
               </div>
 
               {g.players.map((p, idx) => {
-                const angleDeg = -90 + (idx * 360) / g.players.length;
-                const rad = (angleDeg * Math.PI) / 180;
-                const cosV = Math.cos(rad);
-                const sinV = Math.sin(rad);
-                const archCos = Math.sign(cosV) * Math.pow(Math.abs(cosV), 0.92);
-                const archSin = Math.sign(sinV) * Math.pow(Math.abs(sinV), 0.78);
-                const leftPct = 50 + archCos * 42.2;
-                const topPct = 50 + archSin * 42.5;
-                const flank = cosV < 0 ? 'left' : 'right';
-                return renderSeat(p, flank, {
-                  left: `${leftPct.toFixed(1)}%`,
-                  top: `${topPct.toFixed(1)}%`,
+                const position = roundTableSeatPositions(g.players.length)[idx]!;
+                return renderSeat(p, position.flank, {
+                  left: `${position.left.toFixed(1)}%`,
+                  top: `${position.top.toFixed(1)}%`,
                 });
               })}
             </div>
           </div>
         );
       })()}
+
+      {ended && <div className="ended-result-actions-bar" aria-label="再开一局与复盘">
+        {room.hostId === userId ? <button disabled={disabled} className="btn-replay-restart"
+          onClick={() => send({type:'returnToLobby',payload:{}})}>返回等待，再开一局</button>
+          : <p className="ended-waiting-host-pill">等待房主返回等待区</p>}
+        {onOpenReplay && <button type="button" className="btn-replay-history secondary"
+          onClick={() => onOpenReplay(g.id)}>查看完整复盘</button>}
+      </div>}
 
       {ended && isBrawl && g.brawl?.replayTimeline && g.brawl.replayTimeline.length > 0 && (
         <div style={{ margin: '14px 0 6px' }}>
@@ -995,7 +977,7 @@ export function GamePanel({
       )}
 
       {/* 4. Bottom Dynamic Action Dock */}
-      <div className="table-action-dock">
+      {!ended && <div className="table-action-dock">
         {effectivePhase === 'proposing' &&
           (captain ? (
             <form
@@ -1355,14 +1337,14 @@ export function GamePanel({
               ) && <span className="dock-pill-dot" aria-label="有可用技能或查验" />}
             </button>
           )}
-          {!isBrawl && self && (
+          {self && (
             <button
               type="button"
               className="secondary tool-pill dock-utility-btn treasure-trigger-btn"
-              disabled={!connected || !treasureEntry.canOpen}
+              disabled={!connected || (!isBrawl && !treasureEntry.canOpen)}
               aria-label="法宝"
-              aria-expanded={treasureOpen || privateNoticeVisible}
-              onClick={openTreasure}
+              aria-expanded={isBrawl ? identityVisible : treasureOpen || privateNoticeVisible}
+              onClick={() => isBrawl ? setIdentityOpen(true) : openTreasure()}
             >
               法宝
               {privateResultPending && <span className="dock-pill-dot" aria-label="有未读法宝消息" />}
@@ -1370,26 +1352,14 @@ export function GamePanel({
           )}
           <button
             type="button"
-            className="secondary tool-pill dock-utility-btn"
+            className="secondary tool-pill dock-utility-btn history-trigger-btn"
             data-sound="page"
             onClick={() => setHistoryOpen(v => !v)}
           >
             取经录
           </button>
-          {onOpenChat && (
-            <button
-              type="button"
-              className="secondary tool-pill dock-utility-btn"
-              onClick={onOpenChat}
-              aria-label="法坛传音"
-              style={{ position: 'relative' }}
-            >
-              传音
-              {hasUnreadChat && <span className="chat-unread-dot" />}
-            </button>
-          )}
           {onOpenGuide && (
-            <button type="button" className="secondary tool-pill dock-utility-btn" onClick={onOpenGuide}>
+            <button type="button" className="secondary tool-pill dock-utility-btn guide-trigger-btn" onClick={onOpenGuide}>
               识妖谱
             </button>
           )}
@@ -1408,7 +1378,7 @@ export function GamePanel({
 
         <DragonPlinthDecor side="left" />
         <DragonPlinthDecor side="right" />
-      </div>
+      </div>}
 
       {/* 八十一难 · 本难奇劫法则说明 + 公法不公人天机播报 */}
       {isBrawl && !ended && (activeOrdeal || livePublicEvents.length > 0 || g.brawl?.ordeals?.shituoRevealedDemonName) && (
@@ -1486,10 +1456,10 @@ export function GamePanel({
         </div>
 
         {/* Bottom Row of Quest Board: Compact Imperial Summary Track matching Scheme A-2 */}
-        <div className="quest-vote-track-zone" aria-label={`护经进度：${successes}胜${failures}负，流局${g.rejectionCount}/5，${g.players.length}人局，仙${blueCount} 妖${redCount}`}>
+        <div className="quest-vote-track-zone" aria-label={`护经进度：${successes}胜${failures}负，流局${g.rejectionCount}/${isBrawl ? BRAWL_MAX_REJECTIONS_BEFORE_FORCE : 5}，${g.players.length}人局，仙${blueCount} 妖${redCount}`}>
           <span className="quest-summary-item">⚔ 护经 <strong>{successes}:{failures}</strong> 群妖</span>
           <span className="quest-summary-divider">◇</span>
-          <span className="quest-summary-item">♨ 流局 <strong>{g.rejectionCount}/5</strong></span>
+          <span className="quest-summary-item">♨ 流局 <strong>{g.rejectionCount}/{isBrawl ? BRAWL_MAX_REJECTIONS_BEFORE_FORCE : 5}</strong>{isBrawl && ' · 两流必发'}</span>
           <span className="quest-summary-divider">◇</span>
           <span className="quest-summary-item">👥 <strong>{g.players.length}</strong>人局</span>
           <span className="quest-summary-divider">◇</span>
@@ -1575,7 +1545,7 @@ export function GamePanel({
         <MissionReportDialog
           round={missionReportRound}
           players={publicPlayers}
-          anonymous={room.settings.anonymousTeamVote}
+          anonymous={room.settings.anonymousTeamVote && !ended}
           userId={userId}
           isBrawl={isBrawl}
           onClose={() => setMissionReportRound(null)}

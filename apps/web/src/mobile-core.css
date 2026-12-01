@@ -1,0 +1,278 @@
+/* Final layout contract. Loaded after the legacy scene styles and guardrails. */
+:root {
+  color-scheme: light;
+  --surface: rgba(254, 252, 245, .96);
+  --raised: #fbf4e2;
+  --ink: #ffffff;
+  --muted: #654d38;
+  --accent: #78350f;
+  --border: #d4af37;
+}
+.app-shell { color: #241208; }
+.app-shell :is(input, select, textarea) { color: #241208; }
+.app-shell :is(.notice, .error) { background: #fffbeb; color: #78350f; border-color: #d4af37; }
+.app-shell .error { background: #fff1f2; color: #991b1b; }
+.waiting-play-priority .room-voice-hint,
+.brawl-setup-feature-pill {
+  background: #fbf4e2 !important; color: #654d38 !important;
+  border-color: #d4af37 !important; text-shadow: none !important;
+  box-shadow: none !important;
+}
+.brawl-setup-feature-pill strong { color: #78350f !important; }
+.app-shell[data-view="setup"][data-game-mode="classic"] { --scene: url('/art/home/duel-mobile.webp'); }
+.app-shell[data-view="setup"][data-game-mode="brawl"] { --scene: url('/art/home/brawl-duel-mobile.webp'); }
+@media (min-width: 900px) {
+  .app-shell[data-view="setup"][data-game-mode="classic"] { --scene: url('/art/home/duel-desktop.webp'); }
+  .app-shell[data-view="setup"][data-game-mode="brawl"] { --scene: url('/art/home/brawl-duel-desktop.webp'); }
+}
+.game-play-priority { --seat-card-width: 80px; --arena-height: 394px; }
+.is-live-table .game-play-priority .table-seats-grid.altar-dual-flank-arena {
+  height: var(--arena-height) !important;
+  min-height: var(--arena-height) !important;
+  max-width: 674px !important;
+  flex: 0 0 auto !important;
+}
+.is-live-table .game-play-priority .table-seats-grid.altar-dual-flank-arena .table-seat-card.flank-seat-card {
+  width: var(--seat-card-width) !important;
+  max-width: var(--seat-card-width) !important;
+  min-width: var(--seat-card-width) !important;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  gap: 2px !important;
+}
+.is-live-table .game-play-priority .flank-nameplate {
+  width: var(--seat-card-width) !important;
+  max-width: var(--seat-card-width) !important;
+  min-width: var(--seat-card-width) !important;
+  height: 19px !important; padding: 0 3px !important; gap: 2px !important;
+  font-size: 11px !important; line-height: 17px !important;
+  background: rgba(254,252,245,.94) !important; color: #241208 !important;
+  box-shadow: none !important;
+}
+.is-live-table .game-play-priority .flank-nickname {
+  flex: 1 1 auto !important; width: 0 !important; min-width: 0 !important;
+  max-width: none !important; overflow: hidden !important;
+  white-space: nowrap !important; text-overflow: ellipsis !important;
+}
+.is-live-table .game-play-priority .flank-seat-num {
+  position: absolute !important; top: 17px !important;
+  left: calc(50% - 27px) !important; z-index: 8 !important;
+  padding: 0 2px !important; border-radius: 4px !important;
+  background: #fefcf5 !important; color: #78350f !important;
+  font-size: 9px !important; line-height: 12px !important;
+  flex: 0 0 auto !important;
+}
+.is-live-table .game-play-priority .flank-name-sep { display: none !important; }
+.is-live-table .game-play-priority .flank-me-pill {
+  position: absolute !important; top: 17px !important;
+  right: calc(50% - 27px) !important; z-index: 8 !important;
+  display: inline-flex !important;
+  padding: 0 2px !important; font-size: 9px !important; line-height: 13px !important;
+}
+.is-live-table .game-play-priority .ended-seat-role-pill {
+  max-width: var(--seat-card-width) !important; width: var(--seat-card-width) !important;
+  min-width: 0 !important; box-sizing: border-box !important;
+  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+  margin: 0 !important; padding: 0 3px !important;
+  height: 15px !important; font-size: 10.5px !important; line-height: 14px !important;
+}
+.is-live-table .game-play-priority .seat-status-badges {
+  top: -5px !important; max-width: 76px !important;
+  flex-wrap: wrap !important; gap: 1px !important;
+}
+.is-live-table .game-play-priority .seat-status-badges .seat-badge {
+  padding: 0 3px !important; font-size: 9px !important; line-height: 13px !important;
+}
+.is-live-table .game-play-priority .table-action-dock .dock-utility-row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)) !important;
+  width: 100% !important; min-width: 0 !important;
+  padding: 3px !important; gap: 3px !important;
+  background: rgba(83, 53, 24, .16) !important;
+  border: 0 !important; box-shadow: none !important;
+}
+.is-live-table .game-play-priority .dock-utility-row > .dock-utility-btn {
+  width: 100% !important; min-width: 0 !important;
+  min-height: 44px !important; height: 44px !important;
+  padding: 3px 1px !important; font-size: 12px !important;
+  line-height: 1.2 !important; letter-spacing: 0 !important;
+  border: 1.6px solid #fde68a !important; color: #fffbeb !important;
+  box-shadow: inset 0 1px 0 #ffffff66, 0 2px 4px #51351529 !important;
+}
+.is-live-table .game-play-priority .dock-utility-btn.identity-trigger-btn { background: linear-gradient(#b45309, #78350f) !important; }
+.is-live-table .game-play-priority .dock-utility-btn.treasure-trigger-btn { background: linear-gradient(#0369a1, #075985) !important; }
+.is-live-table .game-play-priority .dock-utility-btn.history-trigger-btn { background: linear-gradient(#0f766e, #115e59) !important; }
+.is-live-table .game-play-priority .dock-utility-btn.chat-trigger-btn { background: linear-gradient(#0891b2, #155e75) !important; }
+.is-live-table .game-play-priority .dock-utility-btn.guide-trigger-btn { background: linear-gradient(#7e22ce, #4c1d95) !important; }
+.is-live-table .game-play-priority .dock-utility-btn.abort-trigger-btn { background: linear-gradient(#be123c, #881337) !important; }
+.game-play-priority .ended-result-actions-bar {
+  display: grid !important; grid-template-columns: 1fr 1fr !important;
+  gap: 6px !important; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; background: transparent !important;
+}
+.game-play-priority .ended-result-actions-bar > :is(button, p) {
+  margin: 0 !important; min-width: 0 !important; min-height: 40px !important;
+  padding: 6px 8px !important; font-size: 12px !important; white-space: nowrap !important;
+}
+.game-play-priority .ended-result-actions-bar > button { overflow: hidden; text-overflow: ellipsis; }
+.game-play-priority .brawl-live-hud-stack { margin-top: 4px !important; }
+.brawl-summary-detail {
+  flex: 1 1 100%; width: 100%; min-width: 0; margin: 3px 0 0;
+  color: #654d38; font: 400 12px/1.5 var(--sans);
+  white-space: normal; overflow-wrap: anywhere;
+}
+.mp-setup-screen .mp-shield-row { gap: 8px !important; }
+.mp-setup-screen .mp-setup-mode-btn { min-width: 0 !important; }
+.mp-setup-screen .mp-setup-mode-btn :is(strong, small) { white-space: nowrap !important; }
+.mp-setup-screen .setup-role-preview > h2 {
+  display: block; width: max-content; max-width: 100%; margin: 4px 0 6px;
+  padding: 5px 9px; border: 1px solid #d4af37; border-radius: 9px;
+  color: #831843 !important; background: rgba(254,252,245,.94) !important;
+  font-size: 14px; line-height: 20px; text-shadow: none !important;
+}
+.mp-setup-screen p.hint {
+  margin: 0; padding: 6px 10px; border-radius: 9px;
+  background: rgba(254,252,245,.94) !important; color: #654d38 !important;
+  font-size: 12px; line-height: 18px; text-shadow: none !important;
+}
+.mp-setup-screen :is(.check,.choice) {
+  min-width: 0; max-width: 100%; margin: 0; padding: 6px 10px;
+  border: 1px solid #d6bd7e; border-radius: 9px;
+  background: rgba(254,252,245,.94) !important; color: #654d38 !important;
+  text-shadow: none !important;
+}
+.mp-setup-screen :is(.check,.choice) label {
+  min-width: 0; margin: 0; font-size: 12px; line-height: 18px;
+  color: #654d38 !important; text-shadow: none !important;
+}
+
+@media (max-width: 600px) {
+  main.app-shell.is-live-table { --table-gap: 3px !important; padding: 4px 8px max(8px,env(safe-area-inset-bottom)) !important; }
+  .is-live-table .room-table-screen,
+  .is-live-table .table-game-screen.game-play-priority { gap: 3px !important; }
+  .is-live-table .room-top-bar { min-height: 36px !important; height: 36px !important; padding: 2px 5px !important; gap: 4px !important; }
+  .is-live-table .room-top-bar .room-top-left { gap: 3px !important; min-width: 0 !important; }
+  .is-live-table .room-top-bar .room-top-right { gap: 3px !important; flex: 0 0 auto !important; }
+  .is-live-table .room-top-bar .table-top-title { display: none !important; }
+  .is-live-table .room-top-bar .a2-exit-circle-btn,
+  .is-live-table .room-top-bar .sound-button { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; flex: 0 0 28px !important; padding: 3px !important; }
+  .is-live-table .room-top-bar .tool-pill { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; height: 28px !important; min-height: 28px !important; padding: 3px 5px !important; margin: 0 !important; font-size: 10.5px !important; gap: 0 !important; }
+  .is-live-table .room-top-bar .room-code-badge { width: auto !important; min-width: 0 !important; max-width: 100px !important; padding: 1px 4px !important; }
+  .is-live-table .room-top-bar .room-code-line { font-size: 10.5px !important; white-space: nowrap !important; }
+  .is-live-table .room-top-bar .room-code-badge small { font-size: 9px !important; white-space: nowrap !important; }
+  .is-live-table .game-play-priority { --seat-card-width: 64px; --arena-height: 296px; }
+  .is-live-table .game-play-priority[data-phase="finished"],
+  .is-live-table .game-play-priority[data-phase="aborted"] { --arena-height: 318px; }
+  .is-live-table .game-play-priority .game-current-summary { display: flex !important; flex-wrap: wrap !important; justify-content: space-between !important; min-height: 24px !important; gap: 2px 6px !important; padding: 3px 7px !important; margin: 0 !important; font-size: 11px !important; line-height: 16px !important; }
+  .game-mode-corner-badge { font-size: 10px !important; padding: 0 4px !important; line-height: 16px !important; }
+  .is-live-table .game-play-priority .scheme3-middle-zone { margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+  .is-live-table .game-play-priority .slim-game-status-bar { min-height: 28px !important; max-height: none !important; margin: 0 !important; padding: 2px 7px !important; }
+  .is-live-table .game-play-priority .slim-status-text { font-size: 11px !important; line-height: 16px !important; gap: 0 4px !important; }
+  .is-live-table .game-play-priority .slim-status-ornament { display: none !important; }
+  .is-live-table .game-play-priority .flank-avatar-wrap { width: 30px !important; height: 30px !important; }
+  .is-live-table .game-play-priority .flank-nameplate { height: 18px !important; line-height: 16px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .flank-seat-card { gap: 1px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .flank-avatar-wrap { width: 24px !important; height: 24px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .flank-nameplate { height: 16px !important; line-height: 15px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .ended-seat-role-pill { height: 14px !important; line-height: 13px !important; }
+  .is-live-table .game-play-priority .is-ended-grid :is(.flank-seat-num,.flank-me-pill) { top: 12px !important; }
+  .is-live-table .game-play-priority .seat-status-badges { top: -3px !important; }
+  .is-live-table .game-play-priority .pantao-celestial-table-bg { width: 52% !important; max-width: 200px !important; }
+  .is-live-table .game-play-priority .table-action-dock { gap: 3px !important; margin: 0 !important; padding: 0 !important; }
+  .is-live-table .game-play-priority .table-action-dock :is(form, fieldset) { margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
+  .is-live-table .game-play-priority .table-action-dock .dock-panel { min-height: 0 !important; padding: 4px 6px !important; gap: 2px !important; margin: 0 !important; }
+  .is-live-table .game-play-priority .dock-rule-hint { font-size: 11px !important; line-height: 15px !important; margin: 0 !important; padding: 0 !important; }
+  .is-live-table .game-play-priority .dock-inline-controls { gap: 5px !important; }
+  .is-live-table .game-play-priority .dock-inline-controls :is(button, select) { min-height: 36px !important; margin: 0 !important; padding: 4px 6px !important; font-size: 12px !important; white-space: nowrap !important; }
+  .is-live-table .game-play-priority .dock-inline-controls .btn-cloud-flourish { display: none !important; }
+  .is-live-table .game-play-priority .btn-cta-text { font-size: 12px !important; line-height: 18px !important; letter-spacing: 0 !important; }
+  .is-live-table .game-play-priority .dock-waiting-icon { font-size: 22px !important; width: 28px !important; }
+  .is-live-table .game-play-priority .dock-waiting-title { font-size: 12px !important; line-height: 16px !important; }
+  .is-live-table .game-play-priority .dock-waiting-desc { font-size: 11px !important; line-height: 15px !important; margin: 1px 0 0 !important; }
+  .is-live-table .game-play-priority .mission-vote-dock :is(form, fieldset) { padding: 0 !important; margin: 0 !important; }
+  .is-live-table .game-play-priority .mission-vote-dock .dedicated-choices-grid { gap: 6px !important; margin: 3px 0 !important; }
+  .is-live-table .game-play-priority .mission-card { min-height: 44px !important; height: 44px !important; padding: 4px !important; }
+  .is-live-table .game-play-priority .mission-card-icon { font-size: 18px !important; }
+  .is-live-table .game-play-priority .mission-card-title { font-size: 14px !important; line-height: 20px !important; }
+  .is-live-table .game-play-priority .mission-vote-dock .btn-dragon-cta { min-height: 44px !important; height: 44px !important; padding: 4px 8px !important; margin: 3px 0 0 !important; }
+  .is-live-table .game-play-priority .wager-toggle-row { margin: 2px 0 !important; padding: 2px 6px !important; font-size: 11px !important; line-height: 16px !important; }
+  .is-live-table .game-play-priority .ended-hero-banner { padding: 6px 8px !important; margin: 0 !important; border-radius: 12px !important; }
+  .is-live-table .game-play-priority .ended-hero-top { gap: 4px 8px !important; min-height: 0 !important; flex-wrap: wrap !important; }
+  .is-live-table .game-play-priority .ended-hero-top { display: grid !important; grid-template-columns: 30px minmax(0,1fr) 88px !important; gap: 6px !important; align-items: center !important; }
+  .is-live-table .game-play-priority .ended-outcome-emblem { width: 30px !important; height: 30px !important; font-size: 26px !important; }
+  .is-live-table .game-play-priority .ended-outcome-headline { margin: 0 !important; font-size: 21px !important; line-height: 26px !important; }
+  .is-live-table .game-play-priority .ended-outcome-kicker { font-size: 10px !important; line-height: 14px !important; letter-spacing: 0 !important; }
+  .is-live-table .game-play-priority .ended-my-role-pill { display: flex !important; flex-direction: column !important; min-width: 0 !important; max-width: 88px !important; width: 88px !important; padding: 2px 4px !important; gap: 1px !important; font-size: 10px !important; line-height: 14px !important; }
+  .is-live-table .game-play-priority .ended-my-role-pill :is(span,strong) { max-width: 100% !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 10px !important; line-height: 14px !important; }
+  .is-live-table .game-play-priority .ended-verdict-strip { margin-top: 4px !important; padding: 3px 5px !important; min-height: 0 !important; gap: 3px 6px !important; }
+  .is-live-table .game-play-priority .ended-verdict-reason { margin: 0 !important; font-size: 11px !important; line-height: 16px !important; }
+  .is-live-table .game-play-priority .ended-winner-tag { font-size: 10px !important; padding: 1px 4px !important; }
+  .is-live-table .waiting-play-priority { gap: 4px !important; }
+  .is-live-table .waiting-play-priority .table-seats-grid { grid-template-columns: repeat(4,minmax(0,1fr)) !important; flex: 0 0 auto !important; min-height: 0 !important; row-gap: 8px !important; column-gap: 5px !important; padding: 2px 0 !important; }
+  .is-live-table .waiting-play-priority .table-seats-grid:not(.altar-dual-flank-arena) { grid-template-columns: repeat(4,minmax(0,1fr)) !important; margin: 0 !important; }
+  .is-live-table .waiting-play-priority .table-seats-grid:not(.altar-dual-flank-arena) > .table-seat-card { grid-column: auto !important; grid-row: auto !important; min-width: 0 !important; width: 100% !important; max-width: none !important; }
+  .is-live-table .waiting-play-priority .waiting-settings-summary { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; gap: 3px !important; padding: 4px 6px !important; font-size: 11px !important; line-height: 18px !important; min-height: 30px !important; }
+  .is-live-table .waiting-play-priority .waiting-settings-summary > :is(span,.game-mode-corner-badge) { flex: 0 0 auto !important; white-space: nowrap !important; word-break: keep-all !important; min-width: max-content !important; }
+  .is-live-table .waiting-play-priority .scheme3-ink-ribbon { min-height: 30px !important; padding: 3px 8px !important; margin: 0 !important; }
+  .is-live-table .waiting-play-priority .ink-ribbon-text { margin: 0 !important; color: #78350f !important; text-shadow: none !important; font-size: 16px !important; line-height: 22px !important; white-space: nowrap !important; }
+  .is-live-table .waiting-play-priority .ink-ribbon-text strong { color: #92400e !important; text-shadow: none !important; }
+  .is-live-table .waiting-play-priority .table-seat-card { min-height: 86px !important; padding: 2px 0 !important; gap: 3px !important; }
+  .is-live-table .waiting-play-priority .seat-card-avatar-wrap { width: 42px !important; height: 42px !important; }
+  .is-live-table .waiting-play-priority .seat-card-name { max-width: 100% !important; font-size: 11px !important; line-height: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  .is-live-table .waiting-play-priority .seat-chip { max-width: 100% !important; white-space: nowrap !important; font-size: 10px !important; line-height: 14px !important; padding: 1px 5px !important; }
+  .is-live-table .waiting-play-priority .waiting-dock .waiting-btn-text { font-size: 12px !important; line-height: 18px !important; white-space: nowrap !important; }
+  .is-live-table .waiting-play-priority .waiting-dock button { min-height: 40px !important; padding: 5px 8px !important; }
+  .mp-setup-screen { gap: 7px !important; }
+  .mp-setup-screen .mp-setup-mode-btn { padding: 6px 8px !important; min-height: 52px !important; }
+  .mp-setup-screen .mode-btn-icon { font-size: 22px !important; }
+  .mp-setup-screen .mode-btn-info strong { font-size: 13px !important; }
+  .mp-setup-screen .mode-btn-info small { font-size: 10.5px !important; }
+  .mp-setup-screen .mp-shield-row { display: grid !important; grid-template-columns: repeat(4, 44px) !important; justify-content: center !important; gap: 6px 14px !important; padding: 0 !important; }
+  .mp-setup-screen .mp-shield-btn { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; font-size: 22px !important; }
+  .vote-flow-sheet .vote-captain-avatar { width: 36px !important; height: 36px !important; }
+  .vote-flow-sheet .imperial-captain-banner { min-height: 50px !important; padding: 5px 10px !important; gap: 8px !important; }
+  .vote-flow-sheet .vote-captain-title-text { font-size: 13px !important; line-height: 18px !important; }
+  .vote-flow-sheet .imperial-slots-section { padding: 5px 6px !important; }
+  .vote-flow-sheet .vote-members-grid { gap: 5px !important; }
+  .vote-flow-sheet .vote-member-card { min-height: 0 !important; padding: 4px !important; }
+  .vote-flow-sheet .vote-member-content { gap: 3px !important; }
+  .vote-flow-sheet .vote-member-avatar { width: 32px !important; height: 32px !important; }
+  .vote-flow-sheet .vote-member-name { font-size: 11px !important; line-height: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; max-width: 100% !important; }
+  .vote-flow-sheet .vote-member-badge { font-size: 10px !important; line-height: 13px !important; padding: 0 4px !important; }
+  .vote-flow-sheet .vote-option { min-height: 70px !important; height: 70px !important; padding: 5px !important; gap: 2px !important; }
+  .vote-flow-sheet .vote-option-icon { font-size: 22px !important; line-height: 24px !important; }
+  .vote-flow-sheet .vote-option-title { font-size: 16px !important; line-height: 20px !important; white-space: nowrap !important; }
+  .vote-flow-sheet .vote-option-sub { font-size: 10px !important; line-height: 13px !important; white-space: nowrap !important; }
+  .vote-flow-sheet .dedicated-submit-btn { min-height: 42px !important; padding: 6px 8px !important; }
+  .vote-flow-sheet .dedicated-submit-btn .btn-cloud-flourish { display: none !important; }
+  .vote-flow-sheet .dedicated-submit-btn .btn-cta-text { font-size: 15px !important; line-height: 20px !important; letter-spacing: 0 !important; }
+}
+@media (max-width: 600px) and (max-height: 650px) {
+  .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) { --arena-height: 280px; }
+}
+@media (max-width: 600px) and (max-height: 600px) {
+  .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) { --arena-height: 252px; }
+  .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) .flank-avatar-wrap { width: 28px !important; height: 28px !important; }
+  .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) .flank-nameplate { height: 16px !important; line-height: 15px !important; }
+  .is-live-table .game-play-priority:not([data-phase="finished"]):not([data-phase="aborted"]) .seat-status-badges { top: 0 !important; }
+}
+@media (max-width: 359px) {
+  .is-live-table .game-play-priority { --seat-card-width: 58px; }
+  .is-live-table .game-play-priority .flank-nameplate { padding: 0 2px !important; font-size: 10.5px !important; gap: 1px !important; }
+  .is-live-table .game-play-priority .flank-me-pill { display: inline-flex !important; }
+  .is-live-table .room-top-bar .tool-pill { padding: 3px !important; font-size: 10px !important; }
+  .is-live-table .room-top-bar .tool-pill:is([aria-label="法坛传音"], [aria-label="仙友录"], [aria-label="房间设置"], [aria-label="规则说明"]) { font-size: 0 !important; min-width: 28px !important; }
+  .is-live-table .room-top-bar .tool-pill[aria-label="法坛传音"]::before { content: "传音"; font-size: 10px; }
+  .is-live-table .room-top-bar .tool-pill[aria-label="仙友录"]::before { content: "仙友"; font-size: 10px; }
+  .is-live-table .room-top-bar .tool-pill[aria-label="房间设置"]::before { content: "设置"; font-size: 10px; }
+  .is-live-table .room-top-bar .tool-pill[aria-label="规则说明"]::before { content: "规则"; font-size: 10px; }
+  .is-live-table .room-top-bar .room-code-badge { max-width: 84px !important; }
+}
+/* The packaged calligraphy face needs its full ascender/descender box at desktop size. */
+.report-flow-sheet .report-captain-compact { color: #78350f !important; text-shadow: none !important; }
+.report-flow-sheet .vote-conclusion.pass { color: #166534 !important; }
+.report-flow-sheet .vote-conclusion.fail { color: #991b1b !important; }
+@media (min-width: 900px) {
+  .home-duel-screen .mp-avalon-logo { line-height: 1.4 !important; }
+  .home-duel-screen .mp-avalon-logo .logo-dot { transform: none !important; }
+}

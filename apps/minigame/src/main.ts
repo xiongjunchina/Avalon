@@ -6,6 +6,7 @@ import {webFontRevision} from './ui/web-render.js';
 import { chooseWechatProfile, WechatProfileButton } from './platform/wechat-profile.js';
 import { installPrivacyAuthorization } from './platform/privacy.js';
 import {ServerClock} from './net/server-clock.js';
+import {TimedNotice} from './screens/timed-notice.js';
 import {abortConfirmation} from './screens/abort-confirm.js';
 import {RoomBubbles} from './screens/room-bubbles.js';
 import {configureDocumentMetrics,setBackdropCanvasFactory} from './ui/web-render.js';
@@ -89,6 +90,7 @@ let status = '';
 let connectionStatus = '';
 let error = '';
 let notice = '';
+const copiedNotice=new TimedNotice(()=>notice,value=>{notice=value;},()=>render());
 let announcement = '';
 let pendingConfirm: { label: string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
 let rows: HitRegion[] = [];
@@ -387,7 +389,7 @@ async function select(id: string) {
   if (id === 'web:open' && room && user) { auxiliary = 'webHandoff'; scroll = 0; render(); return; }
   if ((id === 'web:copyPersonal' || id === 'web:copyInvite') && room && user) return run(async () => {
     await copyWebEntry(id === 'web:copyPersonal' ? 'personal' : 'invite', api, wx, baseUrl, room!);
-    notice = id === 'web:copyPersonal' ? '本人接续链接已复制，5分钟内在系统浏览器打开；请勿群发。' : '房间邀请链接已复制，可发给朋友。';
+    copiedNotice.show(id === 'web:copyPersonal' ? '本人接续链接已复制，5分钟内在系统浏览器打开；请勿群发。' : '房间邀请链接已复制，可发给朋友。');
   });
   if(id==='settingChoice:close'){settingsChoice.close();render();return;}
   if(id.startsWith('settingChoice:value:')){const selected=settingsChoice.choose(id.slice(20));if(!selected){render();return;}id=selected;}
@@ -402,11 +404,11 @@ async function select(id: string) {
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;auxiliary='dedicated';scroll=0;});
   if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=undefined;render();return;}
   if(id==='creationPassword')return run(async()=>{status='输入入房密码（4–8位字符），留空则不设置';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
-  if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { notice = '仙友码已复制'; render(); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
+  if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('仙友码已复制'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else{notice=`请告知好友房间号 ${room.code}`;render();}return;}
-  if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{notice='房间号已复制';render();},fail:()=>{error='复制失败，请重试';render();}});return;}
-  if (id === 'copyRoom' && room && wx.setClipboardData) { wx.setClipboardData({ data: invitationUrl(baseUrl,room.inviteKey??room.code), success: () => { notice = '房间邀请链接已复制'; render(); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
+  if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{copiedNotice.show('房间号已复制');},fail:()=>{error='复制失败，请重试';render();}});return;}
+  if (id === 'copyRoom' && room && wx.setClipboardData) { wx.setClipboardData({ data: invitationUrl(baseUrl,room.inviteKey??room.code), success: () => { copiedNotice.show('房间邀请链接已复制'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings={...entrySettings,voiceChatEnabled:id==='mode:voice'};render();return;}
   if (id === 'gameMode:classic' || id === 'gameMode:brawl') {
     if (view === 'entry' && !auxiliary) entrySettings = selectGameMode(entrySettings, id === 'gameMode:brawl');

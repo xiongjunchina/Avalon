@@ -20,10 +20,10 @@ test('all bundled web fonts are TrueType files with their redistribution license
 });
 
 
-test('actual 500/600/700 sans weights load from their own subpackage and redraw once',()=>{
+test('ordinary UI installs two local families and redraws once without a font subpackage',()=>{
  const paths:string[]=[],families:string[]=[];let redraws=0;
  installWebFonts({loadFont:(path)=>{paths.push(path);return path;},loadSubpackage:options=>{families.push(options.name);options.success();}},()=>redraws++);
- assert.deepEqual(families,['web-fonts']);assert.deepEqual(paths.slice(2),['web-fonts/display.ttf',...[500,600,700].map(w=>'web-fonts/sans'+w+'.ttf'),'web-fonts/homeInterface.ttf']);assert.equal(redraws,1);
+ assert.deepEqual(families,[]);assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf']);assert.equal(redraws,1);
 });
 
 
@@ -37,10 +37,10 @@ test('document wrapping measures the requested font family instead of always usi
  }finally{setDocumentTextMeasurer(undefined);}
 });
 
-test('a failed font subpackage retries with a cooldown and stops after successful installation',()=>{
+test('failed local fonts retry with a cooldown and stop after successful installation',()=>{
  let now=0,attempts=0,redraws=0;
- const retry=installWebFonts({loadFont:path=>path,loadSubpackage:o=>{attempts++;if(attempts===1)o.fail({});else o.success();}},()=>redraws++,()=>now);
- assert.equal(attempts,1);retry();assert.equal(attempts,1);
- now=30000;retry();assert.equal(attempts,2);assert.equal(redraws,1);
- now=60000;retry();assert.equal(attempts,2);
+ const retry=installWebFonts({loadFont:path=>{attempts++;if(attempts<=2)throw Error('temporarily unavailable');return path;}},()=>redraws++,()=>now);
+ assert.equal(attempts,2);retry();assert.equal(attempts,2);
+ now=30000;retry();assert.equal(attempts,4);assert.equal(redraws,1);
+ now=60000;retry();assert.equal(attempts,4);
 });

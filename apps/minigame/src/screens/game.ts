@@ -254,7 +254,7 @@ export function handleGameOverlay(ui: GameUiState, room: RoomView, id: string, u
   if(id==='overlayClose'&&ui.overlay==='private-notice'){ui.overlay=undefined;ui.noticeKind=undefined;ui.privateRoleVisible=false;syncGameUi(ui,room,true);return true;}
   if (id === 'overlayClose') { ui.overlay = ui.overlayReturn; ui.overlayReturn = undefined; ui.privateRoleVisible = ui.overlay === 'identity' || ui.overlay === 'treasures'; ui.ballotVisible = false; ui.warning = undefined; return true; }
   if(id==='treasures'&&!game?.brawl?.enabled&&room.game?.self?.role==='guinevere'){if(room.game.self.treasures?.guanyinMirror?.result){ui.overlay='private-notice';ui.noticeKind='mirror';ui.privateRoleVisible=true;return true;}if(room.game.phase==='guanyin_window'){ui.overlay='guanyin-window';ui.privateRoleVisible=true;return true;}}
-  if (id === 'identityArt' && ui.privateRoleVisible && room.game?.self) { ui.overlayReturn='identity'; ui.overlay='art'; return true; }
+  if (id === 'identityArt' && ui.privateRoleVisible && room.game?.self) { ui.overlayReturn=ui.overlay==='treasures'?'treasures':'identity'; ui.overlay='art'; return true; }
   if (id === 'earlyHistory') { ui.earlyHistoryExpanded=!ui.earlyHistoryExpanded; return true; }
   if (id === 'role' || id === 'brawl-private-prompt') { ui.overlay = 'identity'; ui.privateRoleVisible = true; return true; }
   const overlays: Record<string, GameUiState['overlay']> = { openVote: 'vote', openMission: 'mission', history: 'history', treasures: 'treasures', more: 'more' };
@@ -278,7 +278,9 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
   let title = '', rows: ScreenModel['rows'] = [], portrait: string | undefined;
   const brawlPrivate=game.brawl?.enabled && privateBrawlOpen(game,ui);
   const brawlItems=brawlPrivate?brawlPrivateItems(game,user.id,ui):undefined;
-  if(brawlItems){
+  if(ui.overlay==='art'&&ui.privateRoleVisible&&game.selfBrawl){
+    title=game.selfBrawl.roleName+' · 神魔法相';portrait=game.selfBrawl.artPrefix+'-160.webp';
+  }else if(brawlItems){
     title=ui.overlay==='identity'?'我的仙魔真身':'我的乱斗法宝';
     rows=brawlItems;
     portrait=game.selfBrawl?.artPrefix && game.selfBrawl.artPrefix+'-160.webp';
@@ -348,7 +350,8 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
   const underlay = gameUnderlay(base.web!.room!,user,now);
   return { title, rows, portrait, web: { page:'sheet',sheet:ui.overlay,targetId:ui.privateRoleVisible ? ui.targetId : undefined,background:ui.overlay==='guanyin-window'?'mirror':ui.overlay==='private-notice'?(ui.noticeKind==='jingu'?'dawn':'mirror'):ui.overlay==='identity'?'mirror':game.phase==='finished'?'dawn':'sword',backId:'overlayClose',underlay,
     document: {kind,remainingSeconds:game.guanyinEndsAt?Math.max(0,Math.ceil((Date.parse(game.guanyinEndsAt)-now)/1000)):GUANYIN_WINDOW_MS/1000,noticeKind:ui.noticeKind,modal:true,treasureTargetsExpanded:ui.treasureTargetsExpanded,game:{...base.web!.room!.game!,players:game.players.map(p=>({...room.members.find(m=>m.id===p.id),...p}))},...(brawlItems?{brawlItems,brawlIdentity:game.selfBrawl}:{}),...(ui.privateRoleVisible && ['identity','treasures','art','private-notice','guanyin-window'].includes(ui.overlay??'')?{self}:{}),user,
-      roleItem:ui.overlay==='art'&&self?getRoleGalleryItem(self.role,self.loyalGuardian,self.femaleDemon):undefined,
+      ...(ui.overlay==='art'&&ui.privateRoleVisible&&game.selfBrawl?{brawlMode:true,brawlRoleId:game.selfBrawl.roleId}:{}),
+      roleItem:ui.overlay==='art'&&ui.privateRoleVisible&&self&&!game.brawl?.enabled?getRoleGalleryItem(self.role,self.loyalGuardian,self.femaleDemon):undefined,
       voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
 
 }

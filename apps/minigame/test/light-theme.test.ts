@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutDocument } from '../src/ui/web-document-layout.js';
-import { renderWebScreen } from '../src/ui/web-render.js';
+import { renderWebScreen, setWebFonts } from '../src/ui/web-render.js';
 import type { Artwork } from '../src/ui/assets.js';
 import type { WebNode } from '../src/ui/web-layout.js';
 
@@ -10,15 +10,15 @@ type Paint = string | { stops: string[] };
 
 function paint(node: Partial<WebNode>, home = false, artwork?: Artwork) {
   const drawnImages: unknown[] = [];
-  const fills: Paint[] = [], labels: { value: string; ink: string }[] = [], strokes: Paint[] = [];
+  const fills: Paint[] = [], labels: { value: string; ink: string; font:string }[] = [], strokes: Paint[] = [];
   const makeGradient = () => ({ stops: [] as string[], addColorStop(_: number, color: string) { this.stops.push(color); } });
   const ctx = {
-    fillStyle: '', strokeStyle: '', globalAlpha: 1,
+    fillStyle: '', strokeStyle: '', globalAlpha: 1, font:'',
     drawImage(image: unknown) { drawnImages.push(image); },
     fill() { fills.push(this.fillStyle); },
     fillRect() { fills.push(this.fillStyle); },
     stroke() { strokes.push(this.strokeStyle); },
-    fillText(value: string) { labels.push({ value, ink: this.fillStyle }); },
+    fillText(value: string) { labels.push({ value, ink: this.fillStyle, font:this.font }); },
     measureText: (value: string) => ({ width: Array.from(value).length * 8 }),
     createLinearGradient: makeGradient, createRadialGradient: makeGradient,
     save() {}, restore() {}, beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {},
@@ -60,6 +60,26 @@ for (const skin of ['dialog-frame', 'card', 'sound-frame'] as const) {
 }
 
 test('home toolbar has readable dark text over a light control', () => checkLabel({ id: 'friends' }, true));
+
+test('the five core actions retain their own gemstone color and readable lettering',()=>{
+  const palettes=new Set<string>();
+  for(const id of ['role','treasures','history','guide','endGame']){
+    const {fills,labels}=paint({id,kind:'button',skin:'core-utility',text:'核心操作',height:44,width:100});
+    const gradient=fills.find((f):f is {stops:string[]}=>typeof f==='object')!;
+    palettes.add(JSON.stringify(gradient.stops));
+    const ink=labels.find(l=>l.value==='核心操作')!.ink;
+    for(const stop of gradient.stops){const a=luminance(stop),b=luminance(ink);assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,`${id}: ${ink} on ${stop}`);}
+  }
+  assert.equal(palettes.size,5,'colors are determined by function rather than by sibling position');
+});
+
+test('brand text comes from the current mode and document calligraphy survives painting',()=>{
+  setWebFonts({sans:'UI-Sans',display:'UI-Kaiti',calligraphy:'UI-Kaiti'});
+  const brand=paint({id:'brand',kind:'label',text:'嘻游 · 仙魔大乱斗'},true);
+  assert.equal(brand.labels.map(l=>l.value).join(''),'嘻游 · 仙魔大乱斗');
+  const body=paint({kind:'label',skin:'text',fontFace:'calligraphy',text:'取经战报',height:30});
+  assert.ok(body.labels.every(l=>l.font.includes('UI-Kaiti')));
+});
 test('settings row and brawl target buttons remain readable in both selection states', () => {
   for (const skin of ['setting', 'pill'] as const)
     for (const selected of [true, false]) checkLabel({ skin, selected });

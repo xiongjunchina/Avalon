@@ -60,7 +60,7 @@ test('nine-seat skill and inspection targets share compact rows, preserve full l
     for(const overlay of ['identity','treasures'] as const){
       const model=gameScreen(room,user,{overlay,privateRoleVisible:true,ballotVisible:false,brawlSkillTargetId:opts[1]!.playerId});
       const layout=layoutDocument(model,viewport),cast=layout.nodes.find(n=>n.id==='brawl:useSkill')!;
-      if(width===393)assert.ok(cast.y+cast.height<=layout.contentBottom,overlay+' cast bottom '+(cast.y+cast.height)+' exceeds '+layout.contentBottom);
+      assert.ok(cast.fixed);assert.ok(cast.y+cast.height<=viewport.height-viewport.bottom);
       for(const kind of ['skill','wager']){
         const targets=layout.nodes.filter(n=>n.id.startsWith('brawlTarget:'+kind+':'));
         const expected=kind==='skill'?opts.map(o=>o.playerId):players.slice(1).map(p=>p.id);
@@ -81,6 +81,46 @@ test('nine-seat skill and inspection targets share compact rows, preserve full l
       if(width===393){
         assert.equal(hitTest(layout.nodes.filter(n=>n.kind==='button'&&!n.disabled),cast.x+cast.width/2,cast.y+cast.height/2)?.id,'brawl:useSkill');
       }
+    }
+  }
+});
+
+test('private brawl identity retains usage limits tactics and the real role art without a classic fallback',async()=>{
+  const {createGame,projectGame,BRAWL_ROLE_REGISTRY}=await import('@avalon/game-core');
+  const {gameScreen,handleGameOverlay}=await import('../src/screens/game.js');
+  const players=Array.from({length:9},(_,i)=>({id:'p'+(i+1),seat:i+1,nickname:'仙友'+(i+1),online:true,ready:true}));
+  const user=players[0]!,settings={...defaultBrawlSettings,playerCount:9};
+  for(const roleId of ['rulai_fozu','sun_wukong']){
+    const state=createGame('private-role-'+roleId,players,settings,items=>[...items],{randomBelow:()=>0n});state.phase='proposing';
+    const role=BRAWL_ROLE_REGISTRY[roleId]!;state.roles[user.id]=roleId==='sun_wukong'?'merlin':'loyal';Object.assign(state.brawl!.playerStates![user.id],{roleId,camp:role.camp,skillUsed:false});
+    const room:import('@avalon/contracts').RoomView={id:'room',code:'123456',version:1,hostId:user.id,phase:'playing',acceptingNewMembers:false,settings,members:players,game:projectGame(state,user.id)};
+    const ui:import('../src/screens/game.js').GameUiState={overlay:'identity',privateRoleVisible:true,ballotVisible:false};
+    const layout=layoutDocument(gameScreen(room,user,ui),{width:393,height:844,top:88,bottom:34});
+    assert.match(layout.nodes.find(n=>n.id==='brawl-skill-usage')?.text??'',role.skill.actionType==='passive'?/常驻被动/:/整局限用 1 次/);
+    assert.ok(layout.nodes.find(n=>n.id==='brawl-role-tactics')?.text.includes('心法'));
+    const art=layout.nodes.find(n=>n.id==='identityArt')!,cast=layout.nodes.find(n=>n.id==='brawl:useSkill');
+    assert.ok(art);if(cast){assert.equal(art.width,cast.width);assert.ok(cast.fixed&&cast.y+cast.height<=810);}
+    assert.equal(handleGameOverlay(ui,room,'identityArt'),true);
+    const model=gameScreen(room,user,ui),artNodes=layoutDocument(model,{width:393,height:844,top:88,bottom:34}).nodes;
+    assert.equal(model.web?.document?.brawlRoleId,roleId);
+    assert.equal(artNodes.find(n=>n.id==='role-large')?.image,'roles/'+role.artPrefix+'-160.webp');
+    assert.ok(!artNodes.some(n=>n.id==='guideArtPrev'||n.id==='guideArtNext'));
+    handleGameOverlay(ui,room,'overlayClose');assert.equal(ui.overlay,'identity');
+  }
+});
+
+test('twelve-seat private spell and art actions stay fixed below an independently scrolling body',async()=>{
+  const {createGame,projectGame}=await import('@avalon/game-core');const {gameScreen}=await import('../src/screens/game.js');
+  const players=Array.from({length:12},(_,i)=>({id:'p'+(i+1),seat:i+1,nickname:'名字很长的仙友'+(i+1),online:true,ready:true}));
+  const user=players[0]!,settings={...defaultBrawlSettings,playerCount:12},state=createGame('private-twelve',players,settings,items=>[...items],{randomBelow:()=>0n});state.phase='proposing';state.roles[user.id]='loyal';Object.assign(state.brawl!.playerStates![user.id],{roleId:'rulai_fozu',camp:'blue',skillUsed:false});
+  const room:import('@avalon/contracts').RoomView={id:'room',code:'123456',version:1,hostId:user.id,phase:'playing',acceptingNewMembers:false,settings,members:players,game:projectGame(state,user.id)};
+  for(const [width,height] of [[320,568],[393,844]])for(const overlay of ['identity','treasures'] as const){
+    const model=gameScreen(room,user,{overlay,privateRoleVisible:true,ballotVisible:false,brawlSkillTargetId:players[1]!.id}),viewport={width:width!,height:height!,top:88,bottom:34},first=layoutDocument(model,viewport),last=layoutDocument({...model,scroll:first.maxScroll},viewport);
+    assert.ok(first.maxScroll>0);
+    for(const layout of [first,last]){
+      for(const id of ['brawl:useSkill','identityArt']){const buttons=layout.nodes.filter(n=>n.id===id&&n.kind==='button');assert.equal(buttons.length,1);const button=buttons[0]!;assert.ok(button.fixed);assert.ok(button.y>=layout.contentBottom+6&&button.y+button.height<=viewport.height-viewport.bottom);assert.equal(button.y,first.nodes.find(n=>n.id===id)!.y);assert.equal(hitTest(layout.nodes.filter(n=>n.kind==='button'&&!n.disabled),button.x+button.width/2,button.y+button.height/2)?.id,id);}
+      assert.equal(layout.nodes.filter(n=>n.id==='overlayClose'&&n.kind==='button').length,1);
+      assert.ok(layout.nodes.filter(n=>n.id.startsWith('brawlTarget:')).every(n=>n.clipBottom===layout.contentBottom));
     }
   }
 });

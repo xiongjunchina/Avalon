@@ -23,6 +23,7 @@ import {
   captain as getCaptainId,
   createGame,
   failuresRequiredFor,
+  missionSizesFor,
   isEnded,
   projectGame,
   roleHistoryAfterDeal,
@@ -40,6 +41,7 @@ import { ReadyReminder } from './ReadyReminder';
 import './feedback.css';
 import './chronicle.css';
 import './layout-guardrails.css';
+import './mobile-core.css';
 import { Modal } from './Modal';
 import { GamePanel } from './GamePanel';
 import { PracticeSeatPicker } from './PracticeSeatPicker';
@@ -768,9 +770,12 @@ function App() {
   const inHomeViewport = page === 'table' && !roomId && !practiceGame && !setupOpen;
   const activeGame = practiceGame ?? room?.game;
   const scene = page === 'guide' || setupOpen ? 'library' : page === 'account' ? 'dawn' : activeGame ? (activeGame.result ? 'dawn' : 'sword') : roomId ? 'pavilion' : 'gate';
+  const activeMode = setupOpen ? (setupSettings.brawlModeEnabled ? 'brawl' : 'classic')
+    : activeGame ? (activeGame.brawl ? 'brawl' : 'classic')
+    : room ? (room.settings.brawlModeEnabled ? 'brawl' : 'classic') : selectedMode;
 
   return (
-    <main data-scene={scene} data-sound="tap" className={`app-shell ${inTableViewport ? 'is-table-viewport is-live-table' : ''} ${inHomeViewport ? 'is-home-viewport' : ''}`}>
+    <main data-scene={scene} data-game-mode={activeMode} data-view={setupOpen ? 'setup' : page} data-sound="tap" className={`app-shell ${inTableViewport ? 'is-table-viewport is-live-table' : ''} ${inHomeViewport ? 'is-home-viewport' : ''}`}>
       {/* Global Announcement Marquee */}
       {announcement?.enabled && announcement.text && !announcement.text.includes('欢迎光临') && page !== 'admin' && (
         <div className="global-announcement-marquee" role="alert">
@@ -945,7 +950,8 @@ function App() {
                 className={`mp-setup-mode-btn ${!setupSettings.brawlModeEnabled ? 'is-active' : ''}`}
                 onClick={() => {
                   setSelectedMode('classic');
-                  setSetupSettings(s => ({ ...s, brawlModeEnabled: false }));
+                  setSetupSettings(s => ({ ...s, brawlModeEnabled: false, brawlOrdealsEnabled: false,
+                    brawlPhantomVisionEnabled: false, rolePreferenceEnabled: false, guardianPerksEnabled: false }));
                 }}
               >
                 <span className="mode-btn-icon">📜</span>
@@ -1006,7 +1012,6 @@ function App() {
               </button>
             </div>
 
-            <RoomVoiceHint enabled={setupSettings.voiceChatEnabled} />
             <div className="mp-shield-row" role="radiogroup" aria-label="选择游戏人数">
               {[5, 6, 7, 8, 9, 10, 11, 12].map(count => (
                 <button
@@ -1021,8 +1026,6 @@ function App() {
                 </button>
               ))}
             </div>
-
-            <RoomCreationAccess onChange={setCreationAccess} onSettings={setSetupSettings}/>
 
             <footer className="mp-setup-footer">
               <button
@@ -1054,6 +1057,8 @@ function App() {
                 单人试玩 · 熟悉玩法 <span aria-hidden="true">→</span>
               </button>
             </footer>
+            <RoomCreationAccess onChange={setCreationAccess} onSettings={setSetupSettings}/>
+            <RoomVoiceHint enabled={setupSettings.voiceChatEnabled} />
             <section className="setup-role-preview" aria-labelledby="setup-role-heading">
               <h2 id="setup-role-heading">本局角色配置（{setupSettings.playerCount} 人）</h2>
               {setupSettings.brawlModeEnabled ? (
@@ -1314,6 +1319,10 @@ function App() {
                 💬 传音
                 {unreadChatCount > 0 && <span className="chat-unread-dot" />}
               </button>
+              <button type="button" className="secondary tool-pill room-friends-tool"
+                aria-label="仙友录" onClick={() => setFriendsModalOpen(true)}>
+                👥 仙友
+              </button>
               <button
                 type="button"
                 className="secondary tool-pill"
@@ -1380,10 +1389,13 @@ function App() {
             /* Waiting room: readiness and current actions before optional mission details */
             <div className="waiting-table-body waiting-play-priority">
               <button type="button" className="secondary waiting-settings-summary" onClick={() => setSettingsModalOpen(true)} aria-label={host ? '点击修改房间规则与人数配置' : '点击查看房间详细规则配置'}>
-                <span className={`game-mode-corner-badge ${room.settings.brawlModeEnabled ? 'is-brawl' : 'is-classic'}`} style={{ marginRight: 6 }}>
-                  {room.settings.brawlModeEnabled ? '⚔️ 仙魔大乱斗' : '📜 经典模式'}
+                <span className={`game-mode-corner-badge ${room.settings.brawlModeEnabled ? 'is-brawl' : 'is-classic'}`}>
+                  {room.settings.brawlModeEnabled ? '仙魔乱斗' : '经典模式'}
                 </span>
-                {room.settings.playerCount} 人局 · {room.settings.anonymousTeamVote ? '匿名表决' : '公开表决'} · {room.settings.voiceChatEnabled ? '语音房' : '线下房'} · 房间设置
+                <span className="waiting-summary-token">{room.settings.playerCount} 人局</span>
+                <span className="waiting-summary-token">{room.settings.anonymousTeamVote ? '匿名表决' : '公开表决'}</span>
+                <span className="waiting-summary-token">{room.settings.voiceChatEnabled ? '语音房' : '线下房'}</span>
+                <span className="waiting-summary-settings" aria-hidden="true">⚙</span>
               </button>
               {/* Phase & Host Hint Banner */}
               <div className="scheme3-middle-zone">
@@ -1490,7 +1502,7 @@ function App() {
                         )}
                         <span className="seat-num-badge">{i + 1}</span>
                       </div>
-                      <strong className="seat-card-name">
+                      <strong className="seat-card-name" title={m ? `${i + 1}号 ${m.nickname}${m.id === user.id ? '（你）' : ''}` : '邀请好友'}>
                         {m
                           ? `${m.nickname}${
                               room.members.filter(x => x.nickname === m.nickname).length > 1
@@ -1536,7 +1548,7 @@ function App() {
                       disabled={disabled}
                       onClick={() => command({ type: 'startGame', payload: {} })}
                     >
-                      <span className="waiting-btn-text">📜 仙友齐聚 · 敕令发牌</span>
+                      <span className="waiting-btn-text">📜 敕令发牌 · 开始</span>
                     </button>
                   ) : (
                     <button
@@ -1544,10 +1556,10 @@ function App() {
                       className="secondary tool-pill pulse-action waiting-practice-btn"
                       onClick={() => startPracticeGame(room.settings)}
                     >
-                      <span className="waiting-btn-text">🐒 幻化分身试玩 ({room.settings.playerCount}人局)</span>
+                      <span className="waiting-btn-text">🐒 幻境试玩（{room.settings.playerCount}人）</span>
                     </button>
                   )}
-                  {room.settings.rolePreferenceEnabled && (
+                  {room.settings.brawlModeEnabled && room.settings.rolePreferenceEnabled && (
                     <button
                       type="button"
                       className="secondary tool-pill waiting-role-pref-btn"
@@ -1611,8 +1623,8 @@ function App() {
               {/* Optional five-mission preview for the current player count */}
               <div className="avalon-quest-board">
                 <div className="game-score quest-circles-row" aria-label="本局五轮任务配置">
-                  {(MISSION_SIZES[room.settings.playerCount] ?? MISSION_SIZES[6]).map((count, i) => {
-                    const twoFailsRequired = failuresRequiredFor(room.settings.playerCount, i + 1) === 2;
+                  {missionSizesFor(room.settings.playerCount, room.settings.brawlModeEnabled).map((count, i) => {
+                    const twoFailsRequired = failuresRequiredFor(room.settings.playerCount, i + 1, room.settings.brawlModeEnabled) === 2;
                     return (
                       <QuestMedallion key={i} mission={i + 1} count={count} twoFailsRequired={twoFailsRequired} />
                     );
@@ -1648,7 +1660,9 @@ function App() {
                   <div className="quest-faction-plaque">
                     <strong>{room.settings.playerCount}位玩家</strong>
                     <span>
-                      {(ROLE_CONFIG[room.settings.playerCount] ?? []).filter(r => roleTeam(r) === 'red').length}
+                      {room.settings.brawlModeEnabled
+                        ? BRAWL_PLAYER_CONFIG[room.settings.playerCount]?.redTotal
+                        : (ROLE_CONFIG[room.settings.playerCount] ?? []).filter(r => roleTeam(r) === 'red').length}
                       名群妖乱道
                     </span>
                   </div>
@@ -1793,7 +1807,7 @@ function App() {
           )}
 
           {/* Role Preference Matching Modal */}
-          {room && (
+          {room && room.settings.brawlModeEnabled && (
             <RolePreferenceModal
               key={room.id}
               open={rolePrefModalOpen}

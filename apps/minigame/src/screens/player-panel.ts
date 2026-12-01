@@ -1,6 +1,6 @@
 import { defaultSettings, defaultAnonymousTeamVote } from '@avalon/contracts';
 import { toggleSetting } from './settings.js';
-import {BUILTIN_AVATARS} from '../../../web/src/avatar-catalog.js';
+import {AVATAR_CATEGORIES, BUILTIN_AVATARS, type AvatarCategoryId} from '../../../web/src/avatar-catalog.js';
 import type { Avatar, DirectMessage, FriendSummary, GameSummary, Replay, RoomChatMessage, ServerMessage, SettingPreset, Settings, Statistics, User } from '@avalon/contracts';
 import type { ScreenModel } from '../ui/widgets.js';
 import { guideScreen } from './guide.js';
@@ -25,6 +25,7 @@ export class PlayerPanel {
   private presetEditing=false;
   private presetName = '';
   private profileEditing = false;
+  private profileAvatarCategory:AvatarCategoryId='chibi';
   private redeemCode = '';
   private profileDraft?: {nickname:string;avatar:Avatar;avatarUrl?:string|null;wechatAvatarUrl?:string|null};
   private replayBack = 'page:history';
@@ -108,7 +109,7 @@ export class PlayerPanel {
       result.web={...result.web!,backId:this.page==='direct'?'page:friends':this.page==='replay'?this.replayBack:'back',document:{kind,modal:['friends','chat'].includes(kind),
         user:this.user,expanded:[...this.expanded],activeTab:this.page==='account'||this.page==='stats'?'stats':this.page==='history'&&this.favoritesOnly?'favorites':this.page,
         stats:this.stats,games:this.games,presets:this.presets,settings:this.roomSettings??this.presetSettings,presetName:this.presetName,presetEditing:this.presetEditing,canApplyPreset:this.canApplyPreset,roomPreset:!!this.roomSettings,
-        profileEditing:this.profileEditing,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,roomCode:this.roomId?this.roomCode:undefined,
+        profileEditing:this.profileEditing,profileAvatarCategory:this.profileAvatarCategory,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,roomCode:this.roomId?this.roomCode:undefined,
         chatDraft:this.chatDraft,chatFriend:this.selectedFriend,quickExpanded:this.quickExpanded,replay:this.replay,
         messages:this.page==='direct'?this.direct.map(m=>({id:m.id,text:m.message,name:m.isSelf?'我':this.selectedFriend?.nickname??'',self:Boolean(m.isSelf),timestamp:m.createdAt})):this.roomMessages.map(m=>({id:m.messageId,text:m.text,name:m.seat+'号 '+m.nickname,self:m.fromUserId===this.user.id,timestamp:m.timestamp}))}};
       if(['direct','roomchat'].includes(this.page))result.rows.push(...(this.page==='direct'?['来开一局？','马上上线！','稍等我两分钟','今晚几点开战？','速来，三缺一！','上局打得漂亮！']:['我是取经好人','建议本轮流局','队长选我，必是红心','我看见假猴了！','刺客别急，听我一言','全票准行，即刻出征','有人在浑水摸鱼','这局必须查验他！','平票也算流局，谨慎投！','相信我，我带飞']).map((text,i)=>({id:'quick:'+i,text})));
@@ -183,7 +184,8 @@ export class PlayerPanel {
     if(id.startsWith('friendTab:')){this.friendTab=id.slice(10) as typeof this.friendTab;if(this.friendTab==='friends')await this.refreshFriends();return;}
     if(id==='input:friend'){const text=await input('仙友码或尊号',50);if(text!==undefined)this.friendQuery=text;return;}
     if(id==='friend:add'){if(!this.friendQuery.trim())return;await this.api.requestFriend(this.friendQuery.trim());this.feedback='仙友申请已发送';this.friendQuery='';this.friends=(await this.api.friends()).friends;return;}
-    if(id==='profileToggle'){this.profileEditing=!this.profileEditing;if(!this.profileDraft)this.profileDraft={nickname:this.user.nickname,avatar:this.user.avatar??'leaf',avatarUrl:this.user.avatarUrl,wechatAvatarUrl:this.user.wechatAvatarUrl};return;}
+    if(id==='profileToggle'){this.profileEditing=!this.profileEditing;if(this.profileEditing)this.profileAvatarCategory='chibi';if(!this.profileDraft)this.profileDraft={nickname:this.user.nickname,avatar:this.user.avatar??'leaf',avatarUrl:this.user.avatarUrl,wechatAvatarUrl:this.user.wechatAvatarUrl};return;}
+    if(id.startsWith('profile:category:')){const category=id.slice(17) as AvatarCategoryId;if(AVATAR_CATEGORIES.some(c=>c.id===category))this.profileAvatarCategory=category;return;}
     if(id==='profile:nickname'){const text=await input('尊号',20);if(text!==undefined&&this.profileDraft)this.profileDraft.nickname=text;return;}
     if(id.startsWith('profile:builtin:')&&this.profileDraft){const item=BUILTIN_AVATARS[Number(id.slice(16))];if(item){this.profileDraft.avatarUrl=item.src;this.profileDraft.wechatAvatarUrl=null;}return;}
     if(id.startsWith('profile:avatar:')&&this.profileDraft){const avatar=id.slice(15) as Avatar;if(avatarOrder.includes(avatar)){this.profileDraft.avatar=avatar;this.profileDraft.avatarUrl=null;this.profileDraft.wechatAvatarUrl=null;}return;}

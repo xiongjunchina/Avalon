@@ -21,17 +21,14 @@ export function createArtwork(runtime: WxRuntime, redraw: () => void, baseUrl = 
     if(/^\/art\/avatars\/wx-\d+\.webp/.test(name))name=name.slice(5).split('?')[0]!;
     const role=/^(?:\/art\/)?roles\/([a-z-]+)-(160|640)\.webp$/.exec(name);
     let preview:WxImage|undefined;
-    if(role && !role[1]!.startsWith('brawl-')){
+    if(role && role[2]==='640' && !role[1]!.startsWith('brawl-')){
       ensureHd();
       if(hdReady){
         const low=cache.get('roles/'+role[1]+'-160.webp');preview=low?.ready?low.image:undefined;
         name='hd-art/'+role[1]+'-640.jpg';
       }else name='roles/'+role[1]+'-160.webp';
     } else if (role) name='roles/'+role[1]+'-160.webp';
-    const scene=/^scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp$/.exec(name);
-    if(scene){ensureHd();if(hdReady){const low=cache.get(name);preview=low?.ready?low.image:undefined;name='hd-art/scene-'+scene[1]+'.jpg';}}
-    if(name==='home/duel-mobile.jpg'){ensureHd();if(hdReady){const low=cache.get(name);preview=low?.ready?low.image:undefined;name='hd-art/home-duel.jpg';}}
-    if (!runtime.createImage || !/^(home\/(?:brawl-)?duel-mobile\.jpg|hd-art\/home-duel\.jpg|hd-art\/(?:[a-z-]+-640|scene-[a-z-]+)\.jpg|moonlit\.png|avatars\/wx-\d+\.webp|emblems\/[a-z0-9-]+\.png|scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp|roles\/[a-z-]+-160\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+|\/art\/[^\s]+)$/.test(name)) return undefined;
+    if (!runtime.createImage || !/^(home\/(?:brawl-)?duel-mobile\.jpg|hd-art\/home-duel\.jpg|hd-art\/(?:[a-z-]+-640|scene-[a-z-]+)\.jpg|moonlit\.png|avatars\/wx-\d+\.webp|emblems\/[a-z0-9-]+\.png|scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp|scenes\/pantao-table\.png|roles\/[a-z-]+-160\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+|\/art\/[^\s]+)$/.test(name)) return undefined;
     const existing = cache.get(name);
     if (existing && (!existing.retryAt || Date.now() < existing.retryAt)) return existing.ready ? existing.image : preview;
     const image = runtime.createImage();
