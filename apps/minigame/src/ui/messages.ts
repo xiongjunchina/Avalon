@@ -1,6 +1,9 @@
 import { errors } from '../../../web/src/api.js';
 
 const miniGameErrors: Record<string, string> = {
+  ASSASSINATION_TARGET_EXCLUDED: '当前不能选择该目标，请重新选择。',
+  TOO_MANY_BANNED: '可出征人数不足，当前无法发动该法宝。',
+  CAPTAIN_MUST_BE_ON_TEAM: '本轮已立军令状，队长须随队出征。',
   HANDOFF_EXPIRED: '接续链接已过期或已使用，请返回小游戏重新复制。',
   HANDOFF_ROOM_CHANGED: '房间状态已变化，请返回当前房间重新复制接续链接。',
   WECHAT_VOICE_DISABLED: '服务器尚未启用微信语音，请管理员检查语音配置；对局不受影响。',

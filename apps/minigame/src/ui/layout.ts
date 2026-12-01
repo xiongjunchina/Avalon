@@ -94,8 +94,21 @@ export function hitTest(rows: HitRegion[], x: number, y: number): HitRegion | un
   return rows.find(row => y >= (row.clipTop ?? row.y) && y <= (row.clipBottom ?? row.y + row.height)
     && x >= (row.clipLeft??row.x) && x <= (row.clipRight??row.x+row.width) && x >= row.x && x <= row.x + row.width && y >= row.y && y <= row.y + row.height);
 }
-export function hideSensitiveView(state: { privateRoleVisible: boolean; ballotVisible: boolean; overlay?: string;overlayReturn?:string }): void {
+export function hideSensitiveView(state: {
+  privateRoleVisible: boolean; ballotVisible: boolean; overlay?: string; overlayReturn?: string;
+  voteChoice?: boolean | 'abstain'; missionChoice?: boolean; warning?: string; targetId?: string;
+  brawlSkillTargetId?: string; brawlWagerTargetId?: string; stakeWager?: boolean; treasureTargetsExpanded?: boolean;
+}): void {
   state.privateRoleVisible = false;
-  state.ballotVisible = false;delete state.overlayReturn;
-  if (state.overlay !== undefined) state.overlay = undefined;
+  state.ballotVisible = false;
+  delete state.overlay;
+  delete state.overlayReturn;
+  delete state.voteChoice;
+  delete state.missionChoice;
+  delete state.warning;
+  delete state.targetId;
+  delete state.brawlSkillTargetId;
+  delete state.brawlWagerTargetId;
+  delete state.stakeWager;
+  delete state.treasureTargetsExpanded;
 }

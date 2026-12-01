@@ -16,12 +16,14 @@ const out = join(root, 'apps/minigame/assets/emblems');
 await mkdir(out, { recursive: true });
 try{for (const [name, component, color] of [
   ['cards-white',React.createElement(Emblem,{kind:'cards'}),'#fff8ef'],
-  ...['blue','red'].map(kind=>[kind+'-identity',React.createElement(Emblem,{kind}),'#eeddc4']),
+  ...['blue','red'].map(kind=>[kind+'-identity',React.createElement(Emblem,{kind}),kind==='blue'?'#1e40af':'#991b1b']),
   ['cards-ink',React.createElement(Emblem,{kind:'cards'}),'#240a08'],
+  ['crown-ink',React.createElement(Emblem,{kind:'crown'}),'#78350f'],
+  ['chronicle-ink',React.createElement(Emblem,{kind:'chronicle'}),'#78350f'],
   ['cards-cyan',React.createElement(Emblem,{kind:'cards'}),'#b6f5ff'],
   ...['left','right'].flatMap(side=>[['cloud-brown-'+side,React.createElement(CloudFlourish,{side}),'#78350f'],['cloud-disabled-'+side,React.createElement(CloudFlourish,{side}),'#5a260e']]),
-  ['blue-faction',React.createElement(Emblem,{kind:'blue'}),'#b9e2ed'],
-  ['red-faction',React.createElement(Emblem,{kind:'red'}),'#f0bea8'],
+  ['blue-faction',React.createElement(Emblem,{kind:'blue'}),'#1e40af'],
+  ['red-faction',React.createElement(Emblem,{kind:'red'}),'#991b1b'],
   ['imperial-crown',React.createElement(ImperialDragonCrown)],
   ['ruyi',React.createElement(RuyiSlotFrame,{isSelf:false})],
   ['ruyi-self',React.createElement(RuyiSlotFrame,{isSelf:true})],

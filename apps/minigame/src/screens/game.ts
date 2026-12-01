@@ -1,4 +1,6 @@
-import {GUANYIN_WINDOW_MS} from '@avalon/game-core';
+import { brawlCommand, brawlPrivateItems, brawlPublicRows, canSelectGamePlayer, canStake, gameTeamSize, privateBrawlOpen, teamDraftLocked, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
+export { gameTeamSize, canSelectGamePlayer } from './brawl.js';
+import {BRAWL_ROLE_REGISTRY, GUANYIN_WINDOW_MS} from '@avalon/game-core';
 import type { Command, GameView, RoomView, User } from '@avalon/contracts';
 import { commandId } from './lobby.js';
 import { formatRoleName } from '../../../web/src/roles.js';
@@ -14,6 +16,10 @@ export interface GameUiState {
   guanyinResultReadKey?:string;
   privateRoleVisible: boolean;
   ballotVisible: boolean;
+  stakeWager?: boolean;
+  brawlSkillTargetId?: string;
+  brawlWagerTargetId?: string;
+  viewUserId?: string;
   selectedIds?: string[];
   direction?: 'clockwise' | 'counterclockwise';
   targetId?: string;
@@ -32,13 +38,18 @@ export interface GameUiState {
 
 export function syncGameUi(ui: GameUiState, room: RoomView, allowAutoReveal = true, userId?: string): void {
   const game = room.game;
-  if (!game) { ui.snapshotKey = undefined; ui.draftKey = undefined; ui.selectedIds = []; ui.targetId = undefined; return; }
+  if (!game) { ui.stakeWager=false; ui.brawlSkillTargetId=undefined; ui.brawlWagerTargetId=undefined; ui.snapshotKey = undefined; ui.draftKey = undefined; ui.selectedIds = []; ui.targetId = undefined; return; }
   const key = `${game.id}:${game.mission}:${game.captainId}:${game.phase}`;
   const keepNotice=allowAutoReveal&&ui.overlay==='private-notice'&&ui.privateRoleVisible&&ui.snapshotKey?.startsWith(game.id+':')&&Boolean(
     ui.noticeKind==='mirror'?game.self?.role==='guinevere'&&game.self.treasures?.guanyinMirror?.result:
     ui.noticeKind==='bell'?game.self?.treasures?.incomingHeartBell:
     ui.noticeKind==='jingu'&&game.self?.role==='percival'&&game.self.treasures?.jinguAllyId);
-  const changed = ui.snapshotKey !== key;
+  const changed = ui.snapshotKey !== key || !!(userId && ui.viewUserId && ui.viewUserId!==userId);
+  if(userId)ui.viewUserId=userId;
+  if(changed || !validSkillTarget(game,ui.brawlSkillTargetId))ui.brawlSkillTargetId=undefined;
+  if(changed || !validWagerTarget(game,userId??ui.viewUserId??'',ui.brawlWagerTargetId))ui.brawlWagerTargetId=undefined;
+  if(changed || !canStake(game,userId??ui.viewUserId??''))ui.stakeWager=false;
+  if(game.phase==='assassination' && userId && !canAssassinate(game,userId,ui.targetId))ui.targetId=undefined;
   if (changed) {
     ui.privateRoleVisible = Boolean(allowAutoReveal && room.settings.autoRevealRoleEnabled && game.phase === 'role_reveal' && game.self);
     ui.ballotVisible = false;
@@ -86,24 +97,25 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   const self = game.self;
   const round = game.rounds?.at(-1);
   const playerLabel = (id: string) => { const player = game.players.find(value => value.id === id); return player ? `${player.seat}号 ${player.nickname}` : '未知玩家'; };
+  const privateClassic = ui.privateRoleVisible && !game.brawl?.enabled;
   const rows = [
     { id: 'status', text: `第${game.mission}轮 · ${phaseName[game.phase]}` },
     ...(game.phase === 'dealing' && game.dealEndsAt ? [{ id: 'dealCountdown', text: `正在发牌，还需${Math.max(0, Math.ceil((Date.parse(game.dealEndsAt) - now) / 1000))}秒` }] : []),
-    { id: 'progress', text: `流局 ${game.rejectionCount}/5 · 本轮需${game.missionSizes[game.mission - 1] ?? 0}人 · ${game.failuresRequired}张失败牌才失败` },
-    ...game.rounds.filter(value => value.result).map(value => ({ id: `round:${value.number}`, text: `第${value.number}轮任务${value.result!.passed ? '成功' : '失败'} · ${value.result!.failures}张失败牌` })),
+    { id: 'progress', text: `流局 ${game.rejectionCount}/${game.brawl?.enabled?'2 · 两流必发':'5'} · 本轮需${gameTeamSize(game)}人 · ${game.failuresRequired}张失败牌才失败` },
+    ...game.rounds.filter(value => value.result).map(value => ({ id: `round:${value.number}`, text: `第${value.number}轮任务${value.result!.passed ? '成功' : '失败'} · ${value.result!.masked?'迷雾隐藏牌数':value.result!.failures+'张失败牌'}` })),
     ...(round?.team.length ? [{ id: 'team', text: `出征队伍：${round.team.map(playerLabel).join('、')}` }] : []),
     ...(game.phase === 'team_vote' ? [{ id: 'teamVoteProgress', text: `组队表决 ${game.progress.teamVotes}/${game.players.length}` }] : []),
     ...(game.phase === 'mission' ? [{ id: 'missionProgress', text: `任务投票 ${game.progress.missionVotes}/${round?.team.length ?? 0}` }] : []),
     ...(game.humanBagBannedPlayerId ? [{ id: 'treasure:banNotice', text: `本轮人种袋禁选：${playerLabel(game.humanBagBannedPlayerId)}` }] : []),
     ...(game.bananaFanNotice ? [{ id: 'treasure:fanNotice', text: game.bananaFanNotice }] : []),
     ...game.players.map(player => ({ id: `player:${player.id}`, text: `${player.seat}号 ${player.nickname}${player.id === game.captainId ? ' · 队长' : ''}${ui.selectedIds?.includes(player.id) ? ' · 已选队员' : ''}${ui.targetId === player.id ? ' · 已选目标' : ''}` })),
-    { id: 'role', text: ui.privateRoleVisible && self ? `你的身份：${formatRoleName(self.role, self.loyalGuardian, self.femaleDemon)} · ${self.team === 'blue' ? '取经阵营' : '妖魔阵营'}` : '点此查看自己的身份' },
+    { id: 'role', text: privateClassic && self ? `你的身份：${formatRoleName(self.role, self.loyalGuardian, self.femaleDemon)} · ${self.team === 'blue' ? '取经阵营' : '妖魔阵营'}` : '点此查看自己的身份' },
   ];
-  if (ui.privateRoleVisible && self?.guardianClue) rows.push({ id: 'clue', text: self.guardianClue.description });
-  if (ui.privateRoleVisible && self?.evilIds.length) rows.push({ id: 'evil', text: `已知妖魔：${self.evilIds.map(playerLabel).join('、')}` });
-  if (ui.privateRoleVisible && self?.merlinCandidates.length) rows.push({ id: 'merlinCandidates', text: `真假悟空候选：${self.merlinCandidates.map(playerLabel).join('、')}` });
-  if (ui.privateRoleVisible && self?.guinevereCandidates?.length) rows.push({ id: 'guinevereCandidates', text: `线索候选：${self.guinevereCandidates.map(playerLabel).join('、')}` });
-  if (ui.privateRoleVisible && room.settings.treasuresEnabled && game.players.length >= 8 && self?.treasures?.enabled) {
+  if (privateClassic && self?.guardianClue) rows.push({ id: 'clue', text: self.guardianClue.description });
+  if (privateClassic && self?.evilIds.length) rows.push({ id: 'evil', text: `已知妖魔：${self.evilIds.map(playerLabel).join('、')}` });
+  if (privateClassic && self?.merlinCandidates.length) rows.push({ id: 'merlinCandidates', text: `真假悟空候选：${self.merlinCandidates.map(playerLabel).join('、')}` });
+  if (privateClassic && self?.guinevereCandidates?.length) rows.push({ id: 'guinevereCandidates', text: `线索候选：${self.guinevereCandidates.map(playerLabel).join('、')}` });
+  if (privateClassic && room.settings.treasuresEnabled && game.players.length >= 8 && self?.treasures?.enabled) {
     const treasure = self.treasures;
     if (treasure.tinStaff) rows.push({ id: 'treasure:tinStaff', text: treasure.tinStaff.result
       ? `锡杖查验：${playerLabel(treasure.tinStaff.result.targetId)}属${treasure.tinStaff.result.team === 'red' ? '妖魔' : '取经'}阵营`
@@ -129,6 +141,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
     if (treasure.bananaFan) rows.push({ id: 'treasure:bananaFan', text: treasure.bananaFan.used ? '芭蕉扇：已使用'
       : `芭蕉扇：${treasure.bananaFan.armed ? '已蓄力，点击取消' : '点击蓄力'}` });
   }
+  rows.push(...brawlPublicRows(game,user.id,ui));
   if (game.abortPoll) rows.push({ id: 'abortPoll', text: `终止投票 ${game.abortPoll.approvals}/${game.abortPoll.required}` });
   if (game.phase === 'role_reveal' && self?.confirmed) rows.push({ id: 'submitted', text: `身份已确认，等待其余仙友（${game.progress.confirmed}/${game.players.length}）` });
   if (game.phase === 'team_vote' && self?.teamVoted) rows.push({ id: 'submitted', text: '已提交组队投票，等待其余仙友' });
@@ -145,28 +158,25 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   if (game.phase === 'proposing' && game.captainId === user.id) rows.push(
     { id: 'direction', text: `方向：${ui.direction === 'counterclockwise' ? '逆时针' : '顺时针'}` },
     { id: 'draft', text: `同步队伍草稿 ${ui.selectedIds?.length ?? 0}人` },
-    { id: 'propose', text: `提交队伍 ${ui.selectedIds?.length ?? 0}/${game.missionSizes?.[game.mission - 1] ?? 0}` },
+    { id: 'propose', text: `提交队伍 ${ui.selectedIds?.length ?? 0}/${gameTeamSize(game)}` },
   );
   if (game.phase === 'discussion' && game.captainId === user.id) rows.push(
     { id: 'direction', text: `方向：${ui.direction === 'counterclockwise' ? '逆时针' : '顺时针'}` },
     { id: 'draft', text: `同步队伍草稿 ${ui.selectedIds?.length ?? 0}人` },
-    { id: 'startTeamVote', text: '发起组队表决' },
+    { id: 'startTeamVote', text: game.brawl?.enabled && game.rejectionCount>=2 ? '两流必发 · 确认出征' : '发起组队表决' },
   );
-  if (game.phase === 'team_vote' && self && !self.teamVoted) rows.push(
+  if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id)) rows.push(
     { id: 'approve', text: '赞成队伍' }, { id: 'reject', text: '反对队伍' }, { id: 'abstain', text: '弃权' },
   );
-  if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id)) rows.push(
-    { id: 'missionSuccess', text: '任务成功' }, ...(self.team === 'red' ? [{ id: 'missionFail', text: '任务失败' }] : []),
-  );
-  if (ui.privateRoleVisible && self?.canDecideEarly) {
+  if (privateClassic && self?.canDecideEarly) {
     rows.push({ id: 'earlyAttempt', text: '启用提前刺杀（刺错立即失败）' });
     if (game.phase === 'early_window') rows.push({ id: 'earlySkip', text: '继续对局' });
   }
   if (game.phase === 'assassination' && self?.role === 'assassin') rows.push({ id: 'assassinate', text: `刺杀所选玩家${ui.targetId ? ' ✓' : ''}` });
   if (game.phase === 'finished' || game.phase === 'aborted') rows.push(
     { id: 'result', text: `结果：${game.result?.winner === 'blue' ? '取经阵营获胜' : game.result?.winner === 'red' ? '妖魔阵营获胜' : '对局中止'} · ${game.result?.reason ?? ''}` },
-    ...Object.entries(game.revealedRoles ?? {}).map(([id, role]) => ({ id: `revealed:${id}`, text: `${playerLabel(id)} · ${formatRoleName(role)}` })),
-    ...(room.hostId === user.id ? [{ id: 'rematch', text: '返回房间再来一局' }] : [{ id: 'result:waiting', text: '等待房主返回房间' }]),
+    ...Object.entries(game.revealedRoles ?? {}).map(([id, role]) => ({ id: `revealed:${id}`, text: `${playerLabel(id)} · ${BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??'']?.name ?? formatRoleName(role)}` })),
+    ...(room.hostId === user.id || room.id === 'local-practice' ? [{ id: 'rematch', text: '返回房间再来一局' }] : [{ id: 'result:waiting', text: '等待房主返回房间' }]),
   );
   if (!['finished', 'aborted'].includes(game.phase)) {
     if (room.hostId === user.id) rows.push(...(game.abortPoll ? [
@@ -176,27 +186,77 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   }
   rows.push({ id: 'chat', text: '房间聊天' });
   // Keep the current decision and private identity above the seat board on small phones.
-  const first = new Set(['status', 'dealCountdown', 'progress', 'role', 'confirmRole', 'submitted', 'approve', 'reject', 'abstain', 'missionSuccess', 'missionFail', 'confirmInspection', 'earlyAttempt', 'earlySkip']);
+  const first = new Set(['status', 'dealCountdown', 'progress', 'role', 'confirmRole', 'submitted', 'approve', 'reject', 'abstain', 'confirmInspection', 'earlyAttempt', 'earlySkip']);
   const ordered = [...rows.filter(row => first.has(row.id)), ...rows.filter(row => !first.has(row.id))];
   if (game.phase === 'team_vote') ordered.push({ id: 'openVote', text: self?.teamVoted ? '查看表决进度' : '全员落印表决' });
   if (game.phase === 'mission' && self && round?.team.includes(user.id)) ordered.push({ id: 'openMission', text: self.missionVoted ? '任务牌已提交' : '祭出任务牌' });
   ordered.push({ id: 'history', text: '取经战况' }, { id: 'guide', text: '识妖谱' });
+  const {self: _self,selfBrawl: _private,...publicGame}=game;
+  if(publicGame.brawl){
+    const {secrets, ...brawl}=publicGame.brawl;
+    const terminal=game.phase==='finished'||game.phase==='aborted';
+    publicGame.brawl={...brawl,events:brawl.events.filter(e=>e.visibility==='anonymous_broadcast'),
+      ...(terminal?{}:{playerStates:undefined,blindBox:undefined,replayTimeline:undefined}),
+      ...(brawl.wager?{wager:{...brawl.wager,inspectResult:undefined,pendingInspectorId:undefined}}:{}),
+      ...(brawl.ordeals?{ordeals:{...brawl.ordeals,shituoExcludedPlayerId:undefined}}:{})};
+  }
   const base: ScreenModel = { title: `房间 ${room.code}`, subtitle: `${game.players.length}人 · ${phaseName[game.phase]}`, rows: ordered,
-    web: { page: 'table', room: { ...room, game: { ...game, self: undefined } }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice, ownTeam:self?.team, warning:ui.warning } };
+    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice, ownTeam:game.result ? self?.team : undefined, warning:ui.warning } };
   if (game.phase === 'dealing') return { title: '即将发牌', rows: ordered.filter(row => ['dealCountdown', 'status'].includes(row.id)),
     web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop' } };
   return ui.overlay && ui.overlay!=='result' ? gameOverlayScreen(room, user, ui, base, now) : base;
 }
 
-export function handleGameOverlay(ui: GameUiState, room: RoomView, id: string): boolean {
+/** Build modal backdrops from the public projection before deriving any role-dependent controls. */
+export function gameUnderlay(room:RoomView,user:User,now=Date.now()):ScreenModel {
+  const {selfRolePreferences, ...table}=room;
+  if(table.game){
+    const {self,selfBrawl,...publicGame}=table.game;
+    table.game=publicGame;
+  }
+  return gameScreen(table,user,{privateRoleVisible:false,ballotVisible:false},now);
+}
+
+function canAssassinate(game:GameView,actor:string,target:string|undefined):boolean {
+  return game.phase==='assassination' && game.self?.role==='assassin' && !!target && target!==actor
+    && game.players.some(p=>p.id===target)
+    && target!==game.selfBrawl?.dapengExcludedPlayerId && target!==game.selfBrawl?.shituoExcludedPlayerId;
+}
+
+export function handleGameOverlay(ui: GameUiState, room: RoomView, id: string, userId?:string): boolean {
+  const game=room.game, actor=userId??ui.viewUserId;
+  if(id.startsWith('player:') && !ui.overlay && game?.phase==='assassination' && game.self?.role==='assassin'){
+    const target=id.slice('player:'.length);
+    ui.targetId=actor && canAssassinate(game,actor,target) ? target : undefined;
+    return true;
+  }
+  if(id==='brawl:wager:toggle'){
+    if(game && actor && canStake(game,actor))ui.stakeWager=!ui.stakeWager;
+    return true;
+  }
+  if(id.startsWith('brawlTarget:')){
+    if(game && actor && privateBrawlOpen(game,ui)){
+      if(id.startsWith('brawlTarget:skill:')){
+        const target=id.slice('brawlTarget:skill:'.length);
+        if(validSkillTarget(game,target))ui.brawlSkillTargetId=target;
+      }else if(id.startsWith('brawlTarget:wager:')){
+        const target=id.slice('brawlTarget:wager:'.length);
+        if(validWagerTarget(game,actor,target))ui.brawlWagerTargetId=target;
+      }
+    }
+    return true;
+  }
+  if(id==='overlayClose'||id==='role'||id==='brawl-private-prompt'||id==='treasures'){
+    ui.brawlSkillTargetId=undefined;ui.brawlWagerTargetId=undefined;
+  }
   if(id==='treasureTargets'&&ui.overlay==='treasures'){ui.treasureTargetsExpanded=!ui.treasureTargetsExpanded;return true;}
   if(id.startsWith('player:'))ui.treasureTargetsExpanded=false;
   if(id==='overlayClose'&&ui.overlay==='private-notice'){ui.overlay=undefined;ui.noticeKind=undefined;ui.privateRoleVisible=false;syncGameUi(ui,room,true);return true;}
   if (id === 'overlayClose') { ui.overlay = ui.overlayReturn; ui.overlayReturn = undefined; ui.privateRoleVisible = ui.overlay === 'identity' || ui.overlay === 'treasures'; ui.ballotVisible = false; ui.warning = undefined; return true; }
-  if(id==='treasures'&&room.game?.self?.role==='guinevere'){if(room.game.self.treasures?.guanyinMirror?.result){ui.overlay='private-notice';ui.noticeKind='mirror';ui.privateRoleVisible=true;return true;}if(room.game.phase==='guanyin_window'){ui.overlay='guanyin-window';ui.privateRoleVisible=true;return true;}}
+  if(id==='treasures'&&!game?.brawl?.enabled&&room.game?.self?.role==='guinevere'){if(room.game.self.treasures?.guanyinMirror?.result){ui.overlay='private-notice';ui.noticeKind='mirror';ui.privateRoleVisible=true;return true;}if(room.game.phase==='guanyin_window'){ui.overlay='guanyin-window';ui.privateRoleVisible=true;return true;}}
   if (id === 'identityArt' && ui.privateRoleVisible && room.game?.self) { ui.overlayReturn='identity'; ui.overlay='art'; return true; }
   if (id === 'earlyHistory') { ui.earlyHistoryExpanded=!ui.earlyHistoryExpanded; return true; }
-  if (id === 'role') { ui.overlay = 'identity'; ui.privateRoleVisible = true; return true; }
+  if (id === 'role' || id === 'brawl-private-prompt') { ui.overlay = 'identity'; ui.privateRoleVisible = true; return true; }
   const overlays: Record<string, GameUiState['overlay']> = { openVote: 'vote', openMission: 'mission', history: 'history', treasures: 'treasures', more: 'more' };
   if (overlays[id]) { if(id==='treasures'&&ui.overlay==='identity')ui.overlayReturn='identity';else ui.overlayReturn=undefined; if(id==='history')ui.reportMission=undefined; ui.overlay = overlays[id]; ui.ballotVisible = id === 'openVote'; ui.privateRoleVisible = id === 'treasures'; return true; }
   if (id.startsWith('historyMission:')) { ui.reportMission=Number(id.slice(15)); ui.overlay='history'; return true; }
@@ -216,7 +276,13 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
   const name = (id: string) => { const player = game.players.find(item => item.id === id); return player ? `${player.seat}号 ${player.nickname}` : '未知成员'; };
   const round = game.rounds.at(-1);
   let title = '', rows: ScreenModel['rows'] = [], portrait: string | undefined;
-  if(ui.overlay==='guanyin-window'){title='慈航照妖镜';}
+  const brawlPrivate=game.brawl?.enabled && privateBrawlOpen(game,ui);
+  const brawlItems=brawlPrivate?brawlPrivateItems(game,user.id,ui):undefined;
+  if(brawlItems){
+    title=ui.overlay==='identity'?'我的仙魔真身':'我的乱斗法宝';
+    rows=brawlItems;
+    portrait=game.selfBrawl?.artPrefix && game.selfBrawl.artPrefix+'-160.webp';
+  }else if(ui.overlay==='guanyin-window'){title='慈航照妖镜';}
   else if(ui.overlay==='private-notice'){title=ui.noticeKind==='mirror'?'慈航照妖镜':ui.noticeKind==='bell'?'同心铃 · 私密传音':'金箍显圣 · 护法归位';}
   else if (ui.overlay === 'identity' && self && ui.privateRoleVisible) {
     title = '我的身份法相';
@@ -271,20 +337,19 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     const rounds = ui.overlay === 'report' ? game.rounds.filter(item => item.mission === ui.reportMission) : game.rounds;
     rows = rounds.flatMap(item => [
       { id: 'replay:round:' + item.number, text: `第${item.mission}难 · 第${item.number}次组队\n领队：${name(item.captainId)}\n出征：${item.team.map(name).join('、')}` },
-      ...(item.vote ? [{ id: 'replay:vote:' + item.number, text: `准行${item.vote.approvals} · 封驳${item.vote.rejections} · 旁观${item.vote.abstentions ?? 0} · ${item.vote.passed ? '通过' : '流局'}` }] : []),
+      ...(item.vote ? [{ id: 'replay:vote:' + item.number, text: `准行${item.vote.approvals} · 封驳${item.vote.rejections} · 旁观${item.vote.abstentions ?? 0} · ${item.vote.forced?'两流必发 · 强制出征':item.vote.passed ? '通过' : '流局'}` }] : []),
       ...(!room.settings.anonymousTeamVote&&item.vote?.ballots?Object.entries(item.vote.ballots).map(([id,ballot])=>({id:'replay:ballot:'+item.number+':'+id,text:name(id)+' · '+(ballot==='abstain'?'旁观':ballot?'准行':'封驳')})):[]),
-      ...(item.result ? [{ id: 'replay:mission:' + item.number, text: `任务${item.result.passed ? '成功' : '失败'} · 成功牌${item.result.successes} / 失败牌${item.result.failures}` }] : []),
+      ...(item.result ? [{ id: 'replay:mission:' + item.number, text: `任务${item.result.passed ? '成功' : '失败'} · ${item.result.masked?'迷雾隐藏牌数':'成功牌'+item.result.successes+' / 失败牌'+item.result.failures}` }] : []),
     ]);
     if (!rows.length) rows.push({ id: 'empty', text: '这一难尚无组队记录' });
     if (ui.overlay === 'result') rows.unshift(...base.rows.filter(row => row.id === 'result' || row.id.startsWith('revealed:') || row.id === 'rematch'));
   }
   const kind = ui.overlay === 'more' ? 'tools' : ui.overlay === 'mission' ? 'history' : ui.overlay === 'result' ? 'history' : ui.overlay!;
-  const underlay = ui.overlayReturn === 'identity' && ui.overlay !== 'identity'
-    ? gameOverlayScreen(room,user,{...ui,overlay:'identity',overlayReturn:undefined,privateRoleVisible:true},base) : base;
-  return { title, rows, portrait, web: { page:'sheet',sheet:ui.overlay,targetId:ui.targetId,background:ui.overlay==='guanyin-window'?'mirror':ui.overlay==='private-notice'?(ui.noticeKind==='jingu'?'dawn':'mirror'):ui.overlay==='identity'?'mirror':game.phase==='finished'?'dawn':'sword',backId:'overlayClose',underlay,
-    document: {kind,remainingSeconds:game.guanyinEndsAt?Math.max(0,Math.ceil((Date.parse(game.guanyinEndsAt)-now)/1000)):GUANYIN_WINDOW_MS/1000,noticeKind:ui.noticeKind,modal:true,treasureTargetsExpanded:ui.treasureTargetsExpanded,game:{...game,players:game.players.map(p=>({...room.members.find(m=>m.id===p.id),...p})),self:undefined},...(ui.privateRoleVisible && ['identity','treasures','art','private-notice','guanyin-window'].includes(ui.overlay??'')?{self}:{}),user,
+  const underlay = gameUnderlay(base.web!.room!,user,now);
+  return { title, rows, portrait, web: { page:'sheet',sheet:ui.overlay,targetId:ui.privateRoleVisible ? ui.targetId : undefined,background:ui.overlay==='guanyin-window'?'mirror':ui.overlay==='private-notice'?(ui.noticeKind==='jingu'?'dawn':'mirror'):ui.overlay==='identity'?'mirror':game.phase==='finished'?'dawn':'sword',backId:'overlayClose',underlay,
+    document: {kind,remainingSeconds:game.guanyinEndsAt?Math.max(0,Math.ceil((Date.parse(game.guanyinEndsAt)-now)/1000)):GUANYIN_WINDOW_MS/1000,noticeKind:ui.noticeKind,modal:true,treasureTargetsExpanded:ui.treasureTargetsExpanded,game:{...base.web!.room!.game!,players:game.players.map(p=>({...room.members.find(m=>m.id===p.id),...p}))},...(brawlItems?{brawlItems,brawlIdentity:game.selfBrawl}:{}),...(ui.privateRoleVisible && ['identity','treasures','art','private-notice','guanyin-window'].includes(ui.overlay??'')?{self}:{}),user,
       roleItem:ui.overlay==='art'&&self?getRoleGalleryItem(self.role,self.loyalGuardian,self.femaleDemon):undefined,
-      voteChoice:ui.voteChoice,submitted:self?.teamVoted,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
+      voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
 
 }
 
@@ -298,15 +363,23 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   const round = game.rounds?.at(-1);
   let command: { type: Command['type']; payload: Command['payload'] } | undefined;
   if (action === 'confirmRole' && game.phase === 'role_reveal' && self && !self.confirmed) command = { type: 'confirmRole', payload: {} };
-  if (action === 'draft' && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id && (ui.selectedIds?.length ?? 0) <= game.missionSizes[game.mission - 1]) command = { type: 'updateTeamDraft', payload: { playerIds: ui.selectedIds ?? [], direction: ui.direction ?? 'clockwise' } };
-  if (action === 'propose' && game.phase === 'proposing' && game.captainId === user.id && ui.selectedIds?.length === game.missionSizes[game.mission - 1]) command = { type: 'proposeTeam', payload: { playerIds: ui.selectedIds, direction: ui.direction ?? 'clockwise' } };
+  const selection=ui.selectedIds??[];
+  const validDraft=!teamDraftLocked(game) && new Set(selection).size===selection.length && selection.every(id=>canSelectGamePlayer(game,user.id,id));
+  const activeWager=game.brawl?.wager;
+  const existingWager=activeWager && (activeWager.activeRoundNumber===game.rounds.length+1 || activeWager.activeCaptainId===game.captainId);
+  const validWager=(!ui.stakeWager || canStake(game,user.id) && selection.includes(user.id))
+    && (!existingWager || !canSelectGamePlayer(game,user.id,user.id) || selection.includes(user.id));
+  const brawlPayload=action.startsWith('brawl:')?brawlCommand(game,user.id,action,ui):undefined;
+  if(brawlPayload)command={type:'brawlCommand',payload:brawlPayload};
+  if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id && (ui.selectedIds?.length ?? 0) <= gameTeamSize(game)) command = { type: 'updateTeamDraft', payload: { playerIds: ui.selectedIds ?? [], direction: ui.direction ?? 'clockwise' } };
+  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && ui.selectedIds?.length === gameTeamSize(game)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: ui.selectedIds, direction: ui.direction ?? 'clockwise' } };
   if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id) command = { type: 'startTeamVote', payload: {} };
-  if (game.phase === 'team_vote' && self && !self.teamVoted && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
+  if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id) && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
   if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id) && ['missionSuccess', 'missionFail'].includes(action) && (action !== 'missionFail' || self.team === 'red')) command = { type: 'missionVote', payload: { success: action === 'missionSuccess' } };
   if (ui.privateRoleVisible && self?.canDecideEarly && !['dealing', 'role_reveal', 'assassination', 'finished', 'aborted'].includes(game.phase)
     && (action === 'earlyAttempt' || action === 'earlySkip' && game.phase === 'early_window'))
     command = { type: 'earlyAssassinationDecision', payload: { attempt: action === 'earlyAttempt' } };
-  if (action === 'assassinate' && game.phase === 'assassination' && self?.role === 'assassin' && ui.targetId && ui.targetId !== user.id) command = { type: 'assassinate', payload: { targetId: ui.targetId } };
+  if (action === 'assassinate' && ui.targetId && canAssassinate(game,user.id,ui.targetId)) command = { type: 'assassinate', payload: { targetId: ui.targetId } };
   const treasures = self?.treasures;
   if (action.startsWith('treasure:') && ui.privateRoleVisible && room.settings.treasuresEnabled && game.players.length >= 8 && self && treasures?.enabled) {
     const targetId = ui.targetId;

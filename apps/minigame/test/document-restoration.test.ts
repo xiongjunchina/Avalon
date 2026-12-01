@@ -10,6 +10,7 @@ import {setDocumentTextMeasurer} from '../src/ui/web-document-layout.js';
 import {AdminPanel} from '../src/screens/admin/panel.js';
 import {gameScreen} from '../src/screens/game.js';
 import {textGraphemes} from '../src/ui/layout.js';
+import {theme} from '../src/ui/theme.js';
 
 test('letter-spaced labels preserve full emoji rather than painting detached selectors',()=>{
  assert.deepEqual(textGraphemes('⛩️ 法坛🎟️⚙️'),['⛩️',' ','法','坛','🎟️','⚙️']);
@@ -47,7 +48,7 @@ test('used private treasure results preserve disclosed player and alignment emph
  const model=gameScreen(room,user,{privateRoleVisible:true,ballotVisible:false,overlay:'treasures',overlayReturn:'identity'});
  const nodes=layoutWebScreen(model,{width:390,height:844,top:0,bottom:0}).nodes;
  const result=nodes.find(n=>n.id==='treasure:tinStaff:result-body')!;
- assert.ok(result.emphasis?.some(e=>e.color==='#60a5fa'&&e.text.includes('取经正道')));
+ assert.ok(result.emphasis?.some(e=>e.color===theme.blue&&e.text.includes('取经正道')));
  assert.ok(result.emphasis?.some(e=>e.weight==='700'&&e.text.includes('号')));
  assert.ok(!nodes.some(n=>n.kind==='button'&&n.id==='treasure:tinStaff'));
 });

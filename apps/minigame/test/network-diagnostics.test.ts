@@ -2,6 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MiniGameApi } from '../src/net/api.js';
 import { describeMiniGameError } from '../src/ui/messages.js';
+
+test('excluded assassination targets receive a neutral actionable message',()=>{
+ assert.equal(describeMiniGameError(new Error('ASSASSINATION_TARGET_EXCLUDED')),'当前不能选择该目标，请重新选择。');
+});
+test('brawl capacity and wager guards explain how to continue',()=>{
+ assert.match(describeMiniGameError(new Error('TOO_MANY_BANNED')),/人数|出征/);
+ assert.match(describeMiniGameError(new Error('CAPTAIN_MUST_BE_ON_TEAM')),/军令状.*队长|队长.*军令状/);
+});
 import type { WechatPlatform, WxRequestOptions } from '../src/platform/wechat.js';
 for (const [message, code] of [['request:fail url not in domain list','NETWORK_DOMAIN'],['request:fail ssl hand shake error','NETWORK_TLS'],['request:fail timeout','NETWORK_TIMEOUT']]) {
   test('classifies '+code+' without disclosing raw request data', async()=>{

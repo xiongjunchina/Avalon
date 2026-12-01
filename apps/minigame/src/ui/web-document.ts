@@ -2,6 +2,10 @@ import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, Playe
 import type { RoleGalleryItem } from '../../../web/src/roles.js';
 
 export interface WebDocument {
+  brawlMode?: boolean;
+  brawlRoleId?: string;
+  brawlItems?: import('../screens/brawl.js').BrawlItem[];
+  brawlIdentity?: Pick<NonNullable<GameView['selfBrawl']>, 'roleName'|'roleTitle'|'artPrefix'|'motto'|'camp'>;
   adminReplay?:boolean;
   settingChoice?:{id:string;key:"captainMode"|"rejectionScope"|"voiceChatEnabled";value:string};
   noticeKind?:'mirror'|'bell'|'jingu';

@@ -1,23 +1,34 @@
 import { defaultAnonymousTeamVote, type Settings } from '@avalon/contracts';
 import type { ScreenModel } from '../ui/widgets.js';
+import { gameModeOptions, normalizedModeSettings, selectGameMode } from './modes.js';
 
-export function settingsScreen(settings: Settings): ScreenModel {
-  return { title: '房间玩法', subtitle: '点击逐项切换，返回后应用', rows: [
+export function settingsScreen(input: Settings): ScreenModel {
+  const settings = normalizedModeSettings(input);
+  const brawl = settings.brawlModeEnabled;
+  return { title: '房间玩法', subtitle: '点击逐项切换，返回后应用', web: { page: 'setup', settings, document: { kind: 'settings', settings } }, rows: [
+    ...gameModeOptions,
     { id: 'playerCount', text: `人数：${settings.playerCount}（点击增加）` },
     { id: 'captainMode', text: `队长：${settings.captainMode === 'seat_order' ? '座位循环' : '随机顺序'}` },
-    { id: 'rejectionScope', text: `流局：${settings.rejectionScope === 'game' ? '全局累计' : '每轮累计'}` },
+    ...(brawl ? [
+      { id: 'brawlOrdealsEnabled', text: `八十一难奇劫：${settings.brawlOrdealsEnabled ? '开' : '关'}` },
+      { id: 'brawlPhantomVisionEnabled', text: `画皮惑眼：${settings.brawlPhantomVisionEnabled ? '开' : '关'}` },
+    ] : [{ id: 'rejectionScope', text: `流局：${settings.rejectionScope === 'game' ? '全局累计' : '每轮累计'}` }]),
     { id: 'anonymousTeamVote', text: `匿名投票：${settings.anonymousTeamVote ? '开' : '关'}` },
-    { id: 'ladyEnabled', text: `照妖宝镜：${settings.ladyEnabled ? '开' : '关'}` },
+    ...(!brawl ? [{ id: 'ladyEnabled', text: `照妖宝镜：${settings.ladyEnabled ? '开' : '关'}` }] : []),
     { id: 'earlyAssassinationEnabled', text: `提前刺杀：${settings.earlyAssassinationEnabled ? '开' : '关'}` },
     { id: 'voiceChatEnabled', text: `网页端声网兼容：${settings.voiceChatEnabled ? '开启' : '关闭'}（不影响微信语音）` },
     { id: 'autoRevealRoleEnabled', text: `自动亮身份：${settings.autoRevealRoleEnabled ? '开' : '关'}` },
-    { id: 'treasuresEnabled', text: `8–12人法宝：${settings.treasuresEnabled ? '开' : '关'}（仅8人以上生效）` },
+    ...(!brawl ? [{ id: 'treasuresEnabled', text: `8–12人法宝：${settings.treasuresEnabled ? '开' : '关'}（仅8人以上生效）` }] : []),
     ...(settings.treasuresEnabled && settings.playerCount >= 8 ? [{ id: 'treasureRule', text: '新局法宝：8–12人双方按角色保留专属法宝' }] : []),
     { id: 'apply', text: '应用设置并返回' },
   ] };
 }
 
 export function toggleSetting(settings: Settings, key: keyof Settings): Settings {
+  if (key === 'brawlModeEnabled') return selectGameMode(settings, !settings.brawlModeEnabled);
+  if (key === 'brawlOrdealsEnabled' || key === 'brawlPhantomVisionEnabled')
+    return settings.brawlModeEnabled ? { ...settings, [key]: !settings[key] } : settings;
+  if (settings.brawlModeEnabled && ['rejectionScope', 'ladyEnabled', 'treasuresEnabled'].includes(key)) return settings;
   if (key === 'playerCount') {
     const playerCount = settings.playerCount === 12 ? 5 : settings.playerCount + 1;
     return { ...settings, playerCount, anonymousTeamVote: defaultAnonymousTeamVote(playerCount) };

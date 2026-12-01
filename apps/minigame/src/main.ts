@@ -13,7 +13,7 @@ import {invitationUrl} from './net/urls.js';
 import type {Role} from '@avalon/contracts';
 import {commandId} from './screens/lobby.js';
 import { attachTouchNavigation } from './ui/touch.js';
-import { defaultSettings, defaultAnonymousTeamVote, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
+import { defaultSettings, defaultAnonymousTeamVote, type Command, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
 import { WechatPlatform, type WxRuntime } from './platform/wechat.js';
 import { MiniGameApi } from './net/api.js';
 import { MiniGameRoomConnection } from './net/socket.js';
@@ -25,15 +25,16 @@ import { entryScreen } from './screens/entry.js';
 import { joinScreen } from './screens/join.js';
 import { LobbyController, lobbyScreen, readyReminder } from './screens/lobby.js';
 import { settingsScreen, toggleSetting, SettingsChoice } from './screens/settings.js';
-import { gameAction, gameScreen, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
+import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
+import { canSelectGamePlayer, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
 import { layoutWebScreen } from './ui/web-layout.js';
-import { ALL_GALLERY_ROLES, formatRoleName } from '../../web/src/roles.js';
+import { formatRoleName } from '../../web/src/roles.js';
 import { AdminApi } from './screens/admin/auth.js';
 import { AdminPanel } from './screens/admin/panel.js';
 import { PlayerExtras } from './screens/player-extras.js';
 import { PlayerPanel, playerPanelScroll } from './screens/player-panel.js';
 import { PracticeSession } from './screens/practice.js';
-import { guideScreen } from './screens/guide.js';
+import { guideGalleryRoleIds, guideScreen } from './screens/guide.js';
 import { InviteInbox } from './screens/invites.js';
 import { chooseAvatar } from './platform/avatar.js';
 import { createArtwork } from './ui/assets.js';
@@ -114,10 +115,23 @@ let selectedDedicated: DedicatedRoom | undefined;
 let reminderDismissed = '';
 let guideReturn: 'entry' | 'lobby' | 'game' | 'practice' | 'settings' = 'entry';
 let freeAccess = true;
-let setupIntent: 'room' | 'practice' = 'room';
-let editableSettings: Settings = { ...defaultSettings, captainMode: 'random_order', anonymousTeamVote: true, earlyAssassinationEnabled: true };
+let setupIntent: 'create' | 'room' | 'practice' = 'create';
+let entrySettings: Settings = { ...defaultSettings, captainMode: 'random_order', anonymousTeamVote: true, earlyAssassinationEnabled: true };
+let editableSettings = entrySettings;
 const serverClock=new ServerClock();
 const gameUi: GameUiState = { privateRoleVisible: false, ballotVisible: false, selectedIds: [], direction: 'clockwise' };
+
+function updateEditableSettings(settings: Settings) {
+  editableSettings = settings;
+  if (setupIntent === 'create' && !selectedDedicated) entrySettings = settings;
+}
+
+function guideBrawlMode() {
+  const settings = guideReturn === 'practice' ? practice?.settings
+    : guideReturn === 'game' || guideReturn === 'lobby' ? room?.settings
+    : guideReturn === 'settings' ? editableSettings : entrySettings;
+  return Boolean(settings?.brawlModeEnabled);
+}
 
 function feedback(result: ScreenModel): ScreenModel {
   result = { ...result, rows: [...result.rows], scroll };
@@ -147,12 +161,12 @@ function model(): ScreenModel {
   if (auxiliary === 'sound') return feedback({ title: '声音设置', rows: [
     { id: 'sound:music', text: '背景音乐：' + (sound.preferences.music ? '开' : '关') },
     { id: 'sound:effects', text: '游戏音效：' + (sound.preferences.effects ? '开' : '关') },
-  ], web: { page: 'sheet', background: 'library', backId: 'auxiliaryClose',document:{kind:'sound',modal:true,soundPreferences:sound.preferences},underlay:view==='practice'&&practice?gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false}):room&&user?(room.game?gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false}):lobbyScreen(room,user)):entryScreen(user,'',false) } });
-  if (auxiliary === 'practiceSeats' && practice) return feedback({ title: '选择演练视角', rows: practice.perspectives().map(player => ({ id: 'practiceSeat:' + player.id, text: `${player.seat}号 · ${player.nickname} · ${formatRoleName(player.role)}` })), web: { page: 'sheet', background: 'sword', backId: 'auxiliaryClose',document:{kind:'tools',modal:true},underlay:gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false}) } });
+  ], web: { page: 'sheet', background: 'library', backId: 'auxiliaryClose',document:{kind:'sound',modal:true,soundPreferences:sound.preferences},underlay:view==='practice'&&practice?gameUnderlay(practice.view(),practice.user):room&&user?(room.game?gameUnderlay(room,user):lobbyScreen(room,user)):entryScreen(user,'',false) } });
+  if (auxiliary === 'practiceSeats' && practice) return feedback({ title: '选择演练视角', rows: practice.perspectives().map(player => ({ id: 'practiceSeat:' + player.id, text: `${player.seat}号 · ${player.nickname} · ${player.roleName ?? formatRoleName(player.role)}${player.bonusRoleName ? ' · 附带法宝：' + player.bonusRoleName : ''}` })), web: { page: 'sheet', background: 'sword', backId: 'auxiliaryClose',document:{kind:'tools',modal:true},underlay:gameUnderlay(practice.view(),practice.user) } });
   if (auxiliary === 'roomTools' && room && user) return feedback({ ...lobbyScreen(room, user), title: '房间工具', web: { page: 'sheet', backId: 'auxiliaryClose', background: 'pavilion',document:{kind:'tools',modal:true},underlay:lobbyScreen(room,user) } });
   if (view === 'admin') result = adminPanel.model();
-  else if (view === 'guide') result = guideScreen(guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll);
-  else if (view === 'player' && playerPanel) {result = playerPanel.model();if(result.web?.document?.modal&&!result.web.underlay&&room&&user)result.web.underlay=room.game?gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false}):lobbyScreen(room,user);}
+  else if (view === 'guide') result = guideScreen(guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll,guideBrawlMode());
+  else if (view === 'player' && playerPanel) {result = playerPanel.model();if(result.web?.document?.modal&&!result.web.underlay&&room&&user)result.web.underlay=room.game?gameUnderlay(room,user):lobbyScreen(room,user);}
   else if (view === 'practice' && practice) {
     const local = practice.view();
     result = gameScreen(local, practice.user, gameUi);
@@ -162,14 +176,17 @@ function model(): ScreenModel {
   }
   else if (view === 'settings') {
     result = settingsScreen(editableSettings);
-    result.web = {page:'setup',setupAccessExpanded,settings:editableSettings,background:'library',backId:'cancelSettings',document:{kind:'settings',settings:editableSettings,activeTab:!room||setupIntent==='practice'?'setup':'room',modal:!!room&&setupIntent==='room'},underlay:room&&user?lobbyScreen(room,user):undefined};
-    if (!room && setupIntent==='room')result.rows.unshift({id:'chooseDedicated',text:selectedDedicated?selectedDedicated.code+' · '+selectedDedicated.name:'普通房 · 选择专属房'},{id:'creationPassword',text:creationAccess.password===null?'入房密码：不设置':typeof creationAccess.password==='string'?'入房密码：已设置':selectedDedicated?'入房密码：沿用已保存设置':'入房密码：不设置'});
-    if (!room || setupIntent === 'practice') result.rows = result.rows.filter(row => row.id !== 'apply').concat([...(setupIntent === 'room' ? [{ id: 'createRoom', text: '敕令开坛 · 创建房间' }] : []), { id: 'startPractice', text: '幻化分身试玩此板子' }]);
+    const roomSettings = setupIntent === 'room';
+    result.web = { ...result.web!, setupAccessExpanded, background:'library',backId:'cancelSettings',
+      document: { ...result.web!.document!, activeTab: roomSettings ? 'room' : 'setup', modal: roomSettings },
+      underlay: roomSettings && room && user ? (room.game ? gameUnderlay(room,user) : lobbyScreen(room,user)) : undefined };
+    if (setupIntent === 'create') result.rows.unshift({id:'chooseDedicated',text:selectedDedicated?selectedDedicated.code+' · '+selectedDedicated.name:'普通房 · 选择专属房'},{id:'creationPassword',text:creationAccess.password===null?'入房密码：不设置':typeof creationAccess.password==='string'?'入房密码：已设置':selectedDedicated?'入房密码：沿用已保存设置':'入房密码：不设置'});
+    if (!roomSettings) result.rows = result.rows.filter(row => row.id !== 'apply').concat([...(setupIntent === 'create' ? [{ id: 'createRoom', text: '敕令开坛 · 创建房间' }] : []), { id: 'startPractice', text: '幻化分身试玩此板子' }]);
   }
   else if (room?.game && view === 'game' && user) result = gameScreen(room, user, gameUi,serverClock.now());
   else if (room && user && view === 'lobby') result = lobbyScreen(room, user, connectionStatus);
   else {result = entryScreen(user, error,!guestHomeVisible);if(!user&&guestHomeVisible)result.web={page:'home',guestHome:true};}
-  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, authMode, authIntent, settings:editableSettings, freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts: knownAccounts.list() });
+  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, authMode, authIntent, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts: knownAccounts.list() });
   result.web ??= { page: 'sheet', background: view === 'player' ? 'dawn' : 'library' };
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
@@ -178,9 +195,10 @@ function model(): ScreenModel {
   result.web.freeAccess=freeAccess;
   result.web.waitingMissionsExpanded=waitingMissionsExpanded;
   result = feedback(result);
-  const privateSelf = gameUi.privateRoleVisible
-    ? view === 'game' ? room?.game?.self : view === 'practice' ? practice?.view().game?.self : undefined
+  const privateGame = gameUi.privateRoleVisible
+    ? view === 'game' ? room?.game : view === 'practice' ? practice?.view().game : undefined
     : undefined;
+  const privateSelf = privateGame?.brawl?.enabled ? undefined : privateGame?.self;
   const portraitRole = privateSelf?.loyalGuardian ? `${privateSelf.loyalGuardian}-loyal`
     : privateSelf?.femaleDemon ? `minion-${privateSelf.femaleDemon}` : privateSelf?.role;
   const nextHorizontalContext=[view,auxiliary,result.web?.document?.kind,result.web?.document?.activeTab,result.web?.document?.replay?.id].join('|');
@@ -188,7 +206,7 @@ function model(): ScreenModel {
   const chatDoc=result.web?.document,chatKey=chatDoc?.kind==='chat'?nextHorizontalContext+'|'+(chatDoc.chatFriend?.id??'room')+'|'+(chatDoc.messages?.at(-1)?.id??'empty'):'';
   if(chatKey!==roomChatScrollKey){roomChatScrollKey=chatKey;if(chatKey)scroll=Number.MAX_SAFE_INTEGER;}
   return { ...result, scroll, horizontalScroll, activeRound, scene: view === 'entry' ? 'entry' : view === 'game' || view === 'practice' || view === 'lobby' ? 'game' : view === 'admin' ? 'admin' : 'standard',
-    ...(portraitRole ? { portrait: `${portraitRole}-160.webp` } : view === 'guide' && guideRoleId ? { portrait: `${guideRoleId}-160.webp` } : {}) };
+    ...(portraitRole ? { portrait: `${portraitRole}-160.webp` } : {}) };
 }
 const wechatProfileButton=new WechatProfileButton(wx,profile=>{playerPanel?.applyWechatProfile(profile);render();},message=>{error=message;render();});
 const cachedWebLayout=createScrollLayoutCache();
@@ -228,13 +246,88 @@ function render(scrollOnly=false) {
 function refreshHomeFriends(){const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
 function navigate(next: typeof view) { settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
 
+function clearBrawlTargets() {
+  gameUi.brawlSkillTargetId = undefined;
+  gameUi.brawlWagerTargetId = undefined;
+  gameUi.targetId = undefined;
+}
+
+function hideGameSensitiveView() {
+  hideSensitiveView(gameUi);
+  if(view==='game'||view==='practice'){error='';notice='';}
+}
+
+function resetGamePerspective(targetRoom: RoomView, userId?: string, allowAutoReveal = true) {
+  hideGameSensitiveView();
+  gameUi.snapshotKey = undefined;
+  gameUi.completedCount = undefined;
+  syncGameUi(gameUi, targetRoom, allowAutoReveal, userId);
+}
+
+function startPractice(settings: Settings, previous?: PracticeSession) {
+  practice = new PracticeSession(settings, user?.nickname ?? '我', previous, user);
+  resetGamePerspective(practice.view(), practice.user.id);
+  navigate('practice');
+}
+
+function openRoomSetup() {
+  creationAccess = {};
+  selectedDedicated = undefined;
+  setupIntent = 'create';
+  editableSettings = entrySettings;
+  navigate('settings');
+}
+
+function draftEdit(table: RoomView, actor: User, targetId?: string): Command | undefined {
+  const game = table.game;
+  if (!game || gameUi.overlay || game.captainId !== actor.id) return;
+  if (!game.brawl?.enabled && targetId && !['proposing', 'discussion'].includes(game.phase)) return;
+  let selectedIds = gameUi.selectedIds ?? [];
+  let direction = gameUi.direction;
+  if (targetId) {
+    if (!canSelectGamePlayer(game, actor.id, targetId)) return;
+    if (selectedIds.includes(targetId)) selectedIds = selectedIds.filter(id => id !== targetId);
+    else if (selectedIds.length < gameTeamSize(game)) selectedIds = [...selectedIds, targetId];
+    else return;
+  } else direction = direction === 'clockwise' ? 'counterclockwise' : 'clockwise';
+  const draft = gameAction(table, actor, 'draft', { ...gameUi, selectedIds, direction });
+  if (draft) {
+    gameUi.selectedIds = selectedIds;
+    gameUi.direction = direction;
+  }
+  return draft;
+}
+
+function selectGameTarget(table: RoomView, actor: User, targetId: string): Command | undefined {
+  const game = table.game;
+  if (!game?.players.some(player => player.id === targetId)) return;
+  if (gameUi.overlay === 'treasures' && gameUi.privateRoleVisible && !game.brawl?.enabled) {
+    gameUi.targetId = targetId;
+    return;
+  }
+  return draftEdit(table, actor, targetId);
+}
+
+function applyPracticeAction(action: (local: PracticeSession) => void) {
+  if (!practice) return;
+  try {
+    action(practice);
+    error = '';
+    syncGameUi(gameUi, practice.view(), true, practice.user.id);
+  } catch (cause) {
+    error = cause instanceof Error ? cause.message : '练习操作失败';
+  }
+  render();
+}
+
 function connect(next: RoomView) {
   roomBubbles.sync(next.id);
   connection?.stop();
   nativeVoice.syncRoom(next.id, next.settings.playerCount);
+  practice = undefined;
   room = next;serverClock.accept(next.serverTime);
   playerPanel?.setChatRoom(next.id,next.code);
-  syncGameUi(gameUi, next, !suspended, user?.id);
+  resetGamePerspective(next, user?.id, !suspended);
   lobby?.setRoom(next);
   connection = new MiniGameRoomConnection({ api, platform, roomId: next.id, baseUrl, handlers: {
     snapshot: snapshot => {
@@ -243,16 +336,18 @@ function connect(next: RoomView) {
       room = snapshot;serverClock.accept(snapshot.serverTime);
       sound.update(snapshot.game, connectionStatus === '已连接');
       lobby?.setRoom(snapshot);
-      if (changedGame) hideSensitiveView(gameUi);
-      syncGameUi(gameUi, snapshot, !suspended, user?.id);
-      if (suspended) hideSensitiveView(gameUi);
+      if (!practice) {
+        if (changedGame) resetGamePerspective(snapshot, user?.id, !suspended);
+        else syncGameUi(gameUi, snapshot, !suspended, user?.id);
+        if (suspended) hideGameSensitiveView();
+      }
       if (view === 'entry' || view === 'lobby' || view === 'game') {
         if (snapshot.game && snapshot.phase !== 'waiting') view = 'game';
         else view = 'lobby';
       }
       render();
     },
-    status: value => { connectionStatus = value; if (value !== '已连接') hideSensitiveView(gameUi); render(); },
+    status: value => { connectionStatus = value; if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
     busy: value => { commandBusy = value; render(); },
     error: value => { error = describeMiniGameError(new Error(value)); render(); },
     message: message => {
@@ -262,7 +357,7 @@ function connect(next: RoomView) {
       if (message.type === 'roomInvitation') { invites.receive(message.roomCode, message.fromUser.nickname); render(); }
       if (message.type === 'systemAnnouncement') { announcement = message.enabled ? message.text : ''; render(); }
     },
-    ended: () => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; navigate('entry'); },
+    ended: () => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; if (practice) render(); else navigate('entry'); },
   } });
   lobby?.setConnection(connection);
   navigate(next.game ? 'game' : 'lobby');
@@ -305,14 +400,19 @@ async function select(id: string) {
   if(id==='switch'&&view==='player'){authMode='switch';switchCode='';navigate('entry');auxiliary='switchAccount';render();return;}
   if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{status='输入新密码（4–8位字符），留空则关闭密码';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);notice='密码已更新，旧邀请链接已失效，请重新分享';});
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;auxiliary='dedicated';scroll=0;});
-  if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};if(selected)editableSettings={...selected.settings};auxiliary=undefined;render();return;}
+  if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=undefined;render();return;}
   if(id==='creationPassword')return run(async()=>{status='输入入房密码（4–8位字符），留空则不设置';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { notice = '仙友码已复制'; render(); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else{notice=`请告知好友房间号 ${room.code}`;render();}return;}
   if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{notice='房间号已复制';render();},fail:()=>{error='复制失败，请重试';render();}});return;}
   if (id === 'copyRoom' && room && wx.setClipboardData) { wx.setClipboardData({ data: invitationUrl(baseUrl,room.inviteKey??room.code), success: () => { notice = '房间邀请链接已复制'; render(); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
-  if(id==='mode:offline'||id==='mode:voice'){editableSettings={...editableSettings,voiceChatEnabled:id==='mode:voice'};render();return;}
+  if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings={...entrySettings,voiceChatEnabled:id==='mode:voice'};render();return;}
+  if (id === 'gameMode:classic' || id === 'gameMode:brawl') {
+    if (view === 'entry' && !auxiliary) entrySettings = selectGameMode(entrySettings, id === 'gameMode:brawl');
+    if (view === 'settings') updateEditableSettings(selectGameMode(editableSettings, id === 'gameMode:brawl'));
+    render(); return;
+  }
   if (id.startsWith('voice:')) return run(async () => { try { if(id==='voice:join') await nativeVoice.join(); else if(id==='voice:leave') await nativeVoice.leave(); else if(id==='voice:microphone') await nativeVoice.toggleMicrophone(); else if(id==='voice:speaker') await nativeVoice.toggleSpeaker(); } catch(cause) { if(cause instanceof Error && nativeVoice.message===cause.message) return; throw cause; } }, true);
   if(id==='waiting:missions'){waitingMissionsExpanded=!waitingMissionsExpanded;render();return;}
   if (id === 'sound') { auxiliary = 'sound'; scroll = 0; render(); return; }
@@ -330,15 +430,15 @@ async function select(id: string) {
     try { connect(await joinWithPassword(key)); }
     finally { joinSubmitting = false; }
   }, true);
-  if(id==='practiceCaptain'&&practice){const id=practice.view().game?.captainId;if(id){practice.switchSeat(id);hideSensitiveView(gameUi);gameUi.snapshotKey=undefined;syncGameUi(gameUi,practice.view(),false,practice.user.id);scroll=0;render();}return;}
+  if(id==='practiceCaptain'&&practice){const id=practice.view().game?.captainId;if(id){practice.switchSeat(id);resetGamePerspective(practice.view(),practice.user.id,false);scroll=0;render();}return;}
   if (id === 'practiceSeats' && practice) { auxiliary = 'practiceSeats'; scroll = 0; render(); return; }
-  if (id.startsWith('practiceSeat:') && practice) { practice.switchSeat(id.slice(13)); hideSensitiveView(gameUi); gameUi.snapshotKey = undefined; syncGameUi(gameUi, practice.view(), false, practice.user.id); auxiliary = undefined; scroll = 0; render(); return; }
+  if (id.startsWith('practiceSeat:') && practice) { practice.switchSeat(id.slice(13)); resetGamePerspective(practice.view(), practice.user.id, false); auxiliary = undefined; scroll = 0; render(); return; }
   if ((view === 'game' || view === 'practice' || view === 'lobby' || view === 'settings') && id === 'guide') { guideReturn = view; navigate('guide'); return; }
   if(id.startsWith('round-jump:')&&['replay','history'].includes(model().web?.document?.kind??'')){const l=layoutWebScreen({...model(),scroll:0},viewport),n=l.nodes.find(n=>n.id==='round:'+id.slice(11));if(n){activeRound=Number(id.slice(11));scroll=Math.min(l.maxScroll,Math.max(0,n.y-l.contentTop-(model().web?.document?.kind==='replay'&&!model().web?.document?.adminReplay?136:62)));}render();return;}
   const activeRoom = view === 'practice' ? practice?.view() : view === 'game' ? room : undefined;
   const priorOverlay=gameUi.overlay;
-  if (activeRoom && handleGameOverlay(gameUi, activeRoom, id)) { overlayScrolls[priorOverlay??'table']=scroll;scroll=priorOverlay===gameUi.overlay?scroll:overlayScrolls[gameUi.overlay??'table']??0;render();return; }
-  if (id === 'back' && (view === 'practice' || view === 'game')) { gameUi.overlay = undefined; hideSensitiveView(gameUi); render(); return; }
+  if (activeRoom && handleGameOverlay(gameUi, activeRoom, id, view === 'practice' ? practice?.user.id : user?.id)) { overlayScrolls[priorOverlay??'table']=scroll;scroll=priorOverlay===gameUi.overlay?scroll:overlayScrolls[gameUi.overlay??'table']??0;render();return; }
+  if (id === 'back' && (view === 'practice' || view === 'game')) { hideGameSensitiveView(); render(); return; }
   if (pendingConfirm) {
     const pending = pendingConfirm;
     pendingConfirm = undefined;
@@ -351,26 +451,27 @@ async function select(id: string) {
     if (!lobby) { guestHomeVisible=false;authMode='create';authIntent='join';render();return; }
     return run(async () => { const code = invites.code; if (code) { connect(await joinWithPassword(code)); invites.take(); } });
   }
-  if (view === 'practice' && practice) {
-    if (id === 'exitPractice') { practice = undefined; navigate(room ? room.game ? 'game' : 'lobby' : 'entry'); return; }
-    if (id === 'practiceSettings') { setupIntent = 'practice'; navigate('settings'); return; }
-    if (id === 'bot') { practice.stepBot(true); syncGameUi(gameUi, practice.view(), true, practice.user.id); render(); return; }
-    if (id === 'role') { gameUi.privateRoleVisible = !gameUi.privateRoleVisible; render(); return; }
-    if (id === 'direction') { gameUi.direction = gameUi.direction === 'clockwise' ? 'counterclockwise' : 'clockwise'; const draft = gameAction(practice.view(), practice.user, 'draft', gameUi); if (draft) practice.act(draft); render(); return; }
-    if (id.startsWith('player:')) {
-      const targetId = id.slice(7);
-      if (['proposing', 'discussion'].includes(practice.view().game?.phase ?? '') && gameUi.overlay !== 'treasures') {
-        const selected = gameUi.selectedIds ?? [];
-        const limit = practice.view().game!.missionSizes[practice.view().game!.mission - 1]!;
-        gameUi.selectedIds = selected.includes(targetId) ? selected.filter(value => value !== targetId) : selected.length < limit ? [...selected, targetId] : selected;
-        const draft = gameAction(practice.view(), practice.user, 'draft', gameUi);
-        if (draft) practice.act(draft);
-      } else gameUi.targetId = targetId;
-      render(); return;
+  if (view === 'practice' && practice && activeRoom) {
+    if (id === 'exitPractice') {
+      practice = undefined;
+      if (room) resetGamePerspective(room, user?.id, false);
+      else hideGameSensitiveView();
+      navigate(room ? room.game ? 'game' : 'lobby' : 'entry'); return;
     }
-    if (id === 'rematch') { practice = new PracticeSession(practice.settings, user?.nickname ?? '我', practice,user); syncGameUi(gameUi, practice.view()); render(); return; }
-    const command = gameAction(practice.view(), practice.user, id, gameUi);
-    if (command) { try { practice.act(command); if (command.type === 'useTreasure') gameUi.targetId = undefined; syncGameUi(gameUi, practice.view()); } catch (cause) { error = cause instanceof Error ? cause.message : '练习操作失败'; } render(); }
+    if (id === 'practiceSettings') { setupIntent = 'practice'; editableSettings = { ...practice.settings }; navigate('settings'); return; }
+    if (id === 'bot') { applyPracticeAction(local => local.stepBot(true)); return; }
+    if (id === 'direction' || id.startsWith('player:')) {
+      const draft = id === 'direction' ? draftEdit(activeRoom, practice.user) : selectGameTarget(activeRoom, practice.user, id.slice(7));
+      if (draft) applyPracticeAction(local => local.act(draft)); else render();
+      return;
+    }
+    if (id === 'rematch' && (activeRoom.phase === 'finished' || activeRoom.game?.phase === 'aborted')) { startPractice(practice.settings, practice); return; }
+    const command = gameAction(activeRoom, practice.user, id, gameUi);
+    if (command) applyPracticeAction(local => {
+      local.act(command);
+      if (command.type === 'brawlCommand') clearBrawlTargets();
+      else if (command.type === 'useTreasure') gameUi.targetId = undefined;
+    });
     else if (['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) { error = '当前法宝不可用，或所选目标不符合条件'; render(); }
     return;
   }
@@ -380,7 +481,7 @@ async function select(id: string) {
     scroll = playerPanelScroll(before,playerPanel!.model(),scroll);
     user = playerPanel!.user;
     const applied = playerPanel!.takeAppliedSettings();
-    if (applied && room?.hostId === user.id) lobby?.updateSettings(applied);
+    if (applied && room?.hostId === user.id) lobby?.updateSettings(normalizedModeSettings(applied));
     if (outcome === 'back') navigate(previousView);
     else if(outcome&&typeof outcome==='object')connect(await joinWithPassword(outcome.joinCode));
   }, id.startsWith('page:') || id.startsWith('friendTab:') || id === 'profileToggle' || id.startsWith('profile:') && id !== 'profile:save' || id === 'uploadAvatar');
@@ -404,7 +505,7 @@ async function select(id: string) {
     else if(id==='guide:rules'||id==='guide:config'){guideChaptersOpen=false;guideSection=id==='guide:rules'?'rules':'config';guideRoleId=undefined;scroll=0;render();}
     else if (id === 'guide:roles') { guideChaptersOpen=false;guideRoleId=undefined;guideArt=false;guideSection='roles';scroll=0;render(); }
     else if (id.startsWith('guide-role:')) { guideGalleryScroll=scroll;guideRoleId = id.slice('guide-role:'.length);guideArt=true;scroll = 0; render(); }
-    else if(id==='guideArtPrev'||id==='guideArtNext'){const i=ALL_GALLERY_ROLES.findIndex(r=>r.id===guideRoleId);guideRoleId=ALL_GALLERY_ROLES[(i+(id==='guideArtNext'?1:-1)+ALL_GALLERY_ROLES.length)%ALL_GALLERY_ROLES.length]!.id;scroll=0;render();}
+    else if(id==='guideArtPrev'||id==='guideArtNext'){const roles=guideGalleryRoleIds(guideBrawlMode()),i=roles.indexOf(guideRoleId??'');guideRoleId=roles[(i+(id==='guideArtNext'?1:-1)+roles.length)%roles.length];scroll=0;render();}
     return;
   }
   if (view === 'entry') {
@@ -413,9 +514,9 @@ async function select(id: string) {
     if (id === 'guide') { guideReturn = 'entry'; navigate('guide'); return; }
     if (id.startsWith('auth:')) { authMode = id === 'auth:switch' ? 'switch' : 'create'; render(); return; }
     if (id === 'input:nickname' || id === 'input:switch') return run(async () => { const text = await askText(wx, id === 'input:nickname' ? nickname : switchCode, id === 'input:nickname' ? 20 : 6); if (text !== undefined) { if (id === 'input:nickname') nickname = text; else switchCode = text.replace(/\D/g, '').slice(0, 6); } });
-    if (id === 'practice') { practice = new PracticeSession(editableSettings, user?.nickname ?? '我',undefined,user); syncGameUi(gameUi, practice.view()); navigate('practice'); return; }
-    if (id === 'login') return run(async () => { await nativeVoice.leave(); if (authMode === 'switch' && !/^\d{6}$/.test(switchCode)) throw new Error('INVALID_PLAYER_CODE'); const result = await api.login(nickname || undefined); user = authMode === 'switch' ? await api.switchAccount(switchCode) : result.user; knownAccounts.remember(user); auxiliary = undefined; lobby = new LobbyController(api, user); playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends(); const existing = await lobby.resume(); if (existing) connect(existing); else if (invites.code) { connect(await joinWithPassword(invites.code)); invites.take(); } else if(authIntent==='create'){authIntent=undefined;creationAccess={};selectedDedicated=undefined;setupIntent='room';navigate('settings');}else if(authIntent==='join'){authIntent=undefined;joinKey='';auxiliary='join';render();}else render(); });
-    if (id === 'create' && lobby) { creationAccess={};selectedDedicated=undefined;setupIntent = 'room'; navigate('settings'); return; }
+    if (id === 'practice') { startPractice(entrySettings); return; }
+    if (id === 'login') return run(async () => { await nativeVoice.leave(); if (authMode === 'switch' && !/^\d{6}$/.test(switchCode)) throw new Error('INVALID_PLAYER_CODE'); const result = await api.login(nickname || undefined); user = authMode === 'switch' ? await api.switchAccount(switchCode) : result.user; knownAccounts.remember(user); auxiliary = undefined; lobby = new LobbyController(api, user); playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends(); const existing = await lobby.resume(); if (existing) connect(existing); else if (invites.code) { connect(await joinWithPassword(invites.code)); invites.take(); } else if(authIntent==='create'){authIntent=undefined;openRoomSetup();}else if(authIntent==='join'){authIntent=undefined;joinKey='';auxiliary='join';render();}else render(); });
+    if (id === 'create' && lobby) { openRoomSetup(); return; }
     if (id === 'join' && lobby) { joinKey = ''; error = ''; notice = ''; auxiliary = 'join'; scroll = 0; render(); return; }
     if (id === 'switch') { authMode = 'switch'; switchCode = ''; auxiliary = 'switchAccount'; scroll = 0; render(); return; }
     if (id === 'logout') return run(async () => { nativeVoice.syncRoom(undefined,0); await nativeVoice.leave(); connection?.stop(); connection = undefined; room = undefined; user = undefined; lobby = undefined; playerPanel = undefined; await api.logout(); render(); });
@@ -423,21 +524,21 @@ async function select(id: string) {
     if ((id === 'account' || id === 'friends') && playerPanel) return run(async () => { previousView = 'entry'; await playerPanel!.open(id); navigate('player'); });
   }
   if (view === 'settings') {
-    if (id === 'setup:offline' || id === 'setup:web') { editableSettings = { ...editableSettings, voiceChatEnabled: id === 'setup:web' }; render(); return; }
+    if (id === 'setup:offline' || id === 'setup:web') { updateEditableSettings({ ...editableSettings, voiceChatEnabled: id === 'setup:web' }); render(); return; }
     if(id==='setupAccessToggle'){setupAccessExpanded=!setupAccessExpanded;render();return;}
     if (id.startsWith('setupRole:')) { guideReturn='settings'; guideRoleId=id.slice(10); guideSection='roles'; guideArt=false; navigate('guide'); return; }
-    if (id === 'cancelSettings') { navigate(setupIntent === 'practice' && practice ? 'practice' : room ? 'lobby' : 'entry'); return; }
-    if (id.startsWith('count:')) { const count = Number(id.slice(6)); if (count >= 5 && count <= 12) editableSettings = { ...editableSettings, playerCount: count, anonymousTeamVote: defaultAnonymousTeamVote(count) }; render(); return; }
-    if (id === 'createRoom' && lobby) return run(async () => { connect(await lobby!.create(editableSettings,creationAccess)); });
-    if (id === 'startPractice') { practice = new PracticeSession(editableSettings, user?.nickname ?? '我',undefined,user); syncGameUi(gameUi, practice.view(), true, practice.user.id); navigate('practice'); return; }
-    if (id === 'apply') { if (room && lobby) lobby.updateSettings(editableSettings); navigate(room?.game ? 'game' : room ? 'lobby' : 'entry'); return; }
-    editableSettings = toggleSetting(editableSettings, id as keyof Settings);
+    if (id === 'cancelSettings') { navigate(setupIntent === 'practice' && practice ? 'practice' : setupIntent === 'room' && room ? 'lobby' : 'entry'); return; }
+    if (id.startsWith('count:')) { const count = Number(id.slice(6)); if (count >= 5 && count <= 12) updateEditableSettings({ ...editableSettings, playerCount: count, anonymousTeamVote: defaultAnonymousTeamVote(count) }); render(); return; }
+    if (id === 'createRoom' && setupIntent === 'create' && lobby) return run(async () => { connect(await lobby!.create(normalizedModeSettings(editableSettings),creationAccess)); });
+    if (id === 'startPractice') { startPractice(editableSettings); return; }
+    if (id === 'apply') { if (room && lobby && setupIntent === 'room') lobby.updateSettings(normalizedModeSettings(editableSettings)); navigate(room?.game ? 'game' : room ? 'lobby' : 'entry'); return; }
+    updateEditableSettings(toggleSetting(editableSettings, id as keyof Settings));
     render(); return;
   }
   if (view === 'lobby' && room && lobby) {
-    if (id === 'practice') { practice = new PracticeSession(room.settings, user?.nickname ?? '我',undefined,user); syncGameUi(gameUi, practice.view(), true, practice.user.id); navigate('practice'); return; }
+    if (id === 'practice') { startPractice(room.settings); return; }
     if (id === 'more') { auxiliary = 'roomTools'; scroll = 0; render(); return; }
-    if (id==='waiting:lady'||id==='waiting:early') { if(room.hostId===user?.id) lobby.updateSettings({...room.settings,...(id==='waiting:lady'?{ladyEnabled:!room.settings.ladyEnabled}:{earlyAssassinationEnabled:!room.settings.earlyAssassinationEnabled})}); return; }
+    if (id==='waiting:lady'||id==='waiting:early') { if(room.hostId===user?.id) lobby.updateSettings(normalizedModeSettings(toggleSetting(room.settings, id==='waiting:lady'?'ladyEnabled':'earlyAssassinationEnabled'))); return; }
     if (id === 'ready') lobby.ready(!room.members.find(member => member.id === user?.id)?.ready);
     else if (id === 'start') lobby.start();
     else if (id === 'admission') lobby.admission(!room.acceptingNewMembers);
@@ -455,17 +556,13 @@ async function select(id: string) {
   }
   if (view === 'game' && room && user) {
     if (id === 'chat' && playerPanel) return run(async () => { previousView = 'game'; await playerPanel!.open('roomchat', { roomId: room!.id }); navigate('player'); });
-    if (id === 'role') { gameUi.privateRoleVisible = !gameUi.privateRoleVisible; render(); return; }
-    if (id === 'direction') { gameUi.direction = gameUi.direction === 'clockwise' ? 'counterclockwise' : 'clockwise'; const draft = gameAction(room, user, 'draft', gameUi); if (draft) connection?.send(draft); render(); return; }
-    if (id.startsWith('player:')) {
-      const targetId = id.slice(7);
-      if (['proposing', 'discussion'].includes(room.game?.phase ?? '') && room.game?.captainId === user.id && gameUi.overlay !== 'treasures') {
-        const selected = gameUi.selectedIds ?? [];
-        const limit = room.game!.missionSizes[room.game!.mission - 1]!;
-        gameUi.selectedIds = selected.includes(targetId) ? selected.filter(value => value !== targetId) : selected.length < limit ? [...selected, targetId] : selected;
-        const draft = gameAction(room, user, 'draft', gameUi);
-        if (draft) connection?.send(draft);
-      } else gameUi.targetId = targetId;
+    if (id === 'direction' || id.startsWith('player:')) {
+      const draft = id === 'direction' ? draftEdit(room, user) : selectGameTarget(room, user, id.slice(7));
+      if (draft && !connection?.send(draft)) {
+        gameUi.draftKey = undefined;
+        syncGameUi(gameUi, room, !suspended, user.id);
+        error = '连接恢复后可调整队伍';
+      }
       render(); return;
     }
     const command = gameAction(room, user, id, gameUi);
@@ -474,8 +571,25 @@ async function select(id: string) {
     }
     if (command && (['endGame','requestAbort','assassinate'].includes(command.type) || command.type==='voteAbort'&&command.payload.approve || id === 'earlyAttempt')) {
       const abort=['endGame','requestAbort','voteAbort'].includes(command.type);
-      pendingConfirm = { screen:abort?abortConfirmation(room,user,model()):undefined,cancelExecute:abort&&room.game?.abortPoll?()=>{if(room&&user){const decline=gameAction(room,user,'rejectAbort',gameUi);if(decline)connection?.send(decline);}}:undefined,underlay:model(),label: command.type === 'endGame' ? '结束游戏并关闭房间？' : command.type === 'assassinate' ? '确认刺杀所选目标？提交后不可撤回。' : id === 'earlyAttempt' ? '确认启用提前刺杀？刺错将立即判负。' : '确认处理结束申请？',
+      const underlay=gameUnderlay(room,user);
+      pendingConfirm = { screen:abort?abortConfirmation(room,user,underlay):undefined,cancelExecute:abort&&room.game?.abortPoll?()=>{if(room&&user){const decline=gameAction(room,user,'rejectAbort',gameUi);if(decline)connection?.send(decline);}}:undefined,underlay,label: command.type === 'endGame' ? '结束游戏并关闭房间？' : command.type === 'assassinate' ? '确认刺杀所选目标？提交后不可撤回。' : id === 'earlyAttempt' ? '确认启用提前刺杀？刺错将立即判负。' : '确认处理结束申请？',
         execute: () => { if (room && user) { const fresh = gameAction(room, user, id, gameUi); if (fresh && !connection?.send(fresh)) { error = '正在等待上一操作确认'; } } } };
+      render(); return;
+    }
+    if (command?.type === 'brawlCommand') {
+      const activeConnection = connection;
+      if (!activeConnection) { error = '连接恢复后可施展法宝或查验'; render(); return; }
+      error = '';
+      try {
+        await activeConnection.sendConfirmed(command);
+        if (connection === activeConnection && room && view === 'game') {
+          clearBrawlTargets();
+          syncGameUi(gameUi, room, !suspended, user?.id);
+          platform.vibrate('medium');
+        }
+      } catch (cause) {
+        if (connection === activeConnection && !suspended && gameUi.privateRoleVisible) error = describeMiniGameError(cause);
+      }
       render(); return;
     }
     if (command && !connection?.send(command)) { error = '正在等待上一操作确认'; render(); }
@@ -493,8 +607,8 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   scrollHorizontal(delta){const max=rows.find(r=>r.scrollMaxX!==undefined)?.scrollMaxX??0;horizontalScroll=Math.max(0,Math.min(max,horizontalScroll+delta));scheduleRender(false);},
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id); },
 });
-platform.onHide(() => { cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideSensitiveView(gameUi); pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
-platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideSensitiveView(gameUi); invites.receive(options?.query?.invite); connection?.resume(); render(); });
+platform.onHide(() => { cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats') auxiliary = undefined; pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
+platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView(); invites.receive(options?.query?.invite); connection?.resume(); render(); });
 render();
 if (typeof wx.request === 'function') void extras.announcement().then(result => {
   announcement = result.announcement.enabled ? result.announcement.text : '';

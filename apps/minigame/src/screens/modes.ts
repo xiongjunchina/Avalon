@@ -1,0 +1,15 @@
+import { normalizeBrawlSettings, type Settings } from '@avalon/contracts';
+
+export const gameModeOptions = [
+  { id: 'gameMode:classic', text: '经典推理' },
+  { id: 'gameMode:brawl', text: '仙魔大乱斗' },
+] as const;
+
+export function normalizedModeSettings(settings: Settings): Settings {
+  return settings.brawlModeEnabled ? normalizeBrawlSettings(settings) : settings;
+}
+
+export function selectGameMode(settings: Settings, brawlModeEnabled: boolean): Settings {
+  if (settings.brawlModeEnabled === brawlModeEnabled) return settings;
+  return { ...settings, brawlModeEnabled, brawlOrdealsEnabled: brawlModeEnabled };
+}

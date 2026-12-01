@@ -1,6 +1,6 @@
 import { hitTest, layoutRows, contentTop, clampScroll, type HitRegion, type SafeViewport } from './layout.js';
 import type { Artwork } from './assets.js';
-import { theme } from './theme.js';
+import { theme, paper, blueCard, redCard, goldButton } from './theme.js';
 import type { WebSurface, WebLayout } from './web-layout.js';
 import { renderWebScreen } from './web-render.js';
 
@@ -66,9 +66,9 @@ function background(ctx: CanvasRenderingContext2D, viewport: SafeViewport, artwo
   const image = artwork?.get('moonlit.png');
   if (image?.width && image.height) cover(ctx, image, width, height);
   const shade = ctx.createLinearGradient(0, 0, 0, height);
-  shade.addColorStop(0, 'rgba(5, 9, 24, 0.38)');
-  shade.addColorStop(0.32, 'rgba(6, 8, 20, 0.82)');
-  shade.addColorStop(1, 'rgba(8, 6, 15, 0.97)');
+  shade.addColorStop(0, '#fefcf5dd');
+  shade.addColorStop(0.32, '#fbf4e2eb');
+  shade.addColorStop(1, '#f5ebd2f5');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
 }
@@ -77,17 +77,17 @@ function header(ctx: CanvasRenderingContext2D, model: ScreenModel, viewport: Saf
   const entry = model.scene === 'entry';
   const center = viewport.width / 2;
   ctx.textAlign = entry ? 'center' : 'left';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  ctx.shadowColor = theme.shadow;
   ctx.shadowBlur = 12;
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = theme.heading;
   ctx.font = entry ? 'bold 33px STKaiti, KaiTi, serif' : 'bold 27px STKaiti, KaiTi, serif';
   const titleWidth = entry ? viewport.width - 44 : viewport.width - (model.portrait ? 118 : 40);
   ctx.fillText(fitRowText(model.title, titleWidth, text => ctx.measureText(text).width), entry ? center : 20, viewport.top + (entry ? 88 : 44));
   ctx.shadowBlur = 0;
-  ctx.fillStyle = entry ? '#f6e8c8' : theme.muted;
+  ctx.fillStyle = theme.muted;
   ctx.font = entry ? '15px STKaiti, KaiTi, serif' : '14px sans-serif';
   if (model.subtitle) ctx.fillText(fitRowText(model.subtitle, viewport.width - 44, text => ctx.measureText(text).width), entry ? center : 20, viewport.top + (entry ? 121 : 70));
-  ctx.strokeStyle = 'rgba(255, 216, 117, 0.68)';
+  ctx.strokeStyle = theme.border;
   ctx.lineWidth = 1;
   const lineY = viewport.top + (entry ? 150 : 89);
   ctx.beginPath();
@@ -119,8 +119,8 @@ function card(ctx: CanvasRenderingContext2D, row: HitRegion) {
     const selected = row.text.includes('已选');
     roundedRect(ctx, row.x, row.y, row.width, row.height, 12);
     const seatFill = ctx.createLinearGradient(row.x, row.y, row.x, row.y + row.height);
-    seatFill.addColorStop(0, selected ? 'rgba(96, 70, 27, 0.98)' : 'rgba(31, 45, 62, 0.96)');
-    seatFill.addColorStop(1, selected ? 'rgba(55, 36, 23, 0.98)' : 'rgba(23, 17, 32, 0.98)');
+    seatFill.addColorStop(0, selected ? theme.blueWash : theme.background);
+    seatFill.addColorStop(1, selected ? theme.blueSelected : theme.panel);
     ctx.fillStyle = seatFill; ctx.fill();
     ctx.strokeStyle = selected ? theme.accent : 'rgba(213, 176, 106, 0.74)'; ctx.lineWidth = selected ? 2 : 1; ctx.stroke();
     const match = /^(\d+)号\s*(.*)$/.exec(row.text);
@@ -140,21 +140,19 @@ function card(ctx: CanvasRenderingContext2D, row: HitRegion) {
   }
   const active = tone !== 'info';
   const gradient = ctx.createLinearGradient(row.x, row.y, row.x, row.y + row.height);
-  if (tone === 'primary') { gradient.addColorStop(0, '#ffe5a0'); gradient.addColorStop(1, '#d9973f'); }
-  else if (tone === 'danger') { gradient.addColorStop(0, 'rgba(89, 31, 35, 0.94)'); gradient.addColorStop(1, 'rgba(47, 16, 28, 0.96)'); }
-  else if (tone === 'secret') { gradient.addColorStop(0, 'rgba(27, 55, 72, 0.96)'); gradient.addColorStop(1, 'rgba(16, 30, 46, 0.96)'); }
-  else { gradient.addColorStop(0, tone === 'info' ? 'rgba(18, 30, 46, 0.88)' : 'rgba(31, 37, 54, 0.96)'); gradient.addColorStop(1, 'rgba(16, 20, 34, 0.96)'); }
+  const colors = tone === 'primary' ? goldButton : tone === 'danger' ? redCard : tone === 'secret' ? blueCard : paper;
+  colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
   roundedRect(ctx, row.x, row.y, row.width, row.height, tone === 'primary' ? 17 : 11);
   ctx.fillStyle = gradient;
   ctx.fill();
-  ctx.strokeStyle = tone === 'primary' ? '#fff0b6' : tone === 'danger' ? '#b96b63' : 'rgba(219, 177, 102, 0.36)';
+  ctx.strokeStyle = tone === 'danger' ? theme.danger : theme.border;
   ctx.lineWidth = tone === 'primary' ? 1.5 : 1;
   ctx.stroke();
   if (tone !== 'primary') {
     ctx.fillStyle = tone === 'danger' ? '#d27b6f' : theme.border;
     ctx.fillRect(row.x + 1, row.y + 10, 3, row.height - 20);
   }
-  ctx.fillStyle = tone === 'primary' ? '#381c09' : theme.text;
+  ctx.fillStyle = tone === 'danger' ? theme.danger : tone === 'secret' ? theme.blue : theme.text;
   ctx.textAlign = tone === 'primary' ? 'center' : 'left';
   ctx.font = tone === 'primary' ? 'bold 18px STKaiti, KaiTi, serif' : active ? '16px sans-serif' : '15px sans-serif';
   const x = tone === 'primary' ? row.x + row.width / 2 : row.x + 16;
@@ -163,7 +161,7 @@ function card(ctx: CanvasRenderingContext2D, row: HitRegion) {
   const firstBaseline = row.y + (row.height - lines.length * 23) / 2 + 17;
   lines.forEach((line, index) => ctx.fillText(line, x, firstBaseline + index * 23));
   if (active && tone !== 'primary') {
-    ctx.fillStyle = tone === 'danger' ? '#efa99d' : theme.accent;
+    ctx.fillStyle = tone === 'danger' ? theme.danger : theme.accent;
     ctx.font = '20px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText('›', row.x + row.width - 15, row.y + 33);
@@ -189,7 +187,7 @@ export function renderScreen(model: ScreenModel, canvas: HTMLCanvasElement, view
     const visible = viewport.height - viewport.bottom - top;
     const thumb = Math.max(24, visible * visible / (visible + maxScroll));
     const y = top + ((model.scroll ?? 0) / maxScroll) * (visible - thumb);
-    ctx.fillStyle = 'rgba(255, 216, 117, 0.55)';
+    ctx.fillStyle = theme.border;
     ctx.fillRect(viewport.width - 7, y, 3, thumb);
   }
   return rows;
