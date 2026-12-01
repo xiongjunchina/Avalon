@@ -1,6 +1,44 @@
 export interface RoundTableSeatPosition { left: number; top: number; flank: 'left' | 'right' }
 export interface RoundTableGeometry { width:number; height:number; cardWidth:number; cardHeight:number; gap?:number }
 
+// The source painting is 960 × 570. The seating ellipse is a uniform enlargement
+// of that painting, never an independent "fill the remaining screen" oval.
+export const ROUND_TABLE_ASPECT_RATIO=960/570;
+export interface RoundTableSceneOptions {
+  width:number; maxHeight:number; cardHeight:number; preferredCardWidth:number;
+  minCardWidth:number; gap?:number; tableScale?:number;
+}
+export interface RoundTableScene {
+  width:number; height:number; cardWidth:number; cardHeight:number;
+  positions:RoundTableSeatPosition[];
+  orbit:{centerX:number;centerY:number;width:number;height:number};
+  table:{x:number;y:number;width:number;height:number};
+}
+
+/** Fit actual horizontal nameplates around the source painting's ellipse.
+ * Only the nameplate width changes within the caller's readable budget. Avatar
+ * and text height stay intact. If a viewport cannot fit that footprint, return
+ * undefined rather than distorting either ellipse or silently overlapping IDs. */
+export function fitRoundTableScene(count:number,options:RoundTableSceneOptions):RoundTableScene|undefined {
+  const {width,maxHeight,cardHeight,minCardWidth,gap=2}=options;
+  if(count<1||width<=0||cardHeight<=0)return;
+  const preferred=Math.max(minCardWidth,Math.min(options.preferredCardWidth,width));
+  const widths:number[]=[];
+  for(let value=preferred;value>minCardWidth;value-=2)widths.push(value);
+  widths.push(minCardWidth);
+  for(const cardWidth of widths){
+    const orbitWidth=width-cardWidth,orbitHeight=orbitWidth/ROUND_TABLE_ASPECT_RATIO;
+    const height=orbitHeight+cardHeight;
+    if(height>maxHeight+.0001)continue;
+    const positions=roundTableSeatPositions(count,{width,height,cardWidth,cardHeight,gap});
+    if(positions.length!==count)continue;
+    const tableWidth=orbitWidth*Math.max(.45,Math.min(.78,options.tableScale??.66)),tableHeight=tableWidth/ROUND_TABLE_ASPECT_RATIO;
+    return {width,height,cardWidth,cardHeight,positions,
+      orbit:{centerX:width/2,centerY:height/2,width:orbitWidth,height:orbitHeight},
+      table:{x:(width-tableWidth)/2,y:(height-tableHeight)/2,width:tableWidth,height:tableHeight}};
+  }
+}
+
 const geometryCache=new Map<string,RoundTableSeatPosition[]>();
 
 /** All centres lie on one ellipse. A pixel geometry additionally reserves the
@@ -10,7 +48,7 @@ const geometryCache=new Map<string,RoundTableSeatPosition[]>();
 export function roundTableSeatPositions(count: number, geometry?:RoundTableGeometry): RoundTableSeatPosition[] {
   if (count < 1) return [];
   const width=geometry?.width??100,height=geometry?.height??100;
-  const rx=geometry?(width-geometry.cardWidth)/2:36,ry=geometry?(height-geometry.cardHeight)/2:40;
+  const rx=geometry?(width-geometry.cardWidth)/2:36,ry=geometry?(height-geometry.cardHeight)/2:36/ROUND_TABLE_ASPECT_RATIO;
   const key=[count,width,height,geometry?.cardWidth,geometry?.cardHeight,geometry?.gap].join(':');
   const cached=geometryCache.get(key);if(cached)return cached;
   if(rx<=0||ry<=0)return [];

@@ -20,10 +20,10 @@ test('all bundled web fonts are TrueType files with their redistribution license
 });
 
 
-test('ordinary UI installs two local families and redraws once without a font subpackage',()=>{
+test('ordinary UI restores the actual web display font and one bold weight from the existing subpackage',()=>{
  const paths:string[]=[],families:string[]=[];let redraws=0;
  installWebFonts({loadFont:(path)=>{paths.push(path);return path;},loadSubpackage:options=>{families.push(options.name);options.success();}},()=>redraws++);
- assert.deepEqual(families,[]);assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf']);assert.equal(redraws,1);
+ assert.deepEqual(families,['web-fonts']);assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf','web-fonts/display.ttf','web-fonts/sans700.ttf','web-fonts/homeInterface.ttf']);assert.equal(redraws,2);
 });
 
 

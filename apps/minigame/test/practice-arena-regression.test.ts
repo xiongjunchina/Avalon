@@ -18,14 +18,14 @@ function practiceModel(count:number,brawl:boolean){
  return {practice,room,ui,model};
 }
 
-test('actual practice fills the available arena and puts every seat on a true ellipse',()=>{
+test('actual practice keeps a horizontal table orbit and follows it immediately with core controls',()=>{
  for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]])for(const count of [5,6,9,12])for(const brawl of [false,true]){
   const {model}=practiceModel(count,brawl),v={width:width!,height:height!,top:88,bottom:34};
-  const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
+  const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
   const rx=(arena.width-seats[0]!.width)/2,ry=(arena.height-seats[0]!.height)/2,cx=arena.x+arena.width/2,cy=arena.y+arena.height/2;
   assert.equal(seats.length,count);
-  assert.ok(arena.height>=(v.height-v.bottom-arena.y)*.62,`${width}x${height}: field should use the remaining first screen`);
-  assert.ok(Math.abs(dock.y-(arena.y+arena.height))-4<.1);
+  assert.ok(Math.abs(rx/ry-table.width/table.height)<.002,`${width}x${height}: spare screen height must not distort the outer oval`);
+  assert.ok(Math.abs(dock.y-(arena.y+arena.height)-4)<.1);
   for(const s of seats){
    const x=(s.x+s.width/2-cx)/rx,y=(s.y+s.height/2-cy)/ry;
    assert.ok(Math.abs(x*x+y*y-1)<.00001,`${count}: ${s.id} is not on an ellipse`);

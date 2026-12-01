@@ -4,12 +4,18 @@ import { WechatPlatform } from '../src/platform/wechat.js';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
 import { entryScreen } from '../src/screens/entry.js';
 
-test('top controls avoid the native WeChat capsule below the status bar', () => {
-  const runtime = { getSystemInfoSync: () => ({ screenWidth: 390, screenHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810 } }), getMenuButtonBoundingClientRect: () => ({ top: 51, bottom: 83 }) };
+test('top controls share the capsule row without wasting a second navigation row', () => {
+  const runtime = { getSystemInfoSync: () => ({ screenWidth: 390, screenHeight: 844, pixelRatio: 3, safeArea: { top: 47, bottom: 810 } }), getMenuButtonBoundingClientRect: () => ({ left:294,right:382,top:51,bottom:83,width:88,height:32 }) };
   const viewport = new WechatPlatform(runtime as any).viewport();
   const model = entryScreen({ id: 'self', nickname: '行者' } as any);
   const layout = layoutWebScreen(model, viewport);
-  assert.ok(layout.nodes.filter(n => n.fixed).every(n => n.y >= 91));
+  assert.equal(viewport.top,47);
+  const account=layout.nodes.find(n=>n.badge==='home-avatar')!;
+  assert.ok(account.y>=47&&account.y<=55,'place the account beside the native capsule');
+  for(const node of layout.nodes.filter(n=>['button','tab'].includes(n.kind))) {
+    const overlap=node.x<382&&node.x+node.width>294&&node.y<83&&node.y+node.height>51;
+    assert.ok(!overlap,node.id+' collides with the native capsule');
+  }
   assert.equal(viewport.bottom, 34);
 });
 

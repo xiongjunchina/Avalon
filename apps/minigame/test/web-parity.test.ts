@@ -58,9 +58,19 @@ test('active round, surrounding seats and actions precede the full mission histo
   assert.ok(dock.y+dock.height<quests[0]!.y);
   assert.ok(dock.y+dock.height<=844, 'main actions fit in the first screen');
   assert.equal(quests.length,5);
-  assert.ok(arena.height>400, 'the main scene uses the remaining first screen instead of a fixed 200px strip');
-  assert.ok(nodes.some(n=>n.id==='pantao-table'));
-  assert.ok(nodes.filter(n=>n.kind==='seat').every(n=>n.skin==='orbit-seat'));
+  const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.kind==='seat');
+  assert.ok(table,'the illustrated table remains part of the main scene');
+  const centerX=arena.x+arena.width/2,centerY=arena.y+arena.height/2;
+  const orbitWidth=arena.width-seats[0]!.width,orbitHeight=arena.height-seats[0]!.height;
+  assert.ok(Math.abs((table.x+table.width/2)-centerX)<.001&&Math.abs((table.y+table.height/2)-centerY)<.001,'table and surrounding seat groups share one centre');
+  assert.ok(Math.abs(table.width/table.height-orbitWidth/orbitHeight)<.001,'the seating ellipse is a uniform enlargement of the table, rather than a separately stretched vertical oval');
+  assert.ok(table.width>=arena.width*.45,'the table must remain a useful visual centre, not a tiny stamp');
+  for(const seat of seats){
+    const nx=(seat.x+seat.width/2-centerX)/(orbitWidth/2),ny=(seat.y+seat.height/2-centerY)/(orbitHeight/2);
+    assert.ok(Math.abs(nx*nx+ny*ny-1)<.001,'every player group follows the shared ellipse');
+    assert.ok(seat.width>=48&&seat.height>=44,'readable horizontal nameplates and avatar footprints remain reserved');
+  }
+  assert.ok(seats.every(n=>n.skin==='orbit-seat'));
   assert.equal(nodes.filter(n => n.kind === 'seat').length, 6);
   assert.ok(nodes.some(n => n.id === 'endGame'));
   assert.equal(nodes.find(n => n.id === 'propose')!.disabled, true);

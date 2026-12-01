@@ -140,10 +140,13 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   await tap('‹ 返回'); await tap('加入房间');
   assert.ok(frame.some(item => item.text === '点击输入房号或粘贴邀请链接'));
   await tap('‹ 返回'); await tap('🎙 远端语音房');assert.ok(frame.some(i=>i.text==='开语音房'));await tap('🏛 线下常规房');assert.ok(frame.some(i=>i.text==='开常规房'));await tap('🎙 远端语音房'); await tap('开语音房'); await tap('9');
-  for (let index = 0; index < 8 && !frame.some(item => item.text === '创建游戏房间' && item.y < 790); index++) {
+  const createAction='开启经典语音房';
+  for (let index = 0; index < 8 && !frame.some(item => item.text === createAction && item.y < 790); index++) {
     start({ touches: [{ clientX: 350, clientY: 760 }] }); end({ changedTouches: [{ clientX: 350, clientY: 240 }] }); await settle();
   }
-  await tap('创建游戏房间');
+  assert.equal(requests.filter(item=>item.path==='/rooms').length,0,'opening setup and choosing a count must not create a room');
+  await tap(createAction);
+  assert.equal(requests.filter(item=>item.path==='/rooms').length,1,'tap the room creation action rather than the setup heading');
   assert.equal(requests.find(item => item.path === '/rooms')?.data.settings.playerCount, 9);
   assert.equal(requests.find(item => item.path === '/rooms')?.data.settings.voiceChatEnabled, true);
   assert.ok(frame.some(item => item.text.includes('房号 123456')));

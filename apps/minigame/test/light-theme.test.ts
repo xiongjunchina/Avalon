@@ -76,7 +76,10 @@ test('the five core actions retain their own gemstone color and readable letteri
 test('brand text comes from the current mode and document calligraphy survives painting',()=>{
   setWebFonts({sans:'UI-Sans',display:'UI-Kaiti',calligraphy:'UI-Kaiti'});
   const brand=paint({id:'brand',kind:'label',text:'嘻游 · 仙魔大乱斗'},true);
-  assert.equal(brand.labels.map(l=>l.value).join(''),'嘻游 · 仙魔大乱斗');
+  const foreground=brand.labels.filter(label=>label.ink==='#842b18');
+  assert.equal(foreground.map(l=>l.value).join(''),'嘻游 · 仙魔大乱斗','the final dark lettering contains the current title exactly once');
+  assert.ok(brand.labels.some(label=>label.ink==='#fff6db'),'light halo separates the title from detailed artwork');
+  assert.ok(brand.labels.slice(brand.labels.findIndex(label=>label.ink==='#842b18')).every(label=>label.ink==='#842b18'),'foreground lettering is painted after its halo');
   const body=paint({kind:'label',skin:'text',fontFace:'calligraphy',text:'取经战报',height:30});
   assert.ok(body.labels.every(l=>l.font.includes('UI-Kaiti')));
 });

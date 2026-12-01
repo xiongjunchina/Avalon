@@ -44,7 +44,7 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
     success(result: { tempFilePaths: string[]; tempFiles?: { size: number }[] }): void; fail(error: unknown): void }): void;
   getFileSystemManager?(): { readFileSync(path: string, encoding: 'base64'): string | ArrayBuffer };
   getSystemInfoSync(): { screenWidth: number; screenHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number } };
-  getMenuButtonBoundingClientRect?(): { top: number; bottom: number };
+  getMenuButtonBoundingClientRect?(): { top: number; bottom: number;left?:number;right?:number;width?:number;height?:number };
   getStorageSync(key: string): unknown;
   setStorageSync(key: string, value: unknown): void;
   removeStorageSync(key: string): void;
@@ -85,10 +85,13 @@ export class WechatPlatform {
   viewport() {
     const screen = this.screen();
     const statusTop = screen.safeArea?.top ?? 0;
-    // The native capsule occupies its own row below the device status bar.
+    // Share the navigation row when the complete native exclusion rectangle is known.
     let top = statusTop + 44;
     try {
       const capsule = this.runtime.getMenuButtonBoundingClientRect?.();
+      if(capsule&&Number.isFinite(capsule.left)&&Number.isFinite(capsule.right)&&capsule.left!>0&&capsule.right!<=screen.screenWidth&&capsule.right!>capsule.left!&&capsule.top>=statusTop&&capsule.bottom>capsule.top&&capsule.bottom<screen.screenHeight/2){
+        return {width:screen.screenWidth,height:screen.screenHeight,top:statusTop,bottom:screen.screenHeight-(screen.safeArea?.bottom??screen.screenHeight),menuButton:{left:capsule.left!,right:capsule.right!,top:capsule.top,bottom:capsule.bottom,width:capsule.right!-capsule.left!,height:capsule.bottom-capsule.top}};
+      }
       if (capsule && Number.isFinite(capsule.bottom) && capsule.bottom > statusTop && capsule.bottom < screen.screenHeight / 2)
         top = Math.max(top, capsule.bottom + 8);
     } catch { /* Older runtimes use the conservative navigation-row reserve. */ }

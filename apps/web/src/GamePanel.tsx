@@ -38,7 +38,7 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
-import { roundTableSeatPositions, type RoundTableGeometry } from './round-table-layout';
+import { fitRoundTableScene, roundTableSeatPositions } from './round-table-layout';
 export { roleNames } from './roles';
 
 const phaseNames: Record<GameView['phase'], string> = {
@@ -93,31 +93,36 @@ export function GamePanel({
   const round = g.rounds.at(-1);
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
-  const [arenaGeometry, setArenaGeometry] = useState<RoundTableGeometry>();
+  const [arenaGeometry, setArenaGeometry] = useState<{width:number;cardHeight:number;preferredCardWidth:number}>();
   useEffect(() => {
     const arena = arenaRef.current;
     if (!arena) return;
     const measure = () => {
       const card = arena.querySelector<HTMLElement>('.flank-seat-card');
-      if (!card || !arena.clientWidth || !arena.clientHeight) return;
-      const next = { width: arena.clientWidth, height: arena.clientHeight, cardWidth: card.offsetWidth, cardHeight: card.offsetHeight, gap: 1 };
-      // A long revealed role must reserve more space, never collapse the ring
-      // into side columns or knowingly render intersecting cards.
-      while (!roundTableSeatPositions(g.players.length, next).length && next.height < 900) next.height += 8;
-      if (next.height > arena.clientHeight) arena.style.setProperty('--arena-height', `${next.height}px`);
-      setArenaGeometry(previous => previous && Object.keys(next).every(key => previous[key as keyof RoundTableGeometry] === next[key as keyof typeof next]) ? previous : next);
+      if (!card || !arena.clientWidth || !card.offsetHeight) return;
+      const preferredCardWidth=Number.parseFloat(getComputedStyle(arena).getPropertyValue('--seat-card-preferred-width'))||80;
+      const next={width:arena.clientWidth,cardHeight:card.offsetHeight,preferredCardWidth};
+      setArenaGeometry(previous=>previous&&previous.width===next.width&&previous.cardHeight===next.cardHeight&&previous.preferredCardWidth===next.preferredCardWidth?previous:next);
     };
     measure();
-    const resize = () => { arena.style.removeProperty('--arena-height'); measure(); };
+    const resize = () => measure();
     window.addEventListener('resize', resize);
     const observer = new ResizeObserver(measure);
     observer.observe(arena);
     const card = arena.querySelector<HTMLElement>('.flank-seat-card');
     if (card) observer.observe(card);
-    return () => { observer.disconnect(); window.removeEventListener('resize', resize); arena.style.removeProperty('--arena-height'); };
-  }, [g.players.length, ended]);
-  const measuredSeats = roundTableSeatPositions(g.players.length, arenaGeometry);
-  const seats = measuredSeats.length ? measuredSeats : roundTableSeatPositions(g.players.length);
+    return () => { observer.disconnect(); window.removeEventListener('resize', resize); };
+  }, [g.players.length, ended, g.phase==='assassination', self?.role]);
+  const arenaScene=arenaGeometry?fitRoundTableScene(g.players.length,{
+    ...arenaGeometry,maxHeight:Infinity,minCardWidth:arenaGeometry.width<294?40:arenaGeometry.width<320?42:48,gap:1,
+  }):undefined;
+  const seats=arenaScene?.positions??roundTableSeatPositions(g.players.length);
+  const arenaStyle=arenaScene?{
+    '--arena-height':`${arenaScene.height}px`,
+    '--seat-card-width':`${arenaScene.cardWidth}px`,
+    '--table-art-width':`${arenaScene.table.width}px`,
+    '--table-art-height':`${arenaScene.table.height}px`,
+  } as React.CSSProperties:undefined;
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
@@ -960,8 +965,10 @@ export function GamePanel({
               ended ? 'is-ended-grid' : g.phase === 'assassination' ? 'is-assassin-picker-grid' : ''
             }`}
             data-player-count={g.players.length}
+            data-orbit-layout={arenaScene?'homothetic':arenaGeometry?'unfitted':'pending'}
             aria-label="对局座位表"
             ref={arenaRef}
+            style={arenaStyle}
           >
             <div className="scheme-a-main-arena circular-ring-arena">
               {/* Central Pantao Feast Table: 420px pure feathered ellipse with zero rectangular corners and 100% complete platters */}

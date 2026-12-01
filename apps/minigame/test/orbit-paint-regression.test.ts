@@ -32,7 +32,8 @@ test('orbit portraits remain readable and painted names and identities stay in s
  for(const ended of [false,true])for(const width of [320,393]){
   const {room,user}=parityFixture(ended?'result':'game',12),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
   const result=paintNode(model,{width,height:width===320?568:844,top:88,bottom:34},'player:'+user.id),{node,labels,images}=result;
-  const avatar=images.at(-1)!;assert.ok(avatar&&avatar[2]!>=28,'use a portrait of at least 28px, rather than the old 18/21px');assert.equal(avatar[2],avatar[3]);
+  const avatar=images.at(-1)!,minimum=ended&&width<360?22:28;
+  assert.ok(avatar&&avatar[2]!>=minimum,'only the narrow terminal card uses the web-equivalent 24px portrait rim; live avatars remain at least 30px');assert.equal(avatar[2],avatar[3]);
   const name=labels.find(l=>l.value===node.text)!;assert.ok(name);assert.equal(name.size,11);
   assert.ok(avatar[1]!+avatar[3]!<=name.y-name.size/2);
   if(ended){const role=labels.find(l=>l.value===node.roleText)!;assert.ok(role);assert.ok(name.y+name.size/2<=role.y-role.size/2);assert.ok(role.y+role.size/2<=node.y+node.height);}

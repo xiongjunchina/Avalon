@@ -1,0 +1,851 @@
+{
+  "results": [
+    {
+      "state": {
+        "view": "entry",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 0,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "home",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-home-393x844.png"
+    },
+    {
+      "state": {
+        "view": "settings",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 493,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "setup",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-setup-393x844.png"
+    },
+    {
+      "state": {
+        "view": "guide",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 4012.125,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "rules",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-rules-393x844.png"
+    },
+    {
+      "state": {
+        "view": "guide",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 4012.125,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "rules-scrolled",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-rules-scrolled-393x844.png"
+    },
+    {
+      "state": {
+        "view": "lobby",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 0,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "waiting",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-waiting-393x844.png"
+    },
+    {
+      "state": {
+        "view": "lobby",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 153,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "tools",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-tools-393x844.png"
+    },
+    {
+      "state": {
+        "view": "practice",
+        "phase": "proposing",
+        "count": 12,
+        "mode": "classic",
+        "userId": "practice-self",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 0,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "classic",
+      "scene": "game",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-classic-game-393x844.png"
+    },
+    {
+      "state": {
+        "view": "entry",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 0,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "home",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-home-393x844.png"
+    },
+    {
+      "state": {
+        "view": "settings",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 189,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "setup",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-setup-393x844.png"
+    },
+    {
+      "state": {
+        "view": "guide",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 589,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "rules",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-rules-393x844.png"
+    },
+    {
+      "state": {
+        "view": "guide",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 589,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "rules-scrolled",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-rules-scrolled-393x844.png"
+    },
+    {
+      "state": {
+        "view": "lobby",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 0,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "waiting",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-waiting-393x844.png"
+    },
+    {
+      "state": {
+        "view": "lobby",
+        "mode": "classic",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 153,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "tools",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-tools-393x844.png"
+    },
+    {
+      "state": {
+        "view": "practice",
+        "phase": "proposing",
+        "count": 12,
+        "mode": "brawl",
+        "userId": "practice-self",
+        "error": ""
+      },
+      "viewport": {
+        "width": 393,
+        "height": 844,
+        "top": 44,
+        "bottom": 34,
+        "menuButton": {
+          "left": 293,
+          "right": 381,
+          "top": 48,
+          "bottom": 80,
+          "width": 88,
+          "height": 32
+        }
+      },
+      "capsuleCollisions": [],
+      "outside": [],
+      "vertical": [],
+      "maxScroll": 1.0862500000000637,
+      "fonts": [
+        {
+          "name": "calligraphy",
+          "family": "RealPractice-calligraphy",
+          "status": "loaded"
+        },
+        {
+          "name": "sans",
+          "family": "RealPractice-sans",
+          "status": "loaded"
+        },
+        {
+          "name": "display",
+          "family": "RealPractice-display",
+          "status": "loaded"
+        },
+        {
+          "name": "sans700",
+          "family": "RealPractice-sans700",
+          "status": "loaded"
+        },
+        {
+          "name": "homeInterface",
+          "family": "RealPractice-homeInterface",
+          "status": "loaded"
+        }
+      ],
+      "failedAssets": [],
+      "blockedRequests": [],
+      "mode": "brawl",
+      "scene": "game",
+      "width": 393,
+      "height": 844,
+      "visualReview": "pending",
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui/aligned-brawl-game-393x844.png"
+    }
+  ],
+  "errors": []
+}

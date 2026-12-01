@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type RoomView } from '@avalon/contracts';
 import { createGame, projectGame } from '@avalon/game-core';
-import { roundTableSeatPositions } from '../src/round-table-layout.js';
+import { roundTableSeatPositions, ROUND_TABLE_ASPECT_RATIO } from '../src/round-table-layout.js';
 import { GamePanel } from '../src/GamePanel.js';
 
 test('five to twelve seats retain readable horizontal cards within a phone arena', () => {
@@ -43,7 +43,7 @@ test('short phone live seats keep the same bounded geometry with 44px touch heig
 test('dense positions are points on one ellipse rather than poles joined by straight side columns',()=>{
  for(let count=5;count<=12;count++){
   const seats=roundTableSeatPositions(count);assert.equal(seats.length,count);
-  for(const s of seats)assert.ok(Math.abs(((s.left-50)/36)**2+((s.top-50)/40)**2-1)<.00001);
+  for(const s of seats)assert.ok(Math.abs(((s.left-50)/36)**2+((s.top-50)/(36/ROUND_TABLE_ASPECT_RATIO))**2-1)<.00001);
  }
  assert.deepEqual(roundTableSeatPositions(12,{width:280,height:200,cardWidth:64,cardHeight:58}),[],'an impossible footprint must request more space instead of rendering overlapping cards');
 });

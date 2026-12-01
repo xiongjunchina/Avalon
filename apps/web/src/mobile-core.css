@@ -25,7 +25,7 @@
   .app-shell[data-view="setup"][data-game-mode="classic"] { --scene: url('/art/home/duel-desktop.webp'); }
   .app-shell[data-view="setup"][data-game-mode="brawl"] { --scene: url('/art/home/brawl-duel-desktop.webp'); }
 }
-.game-play-priority { --seat-card-width: 80px; --arena-height: 394px; }
+.game-play-priority { --seat-card-preferred-width: 80px; --seat-card-width: var(--seat-card-preferred-width); --arena-height: 394px; }
 .is-live-table .game-play-priority .table-seats-grid.altar-dual-flank-arena {
   height: var(--arena-height) !important;
   min-height: var(--arena-height) !important;
@@ -161,7 +161,7 @@
   .is-live-table .room-top-bar .room-code-badge { width: auto !important; min-width: 0 !important; max-width: 100px !important; padding: 1px 4px !important; }
   .is-live-table .room-top-bar .room-code-line { font-size: 10.5px !important; white-space: nowrap !important; }
   .is-live-table .room-top-bar .room-code-badge small { font-size: 9px !important; white-space: nowrap !important; }
-  .is-live-table .game-play-priority { --seat-card-width: 64px; --arena-height: 296px; }
+  .is-live-table .game-play-priority { --seat-card-preferred-width: 64px; --seat-card-width: var(--seat-card-preferred-width); --arena-height: 296px; }
   .is-live-table .game-play-priority[data-phase="finished"],
   .is-live-table .game-play-priority[data-phase="aborted"] { --arena-height: 318px; }
   .is-live-table .game-play-priority .game-current-summary { display: flex !important; flex-wrap: wrap !important; justify-content: space-between !important; min-height: 24px !important; gap: 2px 6px !important; padding: 3px 7px !important; margin: 0 !important; font-size: 11px !important; line-height: 16px !important; }
@@ -178,7 +178,10 @@
   .is-live-table .game-play-priority .is-ended-grid .ended-seat-role-pill { height: 14px !important; line-height: 13px !important; }
   .is-live-table .game-play-priority .is-ended-grid :is(.flank-seat-num,.flank-me-pill) { top: 12px !important; }
   .is-live-table .game-play-priority .seat-status-badges { top: -3px !important; }
-  .is-live-table .game-play-priority .pantao-celestial-table-bg { width: 52% !important; max-width: 200px !important; }
+  .is-live-table .game-play-priority .pantao-celestial-table-bg { width: var(--table-art-width,52%) !important; height: var(--table-art-height,auto) !important; max-width: none !important; }
+  .is-live-table .game-play-priority :is(.flank-seat-num,.flank-me-pill) { top: 17px !important; }
+  .is-live-table .game-play-priority .flank-seat-num { left: calc(50% - 18px) !important; }
+  .is-live-table .game-play-priority .flank-me-pill { right: calc(50% - 18px) !important; }
   .is-live-table .game-play-priority .table-action-dock { gap: 3px !important; margin: 0 !important; padding: 0 !important; }
   .is-live-table .game-play-priority .table-action-dock :is(form, fieldset) { margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
   .is-live-table .game-play-priority .table-action-dock .dock-panel { min-height: 0 !important; padding: 4px 6px !important; gap: 2px !important; margin: 0 !important; }
@@ -276,8 +279,13 @@
   .is-live-table .game-play-priority .ended-verdict-strip { margin-top: 2px !important; padding: 2px 4px !important; }
 }
 @media (max-width: 359px) {
-  .is-live-table .game-play-priority { --seat-card-width: 52px; }
-  .is-live-table .game-play-priority .flank-nameplate { padding: 0 2px !important; font-size: 10.5px !important; gap: 1px !important; }
+  main.app-shell.is-live-table { padding-inline: 4px !important; }
+  .is-live-table .game-play-priority { --seat-card-preferred-width: 52px; --seat-card-width: var(--seat-card-preferred-width); }
+  .is-live-table .game-play-priority .flank-nameplate { padding: 0 1px !important; font-size: 11px !important; gap: 1px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .flank-nameplate { height: 14px !important; line-height: 12px !important; }
+  .is-live-table .game-play-priority .is-ended-grid .ended-seat-role-pill { height: 12px !important; line-height: 11px !important; font-size: 10px !important; padding-inline: 0 !important; }
+  .is-live-table .game-play-priority .flank-seat-num { left: calc(50% - 15px) !important; }
+  .is-live-table .game-play-priority .flank-me-pill { right: calc(50% - 15px) !important; }
   .is-live-table .game-play-priority .flank-me-pill { display: inline-flex !important; }
   .is-live-table .room-top-bar .tool-pill { padding: 3px !important; font-size: 10px !important; }
   .is-live-table .room-top-bar .tool-pill:is([aria-label="法坛传音"], [aria-label="仙友录"], [aria-label="房间设置"], [aria-label="规则说明"]) { font-size: 0 !important; min-width: 28px !important; }
@@ -286,6 +294,14 @@
   .is-live-table .room-top-bar .tool-pill[aria-label="房间设置"]::before { content: "设置"; font-size: 10px; }
   .is-live-table .room-top-bar .tool-pill[aria-label="规则说明"]::before { content: "规则"; font-size: 10px; }
   .is-live-table .room-top-bar .room-code-badge { max-width: 84px !important; }
+}
+/* Both ellipses are uniform enlargements of the same source painting. Scene
+ * height comes from the measured card footprint and width, not viewport height. */
+.is-live-table .game-play-priority .pantao-celestial-table-bg {
+  width: var(--table-art-width,52%) !important;
+  height: var(--table-art-height,auto) !important;
+  max-width: none !important;
+  aspect-ratio: 960 / 570 !important;
 }
 /* The packaged calligraphy face needs its full ascender/descender box at desktop size. */
 .report-flow-sheet .report-captain-compact { color: #78350f !important; text-shadow: none !important; }

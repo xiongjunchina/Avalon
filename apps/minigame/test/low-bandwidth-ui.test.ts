@@ -17,10 +17,10 @@ test('ordinary home, scene and small portraits do not request optional subpackag
   assert.ok(paths.includes('art/scenes/pantao-table.png'));
 });
 
-test('normal font installation uses the two local licensed families without downloading font packages', () => {
+test('font alignment loads only the existing font subpackage once and never HD artwork', () => {
   const packages:string[]=[], paths:string[]=[];
   const retry=installWebFonts({loadFont:path=>{paths.push(path);return path;},loadSubpackage:o=>{packages.push(o.name);o.success();}});
   retry();
-  assert.deepEqual(packages,[]);
-  assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf']);
+  assert.deepEqual(packages,['web-fonts']);
+  assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf','web-fonts/display.ttf','web-fonts/sans700.ttf','web-fonts/homeInterface.ttf']);
 });

@@ -17,6 +17,8 @@ export function createScrollLayoutCache(compute=layoutWebScreen){
   const next=reuseContent&&base&&metrics===nextMetrics?key:JSON.stringify([{...model,scroll:0},nextMetrics]);
   if(next!==key||!base){base=compute({...model,scroll:0},viewport);key=next;metrics=nextMetrics;}
   const scroll=Math.max(0,Math.min(model.scroll??0,base.maxScroll));
-  return {...base,nodes:base.nodes.map(n=>n.fixed?(doc?.kind==='guide'||doc?.kind==='guide-role'?{...n,y:n.y-Math.min(scroll,14)}:n):{...n,y:n.y-scroll})};
+  // Native headers are normalized against unscrolled content and are entirely
+  // fixed; only the legacy browser guide collapses its initial 14px inset.
+  return {...base,nodes:base.nodes.map(n=>n.fixed?(!viewport.menuButton&&(doc?.kind==='guide'||doc?.kind==='guide-role')?{...n,y:n.y-Math.min(scroll,14)}:n):{...n,y:n.y-scroll})};
  };
 }

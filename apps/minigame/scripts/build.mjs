@@ -77,7 +77,10 @@ export async function buildMiniGame({
   for(const name of await readdir(join(minigameRoot,'assets/hd-art')))if(/\.(jpg|png)$/.test(name))await copyFile(join(minigameRoot,'assets/hd-art',name),join(hdRoot,name));
   const hdSize=await bytesIn(hdRoot);if(hdSize>4*1024*1024)throw Error('HD_PACKAGE_TOO_LARGE');
   const fontRoot=join(outDir,'web-fonts');await mkdir(fontRoot,{recursive:true});await writeFile(join(fontRoot,'game.js'),'// Actual web font weights.\n');
-  for(const name of await readdir(join(minigameRoot,'assets/web-fonts')))await copyFile(join(minigameRoot,'assets/web-fonts',name),join(fontRoot,name));
+  // Canvas uses the real display face and one bold weight; unused 500/600 files
+  // should not add 650 KB to every preview or font-subpackage download.
+  for(const name of ['sans500.ttf','sans500-OFL.txt','sans600.ttf','sans600-OFL.txt'])await rm(join(fontRoot,name),{force:true});
+  for(const name of await readdir(join(minigameRoot,'assets/web-fonts')))if(!/^sans[56]00/.test(name))await copyFile(join(minigameRoot,'assets/web-fonts',name),join(fontRoot,name));
   for(const name of ['display.ttf','display-OFL.txt'])await copyFile(join(minigameRoot,'assets/fonts',name),join(fontRoot,name));
   const fontSize=await bytesIn(fontRoot);if(fontSize>4*1024*1024)throw Error('FONT_PACKAGE_TOO_LARGE');
   return { outDir, size:size+hdSize+fontSize, appId: selectedAppId, apiBaseUrl:serviceUrl, voiceEnabled, perfHud };
