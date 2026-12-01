@@ -89,7 +89,7 @@ export class WechatPlatform {
     let top = statusTop + 44;
     try {
       const capsule = this.runtime.getMenuButtonBoundingClientRect?.();
-      if(capsule&&Number.isFinite(capsule.left)&&Number.isFinite(capsule.right)&&capsule.left!>0&&capsule.right!<=screen.screenWidth&&capsule.right!>capsule.left!&&capsule.top>=statusTop&&capsule.bottom>capsule.top&&capsule.bottom<screen.screenHeight/2){
+      if(capsule&&Number.isFinite(capsule.left)&&Number.isFinite(capsule.right)&&capsule.left!>0&&capsule.right!<=screen.screenWidth&&capsule.right!>capsule.left!&&Number.isFinite(capsule.top)&&capsule.top>=0&&capsule.bottom>capsule.top&&capsule.bottom<screen.screenHeight/2){
         return {width:screen.screenWidth,height:screen.screenHeight,top:statusTop,bottom:screen.screenHeight-(screen.safeArea?.bottom??screen.screenHeight),menuButton:{left:capsule.left!,right:capsule.right!,top:capsule.top,bottom:capsule.bottom,width:capsule.right!-capsule.left!,height:capsule.bottom-capsule.top}};
       }
       if (capsule && Number.isFinite(capsule.bottom) && capsule.bottom > statusTop && capsule.bottom < screen.screenHeight / 2)

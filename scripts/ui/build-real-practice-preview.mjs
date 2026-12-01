@@ -98,8 +98,8 @@ window.RealPracticeBoot=(async()=>{
   let firstCanvas=true;
   window.wx={
     createCanvas(){const canvas=document.createElement('canvas');if(firstCanvas){firstCanvas=false;canvas.id='real-game';canvas.style.width=width+'px';canvas.style.height=height+'px';document.querySelector('#stage').append(canvas);canvas.addEventListener('pointerdown',e=>callbacks.touchStart?.({touches:[{clientX:e.clientX,clientY:e.clientY}]}));canvas.addEventListener('pointerup',e=>callbacks.touchEnd?.({changedTouches:[{clientX:e.clientX,clientY:e.clientY}]}));}return canvas;},
-    getSystemInfoSync:()=>({screenWidth:width,screenHeight:height,pixelRatio:dpr,safeArea:{top:44,bottom:height-34}}),
-    getMenuButtonBoundingClientRect:()=>({left:width-100,right:width-12,top:48,bottom:80,width:88,height:32}),
+    getSystemInfoSync:()=>({screenWidth:width,screenHeight:height,pixelRatio:dpr,safeArea:{top:47,bottom:height-34}}),
+    getMenuButtonBoundingClientRect:()=>({left:width-100,right:width-12,top:44,bottom:76,width:88,height:32}),
     getStorageSync:key=>key==='lunjian.sound.v1'?JSON.stringify({music:false,effects:false}):storage.get(key),setStorageSync:(key,value)=>storage.set(key,value),removeStorageSync:key=>storage.delete(key),
     loadFont:path=>families[path]||null,loadSubpackage:options=>queueMicrotask(()=>options.success()),
     createImage(){const img=new Image(),nativeSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src').set;let item;

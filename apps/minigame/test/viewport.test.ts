@@ -25,3 +25,12 @@ test('missing or unusable capsule geometry retains a conservative top reserve', 
     assert.equal(new WechatPlatform(runtime as any).viewport().top, 91);
   }
 });
+
+test('native capsule can start above safeArea.top without invalidating its rectangle',()=>{
+  // Observed in DevTools 3.18.2 on iPhone 12/13: safe top47, menu top44.
+  const runtime={getSystemInfoSync:()=>({screenWidth:390,screenHeight:844,pixelRatio:3,safeArea:{top:47,bottom:810}}),getMenuButtonBoundingClientRect:()=>({width:88,height:32,left:292,top:44,right:380,bottom:76})};
+  const v=new WechatPlatform(runtime as any).viewport();
+  assert.equal(v.top,47);assert.equal(v.menuButton?.top,44);
+  const account=layoutWebScreen(entryScreen({id:'self',nickname:'行者'} as any),v).nodes.find(n=>n.badge==='home-avatar')!;
+  assert.equal(account.y,47);assert.ok(account.x+account.width<292);
+});
