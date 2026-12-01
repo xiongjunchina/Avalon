@@ -23,6 +23,8 @@ import {
   BRAWL_MAX_REJECTIONS_BEFORE_FORCE,
   canSafelyBanPlayer,
   collectMissionBannedPlayerIds,
+  getActiveOrdealId,
+  triggerDapengExclude,
 } from './brawl-ordeals.js';
 import {
   captain,
@@ -33,6 +35,38 @@ import {
   type GameState,
 } from './brawl-types.js';
 
+const LONGMA_EXTRA_SEATS = 1;
+
+function reachableMissionBans(g: GameState): Set<string>[] {
+  const collect = (captainId: string) => collectMissionBannedPlayerIds({ ...g.brawl, mission: g.mission, captainId });
+  if (getActiveOrdealId(g.brawl?.ordeals, g.mission) !== 'selfless_captain') return [collect(captain(g))];
+
+  // Rejections and an unused sleeve skill can rotate the captain before this ordeal
+  // ends. Skill bans and extra seats persist during all such rotations.
+  const remainingRejections = Math.max(0, BRAWL_MAX_REJECTIONS_BEFORE_FORCE - g.rejectionCount);
+  const hasSleeveRotation = Object.values(g.brawl?.playerStates ?? {}).some(
+    player => !player.skillUsed && getEffectiveSkillRole(player)?.skill.skillId === 'xiuli_qiankun',
+  );
+  const captainCount = Math.min(g.captainOrder.length, 1 + remainingRejections + Number(hasSleeveRotation));
+  return Array.from({ length: captainCount }, (_, offset) => collect(
+    g.captainOrder[(g.captainIndex + offset) % g.captainOrder.length],
+  ));
+}
+
+function missionTeamSize(g: GameState, extraSeatLimit = g.brawl?.extraSeatLimit ?? 0): number {
+  return missionSizesFor(g.players.length, true)[g.mission - 1] + extraSeatLimit;
+}
+
+function canAddLongmaSeat(g: GameState): boolean {
+  const required = missionTeamSize(g, LONGMA_EXTRA_SEATS);
+  return reachableMissionBans(g).every(banned => g.players.length - banned.size >= required);
+}
+
+function canBanForMission(g: GameState, bannedOptions: Set<string>[], targetId: string): boolean {
+  const required = missionTeamSize(g);
+  return bannedOptions.every(banned => canSafelyBanPlayer(g.players.length, banned, targetId, required));
+}
+
 export function getEligibleSkillTargetPlayers(
   g: GameState,
   casterId: string,
@@ -40,16 +74,7 @@ export function getEligibleSkillTargetPlayers(
 ): BrawlSkillTargetOption[] {
   const liveTeam = getLiveMissionTeam(g);
   const curCaptainId = captain(g);
-  const baseSize = missionSizesFor(g.players.length, true)[g.mission - 1];
-  const bannedIds = collectMissionBannedPlayerIds({
-    mission: g.mission,
-    captainId: curCaptainId,
-    imprisonedTargetId: g.brawl?.imprisonedTargetId,
-    zhizhuBannedTargetId: g.brawl?.zhizhuBannedTargetId,
-    qingshiTuntianTargetId: g.brawl?.qingshiTuntianTargetId,
-    ordeals: g.brawl?.ordeals,
-    wager: g.brawl?.wager,
-  });
+  const bannedOptions = reachableMissionBans(g);
 
   return g.players.map(p => {
     const isSelf = p.id === casterId;
@@ -74,14 +99,14 @@ export function getEligibleSkillTargetPlayers(
       } else if (isCaptain) {
         disabled = true;
         tag = '队长·不可禁';
-      } else if (!canSafelyBanPlayer(g.players.length, bannedIds, p.id, baseSize)) {
+      } else if (!canBanForMission(g, bannedOptions, p.id)) {
         disabled = true;
         tag = '防死锁·不可禁';
       }
     }
 
     if (skillId === 'wuxingshan_zhang') {
-      if (!disabled && !canSafelyBanPlayer(g.players.length, bannedIds, p.id, baseSize)) {
+      if (!disabled && !canBanForMission(g, bannedOptions, p.id)) {
         disabled = true;
         tag = '防死锁·不可禁';
       }
@@ -158,6 +183,9 @@ export function computeSkillControl(g: GameState, userId: string): BrawlSkillCon
     if (!['role_reveal', 'proposing', 'discussion'].includes(g.phase)) {
       allowedPhase = false;
       blockedReason = '仅在挑选队员阶段可用';
+    } else if (!canAddLongmaSeat(g)) {
+      allowedPhase = false;
+      blockedReason = '本难组队或轮换领队后可能缺人，无法增加席位';
     }
   } else if (isTeamBuildControlSkill) {
     if (!['role_reveal', 'proposing', 'discussion', 'team_vote'].includes(g.phase)) {
@@ -262,6 +290,7 @@ export function executeBrawlSkill(
     requireRule(g.rejectionCount < BRAWL_MAX_REJECTIONS_BEFORE_FORCE, 'FORCED_LAUNCH_NO_VOTE');
   } else if (skillId === 'longma_fuzhong') {
     requireRule(['role_reveal', 'proposing', 'discussion'].includes(g.phase), 'WRONG_PHASE');
+    requireRule(canAddLongmaSeat(g), 'TOO_MANY_BANNED');
   } else if (isTeamBuildControlSkill) {
     requireRule(['role_reveal', 'proposing', 'discussion', 'team_vote'].includes(g.phase), 'WRONG_PHASE');
   } else if (skillId !== 'yuncheng_wanli') {
@@ -299,17 +328,7 @@ export function executeBrawlSkill(
     requireRule(g.mission >= 2, 'MISSION_NOT_REACHED');
   }
   if (['wuxingshan_zhang', 'pansi_jiejian', 'dakou_tuntian'].includes(skillId) && targetPlayer) {
-    const baseSize = missionSizesFor(g.players.length, true)[g.mission - 1];
-    const curBanned = collectMissionBannedPlayerIds({
-      mission: g.mission,
-      captainId: captain(g),
-      imprisonedTargetId: g.brawl.imprisonedTargetId,
-      zhizhuBannedTargetId: g.brawl.zhizhuBannedTargetId,
-      qingshiTuntianTargetId: g.brawl.qingshiTuntianTargetId,
-      ordeals: g.brawl.ordeals,
-      wager: g.brawl.wager,
-    });
-    requireRule(canSafelyBanPlayer(g.players.length, curBanned, targetPlayer.id, baseSize), 'TOO_MANY_BANNED');
+    requireRule(canBanForMission(g, reachableMissionBans(g), targetPlayer.id), 'TOO_MANY_BANNED');
   }
 
   // 太上老君金刚琢拦截红方主动法宝
@@ -500,7 +519,7 @@ export function executeBrawlSkill(
       `🍑 第 ${g.mission} 难九转仙桃已赐下护体：本难若出现失败牌，将有 ${Math.round(BRAWL_SKILL_PROBS.WANGMU_PARDON * 100)}% 概率化解 1 败（流局自动退还）！`,
     );
   } else if (role.skill.skillId === 'longma_fuzhong') {
-    g.brawl.extraSeatLimit = 1;
+    g.brawl.extraSeatLimit = LONGMA_EXTRA_SEATS;
     setBrawlPrivateReceipt(g.brawl, userId, `🐴 第 ${g.mission} 难龙马负重已生效：本难出征车队席位上限临时 +1！`);
   } else if (role.skill.skillId === 'pansi_jiejian') {
     if (targetPlayer) {
@@ -562,10 +581,13 @@ export function executeBrawlSkill(
     );
   } else if (role.skill.skillId === 'yuncheng_wanli') {
     secrets.dapengArmed = true;
+    if (g.phase === 'assassination') triggerDapengExclude(g);
     setBrawlPrivateReceipt(
       g.brawl,
       userId,
-      '🦅 云程万里已蓄力待命：进入刺杀阶段将自动为红孩儿排除 1 个绝非孙悟空的席位！',
+      secrets.dapengExcludedPlayerId
+        ? '🦅 云程万里已生效：已为红孩儿排除 1 个绝非孙悟空的席位！'
+        : '🦅 云程万里已蓄力待命：进入刺杀阶段将自动为红孩儿排除 1 个绝非孙悟空的席位！',
     );
   } else if (role.skill.skillId === 'santou_liubi' || role.skill.skillId === 'pingtian_handi') {
     g.brawl.doubleVoteUserId = userId;

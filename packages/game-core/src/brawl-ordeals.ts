@@ -352,7 +352,7 @@ export function triggerDapengExclude(g: any): void {
   if (!secrets || !secrets.dapengArmed || secrets.dapengExcludedPlayerId) return;
   const candidatePlayers = g.players.filter((p: any) => {
     const ps = g.brawl?.playerStates?.[p.id];
-    return ps?.roleId !== 'sun_wukong' && ps?.roleId !== 'hong_haier';
+    return ps?.roleId !== 'sun_wukong' && ps?.roleId !== 'hong_haier' && p.id !== g.brawl?.ordeals?.shituoExcludedPlayerId;
   });
   if (candidatePlayers.length > 0) {
     const excluded = candidatePlayers[Math.floor(Math.random() * candidatePlayers.length)];

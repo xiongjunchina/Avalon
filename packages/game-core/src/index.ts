@@ -861,6 +861,28 @@ function validateTeamMemberBans(g: GameState, playerIds: string[]): void {
   }
 }
 
+function activeWagerCaptain(g: GameState, round: RoundView): string | undefined {
+  const wager = g.brawl?.wager;
+  if (wager?.activeRoundNumber !== round.number) return;
+  return wager.activeCaptainId ?? (round.militaryWager ? round.captainId : undefined);
+}
+
+function requireWagerCaptainOnTeam(g: GameState, captainId: string, team: string[]): void {
+  const banned = isPlayerBannedFromMission(captainId, { ...g.brawl, mission: g.mission, captainId: captain(g) });
+  requireRule(banned || team.includes(captainId), 'CAPTAIN_MUST_BE_ON_TEAM');
+}
+
+function cancelWager(g: GameState, round: RoundView, reason: string): void {
+  if (!g.brawl) return;
+  delete round.militaryWager;
+  if (g.brawl.wager?.activeRoundNumber === round.number) {
+    delete g.brawl.wager.activeRoundNumber;
+    delete g.brawl.wager.activeCaptainId;
+  }
+  appendBattleEvent(g.brawl, 'wager_system', `【📜 军令状取消】${reason}，此车军令状取消，保留本局兑现机会。`,
+    '领队无法随车亲征，本轮军令状不参与结算。', 'anonymous_broadcast');
+}
+
 function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now: number }): void {
   if (g.phase !== 'team_vote' || Object.keys(g.teamVotes).length !== g.players.length) return;
   const round = g.rounds.at(-1)!;
@@ -1037,6 +1059,9 @@ export function transition(
       );
       if (g.brawl) {
         validateTeamMemberBans(g, playerIds);
+        const round = g.phase === 'discussion' ? g.rounds.at(-1) : undefined;
+        const wageringCaptain = round && activeWagerCaptain(g, round);
+        if (wageringCaptain) requireWagerCaptainOnTeam(g, wageringCaptain, playerIds);
       } else if (g.treasuresState?.humanBag?.activeBannedMission === g.mission && g.treasuresState.humanBag.targetId) {
         requireRule(!playerIds.includes(g.treasuresState.humanBag.targetId), 'PLAYER_BANNED_BY_HUMAN_BAG');
       }
@@ -1071,20 +1096,9 @@ export function transition(
           requireRule(playerIds.includes(userId), 'WAGER_REQUIRES_CAPTAIN_ON_TEAM');
         }
 
-        const isCaptainBanned = isPlayerBannedFromMission(curCaptainId, {
-          mission: g.mission,
-          captainId: curCaptainId,
-          imprisonedTargetId: g.brawl?.imprisonedTargetId,
-          zhizhuBannedTargetId: g.brawl?.zhizhuBannedTargetId,
-          qingshiTuntianTargetId: g.brawl?.qingshiTuntianTargetId,
-          ordeals: g.brawl?.ordeals,
-          wager: g.brawl?.wager,
-        });
         const curRoundNum = g.rounds.length + 1;
         const isWagerActive = g.brawl?.wager?.activeRoundNumber === curRoundNum || g.brawl?.wager?.activeCaptainId === curCaptainId;
-        if (isWagerActive && !isCaptainBanned) {
-          requireRule(playerIds.includes(curCaptainId), 'CAPTAIN_MUST_BE_ON_TEAM');
-        }
+        if (isWagerActive) requireWagerCaptainOnTeam(g, curCaptainId, playerIds);
 
         for (const pid of playerIds) {
           requireRule(g.players.some(p => p.id === pid), 'INVALID_PLAYER');
@@ -1150,10 +1164,11 @@ export function transition(
           direction,
           ...(militaryWager ? { militaryWager: true } : {}),
         };
+        if (round.militaryWager && !finalTeam.includes(curCaptainId)) cancelWager(g, round, '天意换人使领队离队');
         g.rounds.push(round);
         g.draftTeam = { playerIds: [...finalTeam], direction };
 
-        if (militaryWager && g.brawl) {
+        if (round.militaryWager) {
           if (!g.brawl.wager) g.brawl.wager = createInitialWagerState();
           g.brawl.wager.activeRoundNumber = nextRoundNumber;
           g.brawl.wager.activeCaptainId = userId;
@@ -1208,6 +1223,11 @@ export function transition(
       const maxTeamSize = baseTeamSize + (g.brawl?.extraSeatLimit ?? 0);
       const teamLen = round?.team?.length ?? 0;
       requireRule(teamLen >= baseTeamSize && teamLen <= maxTeamSize, 'INVALID_TEAM');
+      const wageringCaptain = activeWagerCaptain(g, round);
+      if (wageringCaptain && !round.team.includes(wageringCaptain)) {
+        requireWagerCaptainOnTeam(g, wageringCaptain, round.team);
+        cancelWager(g, round, '领队本难受禁，无法亲征');
+      }
 
       if (g.brawl && g.rejectionCount >= BRAWL_MAX_REJECTIONS_BEFORE_FORCE) {
         round.vote = { approvals: 0, rejections: 0, abstentions: 0, passed: true, forced: true };
@@ -1515,6 +1535,7 @@ export function transition(
         g.teamVotes = {};
         g.missionVotes = {};
         g.phase = 'assassination';
+        triggerDapengExclude(g);
       } else if (g.phase === 'early_window') {
         g.phase = 'proposing';
       }
@@ -1532,6 +1553,8 @@ export function transition(
       const isMerlin = g.roles[targetId] === 'merlin' || g.brawl?.playerStates?.[targetId]?.roleId === 'sun_wukong';
 
       if (g.brawl) {
+        requireRule(targetId !== g.brawl.secrets?.dapengExcludedPlayerId && targetId !== g.brawl.ordeals?.shituoExcludedPlayerId,
+          'ASSASSINATION_TARGET_EXCLUDED');
         const assassinPlayer = g.players.find(p => p.id === userId);
         const targetPlayer = g.players.find(p => p.id === targetId);
         const targetBrawlRole = g.brawlRoles?.[targetId]
