@@ -38,7 +38,7 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
-import { roundTableSeatPositions } from './round-table-layout';
+import { roundTableSeatPositions, type RoundTableGeometry } from './round-table-layout';
 export { roleNames } from './roles';
 
 const phaseNames: Record<GameView['phase'], string> = {
@@ -92,6 +92,32 @@ export function GamePanel({
   const self = g.self;
   const round = g.rounds.at(-1);
   const ended = !!g.result;
+  const arenaRef = useRef<HTMLDivElement>(null);
+  const [arenaGeometry, setArenaGeometry] = useState<RoundTableGeometry>();
+  useEffect(() => {
+    const arena = arenaRef.current;
+    if (!arena) return;
+    const measure = () => {
+      const card = arena.querySelector<HTMLElement>('.flank-seat-card');
+      if (!card || !arena.clientWidth || !arena.clientHeight) return;
+      const next = { width: arena.clientWidth, height: arena.clientHeight, cardWidth: card.offsetWidth, cardHeight: card.offsetHeight, gap: 1 };
+      // A long revealed role must reserve more space, never collapse the ring
+      // into side columns or knowingly render intersecting cards.
+      while (!roundTableSeatPositions(g.players.length, next).length && next.height < 900) next.height += 8;
+      if (next.height > arena.clientHeight) arena.style.setProperty('--arena-height', `${next.height}px`);
+      setArenaGeometry(previous => previous && Object.keys(next).every(key => previous[key as keyof RoundTableGeometry] === next[key as keyof typeof next]) ? previous : next);
+    };
+    measure();
+    const resize = () => { arena.style.removeProperty('--arena-height'); measure(); };
+    window.addEventListener('resize', resize);
+    const observer = new ResizeObserver(measure);
+    observer.observe(arena);
+    const card = arena.querySelector<HTMLElement>('.flank-seat-card');
+    if (card) observer.observe(card);
+    return () => { observer.disconnect(); window.removeEventListener('resize', resize); arena.style.removeProperty('--arena-height'); };
+  }, [g.players.length, ended]);
+  const measuredSeats = roundTableSeatPositions(g.players.length, arenaGeometry);
+  const seats = measuredSeats.length ? measuredSeats : roundTableSeatPositions(g.players.length);
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
@@ -424,10 +450,11 @@ export function GamePanel({
     <div className="game table-game-screen game-play-priority" data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
       <div className="game-current-summary" aria-label="本轮任务摘要">
         <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
-          {isBrawl ? '⚔️ 仙魔大乱斗' : '📜 经典模式'}
+          {isBrawl ? '⚔️ 仙魔乱斗' : '📜 经典模式'}
         </span>
-        <strong>第 {g.mission} 难 · {size} 人出征</strong>
-        {failuresRequiredFor(g.players.length, g.mission, isBrawl) >= 2 && <span className="current-two-fails">需 2 败</span>}
+        <strong>第 {g.mission} 难 · {size} 人出征
+          {failuresRequiredFor(g.players.length, g.mission, isBrawl) >= 2 && <span className="current-two-fails"> · 需2败</span>}
+        </strong>
         <span>护经 <b>{successes}:{failures}</b> 群妖</span>
       </div>
 
@@ -934,6 +961,7 @@ export function GamePanel({
             }`}
             data-player-count={g.players.length}
             aria-label="对局座位表"
+            ref={arenaRef}
           >
             <div className="scheme-a-main-arena circular-ring-arena">
               {/* Central Pantao Feast Table: 420px pure feathered ellipse with zero rectangular corners and 100% complete platters */}
@@ -951,7 +979,7 @@ export function GamePanel({
               </div>
 
               {g.players.map((p, idx) => {
-                const position = roundTableSeatPositions(g.players.length)[idx]!;
+                const position = seats[idx]!;
                 return renderSeat(p, position.flank, {
                   left: `${position.left.toFixed(1)}%`,
                   top: `${position.top.toFixed(1)}%`,
@@ -1229,13 +1257,7 @@ export function GamePanel({
                     }`}
                   >
                     <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
-                    <span className="btn-cta-text">
-                      {choice === null
-                        ? '请先选择任务牌'
-                        : choice === true
-                          ? '✨ 确认提交【任务成功】'
-                          : '🔥 确认提交【任务失败】'}
-                    </span>
+                    <span className="btn-cta-text">确认提交</span>
                     <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
                   </button>
                 </fieldset>

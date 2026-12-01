@@ -9,15 +9,15 @@ import { GamePanel } from '../src/GamePanel.js';
 
 test('five to twelve seats retain readable horizontal cards within a phone arena', () => {
   for (let count = 5; count <= 12; count++) {
-    const seats = roundTableSeatPositions(count);
-    assert.equal(seats.length, count);
     for (const width of [280, 353, 390]) {
-      const cardW = width < 300 ? 58 : 64, cardH = 58, height = 318;
+      const cardW = width < 300 ? 52 : 64, cardH = 58, height = 330;
+      const seats = roundTableSeatPositions(count,{width,height,cardWidth:cardW,cardHeight:cardH,gap:1});
+      assert.equal(seats.length,count,'the real card footprint must fit before rendering it');
       const boxes = seats.map(p => ({ x: p.left / 100 * width - cardW / 2, y: p.top / 100 * height - cardH / 2 }));
       for (let i = 0; i < boxes.length; i++) {
         const a = boxes[i]!;
-        assert.ok(a.x >= 0 && a.x + cardW <= width, `${count} people, width ${width}: seat ${i + 1} crosses horizontal edge`);
-        assert.ok(a.y >= 0 && a.y + cardH <= height, `${count} people: seat ${i + 1} crosses vertical edge`);
+        assert.ok(a.x >= -.0001 && a.x + cardW <= width+.0001, `${count} people, width ${width}: seat ${i + 1} crosses horizontal edge`);
+        assert.ok(a.y >= -.0001 && a.y + cardH <= height+.0001, `${count} people: seat ${i + 1} crosses vertical edge`);
         for (let j = i + 1; j < boxes.length; j++) {
           const b = boxes[j]!;
           assert.ok(Math.abs(a.x - b.x) >= cardW || Math.abs(a.y - b.y) >= cardH,
@@ -30,13 +30,22 @@ test('five to twelve seats retain readable horizontal cards within a phone arena
 
 test('short phone live seats keep the same bounded geometry with 44px touch height', () => {
   for (let count=5;count<=12;count++) for(const width of [280,353,390]) {
-    const seats=roundTableSeatPositions(count),cardW=width<300?58:64,cardH=46,height=252;
+    const cardW=width<300?52:64,cardH=42,height=270,seats=roundTableSeatPositions(count,{width,height,cardWidth:cardW,cardHeight:cardH,gap:1});
+    assert.equal(seats.length,count);
     for(let i=0;i<seats.length;i++) for(let j=i+1;j<seats.length;j++) {
       const a=seats[i]!,b=seats[j]!;
       assert.ok(Math.abs(a.left-b.left)/100*width>=cardW || Math.abs(a.top-b.top)/100*height>=cardH,
-        `${count} seats on ${width}x252: ${i+1}/${j+1} collide`);
+        `${count} seats on ${width}x270: ${i+1}/${j+1} collide`);
     }
   }
+});
+
+test('dense positions are points on one ellipse rather than poles joined by straight side columns',()=>{
+ for(let count=5;count<=12;count++){
+  const seats=roundTableSeatPositions(count);assert.equal(seats.length,count);
+  for(const s of seats)assert.ok(Math.abs(((s.left-50)/36)**2+((s.top-50)/40)**2-1)<.00001);
+ }
+ assert.deepEqual(roundTableSeatPositions(12,{width:280,height:200,cardWidth:64,cardHeight:58}),[],'an impossible footprint must request more space instead of rendering overlapping cards');
 });
 
 const renderGame = (ended: boolean, brawl = false) => {

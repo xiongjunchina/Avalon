@@ -367,16 +367,20 @@ test('direct chat scrolls messages independently and matches web input limit',as
 });
 
 
-test('vote progress uses CSS auto-fill columns without cutting wrapped statuses',()=>{
- const {room,user}=parityFixture('vote');for(const [width,columns] of [[320,2],[390,3],[430,4]]){const nodes=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width:width!}).nodes,ballots=nodes.filter(n=>n.id.startsWith('ballot:')),first=ballots[0]!;assert.equal(ballots.filter(n=>n.y===first.y).length,columns);assert.ok(ballots.every(n=>n.width>=80));if(width===430)assert.equal(first.height,36);}
+test('vote progress budgets horizontal names and separate unwrapped status rows',()=>{
+ const {room,user}=parityFixture('vote');for(const [width,columns] of [[320,2],[390,2],[430,2],[1280,3]]){
+  const nodes=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width:width!}).nodes,ballots=nodes.filter(n=>n.id.startsWith('ballot:')),first=ballots[0]!;
+  assert.equal(ballots.filter(n=>n.y===first.y).length,columns);assert.ok(ballots.every(n=>n.width>=100&&n.lines?.length===1));
+  for(const ballot of ballots){const status=nodes.find(n=>n.id==='ballot-status:'+ballot.id.slice('ballot:'.length))!;assert.equal(status.lines?.length,1);assert.ok(status.y>=ballot.y+ballot.height);}
+ }
 });
 
-test('three-person expedition keeps a readable centered row on narrow phones',()=>{
+test('three-person expedition uses horizontal avatar and name rows rather than narrow portrait columns',()=>{
  const {room,user}=parityFixture('vote',12);
  const narrow=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{width:320,height:568,top:0,bottom:0}).nodes;
  const cards=narrow.filter(n=>n.id.startsWith('party:'));
- assert.equal(cards.length,3);assert.equal(new Set(cards.map(n=>n.y)).size,1);assert.ok(cards.every(n=>n.width>=70&&n.x>=0&&n.x+n.width<=320));assert.equal((cards[0]!.x+cards[2]!.x+cards[2]!.width)/2,160);
- const wide=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),viewport).nodes.filter(n=>n.id.startsWith('party:'));assert.equal(new Set(wide.map(n=>n.y)).size,1);
+ assert.equal(cards.length,3);assert.equal(new Set(cards.map(n=>n.y)).size,2);assert.ok(cards.every(n=>n.width>=80&&n.lines?.length===1&&n.x>=0&&n.x+n.width<=320));
+ const wide=layoutWebScreen(gameScreen(room,user,{...state(),overlay:'vote'}),{...viewport,width:1280}).nodes.filter(n=>n.id.startsWith('party:'));assert.equal(new Set(wide.map(n=>n.y)).size,1);
 });
 
 test('treasure descriptions clear wrapped title and badge at every supported width',()=>{

@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "assets": {
+    "home/duel-mobile.jpg": {
+      "source": "apps/web/public/art/home/duel-mobile.webp",
+      "sourceSha256": "8bb7461220957ef38f4418fb9bddcb2b5e8597c5ffe76ec538792c286da10295",
+      "sha256": "099edecf68563c54fb7b9b87544858f21751c9d3537973ae8b000c128f10556a",
+      "width": 640,
+      "height": 1280,
+      "quality": 71,
+      "bytes": 107552
+    },
+    "home/brawl-duel-mobile.jpg": {
+      "source": "apps/web/public/art/home/brawl-duel-mobile.webp",
+      "sourceSha256": "18eb366ee5ef5e99d70d1c2a26ba5449c8c714d8d25b8f836d62a761638f5317",
+      "sha256": "78686f33fba682f35b6c763eb65cd1dc73f13e175052d4454f7668b2ca6914cd",
+      "width": 640,
+      "height": 1280,
+      "quality": 71,
+      "bytes": 125867
+    },
+    "avatars/wx-1.jpg": {
+      "source": "apps/web/public/art/avatars/wx-1.webp",
+      "sourceSha256": "922736ebe9d0a39c66430f61a807a93c71d1f1e03ca0285ac60b08d701eb1db0",
+      "sha256": "ce515a9c5d1edbbd7881e8478a44bb24df99cd195fca35cece3f281fc7a18306",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3780
+    },
+    "avatars/wx-2.jpg": {
+      "source": "apps/web/public/art/avatars/wx-2.webp",
+      "sourceSha256": "755d8dc419b8326f7c7f02dfc8fe8879b3cc334d02622b8d2248f8de4f478a52",
+      "sha256": "88c3ac014004f5346ec9170448b2eeee08cbe0ae7eaed5562412acfa96cd0252",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4162
+    },
+    "avatars/wx-3.jpg": {
+      "source": "apps/web/public/art/avatars/wx-3.webp",
+      "sourceSha256": "d67beb6545f30a3dc2b3dc840bdd8ea9b026b392a86bbe5e7e9439f0698de6b4",
+      "sha256": "7af4abafa03051cd0911840b45ce209553a2055afeb5eb661ec6074922625466",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3344
+    },
+    "avatars/wx-4.jpg": {
+      "source": "apps/web/public/art/avatars/wx-4.webp",
+      "sourceSha256": "518e5d6af5dc73ce9b86f51662c90323386d910403d4a6a210b68977aaff7aa9",
+      "sha256": "e05202b8d05589118daa666512ce73d3fa75a257689bc26ba8236d59142bfc2a",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4080
+    },
+    "avatars/wx-5.jpg": {
+      "source": "apps/web/public/art/avatars/wx-5.webp",
+      "sourceSha256": "d9bed7fd1c56ba064fb97ff5dea3c526332f13e62c568fa10c8e96351dab5dd1",
+      "sha256": "2c070a96a3d015cd9fa339584aa458b7e304c629d6a8d8abe836b7603d3963b5",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3920
+    },
+    "avatars/wx-6.jpg": {
+      "source": "apps/web/public/art/avatars/wx-6.webp",
+      "sourceSha256": "a40256479f9a649f82ec2ef79eb8a601f9232fb5b03511ba102360af6b6bd2b3",
+      "sha256": "496a1c088d507b21fc158784dd14ca829154b8d8eae654063b39316a89b78ccf",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 5175
+    },
+    "avatars/wx-7.jpg": {
+      "source": "apps/web/public/art/avatars/wx-7.webp",
+      "sourceSha256": "df4339c4b0fb9cbefedcfbf34bcd423997108f65f636a1c3de07ef4a96072158",
+      "sha256": "917b716a620ff28a65ffda0eb2c1181f818761faa5d986c006c2591b287e8510",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3576
+    },
+    "avatars/wx-8.jpg": {
+      "source": "apps/web/public/art/avatars/wx-8.webp",
+      "sourceSha256": "f085ba9260b2312bb7ef07e92269c5cead8be043a828e477ab852a6df6289ddc",
+      "sha256": "f6cfb473cf091f54bd2e2817cf8757c2cdb9b99ec034e9083e6cdc32bc875568",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 5098
+    },
+    "avatars/wx-9.jpg": {
+      "source": "apps/web/public/art/avatars/wx-9.webp",
+      "sourceSha256": "6f7e2fe6715c01221a930a98b4f32f42b78bdc83e4515e6ead097c84a3ca21f4",
+      "sha256": "69c657066b0285235bf48618cb3b26722b3a19c8f3544411ae334122aae101fa",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3720
+    },
+    "avatars/wx-10.jpg": {
+      "source": "apps/web/public/art/avatars/wx-10.webp",
+      "sourceSha256": "961058dd11198945ab1cf83fdea40f0fec875ad48768d7a3889394a94cfa3675",
+      "sha256": "993b22a0e970d452f21ab8851f987866e12f9f527ed44246f68f3de6f9adb650",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4301
+    },
+    "avatars/wx-11.jpg": {
+      "source": "apps/web/public/art/avatars/wx-11.webp",
+      "sourceSha256": "9d07b6a4bd1a45ac731e95f634fd2625b2dfa28205f0d7e494da8fca509003b3",
+      "sha256": "77b5079c8f000fe48fb8cdb12e7455a072038e8aef6d2b5c8882f8d4d21fa79d",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3411
+    },
+    "avatars/wx-12.jpg": {
+      "source": "apps/web/public/art/avatars/wx-12.webp",
+      "sourceSha256": "facfa391b1a8d07b838b7efa0e4e65b948ce8cae73a473e9906948ae358c1acd",
+      "sha256": "5d262f88b41adbe5c5f70b42451647c14fd294fdb20c3ff11ae2726cae479f79",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 2920
+    },
+    "avatars/wx-13.jpg": {
+      "source": "apps/web/public/art/avatars/wx-13.webp",
+      "sourceSha256": "dbeed973eeb17ca508a7ddd9abbb72107828d27788dd28fc2f2aba2215f7a436",
+      "sha256": "99a5eb3128abf219f7f36fc01920f035a8c9846999e9f22b1ae6f504b194408a",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4063
+    },
+    "avatars/wx-14.jpg": {
+      "source": "apps/web/public/art/avatars/wx-14.webp",
+      "sourceSha256": "42408c9086d701944584bf02476388ead73b1841c9355f7d463e07863d874091",
+      "sha256": "5ea9837427a6c22aa99ff164f1f9775c8e3e6181ee5b5fd42b753b675f2913e1",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3477
+    },
+    "avatars/wx-15.jpg": {
+      "source": "apps/web/public/art/avatars/wx-15.webp",
+      "sourceSha256": "90a327072e17f28081e2a91f1d84fb39013247aa2c66c2750721f070ee7be260",
+      "sha256": "ac93b802cf8adaefc98d55334b0a84257f45643e582f8815ca2e17b6e0b57837",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 5801
+    },
+    "avatars/wx-16.jpg": {
+      "source": "apps/web/public/art/avatars/wx-16.webp",
+      "sourceSha256": "5743bdf4ff4539f5edeb37c3488cc32f7d72bd1a72e47dc718737d5a564c6a79",
+      "sha256": "2aa6520c742d92dd6788e0e1b576621d6604626f93abec6acc97628e1f3113cc",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 5271
+    },
+    "avatars/wx-17.jpg": {
+      "source": "apps/web/public/art/avatars/wx-17.webp",
+      "sourceSha256": "bfdfa562adacd304838a812a93edb54037dd26d104bfb7db860d81c13ff570ba",
+      "sha256": "edf6ada69b93426b75b01d38db73860934080f42bc43fdd864c046d304f7c1f6",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4448
+    },
+    "avatars/wx-18.jpg": {
+      "source": "apps/web/public/art/avatars/wx-18.webp",
+      "sourceSha256": "7a6df3f9f6609930bf300f01745ebcc889c51e044c3ad0df3630dfaa68bddf57",
+      "sha256": "37c8896309d75c73962319ae2d4f25ea499108ab8f4ce59e96f166042bb2deac",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 5713
+    },
+    "avatars/wx-19.jpg": {
+      "source": "apps/web/public/art/avatars/wx-19.webp",
+      "sourceSha256": "0453d494bcd79ce838277ad5b95ac4771348e8a98829411810ebecbb0479a23d",
+      "sha256": "1219befdce9bb073f4168884fc590ec83d9c99ca7160e494dab4084480f8a7fe",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4588
+    },
+    "avatars/wx-20.jpg": {
+      "source": "apps/web/public/art/avatars/wx-20.webp",
+      "sourceSha256": "bb297321d4531f3addb22ce268bf3592602ce4d62ba820e152e5e70f0fbe0bf7",
+      "sha256": "bea9969b07254b749b0549a289a2df6c48ec0406e021c0ef631059b464d47815",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4420
+    },
+    "avatars/wx-21.jpg": {
+      "source": "apps/web/public/art/avatars/wx-21.webp",
+      "sourceSha256": "37b4a11f951e7abbf2537e05d6c5c9b62e9c0007836900705583b9d5bd6d447d",
+      "sha256": "a58b6b59a251c9a5e9b46fd18d4b33d5f497453bd5c7a3b77a819564d26fdf58",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3079
+    },
+    "avatars/wx-22.jpg": {
+      "source": "apps/web/public/art/avatars/wx-22.webp",
+      "sourceSha256": "937bf13335f928644687e82852312c6f6b54352af433fffa63f214b8d82b7929",
+      "sha256": "e0cdef7c6ef3a53fb98eaad66aa0dc23431cfa8d7e4e89317e2a0e4037ec9a1b",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3869
+    },
+    "avatars/wx-23.jpg": {
+      "source": "apps/web/public/art/avatars/wx-23.webp",
+      "sourceSha256": "60e1f933bd319a1b66d5082782c3a0de58847a293bc50ccb6494db08c6ff90fa",
+      "sha256": "ae4e76704388c19ba211926441d53801859ff894f40fe47edd511b7590ff6a6a",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4125
+    },
+    "avatars/wx-24.jpg": {
+      "source": "apps/web/public/art/avatars/wx-24.webp",
+      "sourceSha256": "19b4bb472b9820fb6f22a39733c9bd67d39261f0144b734b04376eff6289aad5",
+      "sha256": "2390d436b73bb287076e046c893d04e662117496154f3e19ef5aeefaff4a03a9",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3732
+    },
+    "avatars/wx-25.jpg": {
+      "source": "apps/web/public/art/avatars/wx-25.webp",
+      "sourceSha256": "ebc9d0cb3ea427564fbc1a5eee7f1f5059b1439f201a1805ded4fc915e50de36",
+      "sha256": "ab449dd93d097c52a71fc743856df59a1046c87244c38ca053abb10ae298e627",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3615
+    },
+    "avatars/wx-26.jpg": {
+      "source": "apps/web/public/art/avatars/wx-26.webp",
+      "sourceSha256": "558771012047caafbe856bf699565e60d0a66d6b0b353899cf586665ec7c388a",
+      "sha256": "431d0d610e2bca8ef4c8b77f3da67cd7c3ca8f81c0b84699f92fae8f103cd62a",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3434
+    },
+    "avatars/wx-27.jpg": {
+      "source": "apps/web/public/art/avatars/wx-27.webp",
+      "sourceSha256": "ccfb1eda8564118a034b6489db5391e7d455a0483d89bb2b88a89b6141f88e22",
+      "sha256": "4bb41db9aadcfb16e23b5fb217300f4fcbf887ff63a8db2087dcb4fbb8d97adf",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3891
+    },
+    "avatars/wx-28.jpg": {
+      "source": "apps/web/public/art/avatars/wx-28.webp",
+      "sourceSha256": "1e50049c4eee8fa1da9ef6d4749730123e65fcdbcdab090b8af6f19b3709de61",
+      "sha256": "4e211bed21688425ca8882c4d66fb871d834d82d597b0a11b20a370b8db1044e",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 4639
+    },
+    "avatars/wx-29.jpg": {
+      "source": "apps/web/public/art/avatars/wx-29.webp",
+      "sourceSha256": "aedefa920aafe53d421fa362564f62d72b906e61939acea2e46f0bbe6f4ed15b",
+      "sha256": "bf1f92d5f048d4a81c826e65124857defa9e963950bda2fa8e52bca3b7105f25",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3724
+    },
+    "avatars/wx-30.jpg": {
+      "source": "apps/web/public/art/avatars/wx-30.webp",
+      "sourceSha256": "ed27874bec7e1768497553b2cc8f6463159193316a72c489211a7436dc66ceeb",
+      "sha256": "e822a887a9c428410e0fdfc4e3ac31780893ff97d208fe033b56fd754a9f859f",
+      "width": 128,
+      "height": 128,
+      "quality": 80,
+      "bytes": 3226
+    }
+  }
+}

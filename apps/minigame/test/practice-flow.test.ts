@@ -1,8 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSettings } from '@avalon/contracts';
+import { defaultSettings, defaultBrawlSettings } from '@avalon/contracts';
+import { findBuiltinAvatar } from '../../web/src/avatar-catalog.js';
 import { PracticeSession } from '../src/screens/practice.js';
 import { gameAction, syncGameUi, type GameUiState } from '../src/screens/game.js';
+
+test('classic and brawl practice show all three current avatar groups instead of filling bots from the treasure prefix', () => {
+  for (const defaults of [defaultSettings, defaultBrawlSettings]) for (let playerCount = 5; playerCount <= 12; playerCount++) {
+    const session = new PracticeSession({ ...defaults, playerCount }, '行者');
+    const members = session.view().members;
+    const categories = members.map(member => findBuiltinAvatar(member.avatarUrl)?.category);
+    assert.deepEqual([...new Set(categories)].sort(), ['beasts', 'chibi', 'treasures']);
+    const counts = ['beasts', 'chibi', 'treasures'].map(category => categories.filter(value => value === category).length);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `unbalanced ${playerCount}-player avatars: ${categories}`);
+    assert.equal(new Set(members.map(member => member.avatarUrl)).size, playerCount);
+    session.switchSeat(members[2]!.id);
+    assert.equal(session.user.avatarUrl, members[2]!.avatarUrl);
+  }
+});
 
 test('5–12 player practice games complete through the real Mini Game actions and shared rules', () => {
   for (let count = 5; count <= 12; count++) {

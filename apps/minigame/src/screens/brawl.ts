@@ -61,10 +61,9 @@ export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):Braw
   ] as const)if(target)add(id,label+' · '+name(target));
   if(b.wager?.activeCaptainId)add('wager','军令状已立 · '+name(b.wager.activeCaptainId));
   if(b.wager?.redeemedCount)add('redeemed','军令状已兑现');
-  for(const ev of b.events)if(ev.visibility==='anonymous_broadcast')add('event:'+ev.id,ev.summary);
   if(canStake(game,userId) && ui.stakeWager && !ui.selectedIds?.includes(userId))add('wagerCaptain','已选立军令状，请将队长加入出征队伍，或取消立状。');
   if(canStake(game,userId))rows.push({id:'brawl:wager:toggle',text:ui.stakeWager?'✓ 已选立军令状 · 队长须出征':'立军令状 · 队长须出征'});
-  if(game.selfBrawl)rows.push({id:'brawl-private-prompt',text:'查看我的身份、法宝与回执'});
+  add('treasure-status','法宝与回执 · 点击「法宝」私下查看');
   return rows;
 }
 

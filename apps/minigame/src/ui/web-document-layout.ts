@@ -519,23 +519,36 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     const ruleText='准行多于封驳方可出征，平票记流局',ruleHeight=26;
     panel('vote-rule',y,ruleHeight,'vote-prompt').fixed=true;txt('guide:vote-rule',ruleText,y+4,11,{align:'center',lineHeight:18,lines:[ruleText],fixed:true},x+8,w-16);y+=ruleHeight+6;bodyStart=y;const voteBodyStart=nodes.length;
     const round=game.rounds.at(-1),party=(round?.team??[]).map(id=>game.players.find(p=>p.id===id)).filter((p):p is Player=>!!p),captain=game.players.find(p=>p.id===game.captainId);
-    const columns=Math.max(1,Math.min(party.length,party.length>6?4:3)),slotH=58,captainH=42,gap=6;
-    const teamH=captainH+10+Math.ceil(party.length/columns)*slotH+Math.max(0,Math.ceil(party.length/columns)-1)*gap+6;
+    // Reserve the name budget before placing fixed-size avatars, including seven-member expeditions.
+    const columns=Math.max(1,Math.min(party.length,3,Math.floor((w-10)/122))),slotH=32,captainH=32,gap=4,avatarD=28;
+    const teamH=captainH+6+Math.ceil(party.length/columns)*slotH+Math.max(0,Math.ceil(party.length/columns)-1)*gap+6;
     panel('vote-team-panel',y,teamH,'expedition');
     add('label','vote-captain',captain?'队长：'+captain.seat+'号 '+captain.nickname+(captain.id===doc.user?.id?'（你）':''):'队长：待定',x+2,y+2,w-4,captainH,{skin:'compact-captain',image:captain?.avatarUrl??captain?.wechatAvatarUrl??'emblems/'+(captain?.avatar??'cards')+'.png',fontSize:14,fontFace:'calligraphy',tone:'gold'});
-    party.forEach((p,i)=>{const rowCount=Math.min(columns,party.length-Math.floor(i/columns)*columns),slotW=Math.min(115,(w-16-(rowCount-1)*gap)/rowCount),px=x+(w-rowCount*slotW-(rowCount-1)*gap)/2+i%columns*(slotW+gap);token('party:'+p.id,p,px,y+captainH+8+Math.floor(i/columns)*(slotH+gap),slotW,slotH,'出征'+(p.id===doc.user?.id?'|我':''));nodes.at(-1)!.skin='compact-vote-token';});
+    party.forEach((p,i)=>{
+      const rowCount=Math.min(columns,party.length-Math.floor(i/columns)*columns),slotW=(w-16-(rowCount-1)*gap)/rowCount;
+      const px=x+8+i%columns*(slotW+gap),py=y+captainH+6+Math.floor(i/columns)*(slotH+gap),label=p.seat+'号 '+p.nickname+(p.id===doc.user?.id?'（我）':'');
+      add('portrait','vote-party-avatar:'+p.id,'',px,py+2,avatarD,avatarD,{skin:'avatar',image:p.avatarUrl??p.wechatAvatarUrl??'emblems/'+(p.avatar??'cards')+'.png'});
+      txt('party:'+p.id,label,py+7,12,{lines:[label],lineHeight:18,weight:'600',tone:p.id===doc.user?.id?'blue':undefined},px+avatarD+6,slotW-avatarD-6);
+    });
     y+=teamH+8;
     if(!doc.submitted){
-      for(const [i,key,label,sub,icon] of [[0,'approve','准行','赞同出征','✓'],[1,'reject','封驳','异议阻滞','×'],[2,'abstain','旁观','默许中立','−']] as const)add('choice','vote-choice:'+key,label,x+i*(w+6)/3,y,(w-12)/3,64,{skin:'vote-choice',detail:sub,badge:icon,selected:doc.voteChoice===(key==='approve'?true:key==='reject'?false:'abstain'),tone:key==='approve'?'green':key==='reject'?'red':'gold'});
-      y+=72;button('submitVote','确认提交表决',y,{skin:'vote-submit',fontFace:'calligraphy',fontSize:15,primary:true,disabled:doc.voteChoice===undefined},x,w,44);y+=54;
+      for(const [i,key,label,sub,icon] of [[0,'approve','准行','赞同出征','✓'],[1,'reject','封驳','异议阻滞','×'],[2,'abstain','旁观','默许中立','−']] as const)add('choice','vote-choice:'+key,label,x+i*(w+6)/3,y,(w-12)/3,60,{skin:'vote-choice',detail:sub,badge:icon,selected:doc.voteChoice===(key==='approve'?true:key==='reject'?false:'abstain'),tone:key==='approve'?'green':key==='reject'?'red':'gold'});
+      y+=68;button('submitVote','确认提交表决',y,{skin:'vote-submit',fontFace:'calligraphy',fontSize:15,primary:true,disabled:doc.voteChoice===undefined},x,w,44);y+=54;
     }else{panel('vote-submitted',y,64,'vote-submitted-card');txt('submitted-title','法旨已落印，静候众仙表决',y+10,15,{align:'center',fontFace:'calligraphy',tone:'green',lines:['法旨已落印，静候众仙表决'],lineHeight:22},x+10,w-20);txt('submitted','全员表决后自动返回法坛',y+36,12,{align:'center',lines:['全员表决后自动返回法坛'],lineHeight:18},x+10,w-20);y+=74;}
     const completed=game.rounds.filter(r=>r.result);
     txt('vote-history-heading','📜 往难功过簿（'+(completed.length?'已历 '+completed.length+' 难':'初难暂无记录')+'）',y,12,{tone:'gold',lineHeight:16.8});y+=30.8;
     if(!completed.length){txt('vote-history-empty','此乃西行首难，尚无往难战况记录，凭慧眼明断！',y+4,11,{align:'center'});y+=45.25;}
     else for(const r of completed){para('vote-history:'+r.number,'第'+r.mission+'难 · '+(r.result?.passed?'🪷 护经功成':'🔥 妖魔作祟')+'\n领队：'+(game.players.find(p=>p.id===r.captainId)?.nickname??'')+' · 出征：'+r.team.map(id=>game.players.find(p=>p.id===id)?.nickname??'').join('、'),12);}
-    const columnsV=Math.max(1,Math.floor((w-20)/86)),rows=Math.ceil(game.players.length/columnsV),chipW=(w-26-(columnsV-1)*6)/columnsV,chipH=chipW<92?36:23.390625,progressH=60.046875+rows*(chipH+6);
+    // A separate status line avoids the legacy chip splitting “1号” and “待落印” into vertical fragments.
+    const columnsV=Math.max(1,Math.floor((w-20)/120)),rows=Math.ceil(game.players.length/columnsV),chipW=(w-26-(columnsV-1)*6)/columnsV,chipH=44,progressH=60.046875+rows*(chipH+6);
     panel('vote-progress',y,progressH,'progress');txt('progress','投票进度',y+10,12,{},x+10,96);txt('progress-total',(game.teamVote?.votedIds.length??0)+' / '+game.players.length+' 人已投',y+10,13,{tone:'gold',weight:'700',align:'right'},x+110,w-120);
-    game.players.forEach((p,i)=>{const done=game.teamVote?.votedIds.includes(p.id),ballot=game.teamVote?.ballots?.[p.id];add('label','ballot:'+p.id,p.seat+'号 '+p.nickname+'  '+(ballot==='abstain'?'− 旁观':ballot===true?'✓ 准行':ballot===false?'× 封驳':done?'已落印':'待落印'),x+13+i%columnsV*(chipW+6),y+31.796875+Math.floor(i/columnsV)*(chipH+6),chipW,chipH,{skin:'voter-chip',fontSize:9.5,tone:done?'green':'gold'});});
+    game.players.forEach((p,i)=>{
+      const done=game.teamVote?.votedIds.includes(p.id),ballot=game.teamVote?.ballots?.[p.id],px=x+13+i%columnsV*(chipW+6),py=y+31.796875+Math.floor(i/columnsV)*(chipH+6);
+      const label=p.seat+'号 '+p.nickname,status=ballot==='abstain'?'− 旁观':ballot===true?'✓ 准行':ballot===false?'× 封驳':done?'已落印':'待落印';
+      panel('ballot-card:'+p.id,py,chipH,'card',px,chipW);
+      txt('ballot:'+p.id,label,py+4,12,{lines:[label],lineHeight:18,weight:'600'},px+7,chipW-14);
+      txt('ballot-status:'+p.id,status,py+25,11,{lines:[status],lineHeight:15,tone:done?'green':'gold'},px+7,chipW-14);
+    });
     txt('vote-privacy',game.teamVote?.ballots?'🔓 公开表决：提交后全员可见票型':'🔒 匿名表决：仅公开落印进度，不公开个人票型',y+progressH-25,10.5,{align:'center'},x+5,w-10);y+=progressH+6;for(const n of nodes.slice(voteBodyStart)){if(n.x===x&&n.width===w){n.x+=2;n.width-=4;}if(n.id==='vote-captain'){n.x+=2;n.width-=4;}}bodyEnd=y;
   } else if(doc.kind==='art'&&doc.roleItem) {
     const item=doc.roleItem,gallery=model.web?.backId==='guideArtClose';y=20;
@@ -599,6 +612,19 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('earlyHistory',(doc.earlyHistoryExpanded?'▾':'▸')+' 轮间确认记录（'+game.earlyAssassination.windows.length+' 次）',y,{skin:'accordion'});y+=48;
       if(doc.earlyHistoryExpanded)for(const [i,window] of game.earlyAssassination.windows.entries()){
         const item=txt('early-window:'+i,'已完成 '+window.afterMission+' 个任务 · 第 '+window.afterProposal+' 次提案后：'+(window.decision==='attempt'?'发起提前刺杀':'本次跳过')+'。',y,14);y+=item.height+12;
+      }
+    }
+    const broadcasts=game.brawl?.enabled?game.brawl.events.filter(event=>event.visibility==='anonymous_broadcast'&&event.summary.trim()):[];
+    const broadcastMission=(event:typeof broadcasts[number])=>'mission' in event&&typeof event.mission==='number'&&Number.isInteger(event.mission)&&event.mission>=0&&event.mission<=5?event.mission:undefined;
+    const visibleBroadcasts=doc.reportMission?broadcasts.filter(event=>broadcastMission(event)===doc.reportMission):broadcasts;
+    if(visibleBroadcasts.length){
+      y+=8;const publicTitle=txt('brawl-public-history','已公开法宝与奇劫记录',y,16,{fontFace:'display',tone:'gold',lineHeight:24});y+=publicTitle.height+12;
+      const missions=[...new Set(visibleBroadcasts.map(broadcastMission))].sort((a,b)=>(a??Infinity)-(b??Infinity));
+      for(const mission of missions){
+        const label=mission===undefined?'未记录难次':mission===0?'开局天机':'第'+mission+'难';
+        txt('brawl-public-mission:'+(mission??'unknown'),label,y,14,{fontFace:'display',tone:'gold',lineHeight:22,lines:[label]});y+=28;
+        // Older event records have no mission; never infer a round or reveal silent event metadata.
+        for(const event of visibleBroadcasts.filter(event=>broadcastMission(event)===mission))para('brawl-public-event:'+event.id,event.summary,13);
       }
     }
     bodyEnd=y;

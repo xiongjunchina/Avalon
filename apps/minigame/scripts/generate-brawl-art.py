@@ -1,6 +1,7 @@
-"""Generate only compact, local brawl artwork; requires Pillow, adds no HD assets."""
+"""Generate compact brawl portraits and refresh shared phone art; no HD assets."""
 from pathlib import Path
 from PIL import Image
+from mobile_art import generate_mobile_art
 
 root = Path(__file__).resolve().parents[3]
 source = root / 'apps/web/public/art'
@@ -11,7 +12,4 @@ for path in sorted((source / 'roles').glob('brawl-*-160.webp')):
     image.thumbnail((160, 160))
     image.save(target / 'roles' / (path.stem + '.jpg'), 'JPEG', quality=80, optimize=True)
 
-(target / 'home').mkdir(parents=True, exist_ok=True)
-image = Image.open(source / 'home/brawl-duel-mobile.webp').convert('RGB')
-image.thumbnail((240, 480))
-image.save(target / 'home/brawl-duel-mobile.jpg', 'JPEG', quality=80, optimize=True)
+generate_mobile_art(root)

@@ -5,7 +5,16 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { avatarSchema, profileSchema } from '@avalon/contracts';
 import { BUILTIN_AVATARS, builtinAvatarFor, findBuiltinAvatar } from '../src/avatar-catalog.js';
-import { PlayerAvatar } from '../src/Heraldry.js';
+import { PlayerAvatar, WECHAT_SAMPLE_AVATARS } from '../src/Heraldry.js';
+
+test('web practice distributes all three avatar groups from its first five seats', () => {
+  for (let count = 5; count <= 12; count++) {
+    const categories = WECHAT_SAMPLE_AVATARS.slice(0, count).map(src => findBuiltinAvatar(src)?.category);
+    assert.deepEqual([...new Set(categories)].sort(), ['beasts', 'chibi', 'treasures']);
+    const totals = ['beasts', 'chibi', 'treasures'].map(category => categories.filter(value => value === category).length);
+    assert.ok(Math.max(...totals) - Math.min(...totals) <= 1);
+  }
+});
 
 test('all thirty artifact avatars exist and can be saved through the existing profile contract', () => {
   assert.equal(BUILTIN_AVATARS.length, 30);

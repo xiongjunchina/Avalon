@@ -66,6 +66,11 @@ export const BUILTIN_AVATARS: BuiltinAvatarItem[] = RAW_BUILTIN_AVATARS.map((ite
   src: `/art/avatars/wx-${index + 1}.webp?v=v2`,
 }));
 
+// Keep saved profile indices stable; practice cycles the three visible groups.
+const practiceGroups = AVATAR_CATEGORIES.map(category => BUILTIN_AVATARS.filter(item => item.category === category.id));
+export const PRACTICE_AVATARS: BuiltinAvatarItem[] = [];
+for (let index = 0; index < 10; index++) for (const group of practiceGroups) PRACTICE_AVATARS.push(group[index]!);
+
 const legacyAvatarIndex: Record<Avatar, number> = { leaf: 0, moon: 1, sun: 2, mountain: 3, wave: 4, star: 5 };
 
 export const builtinAvatarFor = (avatar: Avatar = 'leaf') => BUILTIN_AVATARS[legacyAvatarIndex[avatar]];

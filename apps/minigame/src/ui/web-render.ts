@@ -272,26 +272,28 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='orbit-canvas')return;
   if(n.skin==='pantao-table'){const img=artwork?.get(n.image!);if(img?.width&&img.height){const scale=Math.min(n.width/img.width,n.height/img.height);ctx.drawImage(img as CanvasImageSource,cx-img.width*scale/2,cy-img.height*scale/2,img.width*scale,img.height*scale);}return;}
   if(n.skin==='core-utility'){
-    const colors=n.id==='role'?['#b45309','#78350f']:n.id==='treasures'?['#0369a1','#075985']:n.id==='history'?['#0f766e','#115e59']:['guide','practiceSeats'].includes(n.id)?['#7e22ce','#4c1d95']:['#be123c','#881337'];
+    const colors=['role','rematch'].includes(n.id)?['#b45309','#78350f']:n.id==='treasures'?['#0369a1','#075985']:['history','openReplay'].includes(n.id)?['#0f766e','#115e59']:['guide','practiceSeats'].includes(n.id)?['#7e22ce','#4c1d95']:['#be123c','#881337'];
     ctx.save();if(n.disabled)ctx.globalAlpha=.6;shadow(ctx,theme.shadow,5,2);fill(ctx,n,gradient(ctx,n,colors,180),10,'#fde68a');ctx.fillStyle='#ffffff44';ctx.fillRect(n.x+8,n.y+2,n.width-16,1);write(n.text,cx,cy,n.width-8,n.fontSize??12,'center',display,'700','#fff7df');ctx.restore();return;
   }
   if(n.skin==='compact-result'){
     const info=JSON.parse(n.detail??'{}') as {won?:boolean;self?:string;reason?:string};
     fill(ctx,n,gradient(ctx,n,n.team==='red'?redCard:n.team==='blue'?greenCard:paper),14,theme.border);
-    write(n.text,n.x+12,n.y+17,n.width-24,20,'left',display,'700',info.won?theme.success:theme.danger);
-    write(info.reason??'',n.x+12,n.y+42,n.width-24,12,'left',sans,'500',theme.text);return;
+    const tight=n.height<45;
+    write(n.text,n.x+12,n.y+(tight?11:17),n.width-24,tight?16:20,'left',display,'700',info.won?theme.success:theme.danger);
+    write(info.reason??'',n.x+12,n.y+(tight?27:42),n.width-24,tight?10:12,'left',sans,'500',theme.text);return;
   }
   if(n.skin==='orbit-seat'){
-    const role=!!n.roleText,d=Math.min(role?n.height-22:n.height-13,36),py=n.y;
+    const role=!!n.roleText,d=Math.min(role?n.height-24:n.height-14,44),py=n.y;
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#0284c7':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
-    const numberX=cx-d/2-11;write(String(n.count)+'号',numberX,py+d/2,22,9,'center',sans,'700',theme.goldInk);
-    if(n.badge||n.teamStatus){const label=n.badge?.includes('队长')?'冠':n.badge?.includes('胜')?'胜':n.teamStatus==='出征'?'征':'选';const bx=cx+d/2+3;circle(ctx,bx,py+5,6,theme.panel,n.badge?.includes('胜')?theme.success:theme.border);write(label,bx,py+5,11,8,'center',sans,'700',n.badge?.includes('胜')?theme.success:theme.goldInk);}
+    const numberX=cx-d/2+6;fill(ctx,{...n,x:numberX-10,y:py+d-10,width:20,height:10},theme.background,3,theme.rule);write(String(n.count)+'号',numberX,py+d-5,20,9,'center',sans,'700',theme.goldInk);
+    if(n.badge||n.teamStatus){const label=n.badge?.includes('队长')?'冠':n.badge?.includes('胜')?'胜':n.teamStatus==='出征'?'征':'选';const bx=cx+d/2-2;circle(ctx,bx,py+6,5,theme.panel,n.badge?.includes('胜')?theme.success:theme.border);write(label,bx,py+6,9,8,'center',sans,'700',n.badge?.includes('胜')?theme.success:theme.goldInk);}
     if(n.micState)drawSeatMicBadge(ctx,cx+d/2-7,py+d-8,n.micState);
-    write(n.text,cx,py+d+7,n.width-2,Math.min(11,n.height<38?10:11),'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
-    if(n.roleText)write(n.roleText,cx,n.y+n.height-5,n.width-2,10,'center',display,'600',ink);
-    if(n.detail)write(n.detail,cx+d/2+7,py+d-2,12,10,'center',sans,'700',theme.success);
+    fill(ctx,{...n,y:py+d+1,height:13},'#fefcf5ed',5,'transparent');
+    write(n.text,cx,py+d+7,n.width-4,11,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
+    if(n.roleText){fill(ctx,{...n,y:n.y+n.height-11,height:11},'#fefcf5ed',4,'transparent');write(n.roleText,cx,n.y+n.height-6,n.width-2,10,'center',display,'600',ink);}
+    if(n.detail)write(n.detail,cx+d/2-4,py+d-4,10,10,'center',sans,'700',theme.success);
     return;
   }
   if(n.skin==='compact-captain'){fill(ctx,n,gradient(ctx,n,blueCard),12,theme.border);const d=Math.min(34,n.height-8);image(n.image,n.x+8,cy-d/2,d,d,true);write(n.text,n.x+d+18,cy,n.width-d-26,n.fontSize??13,'left',calligraphy,'700',theme.goldInk);return;}
@@ -390,8 +392,10 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     return;
 
   }
+  if(n.skin==='compact-mission-submit'){ctx.save();if(n.disabled)ctx.globalAlpha*=.65;fill(ctx,n,gradient(ctx,n,n.disabled?paper:goldButton,180),12,n.disabled?theme.rule:'#fff3b0');write(n.text,cx,cy,n.width-8,n.fontSize??12,'center',display,'700',n.disabled?theme.muted:'#3b1104');ctx.restore();return;}
   if(n.skin==='mission-card'){
     const success=n.tone==='green';ctx.save();if(n.selected)shadow(ctx,success?'#34d3998c':'#ef444499',18,0);fill(ctx,n,gradient(ctx,n,success?(n.selected?greenCard:[theme.field,theme.greenWash]):(n.selected?redCard:[theme.field,theme.redWash])),12,n.selected?(success?'#34d399':'#ef4444'):success?'#34d39980':'#f8717180');ctx.restore();
+    if(n.width<115){write(n.text,cx,cy,n.width-8,13,'center',display,n.selected?'700':'500',success?theme.success:theme.danger);return;}
     if(n.height<=60){const tw=measureWebText(n.text,15,'display')+textGraphemes(n.text).length*.6,total=20+6+tw,left=cx-total/2;write(success?'🪷':'🔥',left+10,cy,32,20,'center',sans,'400');text(ctx,n.text,left+26,cy,tw+1,15,success?theme.success:theme.danger,'left',display,'400',.6);return;}
     write(success?'🪷':'🔥',cx,n.y+20,n.width-10,22);write(n.text,cx,n.y+45,n.width-10,15,'center',display,'700',success?theme.success:theme.danger);write(n.detail??'',cx,n.y+64,n.width-8,10.5,'center',sans,'400',theme.muted);write(n.selected?'✓ 已选中':'点击选择',cx,n.y+88,n.width-10,10.5,'center',sans,'700',theme.muted);return;
   }
@@ -648,7 +652,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   box();write(n.text,cx,cy,n.width-12);
 }
 
-export function isNavigationControl(n:WebNode){return n.kind==='button'&&/^(?:[‹←↶]|[✕×]\s*关闭|返回|关闭|取消$)/.test(n.text)&&n.skin!=='chat-handle';}
+export function isNavigationControl(n:WebNode){return n.kind==='button'&&/^(?:[‹←↶]|[✕×]\s*关闭|返回|关闭|取消$)/.test(n.text)&&!['chat-handle','core-utility'].includes(n.skin??'');}
 export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  if(!isNavigationControl(n))return n;const width=Math.max(44,n.width),height=Math.max(44,n.height);
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};

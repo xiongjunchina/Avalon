@@ -58,7 +58,7 @@ test('active round, surrounding seats and actions precede the full mission histo
   assert.ok(dock.y+dock.height<quests[0]!.y);
   assert.ok(dock.y+dock.height<=844, 'main actions fit in the first screen');
   assert.equal(quests.length,5);
-  assert.ok(arena.height<210, 'six players do not leave a large empty arena');
+  assert.ok(arena.height>400, 'the main scene uses the remaining first screen instead of a fixed 200px strip');
   assert.ok(nodes.some(n=>n.id==='pantao-table'));
   assert.ok(nodes.filter(n=>n.kind==='seat').every(n=>n.skin==='orbit-seat'));
   assert.equal(nodes.filter(n => n.kind === 'seat').length, 6);

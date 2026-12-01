@@ -1,4 +1,4 @@
-import {BUILTIN_AVATARS} from '../../../web/src/avatar-catalog.js';
+import {PRACTICE_AVATARS} from '../../../web/src/avatar-catalog.js';
 import type { Command, Player, RoomView, Settings, User } from '@avalon/contracts';
 import {
   BRAWL_ROLE_REGISTRY, canCaptainStakeWager, captain, collectMissionBannedPlayerIds, computeSkillControl,
@@ -47,7 +47,7 @@ export class PracticeSession {
       id: index === 0 ? SELF_ID : `practice-bot-${index}`, seat: index + 1,
       nickname: index === 0 ? nickname : `仙友${index + 1}号`,
     }));
-    for(const player of players)this.profiles.set(player.id,player.id===SELF_ID&&profile?{avatar:profile.avatar,avatarUrl:profile.avatarUrl,wechatAvatarUrl:profile.wechatAvatarUrl}:{avatarUrl:BUILTIN_AVATARS[(player.seat-1)%BUILTIN_AVATARS.length]!.src});
+    for(const player of players)this.profiles.set(player.id,player.id===SELF_ID&&profile?{avatar:profile.avatar,avatarUrl:profile.avatarUrl,wechatAvatarUrl:profile.wechatAvatarUrl}:{avatarUrl:PRACTICE_AVATARS[(player.seat-1)%PRACTICE_AVATARS.length]!.src});
     Object.assign(this.user,this.profiles.get(SELF_ID));
     this.game = createGame(`practice-${Date.now()}`, players, this.settings, shuffle, {
       recentRoles: previous?.settings.playerCount === settings.playerCount ? roleHistoryAfterDeal(previous.game) : undefined,
