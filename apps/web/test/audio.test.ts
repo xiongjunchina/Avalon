@@ -10,9 +10,12 @@ import { SoundEngine } from '../src/audio-engine';
 const players = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, seat: i + 1, nickname: `仙友${i}` }));
 const fresh = () => createGame('audio-game', players, { ...defaultSettings, playerCount: 5, anonymousTeamVote: true }, a => a, { randomBelow: () => 0n });
 const view = () => projectGame(fresh(), 'p0');
-test('sound settings default off and reject malformed or truthy string values', () => {
-  for (const value of [null, '', 'bad', 'null', '[]', '{"music":"false","effects":1}']) assert.deepEqual(parseSoundPreferences(value), { music: false, effects: false });
+test('sound settings default on while preserving each explicitly saved boolean preference', () => {
+  for (const value of [null, '', 'bad', 'null', '[]', '{"music":"false","effects":1}']) assert.deepEqual(parseSoundPreferences(value), { music: true, effects: true });
   assert.deepEqual(parseSoundPreferences('{"music":true,"effects":false}'), { music: true, effects: false });
+  assert.deepEqual(parseSoundPreferences('{"music":false,"effects":false}'), { music: false, effects: false });
+  assert.deepEqual(parseSoundPreferences('{"music":false}'), { music: false, effects: true });
+  assert.deepEqual(parseSoundPreferences('{"effects":false}'), { music: true, effects: false });
 });
 test('restoring, reconnecting and returning to the foreground never replay historical cues', () => {
   const tracker = new AudioEventTracker(), a = view(), b = { ...a, phase: 'team_vote' as const };
@@ -81,8 +84,8 @@ test('every non-vocal effect is packaged and all rejected narration/loops are re
 });
 
 // Verify cancellation and independent channels without requiring an actual sound device.
-test('audio stays opt-in, mutes independently and cancels pending/hidden playback', async t => {
-  const sources: FakeSource[] = []; let contexts = 0, loads = 0;
+test('audio defaults on, respects stored mute, and cancels independent or hidden playback', async t => {
+  const sources: FakeSource[] = []; let contexts = 0, loads = 0, resumeAllowed = false;
   class FakeSource extends EventTarget {
     buffer = {}; loop = false; stopped = false; connect() { return { connect() {} }; } disconnect() {}
     start() { sources.push(this); }
@@ -91,7 +94,7 @@ test('audio stays opt-in, mutes independently and cancels pending/hidden playbac
   class FakeContext {
     state = 'suspended'; currentTime = 0; destination = {};
     constructor() { contexts++; }
-    async resume() { this.state = 'running'; } async suspend() { this.state = 'suspended'; } async close() { this.state = 'closed'; }
+    async resume() { if (resumeAllowed) this.state = 'running'; } async suspend() { this.state = 'suspended'; } async close() { this.state = 'closed'; }
     async decodeAudioData() { return {}; }
     createBufferSource() { return new FakeSource(); }
     createGain() { return { gain: { value: 0, setTargetAtTime() {}, linearRampToValueAtTime() {} }, disconnect() {} }; }
@@ -100,10 +103,17 @@ test('audio stays opt-in, mutes independently and cancels pending/hidden playbac
   const old = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
   Object.defineProperty(globalThis, 'AudioContext', { configurable: true, value: FakeContext });
   t.after(() => { if (old) Object.defineProperty(globalThis, 'AudioContext', old); else Reflect.deleteProperty(globalThis, 'AudioContext'); });
-  const engine = new SoundEngine(() => {}, { file: '/test-theme.mp3', title: 'Test fixture' }); const flush = () => new Promise(resolve => setImmediate(resolve));
-  await engine.activate(); await engine.effect('tap'); await engine.transition(['confirm']);
+  const muted = new SoundEngine();
+  muted.configure(parseSoundPreferences('{"music":false,"effects":false}'));
+  await muted.activate(); await muted.effect('tap'); await muted.transition(['confirm']);
   assert.equal(contexts,0); assert.equal(loads,0);
-  engine.configure({ music: true, effects: true }); await engine.activate(); await flush();
+  muted.dispose();
+  const engine = new SoundEngine(() => {}, { file: '/test-theme.mp3', title: 'Test fixture' }); const flush = () => new Promise(resolve => setImmediate(resolve));
+  engine.setForeground(false); await engine.activate(); assert.equal(contexts, 0);
+  engine.setForeground(true); await flush();
+  assert.equal(contexts, 1); assert.equal(loads, 0);
+  resumeAllowed = true;
+  await engine.activate(); await flush();
   const music = sources.find(s => s.loop)!; assert.ok(music);
   await engine.transition(['sword']); const effect = sources.find(s => !s.loop)!; assert.ok(effect);
   const countDuringSword = sources.length; await engine.effect('tap'); assert.equal(sources.length, countDuringSword+1);

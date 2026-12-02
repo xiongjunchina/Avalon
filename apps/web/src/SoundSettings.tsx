@@ -27,6 +27,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const changeVersion = useRef(0);
   useEffect(() => {
     engine.configure(preferences);
+    if (document.visibilityState === 'visible') void engine.activate();
   }, [engine, preferences]);
   useEffect(() => {
     voiceManager.setDuckingCallback(active => {

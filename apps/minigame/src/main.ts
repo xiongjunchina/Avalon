@@ -615,6 +615,7 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
 platform.onHide(() => { cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats') auxiliary = undefined; pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView(); invites.receive(options?.query?.invite); connection?.resume(); render(); });
 render();
+sound.activate();
 if (typeof wx.request === 'function') void extras.announcement().then(result => {
   announcement = result.announcement.enabled ? result.announcement.text : '';
   freeAccess = result.freeAccessMode;

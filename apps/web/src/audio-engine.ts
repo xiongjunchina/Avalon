@@ -5,7 +5,7 @@ import { BACKGROUND_MUSIC, type BackgroundMusic } from './audio-catalog';
 type Channel = 'music' | 'effect' | 'accent';
 export class SoundEngine {
   private context?: AudioContext;
-  private preferences: SoundPreferences = { music: false, effects: false };
+  private preferences: SoundPreferences = { music: true, effects: true };
   private scene: MusicScene = 'lobby';
   private foreground = true;
   private buffers = new Map<string, Promise<AudioBuffer>>();
@@ -25,7 +25,7 @@ export class SoundEngine {
     if (!preferences.music) { ++this.musicGeneration; this.stop('music'); this.musicNode = undefined; }
     else if (this.foreground && this.context?.state === 'running' && !this.musicNode) void this.startMusic();
   }
-  // Only actual user interaction unlocks playback, never a page load or snapshot.
+  // Try on entry; browsers that restrict autoplay unlock on the next user interaction.
   async activate() {
     if (this.disposed || !this.foreground || (!this.preferences.music && !this.preferences.effects)) return;
     try {
@@ -43,7 +43,7 @@ export class SoundEngine {
     if (!visible) {
       ++this.musicGeneration; this.cancelEffects(); this.stop('music'); this.musicNode = undefined;
       void this.context?.suspend().catch(() => {});
-    } else if (this.context) void this.activate();
+    } else void this.activate();
   }
   setScene(scene: MusicScene) {
     if (scene === this.scene) return;

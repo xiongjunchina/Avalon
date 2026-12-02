@@ -3,8 +3,10 @@ import type { GameView } from '@avalon/contracts';
 export const SOUND_STORAGE_KEY = 'lunjian.sound.v1';
 export interface SoundPreferences { music: boolean; effects: boolean }
 export function parseSoundPreferences(raw: string | null): SoundPreferences {
-  try { const value = JSON.parse(raw ?? '{}'); return { music: value?.music === true, effects: value?.effects === true }; }
-  catch { return { music: false, effects: false }; }
+  try {
+    const value = JSON.parse(raw ?? '{}');
+    return { music: typeof value?.music === 'boolean' ? value.music : true, effects: typeof value?.effects === 'boolean' ? value.effects : true };
+  } catch { return { music: true, effects: true }; }
 }
 export const EFFECT_CUES = ['tap', 'page', 'ready', 'confirm', 'deal', 'tick', 'success-tone', 'failure-tone', 'chime', 'sword', 'notice', 'game-start', 'victory', 'defeat', 'game-over'] as const;
 export type EffectCue = typeof EFFECT_CUES[number];

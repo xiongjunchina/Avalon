@@ -31,10 +31,14 @@ export class MiniGameSound {
   activate() {
     this.active = true;
     if (this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
-    this.music = this.platform.runtime.createInnerAudioContext();
-    this.music.src = applicationUrl(this.origin,BACKGROUND_MUSIC.file); this.music.loop = true; this.music.volume = .26;
-    this.music.onError?.(() => this.report('音乐暂时无法加载，可在声音设置中重试。'));
-    this.music.play();
+    const music = this.platform.runtime.createInnerAudioContext(); this.music = music;
+    music.src = applicationUrl(this.origin,BACKGROUND_MUSIC.file); music.loop = true; music.volume = .26;
+    music.onError?.(() => {
+      if (this.music !== music) return;
+      music.destroy(); this.music = undefined;
+      this.report('音乐暂时无法加载，可在声音设置中重试。');
+    });
+    music.play();
   }
   effect(cue: EffectCue) {
     if (this.voice || !this.active || !this.visible || !this.preferences.effects || !this.platform.runtime.createInnerAudioContext) return;
