@@ -49,3 +49,15 @@
 | 发布状态 | 正式Upload、提审、发布均未执行；微信真机验收待完成 |
 
 微信公众平台登录页和ECS恢复登录入口已打开，均需用户恢复登录，才能继续核对合法域名与服务端配套配置。后续需验证新的微信登录，不能将本地离线试玩、旧session刷新或二维码生成成功等同于联机登录成功。候选包原始清单与导入后核验记录见该候选目录的`preview-manifest.json`及`after-devtools.json`。
+
+### 2026-12-02 中午：域名通过，登录凭据阻断已定位
+
+- 用户手动完成服务器域名配置后，已在原生开发者工具重新载入同一工程。request域名拦截不再出现，真实`POST /avalon/api/sessions/minigame`已到达ECS并返回401；页面显示登录凭证失效提示。当前不能记作登录或联机测试通过。
+- 已通过恢复的ECS Workbench只读核查当前`avalon-ecs-server-1`，容器ID`14419831c9f3`、Compose项目`avalon-ecs`、服务`server`。实际Compose文件为`/opt/avalon/deploy/compose.yaml`和`compose.portal.yaml`，私有环境文件为`/opt/avalon/deploy/.env.ecs`。
+- 运行容器和实际环境文件均为`wxdb4e422c14adab3f`，密钥已设置；微信原生语音与内容安全开关为true。只输出这些指定字段，没有输出密钥、全量环境或令牌。
+- 在容器内将现有密钥与当前测试AppID`wx85ca3e7b46062c4e`配对调用微信`stable_token`，HTTP200，`credentialsAccepted:false`，微信错误码`40125`。响应只保留布尔结果和数字错误码；没有输出Secret、access_token或完整微信响应。现有密钥不能据此用于85账号，尚未更改运行配置或重启服务。
+- 已在ECS安装`/root/avalon-preview-secret-20261202.py`，SHA-256为`9b1f20205145bc2bd8961757e5e082f42731a949bd5e4670411e1a03ccc3c340`。该工具只供用户本人在TTY隐藏输入85账号的配套AppSecret：验证成功后暂存于Git目录外`/root/.config/avalon/wechat-preview-credentials.json`，权限0600；不自动覆盖既有候选、不修改生产环境文件、不重启服务。没有录入实际新密钥。
+- 输入工具已做离线mock核验：拒绝无保护TTY、校验拒绝/网络异常/无效响应均不写入、输出不含测试Secret/token、环境代理禁用、302/307/308跳转拒绝、成功文件0600、既有候选不覆盖及临时文件清理。实际网络目标固定为微信API，保持TLS证书校验。
+- 已再次点击`Preview`生成新临时二维码，开发者工具显示12月2日12:45过期。正式Upload、提审和发布均未执行。扫码登录仍需先补齐配套凭据，不能以二维码生成成功代替登录验收。
+
+下一步为用户在ECS隐藏输入提示中提交正确AppSecret，工具验证并暂存后，再核对运行中对局情况、备份并校正该项目的私有配置，在合适时点应用配置，随后使用新微信登录进行扫码和房间连接验证。旧私有配置和运行服务当前保留。
