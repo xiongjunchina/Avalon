@@ -1,5 +1,5 @@
 import { PrivateExtensions, ExtensionHistory } from './Extensions';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
 import { uuidToRtcUid } from '@avalon/contracts';
 import {
@@ -40,7 +40,17 @@ import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
 import { roundTableSeatPositions } from './round-table-layout';
 import { fitWebArenaScene, roundTableArtwork, type WebArenaMetrics } from './web-arena-layout';
+import { CORE_ACTION_STYLE } from './core-action-style';
 export { roleNames } from './roles';
+
+const coreActionVariables = {
+  '--core-action-height': `${CORE_ACTION_STYLE.height}px`,
+  '--core-action-font-size': `${CORE_ACTION_STYLE.fontSize}px`,
+  '--core-action-font-weight': CORE_ACTION_STYLE.fontWeight,
+  '--core-action-radius': `${CORE_ACTION_STYLE.radius}px`,
+  '--core-action-gap': `${CORE_ACTION_STYLE.gap}px`,
+  '--core-action-padding-x': `${CORE_ACTION_STYLE.paddingX}px`,
+} as CSSProperties;
 
 const phaseNames: Record<GameView['phase'], string> = {
   dealing: '即将发牌',
@@ -494,7 +504,7 @@ export function GamePanel({
     : {};
 
   return (
-    <div className="game table-game-screen game-play-priority" data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
+    <div className="game table-game-screen game-play-priority" style={coreActionVariables} data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
       <div className="game-current-summary" aria-label="本轮任务摘要">
         <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
           {isBrawl ? '⚔️ 仙魔乱斗' : '📜 经典模式'}
@@ -1049,7 +1059,7 @@ export function GamePanel({
                 <div className="dock-inline-controls">
                   <button
                     type="button"
-                    className="btn-direction-toggle"
+                    className="btn-direction-toggle core-action core-action-secondary"
                     data-sound="tap"
                     aria-label={`发言方向：${direction === 'clockwise' ? '顺时针' : '逆时针'}，点击切换`}
                     onClick={() => setDirection(direction === 'clockwise' ? 'counterclockwise' : 'clockwise')}
@@ -1060,7 +1070,7 @@ export function GamePanel({
                     type="submit"
                     data-sound="confirm"
                     disabled={disabled || !isTeamCountValid || (isBrawl && militaryWager && !selected.includes(userId))}
-                    className="btn-primary-cta btn-dragon-cta"
+                    className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
                   >
                     <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
                     <span className="btn-cta-text">
@@ -1102,7 +1112,7 @@ export function GamePanel({
             {captain ? (
               <button
                 disabled={disabled || !isTeamCountValid || discussionCooldown}
-                className="btn-primary-cta btn-dragon-cta"
+                className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
                 onClick={() => send({ type: 'startTeamVote', payload: {} })}
               >
                 <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
@@ -1131,7 +1141,7 @@ export function GamePanel({
 
         {g.phase === 'team_vote' && (
           <div className="dock-panel">
-            <button className="btn-primary-cta btn-dragon-cta" onClick={() => setVoteDismissed(false)}>
+            <button className="btn-primary-cta btn-dragon-cta core-action core-action-primary" onClick={() => setVoteDismissed(false)}>
               <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
               <span className="btn-cta-text">🗳️ 打开组队表决 · {g.progress.teamVotes}/{g.players.length} 已投</span>
               <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
@@ -1145,7 +1155,7 @@ export function GamePanel({
               <div className="dock-guanyin-active">
                 <button
                   type="button"
-                  className="btn-primary-cta btn-dragon-cta"
+                  className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
                   onClick={() => setGuanyinWindowDismissed(false)}
                 >
                   <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
@@ -1195,7 +1205,7 @@ export function GamePanel({
                     {/* Card 1: 任务成功 */}
                     <button
                       type="button"
-                      className={`mission-card card-success ${choice === true ? 'is-selected' : ''}`}
+                      className={`mission-card core-action core-action-success card-success ${choice === true ? 'is-selected' : ''}`}
                       onClick={() => {
                         setChoice(true);
                         setBlueFailWarning(false);
@@ -1203,7 +1213,6 @@ export function GamePanel({
                       aria-pressed={choice === true}
                     >
                       <div className="mission-card-inner">
-                        <span className="mission-card-icon" aria-hidden="true">🪷</span>
                         <strong className="mission-card-title">任务成功</strong>
                       </div>
                     </button>
@@ -1211,7 +1220,7 @@ export function GamePanel({
                     {/* Card 2: 任务失败 */}
                     <button
                       type="button"
-                      className={`mission-card card-fail ${choice === false ? 'is-selected' : ''}`}
+                      className={`mission-card core-action core-action-fail card-fail ${choice === false ? 'is-selected' : ''}`}
                       onClick={() => {
                         if (self?.team === 'blue') {
                           setBlueFailWarning(true);
@@ -1224,7 +1233,6 @@ export function GamePanel({
                       aria-pressed={choice === false}
                     >
                       <div className="mission-card-inner">
-                        <span className="mission-card-icon" aria-hidden="true">🔥</span>
                         <strong className="mission-card-title">任务失败</strong>
                       </div>
                     </button>
@@ -1240,7 +1248,7 @@ export function GamePanel({
                     type="submit"
                     disabled={choice === null}
                     aria-label="确认提交任务牌"
-                    className={`btn-primary-cta btn-dragon-cta mission-submit-btn ${
+                    className={`btn-primary-cta btn-dragon-cta core-action core-action-primary mission-submit-btn ${
                       choice === false ? 'is-fail-btn' : ''
                     }`}
                   >

@@ -1,3 +1,4 @@
+import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { treasureAccess } from '../../../web/src/treasure-access.js';
 import { TABLE_ENTITY_FOOTPRINT,type TableRect } from '../../../web/src/round-table-layout.js';
 import { fitTiltedTableScene,type TiltedTableScene } from '../../../web/src/tilted-table-layout.js';
@@ -250,8 +251,8 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     }else if(!tightView){add('label','ribbon',phaseText,12,y,w-24,28,{fontSize:12});y+=32;}
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
     const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningLines=web.warning?wrapText(web.warning,w-40,t=>measureWebText(t,12)):[],warningH=warningLines.length?warningLines.length*18+4:0;
-    const missionCardH=compactView?56:64,missionSubmitH=compactView?44:48;
-    const actionH=ended?46:missionEligible?missionCardH+missionSubmitH+20+warningH:proposing?66+(wager?30:0):64;
+    const missionCardH=actionStyle.height,missionSubmitH=actionStyle.height;
+    const actionH=ended?46:missionEligible?missionCardH+missionSubmitH+actionStyle.gap+actionStyle.inset*2+warningH:actionStyle.height+actionStyle.inset*2+(proposing&&wager?34:0);
     const utilityH=ended?0:compactView?38:44,arenaTop=y;
     const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12);
     const voteDetail=(id:string)=>{if(stage!=='team_vote')return;const ballot=!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[id]:undefined;return ballot===true?'赞成':ballot===false?'反对':ballot==='abstain'?'弃权':game.teamVote?.votedIds.includes(id)?'已投':'待投';};
@@ -271,7 +272,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     });
     const dockY=arenaTop+arenaH+4;
     add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});
-    const px=20,pw=w-40,py=dockY+5;
+    const px=20,pw=w-40,py=dockY+actionStyle.inset;
     if(ended){const canRematch=web.practice||room.hostId===web.user?.id,items=[...(canRematch?[["rematch",web.practice?'再演练':'返回房间']]:[]),...(web.practice?[]:[['openReplay','完整复盘']]),['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱']];
       // Give longer actions their measured width instead of five equal slots
       // that truncate “返回房间” and “完整复盘” on a narrow screen.
@@ -283,31 +284,32 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       items.forEach(([id,title],i)=>{const width=desired[i]!+spare;add('button',id!,title!,menuX,py,width,44,{skin:'core-utility',badge:'utility',fontSize:menuFont,primary:id==='rematch',disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen});menuX+=width+4;});
     }else if(missionEligible){
       const cw=(pw-8)/2,cardY=py;
-      add('choice','mission-choice:success','任务成功',px,cardY,cw,missionCardH,{skin:'mission-card',fontSize:18,weight:'700',selected:web.missionChoice===true,tone:'green'});
-      add('choice','mission-choice:fail','任务失败',px+cw+8,cardY,cw,missionCardH,{skin:'mission-card',fontSize:18,weight:'700',selected:web.missionChoice===false,tone:'red'});
+      add('choice','mission-choice:success','任务成功',px,cardY,cw,missionCardH,{skin:'mission-card',fontSize:actionStyle.fontSize,fontFace:'sans',weight:actionStyle.fontWeight,selected:web.missionChoice===true,tone:'green'});
+      add('choice','mission-choice:fail','任务失败',px+cw+8,cardY,cw,missionCardH,{skin:'mission-card',fontSize:actionStyle.fontSize,fontFace:'sans',weight:actionStyle.fontWeight,selected:web.missionChoice===false,tone:'red'});
       if(web.warning)add('label','mission-warning',web.warning,px,cardY+missionCardH+4,pw,warningH,{skin:'text',fontSize:12,lines:warningLines,lineHeight:18,tone:'red',align:'center'});
-      add('button','submitMission',web.missionChoice===undefined?'请选择任务牌':web.missionChoice?'确认提交 · 任务成功':'确认提交 · 任务失败',px,cardY+missionCardH+8+warningH,pw,missionSubmitH,{skin:'compact-mission-submit',fontSize:15,weight:'700',primary:true,disabled:web.missionChoice===undefined});
-    }else if(proposing&&captain?.id===web.user?.id){add('label','dock-rule',stage==='proposing'?'点击头像选人，确认后进入论道':'听取陈述，锁定阵容后发起表决',px,py,pw,16,{skin:'text',fontSize:11});
-      const contextW=(pw-8)/2;
-      add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py+20,contextW,40,{fontSize:12,disabled:teamDraftLocked(game)});
-      add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定并开启投票',px+contextW+8,py+20,contextW,40,{fontSize:12,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')});
-      if(wager)add('button',wager.id,wager.text,px,py+63,pw,26,{skin:'pill',fontSize:11,selected:wager.text.startsWith('✓')});
+      add('button','submitMission',web.missionChoice===undefined?'请选择任务牌':web.missionChoice?'确认提交 · 任务成功':'确认提交 · 任务失败',px,cardY+missionCardH+8+warningH,pw,missionSubmitH,{skin:'compact-mission-submit',fontSize:actionStyle.fontSize,fontFace:'sans',weight:actionStyle.fontWeight,primary:true,disabled:web.missionChoice===undefined});
+    }else if(proposing&&captain?.id===web.user?.id){
+      const contextW=(pw-actionStyle.gap)/2,core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
+      add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py,contextW,actionStyle.height,{...core,disabled:teamDraftLocked(game)});
+      add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定并开启投票',px+contextW+actionStyle.gap,py,contextW,actionStyle.height,{...core,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')});
+      if(wager)add('button',wager.id,wager.text,px,py+actionStyle.height+actionStyle.gap,pw,26,{skin:'pill',fontSize:11,selected:wager.text.startsWith('✓')});
     }else{const actions=model.rows.filter(r=>['confirmRole','openVote','openMission','inspect','confirmInspection','assassinate'].includes(r.id)).slice(0,2);
-      if(web.practice&&proposing&&captain)add('button','practiceCaptain','切换到领队 · 继续选人',px,py+6,pw,44,{fontSize:13,primary:true});
-      else if(actions.length)actions.forEach((a,i)=>add('button',a.id,a.text,px+i*(pw+8)/actions.length,py+5,(pw-8*(actions.length-1))/actions.length,44,{fontSize:13,primary:true}));
-      else add('label','dock-waiting',proposing?'候任静观 · 等待领队点将':model.rows.find(r=>r.id==='submitted')?.text??'等待仙友完成当前操作',px,py+4,pw,44,{skin:'text',fontSize:12,align:'center'});
+      const core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight,primary:true};
+      if(web.practice&&proposing&&captain)add('button','practiceCaptain','切换到领队 · 继续选人',px,py,pw,actionStyle.height,core);
+      else if(actions.length)actions.forEach((a,i)=>add('button',a.id,a.text,px+i*(pw+actionStyle.gap)/actions.length,py,(pw-actionStyle.gap*(actions.length-1))/actions.length,actionStyle.height,core));
+      else add('label','dock-waiting',proposing?'候任静观 · 等待领队点将':model.rows.find(r=>r.id==='submitted')?.text??'等待仙友完成当前操作',px,py,pw,actionStyle.height,{skin:'text',fontSize:12,align:'center'});
     }
     const utilityY=dockY+actionH+4,utility=ended?[]:[['role','真身'],['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱'],[web.practice?'exitPractice':room.hostId===web.user?.id?'endGame':'requestAbort','结束']];
     const uw=(w-32-(utility.length-1)*4)/utility.length;
     utility.forEach(([id,title],i)=>add('button',id!,title!,16+i*(uw+4),utilityY,uw,utilityH,{skin:'core-utility',badge:'utility',fontSize:12,disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
-    // The first screen ends cleanly with its core menus. Auxiliary text/voice
-    // rows begin wholly below the safe bottom instead of exposing a clipped
-    // white strip beneath the controls.
-    y=Math.max(utilityY+utilityH+8,v.height-v.bottom+8);drawVoiceControls();
+    // Continue real document flow: progress follows the menus immediately.
+    // A viewport-sized spacer creates a conspicuous empty region after scroll.
+    y=Math.max(...nodes.filter(n=>n.badge==='utility').map(n=>n.y+n.height))+actionStyle.gap;
+    add('label','mission-overview-heading','五难进度 · 点击查看记录',12,y,w-24,28,{skin:'current-summary',fontSize:12});y+=32;drawQuests(y);y+=questH+8;drawScore(y);y+=36;
+    drawVoiceControls();
     const publicRows=model.rows.filter(r=>r.id.startsWith('brawl-public:')&&r.id!=='brawl-public:treasure-status'||r.id==='brawl-private-prompt');
     if(ended&&publicRows.length){add('button','toggleGameRecords','对局记录 '+(web.recordsExpanded?'▾':'▸'),16,y,w-32,36,{skin:'core-utility',fontSize:14,weight:'700',align:'left'});y+=44;}
     for(const r of ended&&!web.recordsExpanded?[]:publicRows){const lines=wrapText(r.text,w-40,t=>measureWebText(t,12)),h=lines.length*18+8;add(r.id==='brawl-private-prompt'?'button':'label',r.id,r.text,16,y,w-32,h,{skin:r.id==='brawl-private-prompt'?'pill':'text',fontSize:12,lines,lineHeight:18,align:'left'});y+=h+4;}
-    add('label','mission-overview-heading','五难进度 · 点击查看记录',12,y,w-24,28,{skin:'current-summary',fontSize:12});y+=32;drawQuests(y);y+=questH+8;drawScore(y);y+=36;
     const maxScroll=Math.max(0,y-(v.height-v.bottom)),scroll=Math.min(model.scroll??0,maxScroll);
     for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=v.height-v.bottom;}
     appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:v.height-v.bottom};

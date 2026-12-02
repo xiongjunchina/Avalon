@@ -1,3 +1,4 @@
+import {CORE_ACTION_STYLE as actionStyle} from '../../../web/src/core-action-style.js';
 import {theme, paper, blueCard, redCard, greenCard, goldButton} from './theme.js';
 import {ScrollRasterCache} from './scroll-raster-cache.js';
 import {hasLinearScrollGeometry} from './scroll-layout-cache.js';
@@ -455,30 +456,21 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     return;
 
   }
-  if(n.skin==='compact-mission-submit' || n.skin==='dragon-button' && n.id==='submitMission'){
-    const colors=n.disabled?[theme.background,theme.inset]:goldButton;
-    fill(ctx,n,gradient(ctx,n,colors,180),12,n.disabled?theme.rule:'#b77a12');
-    write(n.text,cx,cy,n.width-16,17,'center',sans,'700',n.disabled?theme.muted:theme.text);
-    return;
-  }
-  if(n.skin==='mission-card'){
-    const success=n.tone==='green',accent=success?theme.success:theme.danger;
-    const surface=n.selected?accent:success?theme.greenWash:theme.redWash;
-    fill(ctx,n,surface,12,accent);
-    const ink=n.selected?theme.field:accent;
-    const mark=n.selected?'✓':success?'＋':'×';
-    const titleSize=18,markSize=16;
-    const titleWidth=measureWebText(n.text,titleSize,'sans','700');
-    const markWidth=measureWebText(mark,markSize,'sans','700');
-    const gap=6,available=n.width-8;
-    if(titleWidth+markWidth+gap<=available){
-      const left=cx-(titleWidth+markWidth+gap)/2;
-      write(mark,left+markWidth/2,cy,markWidth+1,markSize,'center',sans,'700',ink);
-      write(n.text,left+markWidth+gap,cy,titleWidth+1,titleSize,'left',sans,'700',ink);
-    }else{
-      write(n.text,cx,cy,available,titleSize,'center',sans,'700',ink);
-    }
-    return;
+  if(['core-action','compact-mission-submit','mission-card'].includes(n.skin??'') || n.skin==='dragon-button'&&n.id==='submitMission'){
+    const choice=n.skin==='mission-card',success=n.tone==='green',accent=success?theme.success:theme.danger;
+    const colors=choice?(n.selected?[accent,accent]:success?[theme.greenWash,theme.field]:[theme.redWash,theme.field]):n.primary&&!n.disabled?goldButton:paper;
+    const ink=choice?(n.selected?theme.field:accent):n.disabled?theme.muted:theme.text;
+    ctx.save();shadow(ctx,theme.shadow,5,2);
+    fill(ctx,n,choice&&n.selected?accent:gradient(ctx,n,colors,180),actionStyle.radius,choice?accent:n.disabled?theme.rule:theme.border);ctx.shadowBlur=0;
+    const size=actionStyle.fontSize,available=n.width-actionStyle.paddingX*2;
+    const mark=choice?(n.selected?'✓':success?'＋':'×'):'';
+    const titleWidth=measureWebText(n.text,size,'sans',actionStyle.fontWeight),markWidth=mark?measureWebText(mark,size,'sans',actionStyle.fontWeight):0;
+    if(mark&&titleWidth+markWidth+6<=available){
+      const left=cx-(titleWidth+markWidth+6)/2;
+      write(mark,left+markWidth/2,cy,markWidth+1,size,'center',sans,actionStyle.fontWeight,ink);
+      write(n.text,left+markWidth+6,cy,titleWidth+1,size,'left',sans,actionStyle.fontWeight,ink);
+    }else write(n.text,cx,cy,available,size,'center',sans,actionStyle.fontWeight,ink);
+    ctx.restore();return;
   }
   if(n.skin==='setup-count-frame'){fill(ctx,n,gradient(ctx,n,[theme.background+'e8',theme.inset+'e8'],160),20,'#d4af37');return;}
   if(n.skin==='setup-practice'){fill(ctx,n,'#fefcf5f2',12,theme.border);write(n.text,cx,cy,n.width-12,n.fontSize??13,'center',sans,'600',theme.goldInk);return;}
@@ -736,13 +728,6 @@ export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
 function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel, viewportWidth:number, artwork?: Artwork) {
   // Scheme C: controls carry their own border; no second frame underneath.
   if(n.id==='action-dock'&&model.web?.room?.game)return;
-  if(model.web?.room?.game&&n.kind==='button'&&['direction','propose','startTeamVote'].includes(n.id)){
-    const cx=n.x+n.width/2,cy=n.y+n.height/2;
-    ctx.save();if(n.disabled)ctx.globalAlpha*=.58;
-    shadow(ctx,theme.shadow,5,2);
-    fill(ctx,n,gradient(ctx,n,n.id==='direction'?goldButton:paper,180),n.height/2,theme.border);
-    ctx.shadowBlur=0;text(ctx,n.text,cx,cy,n.width-16,n.fontSize??13,theme.goldInk,'center',display,'600');ctx.restore();return;
-  }
   if(isNavigationControl(n)){ctx.save();shadow(ctx,theme.shadow,4,2);fill(ctx,n,gradient(ctx,n,paper,180),Math.min(12,n.height/2),theme.border);ctx.shadowBlur=0;const close=/关闭/.test(n.text),label=n.width<55?(close?'×':'‹'):(close?'× 关闭':n.text.startsWith('取消')?'取消':n.width<110?'‹ 返回':'‹ '+n.text.replace(/^[‹←]\s*/,''));text(ctx,label,n.x+n.width/2,n.y+n.height/2,n.width-10,n.width<55?Math.min(23,n.height*.75):13,theme.text,'center',sans,'700');ctx.restore();return;}
   if(n.skin){drawDocumentNode(ctx,n,model,artwork);return;}
   const cx = n.x + n.width / 2, cy = n.y + n.height / 2;

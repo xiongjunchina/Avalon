@@ -55,17 +55,30 @@ test('pending and anonymous submitted ballots use their own labels',()=>{
   }
 });
 
-test('mission cards retain a bold success or failure label and use a solid selected color',()=>{
+test('mission cards retain the shared bold action font and solid semantic selected color',()=>{
   for(const [tone,label] of [['green','任务成功'],['red','任务失败']] as const){
     for(const selected of [true,false]){
       const {text,fills}=render({skin:'mission-card',kind:'choice',width:132,height:40,text:label,tone,selected});
       const action=text.find(t=>t.value===label);
       assert.ok(action);
-      assert.match(action.font,/700 (?:18|19|20)px/);
+      assert.match(action.font,/700 16px/);
       if(selected){
         assert.equal(action.ink,'#ffffff');
         assert.ok(fills.some(f=>f===(tone==='green'?'#166534':'#991b1b')));
       }
     }
   }
+});
+
+test('phase actions, mission choices and submit use the same actual painted typeface',()=>{
+ const cases=[
+  {id:'direction',skin:'core-action',text:'顺时针发言'},
+  {id:'propose',skin:'core-action',text:'进入论道 (3/3)'},
+  {id:'startTeamVote',skin:'core-action',text:'锁定并开启投票'},
+  {id:'mission-choice:success',skin:'mission-card',text:'任务成功',tone:'green' as const},
+  {id:'mission-choice:fail',skin:'mission-card',text:'任务失败',tone:'red' as const},
+  {id:'submitMission',skin:'compact-mission-submit',text:'请选择任务牌',disabled:true},
+ ];
+ const fonts=cases.map(c=>{const painted=render({...c,kind:c.skin==='mission-card'?'choice':'button',width:164,height:48});const label=painted.text.find(t=>t.value===c.text);assert.ok(label,c.id);assert.match(label.font,/700 16px/);return label.font;});
+ assert.equal(new Set(fonts).size,1,'font metadata alone is insufficient; each draw branch must resolve to the same bold face');
 });

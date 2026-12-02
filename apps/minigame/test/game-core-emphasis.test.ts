@@ -7,7 +7,7 @@ import {gameScreen,handleGameOverlay,syncGameUi,type GameUiState} from '../src/s
 import {layoutWebScreen,type WebNode} from '../src/ui/web-layout.js';
 import {convexPolygonIntersectsRect,TABLE_ART_ASPECT_RATIO} from '../../web/src/round-table-layout.js';
 
-function fixture(phase:'role_reveal'|'team_vote'|'mission'|'finished'){
+function fixture(phase:'role_reveal'|'proposing'|'discussion'|'team_vote'|'mission'|'finished'){
  const practice=new PracticeSession({...defaultSettings,playerCount:12,brawlModeEnabled:true},'微信仙友7962');
  const room=practice.view(),game=room.game!,ui:GameUiState={privateRoleVisible:false,ballotVisible:false};
  game.phase=phase;game.captainId=practice.user.id;
@@ -60,11 +60,12 @@ test('long phone shortens the actual player arena from its top and moves the adj
  }
 });
 
-test('mission has two large parallel choices and a separate submit row',()=>{
+test('mission uses two moderate parallel choices and a matching separate submit row',()=>{
  const f=fixture('mission'),nodes=layoutWebScreen(f.model(),viewport).nodes;
  const a=nodes.find(n=>n.id==='mission-choice:success')!,b=nodes.find(n=>n.id==='mission-choice:fail')!,submit=nodes.find(n=>n.id==='submitMission')!;
  assert.equal(a.y,b.y);assert.ok(a.x+a.width<b.x);
- assert.ok(a.height>=56&&b.height>=56);assert.ok(a.fontSize!>=18&&b.fontSize!>=18);
+ assert.equal(a.height,48);assert.equal(b.height,48);assert.equal(submit.height,48);
+ for(const n of [a,b,submit]){assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
  assert.ok(submit.y>=a.y+a.height+6);assert.ok(submit.width>a.width*1.9);assert.equal(submit.skin,'compact-mission-submit');
  assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.y+n.height<=viewport.height-viewport.bottom));
 });
@@ -104,12 +105,27 @@ test('short native screens keep complete readable cards and clip scrolling below
  assert.ok(scrolled.nodes.filter(n=>!n.fixed).every(n=>n.clipTop!>=toolbarBottom));
 });
 
-test('auxiliary records and mission summaries start wholly below the safe bottom',()=>{
- for(const phase of ['role_reveal','mission','finished'] as const){
+test('mission progress directly follows the five menus without a viewport-sized blank',()=>{
+ for(const phase of ['role_reveal','proposing','discussion','mission','finished'] as const){
+  const f=fixture(phase),model=f.model(),nodes=layoutWebScreen(model,viewport).nodes;
+  const menuBottom=Math.max(...nodes.filter(n=>n.badge==='utility').map(n=>n.y+n.height));
+  const heading=nodes.find(n=>n.id==='mission-overview-heading')!;
+  assert.equal(heading.y-menuBottom,8,'progress is contiguous with the menus, including after scroll');
+  const firstQuest=nodes.find(n=>n.kind==='quest')!;assert.ok(firstQuest.y<=heading.y+heading.height+4);
+  model.scroll=100;
+  const scrolled=layoutWebScreen(model,viewport).nodes,h=scrolled.find(n=>n.id==='mission-overview-heading')!;
+  assert.equal(h.y-Math.max(...scrolled.filter(n=>n.badge==='utility').map(n=>n.y+n.height)),8);
+ }
+});
+
+test('captain phases share the same moderate action dimensions and typography as mission',()=>{
+ for(const phase of ['proposing','discussion'] as const){
   const nodes=layoutWebScreen(fixture(phase).model(),viewport).nodes;
-  const auxiliary=nodes.filter(n=>n.id==='toggleGameRecords'||n.id==='mission-overview-heading'||n.id.startsWith('brawl-public:'));
-  assert.ok(auxiliary.length);
-  assert.ok(auxiliary.every(n=>n.y>=viewport.height-viewport.bottom+8));
+  const a=nodes.find(n=>n.id==='direction')!,b=nodes.find(n=>n.id===(phase==='proposing'?'propose':'startTeamVote'))!;
+  assert.equal(a.y,b.y);assert.equal(b.x-a.x-a.width,8);assert.ok(a.width>150);
+  for(const n of [a,b]){assert.equal(n.height,48);assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');assert.equal(n.skin,'core-action');}
+  assert.ok(!nodes.some(n=>n.id==='dock-rule'),'the phase ribbon already supplies context, do not reserve another hint row');
+  const dock=nodes.find(n=>n.id==='action-dock')!;assert.ok(dock.height<=56,'avoid an oversized backing frame');
  }
 });
 
