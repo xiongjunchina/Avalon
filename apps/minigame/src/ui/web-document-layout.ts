@@ -1,4 +1,5 @@
 import { theme } from './theme.js';
+import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { layoutBrawlGuide } from './web-brawl-guide.js';
 import { brawlTimelineText } from '../screens/brawl.js';
 import { getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
@@ -532,8 +533,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     });
     y+=teamH+8;
     if(!doc.submitted){
-      for(const [i,key,label,sub,icon] of [[0,'approve','准行','赞同出征','✓'],[1,'reject','封驳','异议阻滞','×'],[2,'abstain','旁观','默许中立','−']] as const)add('choice','vote-choice:'+key,label,x+i*(w+6)/3,y,(w-12)/3,60,{skin:'vote-choice',detail:sub,badge:icon,selected:doc.voteChoice===(key==='approve'?true:key==='reject'?false:'abstain'),tone:key==='approve'?'green':key==='reject'?'red':'gold'});
-      y+=68;button('submitVote','确认提交表决',y,{skin:'vote-submit',fontFace:'calligraphy',fontSize:15,primary:true,disabled:doc.voteChoice===undefined},x,w,44);y+=54;
+      const choiceW=(w-actionStyle.gap*2)/3,core={fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
+      for(const [i,key,label,icon] of [[0,'approve','准行','✓'],[1,'reject','封驳','×'],[2,'abstain','旁观','−']] as const)add('choice','vote-choice:'+key,label,x+i*(choiceW+actionStyle.gap),y,choiceW,actionStyle.height,{...core,skin:'vote-choice',badge:icon,selected:doc.voteChoice===(key==='approve'?true:key==='reject'?false:'abstain'),tone:key==='approve'?'green':key==='reject'?'red':'gold'});
+      y+=actionStyle.height+actionStyle.gap;button('submitVote','确认提交表决',y,{...core,skin:'vote-submit',primary:true,disabled:doc.voteChoice===undefined},x,w,actionStyle.height);y+=actionStyle.height+actionStyle.gap;
     }else{panel('vote-submitted',y,64,'vote-submitted-card');txt('submitted-title','法旨已落印，静候众仙表决',y+10,15,{align:'center',fontFace:'calligraphy',tone:'green',lines:['法旨已落印，静候众仙表决'],lineHeight:22},x+10,w-20);txt('submitted','全员表决后自动返回法坛',y+36,12,{align:'center',lines:['全员表决后自动返回法坛'],lineHeight:18},x+10,w-20);y+=74;}
     const completed=game.rounds.filter(r=>r.result);
     txt('vote-history-heading','📜 往难功过簿（'+(completed.length?'已历 '+completed.length+' 难':'初难暂无记录')+'）',y,12,{tone:'gold',lineHeight:16.8});y+=30.8;

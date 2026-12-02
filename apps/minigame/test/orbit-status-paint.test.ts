@@ -78,6 +78,10 @@ test('phase actions, mission choices and submit use the same actual painted type
   {id:'mission-choice:success',skin:'mission-card',text:'任务成功',tone:'green' as const},
   {id:'mission-choice:fail',skin:'mission-card',text:'任务失败',tone:'red' as const},
   {id:'submitMission',skin:'compact-mission-submit',text:'请选择任务牌',disabled:true},
+  {id:'vote-choice:approve',skin:'vote-choice',text:'准行',badge:'✓',tone:'green' as const},
+  {id:'vote-choice:reject',skin:'vote-choice',text:'封驳',badge:'×',tone:'red' as const},
+  {id:'vote-choice:abstain',skin:'vote-choice',text:'旁观',badge:'−',tone:'gold' as const},
+  {id:'submitVote',skin:'vote-submit',text:'确认提交表决'},
  ];
  const fonts=cases.map(c=>{const painted=render({...c,kind:c.skin==='mission-card'?'choice':'button',width:164,height:48});const label=painted.text.find(t=>t.value===c.text);assert.ok(label,c.id);assert.match(label.font,/700 16px/);return label.font;});
  assert.equal(new Set(fonts).size,1,'font metadata alone is insufficient; each draw branch must resolve to the same bold face');

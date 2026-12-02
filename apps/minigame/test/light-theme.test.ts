@@ -118,12 +118,12 @@ test('home create and join draw the gold and blue actions with white lettering',
   }
 });
 
-test('report votes keep green success and red failure legible when selected', () => {
-  for (const [tone, ink] of [['green', '#166534'], ['red', '#991b1b']] as const) {
+test('vote choices use the shared bold font and readable solid selected colors', () => {
+  for (const [tone, surface] of [['green', '#166534'], ['red', '#991b1b'], ['gold', '#78350f']] as const) {
     const node = { skin: 'vote-choice', selected: true, tone };
-    const { labels } = paint(node);
-    assert.equal(labels.find(l => l.value === '测试文字')?.ink, ink);
-    checkLabel(node);
+    const { labels,fills } = paint(node),label=labels.find(l => l.value === '测试文字')!;
+    assert.equal(label.ink, '#ffffff');assert.match(label.font,/700 16px/);
+    assert.ok(fills.includes(surface));assert.ok((luminance(label.ink)+.05)/(luminance(surface)+.05)>=4.5);
   }
 });
 

@@ -571,3 +571,92 @@
 .is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card > :is(.flank-avatar-wrap,.flank-nameplate,.ended-seat-role-pill,.arena-status-badges) {
   pointer-events: auto !important;
 }
+
+/* R04/R06/R09/R10: voting uses the same core action scale as the table dock.
+ * Keep the three ballots in one row and their confirmation on the next row. */
+.vote-flow-sheet .vote-actions-section {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.vote-flow-sheet .vote-choices-fieldset {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--core-action-gap,8px) !important;
+  min-width: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.vote-flow-sheet .team-vote-choices {
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: var(--core-action-gap,8px) !important;
+  margin: 0 !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .core-action {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: var(--core-action-gap,8px) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: var(--core-action-height,48px) !important;
+  min-height: var(--core-action-height,48px) !important;
+  max-height: var(--core-action-height,48px) !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 var(--core-action-padding-x,12px) !important;
+  border: 1px solid #d4af37 !important;
+  border-radius: var(--core-action-radius,14px) !important;
+  font: var(--core-action-font-weight,700) var(--core-action-font-size,16px)/20px var(--sans) !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+  white-space: nowrap !important;
+  box-shadow: inset 0 1px 0 #ffffff99, 0 2px 5px #51351526 !important;
+  transform: none !important;
+  filter: none !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .core-action :is(.vote-option-icon,.vote-option-title,.btn-cta-text) {
+  font: inherit !important;
+  color: inherit !important;
+  letter-spacing: inherit !important;
+  white-space: nowrap !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.approve {
+  color: #166534 !important;
+  background: #e6f3e8 !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.reject {
+  color: #991b1b !important;
+  background: #fce9e7 !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.abstain {
+  color: #92400e !important;
+  background: #fef3c7 !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.approve.selected {
+  color: #ffffff !important;
+  background: #166534 !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.reject.selected {
+  color: #ffffff !important;
+  background: #991b1b !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-option.abstain.selected {
+  color: #ffffff !important;
+  background: #92400e !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .vote-submit {
+  color: #78350f !important;
+  background: linear-gradient(#ffe78b,#f5cc5e) !important;
+}
+.vote-flow-sheet .vote-choices-fieldset .core-action:disabled {
+  color: #826f54 !important;
+  background: #f5ebd2 !important;
+  opacity: .72 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+}

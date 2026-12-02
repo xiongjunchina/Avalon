@@ -39,6 +39,14 @@ test('twelve player voting fits the full team including an extra seat before sec
   const {room,user}=parityFixture('vote',12);room.game!.rounds[0]!.team=room.members.slice(0,teamSize).map(p=>p.id);
   const ui:GameUiState={privateRoleVisible:false,ballotVisible:false,overlay:'vote',voteChoice:true};
   const layout=layoutDocument(gameScreen(room,user,ui),viewport),submit=layout.nodes.find(n=>n.id==='submitVote')!;
+  const choices=layout.nodes.filter(n=>n.id.startsWith('vote-choice:'));
+  assert.equal(choices.length,3);
+  for(const action of [...choices,submit]){
+    assert.equal(action.height,48);assert.equal(action.fontSize,16);assert.equal(action.weight,'700');assert.equal(action.fontFace,'sans');
+  }
+  assert.ok(choices.every(n=>n.y===choices[0]!.y));
+  assert.equal(choices[1]!.x-choices[0]!.x-choices[0]!.width,8);
+  assert.equal(submit.y-choices[0]!.y-choices[0]!.height,8);
   assert.ok(submit.y+submit.height<=layout.contentBottom,'submit must be on the first screen');
   assert.ok(layout.nodes.filter(n=>n.id.startsWith('party:')).every(n=>n.y>=layout.contentTop&&n.y+n.height<=submit.y));
   assert.ok(layout.nodes.find(n=>n.id==='vote-progress')!.y>submit.y+submit.height);

@@ -1,8 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Command, GameView, Player, TeamBallot } from '@avalon/contracts';
 import { Modal } from './Modal';
-import { CloudFlourish, ImperialDragonCrown, PlayerAvatar } from './Heraldry';
+import { ImperialDragonCrown, PlayerAvatar } from './Heraldry';
 import { WUYUE_MISSIONS } from './roles';
+import { CORE_ACTION_STYLE } from './core-action-style';
+
+const coreActionVariables = {
+  '--core-action-height': `${CORE_ACTION_STYLE.height}px`,
+  '--core-action-font-size': `${CORE_ACTION_STYLE.fontSize}px`,
+  '--core-action-font-weight': CORE_ACTION_STYLE.fontWeight,
+  '--core-action-radius': `${CORE_ACTION_STYLE.radius}px`,
+  '--core-action-gap': `${CORE_ACTION_STYLE.gap}px`,
+  '--core-action-padding-x': `${CORE_ACTION_STYLE.paddingX}px`,
+} as CSSProperties;
 
 export function TeamVoteDialog({ game, players, anonymous, userId, serverTime, disabled, send, onClose }: {
   game: GameView; players: Player[]; anonymous: boolean; userId: string; serverTime?: string; disabled: boolean;
@@ -125,35 +135,32 @@ export function TeamVoteDialog({ game, players, anonymous, userId, serverTime, d
               if (choice !== null) send({ type: 'teamVote', payload: { approve: choice } });
             }}
           >
-            <fieldset disabled={disabled} className="vote-choices-fieldset">
+            <fieldset disabled={disabled} className="vote-choices-fieldset" style={coreActionVariables}>
               <legend className="sr-only">选择你的法旨，落印后不可更改</legend>
               <div className="team-vote-choices dedicated-choices-grid">
                 {([
-                  { value: true, label: '准行', sub: '赞同出征', icon: '✓', style: 'approve' },
-                  { value: false, label: '封驳', sub: '异议阻滞', icon: '×', style: 'reject' },
-                  { value: 'abstain', label: '旁观', sub: '默许中立', icon: '−', style: 'abstain' },
+                  { value: true, label: '准行', icon: '✓', style: 'approve' },
+                  { value: false, label: '封驳', icon: '×', style: 'reject' },
+                  { value: 'abstain', label: '旁观', icon: '−', style: 'abstain' },
                 ] as const).map(option => (
                   <button
                     type="button"
                     key={option.label}
-                    className={`vote-option ${option.style} ${choice === option.value ? 'selected' : ''}`}
+                    className={`vote-option core-action ${option.style} ${choice === option.value ? 'selected' : ''}`}
                     onClick={() => setChoice(option.value)}
                     aria-pressed={choice === option.value}
                   >
                     <span className="vote-option-icon" aria-hidden="true">{option.icon}</span>
                     <strong className="vote-option-title">{option.label}</strong>
-                    <small className="vote-option-sub">{option.sub}</small>
                   </button>
                 ))}
               </div>
               <button
                 type="submit"
-                className="vote-submit btn-dragon-cta dedicated-submit-btn"
+                className="vote-submit core-action dedicated-submit-btn"
                 disabled={choice === null}
               >
-                <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
-                <span className="btn-cta-text">📜 落印法旨 · 提交表决</span>
-                <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
+                <span className="btn-cta-text">确认提交表决</span>
               </button>
             </fieldset>
           </form>
