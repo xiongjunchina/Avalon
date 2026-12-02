@@ -2,7 +2,7 @@ import {isUnicodeMark} from './unicode-marks.js';
 
 export interface NativeMenuButton { left:number;right:number;top:number;bottom:number;width:number;height:number }
 export interface SafeViewport { width: number; height: number; top: number; bottom: number; menuButton?:NativeMenuButton }
-export interface HitRegion { id: string; x: number; y: number; width: number; height: number; text: string; lines?: string[]; clipLeft?:number;clipRight?:number;scrollMaxX?:number;clipTop?: number; clipBottom?: number }
+export interface HitRegion { id: string; x: number; y: number; width: number; height: number; text: string; collisionRegions?: {x:number;y:number;width:number;height:number}[]; lines?: string[]; clipLeft?:number;clipRight?:number;scrollMaxX?:number;clipTop?: number; clipBottom?: number }
 export type Scene = 'entry' | 'standard' | 'game' | 'admin';
 type Row = { id: string; text: string };
 
@@ -93,7 +93,8 @@ export function layoutRows(rows: Row[], viewport: SafeViewport, scroll: number, 
 }
 export function hitTest(rows: HitRegion[], x: number, y: number): HitRegion | undefined {
   return rows.find(row => y >= (row.clipTop ?? row.y) && y <= (row.clipBottom ?? row.y + row.height)
-    && x >= (row.clipLeft??row.x) && x <= (row.clipRight??row.x+row.width) && x >= row.x && x <= row.x + row.width && y >= row.y && y <= row.y + row.height);
+    && x >= (row.clipLeft??row.x) && x <= (row.clipRight??row.x+row.width) && x >= row.x && x <= row.x + row.width && y >= row.y && y <= row.y + row.height
+    && (!row.collisionRegions||row.collisionRegions.some(part=>x>=row.x+part.x&&x<=row.x+part.x+part.width&&y>=row.y+part.y&&y<=row.y+part.y+part.height)));
 }
 export function hideSensitiveView(state: {
   privateRoleVisible: boolean; ballotVisible: boolean; overlay?: string; overlayReturn?: string;

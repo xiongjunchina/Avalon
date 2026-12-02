@@ -308,17 +308,25 @@
   .is-live-table .room-top-bar .tool-pill[aria-label="规则说明"]::before { content: "规则"; font-size: 10px; }
   .is-live-table .room-top-bar .room-code-badge { max-width: 84px !important; }
 }
-/* The reduced perspective painting is contained inside the horizontal seating
- * ring. Its natural aspect is independent from the players' outer ellipse. */
+/* A changes the actual flow height. No old min-height or vertical padding may
+ * retain the removed fifth and push the immediately following actions down. */
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] {
+  min-height: 0 !important;
+  margin-block: 0 !important;
+  padding-block: 0 !important;
+}
+/* Only the source art rotates; card text and portraits remain horizontal. */
 .is-live-table .game-play-priority .pantao-celestial-table-bg {
+  left: var(--table-art-left,50%) !important;
+  top: var(--table-art-top,50%) !important;
   width: var(--table-art-width,52%) !important;
   height: var(--table-art-height,auto) !important;
   max-width: none !important;
-  aspect-ratio: 960 / 570 !important;
+  aspect-ratio: 3 / 2 !important;
+  transform: translate(-50%,-50%) rotate(var(--table-art-rotation,0deg)) !important;
   overflow: visible !important;
 }
-/* The source painting already contains its perspective and slight diagonal.
- * Keep those pixels intact rather than rotating or stretching the image. */
+/* The B soft-light pixels keep their natural aspect and alpha dissolve. */
 .is-live-table .game-play-priority .pantao-celestial-table-img {
   width: var(--table-image-width,100%) !important;
   height: var(--table-image-height,100%) !important;
@@ -334,15 +342,15 @@
 .is-live-table .game-play-priority .pantao-celestial-table-bg::after {
   content: none !important;
 }
-.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card {
+.is-live-table .game-play-priority .table-seats-grid[data-orbit-layout="perspective"] .table-seat-card.flank-seat-card {
   height: var(--arena-card-height) !important;
   justify-content: flex-start !important;
   gap: 2px !important;
 }
 .is-live-table .game-play-priority .is-ended-grid[data-orbit-layout="perspective"] .flank-seat-card {
-  gap: 1px !important;
+  gap: 2px !important;
 }
-.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-avatar-wrap {
+.is-live-table .game-play-priority .table-seats-grid[data-orbit-layout="perspective"] .flank-avatar-wrap {
   width: var(--arena-avatar-size) !important;
   height: var(--arena-avatar-size) !important;
   flex: 0 0 var(--arena-avatar-size) !important;
@@ -357,11 +365,14 @@
   max-height: 100% !important;
   object-fit: cover !important;
 }
-.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-nameplate {
+.is-live-table .game-play-priority .table-seats-grid[data-orbit-layout="perspective"] .flank-nameplate {
   height: 18px !important;
   line-height: 16px !important;
   font-size: 12px !important;
   flex: 0 0 18px !important;
+}
+.is-live-table .game-play-priority .table-seats-grid[data-orbit-layout="perspective"] .flank-nickname {
+  font: 700 12px/16px var(--sans) !important;
 }
 .is-live-table .game-play-priority [data-orbit-layout="perspective"] .ended-seat-role-pill {
   height: 15px !important;
@@ -369,6 +380,39 @@
   font-size: 11px !important;
   flex: 0 0 15px !important;
 }
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-status-badges {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  gap: 2px !important;
+  max-width: var(--seat-card-width) !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-status-badges .seat-badge {
+  position: static !important;
+  transform: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  padding: 0 3px !important;
+  border: 1px solid #9d6b13 !important;
+  border-radius: 5px !important;
+  background: #f6ca55 !important;
+  color: #3f2209 !important;
+  font: 700 12px/14px var(--sans) !important;
+  white-space: nowrap !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-status-badges :is(.badge-team,.chip-approve) { background: #087f78 !important; color: #fff !important; border-color: #075d58 !important; }
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-status-badges :is(.badge-banned,.badge-assassinated,.chip-reject) { background: #b91c36 !important; color: #fff !important; border-color: #92132b !important; }
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-status-badges :is(.chip-abstain,.chip-pending) { background: #fefcf5 !important; color: #5c3c27 !important; }
 .is-live-table .game-play-priority [data-orbit-layout="perspective"] :is(.flank-seat-num,.flank-me-pill) {
   top: calc(var(--arena-avatar-size) - 11px) !important;
 }
@@ -433,4 +477,14 @@
 @media (min-width: 900px) {
   .home-duel-screen .mp-avalon-logo { line-height: 1.4 !important; }
   .home-duel-screen .mp-avalon-logo .logo-dot { transform: none !important; }
+}
+
+/* Dense tilted cards may share transparent corners. Only their visible
+ * children receive pointer events, so an empty corner cannot steal a seat tap.
+ * Keyboard focus and the parent card's bubbling click handler are retained. */
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card {
+  pointer-events: none !important;
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card > :is(.flank-avatar-wrap,.flank-nameplate,.ended-seat-role-pill,.arena-status-badges) {
+  pointer-events: auto !important;
 }

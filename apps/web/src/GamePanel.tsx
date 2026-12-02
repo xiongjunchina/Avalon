@@ -121,24 +121,10 @@ export function GamePanel({
     if(game)observer.observe(game);
     return () => { observer.disconnect(); window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize); };
   }, [g.players.length, ended, g.phase, self?.role]);
-  const fittedArena=arenaGeometry?fitWebArenaScene(g.players.length,{...arenaGeometry,ended}):undefined;
-  const arenaScene=fittedArena?.scene;
   const tableArtwork=roundTableArtwork();
-  const seats=arenaScene?.positions??roundTableSeatPositions(g.players.length);
   // Roster transport order is not the seating order. Keep physical seats
   // continuous clockwise even after reconnect/projection reorders players.
   const arenaPlayers=[...g.players].sort((a,b)=>a.seat-b.seat);
-  const arenaStyle=arenaScene?{
-    '--arena-height':`${arenaScene.height}px`,
-    '--seat-card-width':`${arenaScene.cardWidth}px`,
-    '--table-art-width':`${arenaScene.table.width}px`,
-    '--table-art-height':`${arenaScene.table.height}px`,
-    '--table-image-width':`${arenaScene.table.width}px`,
-    '--table-image-height':`${arenaScene.table.height}px`,
-    '--arena-avatar-size':fittedArena?.avatarSize?`${fittedArena.avatarSize}px`:undefined,
-    '--arena-avatar-half':fittedArena?.avatarSize?`${fittedArena.avatarSize/2}px`:undefined,
-    '--arena-card-height':`${arenaScene.cardHeight}px`,
-  } as React.CSSProperties:undefined;
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
@@ -418,6 +404,46 @@ export function GamePanel({
       }
     });
   }
+
+  // Count precisely the rows that are actually rendered. Status text belongs
+  // to the complete horizontal card footprint, never over a neighbour's face.
+  const arenaBadges=new Map(arenaPlayers.map(p=>{
+    const badges:{className:string;text:string;title?:string}[]=[];
+    const add=(condition:unknown,className:string,text:string,title?:string)=>{if(condition)badges.push({className,text,title});};
+    const isCaptain=!ended&&g.phase!=='assassination'&&p.id===g.captainId;
+    const isProposed=!ended&&(effectivePhase==='proposing'?selected.includes(p.id):['discussion','team_vote','guanyin_window','mission'].includes(effectivePhase)&&Boolean(round?.team.includes(p.id)));
+    const nextCaptain=isCaptain&&effectivePhase==='early_window';
+    add(isCaptain,nextCaptain?'badge-next-captain':'badge-captain',nextCaptain?'候任领队':'👑 队长');
+    add(isProposed,'badge-team',['guanyin_window','mission'].includes(effectivePhase)?'出征':'已选');
+    add(self?.role==='percival'&&jinguAllyId===p.id,'badge-jingu-ally','📿 护法','取经护法同修（紧箍佛印自证，百分百纯正蓝方！）');
+    add(g.humanBagBannedPlayerId===p.id,'badge-banned','禁选','被收入后天人种袋，本轮禁选上车');
+    add(g.brawl?.zhizhuBannedTargetId===p.id,'badge-banned','结茧','被蜘蛛精盘丝结茧，当轮禁止入选车队');
+    add(g.brawl?.qingshiTuntianTargetId===p.id,'badge-banned','吞天','被青毛狮子怪大口吞天剔除，本难禁止入选车队');
+    add(g.brawl?.imprisonedTargetId===p.id,'badge-banned','镇压','被如来佛祖压入五行山，当轮禁选禁投');
+    add(g.brawl?.ordeals?.quicksandBannedPlayerId===p.id,'badge-banned','流沙','触发弱水流沙奇劫，本难禁止入选出征阵容');
+    add(g.brawl?.wager?.bannedMission===g.mission&&g.brawl.wager.bannedPlayerId===p.id,'badge-banned','罚禁','上一难军令状翻车受罚，本难全程禁止上车');
+    add(!ended&&activeOrdealId==='selfless_captain'&&isCaptain&&['proposing','discussion'].includes(effectivePhase),'badge-banned','避嫌','触发舍己为公奇劫，队长本难不可自选上车');
+    add(g.phase==='assassination'&&self?.role==='assassin'&&(g.selfBrawl?.dapengExcludedPlayerId===p.id||g.selfBrawl?.shituoExcludedPlayerId===p.id),'badge-banned','排除','已排除此人非齐天大圣');
+    add(g.phase==='assassination'&&target===p.id,'badge-assassinated','锁定');
+    add(ended&&g.result?.targetId===p.id,'badge-assassinated','被刺');
+    const vote=voteStatusMap[p.id];
+    if(vote)badges.push({className:vote.className,text:vote.label,title:vote.text});
+    return [p.id,badges] as const;
+  }));
+  const fittedArena=arenaGeometry?fitWebArenaScene(g.players.length,{...arenaGeometry,ended,statusRows:arenaPlayers.map(p=>arenaBadges.get(p.id)!.length)}):undefined;
+  const arenaScene=fittedArena?.scene;
+  const seats=arenaScene?.positions??roundTableSeatPositions(g.players.length);
+  const arenaStyle=arenaScene?{
+    '--arena-height':`${arenaScene.height}px`,
+    '--seat-card-width':`${arenaScene.cardWidth}px`,
+    '--table-art-width':`${arenaScene.table.width}px`,
+    '--table-art-height':`${arenaScene.table.height}px`,
+    '--table-art-left':`${arenaScene.table.x+arenaScene.table.width/2}px`,
+    '--table-art-top':`${arenaScene.table.y+arenaScene.table.height/2}px`,
+    '--table-art-rotation':`${arenaScene.table.rotation}deg`,
+    '--arena-avatar-size':`${fittedArena.avatarSize}px`,
+    '--arena-avatar-half':`${fittedArena.avatarSize/2}px`,
+  } as React.CSSProperties:undefined;
 
   const isPlayerBannedForCurrentMission = (playerId: string) => {
     if (g.humanBagBannedPlayerId === playerId) return true;
@@ -741,20 +767,17 @@ export function GamePanel({
         const renderSeat = (p: Player, flank: 'left' | 'right', style?: React.CSSProperties) => {
           const member = room.members.find(m => m.id === p.id);
           const isCaptain = !ended && g.phase !== 'assassination' && p.id === g.captainId;
-          const isNextCaptain = isCaptain && effectivePhase === 'early_window';
           const isProposed =
             !ended &&
             (effectivePhase === 'proposing'
               ? selected.includes(p.id)
               : ['discussion', 'team_vote', 'guanyin_window', 'mission'].includes(effectivePhase) && Boolean(round?.team.includes(p.id)));
-          const teamStatus = ['guanyin_window', 'mission'].includes(effectivePhase) ? '出征' : '已选';
           const isTargeted =
             g.phase === 'assassination' && target === p.id;
           const canTapSeat =
             !disabled &&
             ((['proposing', 'discussion'].includes(effectivePhase) && captain) ||
               (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId));
-          const seatVoteChip = voteStatusMap[p.id] ?? null;
           const revealedRole = ended && g.revealedRoles ? g.revealedRoles[p.id] : undefined;
           const revealedBrawlRoleId = ended ? (g.revealedBrawlRoles?.[p.id] ?? g.brawl?.playerStates?.[p.id]?.roleId) : undefined;
           const revealedBrawlRole = revealedBrawlRoleId ? BRAWL_ROLE_REGISTRY[revealedBrawlRoleId] : undefined;
@@ -862,71 +885,6 @@ export function GamePanel({
                   voiceState={voiceState}
                   onToggleMute={p.id === userId ? onToggleMute : undefined}
                 />
-                <div className="seat-status-badges">
-                  {isCaptain && (
-                    <span className={`seat-badge ${isNextCaptain ? 'badge-next-captain' : 'badge-captain'}`} title={isNextCaptain ? '候任领队' : '当前队长'}>
-                      {isNextCaptain ? '👑 候任' : '👑 队长'}
-                    </span>
-                  )}
-                  {isProposed && <span className="seat-badge badge-team">{teamStatus}</span>}
-                  {self?.role === 'percival' && jinguAllyId === p.id && (
-                    <span className="seat-badge badge-jingu-ally" title="取经护法同修（紧箍佛印自证，百分百纯正蓝方！）">📿 护法</span>
-                  )}
-                  {g.humanBagBannedPlayerId === p.id && (
-                    <span className="seat-badge badge-banned" title="被收入后天人种袋，本轮禁选上车">
-                      🎒 禁选
-                    </span>
-                  )}
-                  {g.brawl?.zhizhuBannedTargetId === p.id && (
-                    <span className="seat-badge badge-banned" title="被蜘蛛精盘丝结茧，当轮禁止入选车队">
-                      🕸️ 结茧
-                    </span>
-                  )}
-                  {g.brawl?.qingshiTuntianTargetId === p.id && (
-                    <span className="seat-badge badge-banned" title="被青毛狮子怪大口吞天剔除，本难禁止入选车队">
-                      🦁 吞天
-                    </span>
-                  )}
-                  {g.brawl?.imprisonedTargetId === p.id && (
-                    <span className="seat-badge badge-banned" title="被如来佛祖压入五行山，当轮禁选禁投">
-                      ⛰️ 镇压
-                    </span>
-                  )}
-                  {g.brawl?.ordeals?.quicksandBannedPlayerId === p.id && (
-                    <span className="seat-badge badge-banned" title="触发弱水流沙奇劫，本难禁止入选出征阵容">
-                      🌊 流沙
-                    </span>
-                  )}
-                  {g.brawl?.wager?.bannedMission === g.mission && g.brawl.wager.bannedPlayerId === p.id && (
-                    <span className="seat-badge badge-banned" title="上一难军令状翻车受罚，本难全程禁止上车">
-                      📜 罚禁
-                    </span>
-                  )}
-                  {!ended && activeOrdealId === 'selfless_captain' && isCaptain && ['proposing', 'discussion'].includes(effectivePhase) && (
-                    <span className="seat-badge badge-banned" title="触发舍己为公奇劫，队长本难不可自选上车">
-                      🪷 避嫌
-                    </span>
-                  )}
-                  {isDapengExcluded && (
-                    <span className="seat-badge badge-banned" title="已排除此人非齐天大圣">
-                      ❌ 排除
-                    </span>
-                  )}
-                  {isTargeted && (
-                    <span className="seat-badge badge-assassinated">🎯 锁定</span>
-                  )}
-                  {ended && isWinnerSeat && (
-                    <span className="seat-badge badge-winner">🏆 胜</span>
-                  )}
-                  {ended && isAssassinatedTarget && (
-                    <span className="seat-badge badge-assassinated">🎯 被刺</span>
-                  )}
-                </div>
-                {seatVoteChip && (
-                  <span className={`seat-card-vote-badge ${seatVoteChip.className} flank-vote-chip`} title={seatVoteChip.text}>
-                    {seatVoteChip.icon}
-                  </span>
-                )}
               </div>
 
               {/* 2. Horizontal Capsule Nameplate */}
@@ -943,6 +901,10 @@ export function GamePanel({
                   {revealedRoleShortName}
                 </span>
               )}
+
+              {arenaBadges.get(p.id)!.length>0 && <div className="seat-status-badges arena-status-badges">
+                {arenaBadges.get(p.id)!.map((badge,index)=><span key={`${badge.className}-${index}`} className={`seat-badge ${badge.className}`} title={badge.title}>{badge.text}</span>)}
+              </div>}
 
               {/* Hidden interactive prompt for screen-readers & test assertions */}
               <div className="seat-card-bottom sr-only">
@@ -982,13 +944,13 @@ export function GamePanel({
             }`}
             data-player-count={g.players.length}
             data-orbit-layout={arenaScene?'perspective':arenaGeometry?'unfitted':'pending'}
-            data-orbit-orientation={arenaScene?.orientation??'landscape'}
+            data-orbit-orientation={arenaScene?'tilted':'landscape'}
             aria-label="对局座位表"
             ref={arenaRef}
             style={arenaStyle}
           >
             <div className="scheme-a-main-arena circular-ring-arena">
-              {/* Pure B artwork carries its own perspective, contained inside the seats. */}
+              {/* A tilts only the B painting; every player card stays horizontal. */}
               <div className="pantao-celestial-table-bg" aria-hidden="true"
                 data-table-entity={arenaScene?.table.entityPolygon?JSON.stringify({polygon:arenaScene.table.entityPolygon,orbitWidth:arenaScene.orbit.width,entityWidthRatio:arenaScene.table.entityWidthRatio}):undefined}>
                 <picture className="pantao-celestial-table-picture">
@@ -1006,9 +968,10 @@ export function GamePanel({
               {arenaPlayers.map((p, idx) => {
                 const position = seats[idx]!;
                 return renderSeat(p, position.flank, {
-                  left: `${position.left.toFixed(1)}%`,
-                  top: `${position.top.toFixed(1)}%`,
-                });
+                  left: `${position.left}%`,
+                  top: `${position.top}%`,
+                  '--arena-card-height':arenaScene?`${arenaScene.cardHeights[idx]}px`:undefined,
+                } as React.CSSProperties);
               })}
             </div>
           </div>

@@ -307,7 +307,8 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     if(img?.width&&img.height){
       const scale=Math.min(n.width/img.width,n.height/img.height);
       const width=img.width*scale,height=img.height*scale;
-      ctx.drawImage(img as CanvasImageSource,cx-width/2,cy-height/2,width,height);
+      ctx.save();ctx.translate(cx,cy);ctx.rotate((n.rotation??0)*Math.PI/180);
+      ctx.drawImage(img as CanvasImageSource,-width/2,-height/2,width,height);ctx.restore();
     }
     return;
   }

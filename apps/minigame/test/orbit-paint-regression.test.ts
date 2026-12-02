@@ -24,7 +24,11 @@ function paintNode(model:ReturnType<typeof gameScreen>,viewport:{width:number;he
 test('online end-of-game return is painted as a room action rather than an anonymous back arrow',()=>{
  const {room,user}=parityFixture('result',12),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
  for(const width of [320,393]){
-  const {labels}=paintNode(model,{width,height:width===320?568:844,top:88,bottom:34},'rematch');
+  const viewport={width,height:width===320?568:844,top:88,bottom:34};model.scroll=0;
+  const initial=layoutWebScreen(model,viewport),target=initial.nodes.find(n=>n.id==='rematch')!;
+  if(width===320)model.scroll=Math.max(0,target.y+target.height-(viewport.height-viewport.bottom)+8);
+  else assert.ok(target.y+target.height<=viewport.height-viewport.bottom,'ordinary phone terminal actions stay on the first screen');
+  const {labels}=paintNode(model,viewport,'rematch');
   assert.ok(labels.some(l=>l.value==='返回房间'),'retain the actual action label on both phone sizes');
   assert.ok(!labels.some(l=>l.value==='‹'||l.value==='‹ 返回'));
  }
@@ -34,18 +38,19 @@ test('orbit portraits remain readable and painted names and identities stay in s
  for(const ended of [false,true])for(const width of [320,393]){
   const {room,user}=parityFixture(ended?'result':'game',12),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
   const result=paintNode(model,{width,height:width===320?568:844,top:88,bottom:34},'player:'+user.id),{node,labels,images}=result;
-  const avatar=images.at(-1)!,minimum=ended&&width<360?22:28;
-  assert.ok(avatar&&avatar[2]!>=minimum,'only the narrow terminal card uses the web-equivalent 24px portrait rim; live avatars remain at least 30px');assert.equal(avatar[2],avatar[3]);
+  const avatar=images.at(-1)!,minimum=width<360?38:42;
+  assert.ok(avatar&&avatar[2]!>=minimum,'keep the readable portrait size when the player region shortens');assert.equal(avatar[2],avatar[3]);
   const name=labels.find(l=>l.value===node.text)!;assert.ok(name);assert.equal(name.size,12);
   assert.ok(avatar[1]!+avatar[3]!<=name.y-name.size/2);
-  if(ended){const role=labels.find(l=>l.value===node.roleText)!;assert.ok(role);assert.ok(name.y+name.size/2<=role.y-role.size/2);assert.ok(role.y+role.size/2<=node.y+node.height);}
+  if(ended){const role=labels.find(l=>l.value===node.roleText)!;assert.ok(role);assert.ok(name.y+name.size/2<=role.y-role.size/2);assert.ok(role.y+role.size/2<=node.y+node.height);assert.ok(node.team);assert.ok(!labels.some(l=>l.value==='胜利'),'keep identities and camps without repeating a victory badge on each card');}
+  assert.deepEqual(result.rotations,[],'player images and labels remain horizontal');
  }
 });
 
-test('the perspective table and player labels retain their natural proportions without rotation',()=>{
+test('only the perspective table receives the ten degree tilt while portraits and labels remain horizontal',()=>{
  const {room,user}=parityFixture('game',12),model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false}),v={width:393,height:844,top:88,bottom:34};
  const table=paintNode(model,v,'pantao-table'),draw=table.images.at(-1)!;
- assert.equal(table.node.rotation,0);assert.equal(table.node.image,'scenes/pantao-table-perspective.png');assert.deepEqual(table.rotations,[]);
+ assert.equal(table.node.rotation,-10);assert.equal(table.node.image,'scenes/pantao-table-perspective.png');assert.equal(table.rotations.length,1);assert.ok(Math.abs(table.rotations[0]!+Math.PI/18)<1e-9);
  assert.ok(Math.abs(draw[2]!/draw[3]!-PERSPECTIVE_TABLE_ASPECT_RATIO)<1e-6,'do not stretch the independent perspective painting');
  assert.ok(Math.abs(draw[2]!-table.node.width)<1e-6&&Math.abs(draw[3]!-table.node.height)<1e-6,'source fits its final table bounds');
  const player=paintNode(model,v,'player:'+user.id);assert.deepEqual(player.rotations,[]);assert.ok(player.images.at(-1)![2]!>=36);

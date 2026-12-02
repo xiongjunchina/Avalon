@@ -1,5 +1,6 @@
 import { treasureAccess } from '../../../web/src/treasure-access.js';
-import { roundTableSeatPositions,convexPolygonIntersectsRect,TABLE_ART_ASPECT_RATIO,TABLE_ENTITY_FOOTPRINT,type RoundTableScene } from '../../../web/src/round-table-layout.js';
+import { TABLE_ENTITY_FOOTPRINT,type TableRect } from '../../../web/src/round-table-layout.js';
+import { fitTiltedTableScene,type TiltedTableScene } from '../../../web/src/tilted-table-layout.js';
 import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
@@ -54,42 +55,44 @@ export interface WebNode extends HitRegion {
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
-  avatarSize?:number; roleFontSize?:number; statusHeight?:number; rotation?:0|90;
+  avatarSize?:number; roleFontSize?:number; statusHeight?:number; rotation?:number; collisionRegions?:TableRect[];
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
 export interface WebLayout { nodes: WebNode[]; maxScroll: number; contentTop: number; contentBottom: number }
 const cssClamp = (min: number, value: number, max: number) => Math.max(min, Math.min(value, max));
 
-/** The native screen spends its remaining first screen on the people, while
- * the B painting keeps its own perspective. Do not inherit the web oval's
- * aspect cap: that left a large empty cloud region on tall phones. */
-export function fitMiniGameTableScene(count:number,width:number,maxHeight:number,ended:boolean,statusCount:number):RoundTableScene&{avatarSize:number;statusHeight:number}{
+/** Keep the original top edge and shorten the actual arena. The action dock
+ * follows scene.height; no invisible host or padding absorbs the saved space. */
+export function fitMiniGameTableScene(count:number,width:number,maxHeight:number,ended:boolean,statusCounts:number|number[]):TiltedTableScene&{avatarSize:number;statusHeights:number[]}{
   const avatarSize=width>=560?52:width>=400?48:width>=320?44:40;
-  const preferredWidth=Math.max(64,avatarSize+24),minimumWidth=Math.max(58,avatarSize+12);
-  let cardWidth=preferredWidth,statusHeight=Math.ceil(statusCount/2)*17;
-  const cardHeight=avatarSize+(ended?36:22)+statusHeight;
-  let height=Math.max(cardHeight+8,maxHeight),positions:RoundTableScene['positions']=[];
-  // On an unusually short screen allow natural scrolling before sacrificing
-  // readable faces or overlapping a complete name/role/status card.
-  for(let extra=0;extra<=600&&!positions.length;extra+=8){
-    height=Math.max(cardHeight+8,maxHeight)+extra;
-    for(let cw=preferredWidth;cw>=minimumWidth;cw-=2){
-      positions=roundTableSeatPositions(count,{width,height,cardWidth:cw,cardHeight,gap:3});
-      if(positions.length===count){cardWidth=cw;break;}
-    }
+  const statusHeights=Array.from({length:count},(_,i)=>Math.ceil((ended?0:typeof statusCounts==='number'?statusCounts:statusCounts[i]??0)/2)*17);
+  const cardHeights=statusHeights.map(h=>avatarSize+(ended?36:22)+h);
+  const preferredWidth=width<320?58:Math.max(62,avatarSize+18),minimumWidth=Math.max(58,avatarSize+12);
+  let best:TiltedTableScene|undefined;
+  for(let cardWidth=preferredWidth;cardWidth>=minimumWidth;cardWidth-=2){
+    // Collision uses visible rows, not the transparent corners beside a round
+    // portrait. All real text, badges and avatar pixels keep their own bounds.
+    const cardRegions=cardHeights.map((height,i)=>{
+      const statusHeight=statusHeights[i]!,regions:TableRect[]=[
+        {x:(cardWidth-avatarSize)/2,y:statusHeight,width:avatarSize,height:avatarSize},
+        {x:(cardWidth-avatarSize)/2-4,y:statusHeight+avatarSize-11,width:22,height:12},
+        {x:0,y:statusHeight+avatarSize+1,width:cardWidth,height:17},
+      ];
+      if(ended)regions.push({x:0,y:height-14,width:cardWidth,height:14});
+      const badges=ended?0:typeof statusCounts==='number'?statusCounts:statusCounts[i]??0;
+      for(let j=0;j<badges;j++){
+        const row=Math.floor(j/2),items=Math.min(2,badges-row*2);
+        regions.push({x:(cardWidth-(items*28+(items-1)*2))/2+(j%2)*30,y:row*17+.5,width:28,height:16});
+      }
+      return regions;
+    });
+    const scene=fitTiltedTableScene(count,{width,maxHeight,cardWidth,cardHeights,cardRegions,gap:3});
+    if(scene&&(!best||scene.height<best.height))best=scene;
+    if(scene&&!scene.overflow){best=scene;break;}
   }
-  if(positions.length!==count)throw new Error('Unable to place readable native player cards');
-  const orbitWidth=width-cardWidth,orbitHeight=height-cardHeight,entity=TABLE_ENTITY_FOOTPRINT.polygon;
-  const boxes=positions.map(p=>({x:p.left/100*width-cardWidth/2,y:p.top/100*height-cardHeight/2,width:cardWidth,height:cardHeight}));
-  const entityFraction=Math.max(...entity.map(p=>p.x))-Math.min(...entity.map(p=>p.x));
-  const polygonFor=(tw:number)=>entity.map(p=>({x:(width-tw)/2+p.x*tw,y:(height-tw/TABLE_ART_ASPECT_RATIO)/2+p.y*tw/TABLE_ART_ASPECT_RATIO}));
-  let lo=0,hi=Math.min(orbitWidth*.7/entityFraction,height*TABLE_ART_ASPECT_RATIO);
-  for(let i=0;i<30;i++){const mid=(lo+hi)/2,polygon=polygonFor(mid);if(boxes.some(b=>convexPolygonIntersectsRect(polygon,b,3)))hi=mid;else lo=mid;}
-  const tableWidth=lo,tableHeight=tableWidth/TABLE_ART_ASPECT_RATIO;
-  return {width,height,cardWidth,cardHeight,avatarSize,statusHeight,orientation:orbitWidth>=orbitHeight?'landscape':'portrait',positions,
-    orbit:{centerX:width/2,centerY:height/2,width:orbitWidth,height:orbitHeight},
-    table:{x:(width-tableWidth)/2,y:(height-tableHeight)/2,width:tableWidth,height:tableHeight,rotation:0,entityPolygon:polygonFor(tableWidth),entityWidthRatio:tableWidth*entityFraction/orbitWidth}};
+  if(!best)throw new Error('Unable to place readable native player cards');
+  return {...best,avatarSize,statusHeights};
 }
 
 export function playerMicState(web:WebSurface,id:string):WebNode['micState']{
@@ -252,16 +255,17 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const utilityH=ended?0:compactView?38:44,arenaTop=y;
     const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12);
     const voteDetail=(id:string)=>{if(stage!=='team_vote')return;const ballot=!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[id]:undefined;return ballot===true?'赞成':ballot===false?'反对':ballot==='abstain'?'弃权':game.teamVote?.votedIds.includes(id)?'已投':'待投';};
-    const statusCount=Math.max(0,...game.players.map(p=>ended?(game.result!.winner===(BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[p.id]??'']?.camp??(game.revealedRoles?.[p.id]?teamOf(game.revealedRoles[p.id]!):undefined))?1:0):Number(p.id===game.captainId)+Number(selected.includes(p.id)||web.targetId===p.id)+Number(Boolean(voteDetail(p.id)))));
-    const orbit=fitMiniGameTableScene(count,arenaW,arenaLimit,ended,statusCount);
-    const arenaH=orbit.height,nodeW=orbit.cardWidth,nodeH=orbit.cardHeight,positions=orbit.positions;
+    const members=[...game.players].sort((a,b)=>a.seat-b.seat);
+    const statusCounts=members.map(p=>ended?0:Number(p.id===game.captainId)+Number(selected.includes(p.id)||web.targetId===p.id)+Number(Boolean(voteDetail(p.id))));
+    const orbit=fitMiniGameTableScene(count,arenaW,arenaLimit*.8,ended,statusCounts);
+    const arenaH=orbit.height,nodeW=orbit.cardWidth,positions=orbit.positions;
     const tableEntity={polygon:orbit.table.entityPolygon,orbitWidth:orbit.orbit.width,entityWidthRatio:orbit.table.entityWidthRatio,alphaThreshold:TABLE_ENTITY_FOOTPRINT.alphaThreshold,sourceSha256:TABLE_ENTITY_FOOTPRINT.sourceSha256};
-    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit,tableEntity})});
-    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:0,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
-    [...game.players].sort((a,b)=>a.seat-b.seat).forEach((member,index)=>{const position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
+    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit,ellipse:orbit.ellipse,originalHeight:arenaLimit,targetHeight:arenaLimit*.8,overflow:orbit.overflow,adaptiveRotation:orbit.adaptiveRotation,tableEntity})});
+    add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:orbit.table.rotation,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
+    members.forEach((member,index)=>{const nodeH=orbit.cardHeights[index]!,position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
       const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined);
-      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:orbit.avatarSize,statusHeight:orbit.statusHeight,fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
-        badge:ended&&game.result!.winner===team?'🏆 胜':!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:orbit.avatarSize,statusHeight:orbit.statusHeights[index],collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+        badge:!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});
     });
@@ -269,7 +273,14 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});
     const px=20,pw=w-40,py=dockY+5;
     if(ended){const canRematch=web.practice||room.hostId===web.user?.id,items=[...(canRematch?[["rematch",web.practice?'再演练':'返回房间']]:[]),...(web.practice?[]:[['openReplay','完整复盘']]),['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱']];
-      items.forEach(([id,title],i)=>add('button',id!,title!,px+i*(pw+4)/items.length,py,(pw-4*(items.length-1))/items.length,44,{skin:'core-utility',badge:'utility',fontSize:14,primary:id==='rematch',disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
+      // Give longer actions their measured width instead of five equal slots
+      // that truncate “返回房间” and “完整复盘” on a narrow screen.
+      let menuFont=14;
+      const widths=()=>items.map(([,title])=>Math.max(44,measureWebText(title!,menuFont,'display','700')+8,textGraphemes(title!).length*menuFont+8));
+      while(menuFont>12&&widths().reduce((a,b)=>a+b,0)+4*(items.length-1)>pw)menuFont--;
+      const desired=widths(),spare=Math.max(0,(pw-4*(items.length-1)-desired.reduce((a,b)=>a+b,0))/items.length);
+      let menuX=px;
+      items.forEach(([id,title],i)=>{const width=desired[i]!+spare;add('button',id!,title!,menuX,py,width,44,{skin:'core-utility',badge:'utility',fontSize:menuFont,primary:id==='rematch',disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen});menuX+=width+4;});
     }else if(missionEligible){
       const cw=(pw-8)/2,cardY=py;
       add('choice','mission-choice:success','任务成功',px,cardY,cw,missionCardH,{skin:'mission-card',fontSize:18,weight:'700',selected:web.missionChoice===true,tone:'green'});

@@ -71,7 +71,7 @@ test('public teammate badges follow drafts, discussion edits and accepted missio
   }));
   let html = render();
   assert.equal((html.match(/badge-team">已选/g) ?? []).length, 2);
-  assert.match(html, /seat-status-badges"><span class="seat-badge badge-captain"[^>]*>👑 队长<\/span><span class="seat-badge badge-team">已选/);
+  assert.match(html, /seat-status-badges arena-status-badges"><span class="seat-badge badge-captain"[^>]*>👑 队长<\/span><span class="seat-badge badge-team">已选/);
   game.draftTeam.playerIds = ['p2'];
   assert.equal((render().match(/badge-team">已选/g) ?? []).length, 1);
   game.rounds = [{ number: 1, mission: 1, captainId: 'p1', team: ['p1', 'p3'], direction: 'clockwise' }];

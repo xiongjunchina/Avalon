@@ -45,9 +45,28 @@ test('real practice sorts seats clockwise and prioritizes readable people in the
   model.web!.practice=true;model.web!.room!.game!.players.reverse();
   const v={width:width!,height:height!,top:47,bottom:34,menuButton:{left:width!-98,right:width!-10,top:44,bottom:76,width:88,height:32}},nodes=layoutWebScreen(model,v).nodes;
   const arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),menus=nodes.filter(n=>n.badge==='utility');
-  assert.equal(table.rotation,0);assert.equal(table.image,'scenes/pantao-table-perspective.png');assert.equal(seats.length,count);
+  assert.equal(table.image,'scenes/pantao-table-perspective.png');assert.equal(seats.length,count);
   assert.deepEqual(seats.map(s=>s.count),Array.from({length:count},(_,i)=>i+1));
-  assert.ok(JSON.parse(arena.detail!).orbit.width>0&&JSON.parse(arena.detail!).orbit.height>0);
+  const geometry=JSON.parse(arena.detail!),ellipse=geometry.ellipse,rotation=ellipse.rotation*Math.PI/180;
+  assert.ok(ellipse.radiusX>0&&ellipse.radiusY>0);assert.equal(table.rotation,ellipse.rotation-45);
+  if(arena.width>=320)assert.equal(ellipse.rotation,35);else assert.ok([35,25,15,0].includes(ellipse.rotation));
+  const heading=nodes.find(n=>n.id==='ribbon')??nodes.find(n=>n.id==='current-round')!;
+  assert.equal(arena.y,heading.y+heading.height+4);
+  const dock=nodes.find(n=>n.id==='action-dock')!;assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001);
+  const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
+  let start=0,previous=-1;
+  for(const [i,seat]of seats.entries()){
+   const dx=seat.x+seat.width/2-arena.x-ellipse.centerX,dy=seat.y+seat.height/2-arena.y-ellipse.centerY,x=(dx*Math.cos(rotation)+dy*Math.sin(rotation))/ellipse.radiusX,y=(-dx*Math.sin(rotation)+dy*Math.cos(rotation))/ellipse.radiusY;
+   assert.ok(Math.abs(x*x+y*y-1)<1e-6,'invert the actual responsive orbit rotation before checking its ellipse');
+   if(i===0)start=Math.atan2(y,x);const angle=(Math.atan2(y,x)-start+Math.PI*2)%(Math.PI*2);
+   assert.ok(angle>previous+1e-6,'transport order cannot change the clockwise seat order');previous=angle;
+   assert.equal(seat.rotation,undefined);assert.ok(seat.text,'full names remain on the native nodes');
+   assert.ok(seat.collisionRegions&&seat.collisionRegions.length>=2);
+   for(const local of seat.collisionRegions){
+    const part={...local,x:seat.x+local.x,y:seat.y+local.y};assert.ok(!convexPolygonIntersectsRect(polygon,part,2.99));
+    for(const other of seats.slice(i+1))for(const region of other.collisionRegions!){const block={...region,x:other.x+region.x,y:other.y+region.y};assert.ok(part.x+part.width<=block.x||block.x+block.width<=part.x||part.y+part.height<=block.y||block.y+block.height<=part.y,'actual portrait/name/identity/badge blocks cannot overlap');}
+   }
+  }
   assert.ok(seats.every(n=>n.fontSize!>=12&&n.roleFontSize!>=11));
   assert.equal(menus.length,5);if(width!>=393&&height!>=800)assert.ok(menus.every(n=>n.y+n.height<=v.height-v.bottom));
  }

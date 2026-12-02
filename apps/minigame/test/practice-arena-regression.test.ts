@@ -19,21 +19,38 @@ function practiceModel(count:number,brawl:boolean){
  return {practice,room,ui,model};
 }
 
-test('actual practice fills the player arena and contains the perspective table before core controls',()=>{
+test('actual practice uses a compact tilted orbit with horizontal cards and immediately following controls',()=>{
  for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]])for(const count of [5,6,9,12])for(const brawl of [false,true]){
   const {model}=practiceModel(count,brawl),v={width:width!,height:height!,top:88,bottom:34};
   const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
-  const geometry=JSON.parse(arena.detail!),rx=geometry.orbit.width/2,ry=geometry.orbit.height/2,cx=arena.x+arena.width/2,cy=arena.y+arena.height/2;
+  const geometry=JSON.parse(arena.detail!),ellipse=geometry.ellipse,rx=ellipse.radiusX,ry=ellipse.radiusY,cx=arena.x+ellipse.centerX,cy=arena.y+ellipse.centerY,angle=ellipse.rotation*Math.PI/180;
   assert.equal(seats.length,count);
   assert.ok(rx>0&&ry>0,`${width}x${height}: a real ellipse uses the available player area`);
+  assert.equal(table.rotation,ellipse.rotation-45,'table and orbit preserve their approved directional relationship');
+  if(arena.width>=320){assert.equal(ellipse.rotation,35);assert.equal(table.rotation,-10);}
+  else assert.ok([35,25,15,0].includes(ellipse.rotation),'only the constrained narrow player area may straighten its orbit');
+  assert.ok(Math.abs(geometry.targetHeight-geometry.originalHeight*.8)<.001);
+  assert.equal(geometry.overflow,arena.height>geometry.targetHeight+.01,'dense or short screens explicitly report their necessary natural growth');
+  if(!geometry.overflow)assert.ok(arena.height<=geometry.targetHeight+1);
+  const heading=nodes.find(n=>n.id==='ribbon')??nodes.find(n=>n.id==='current-round')!;
+  assert.equal(arena.y,heading.y+heading.height+4,'preserve the original upper anchor');
+  const span=Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y));
+  assert.ok(Math.abs(span-arena.height)<=1,'there is no empty padding above or below the actual cards');
   assert.ok(Math.abs(dock.y-(arena.y+arena.height)-4)<.1);
-  for(const s of seats){
-   const x=(s.x+s.width/2-cx)/rx,y=(s.y+s.height/2-cy)/ry;
+  for(const [index,s]of seats.entries()){
+   const dx=s.x+s.width/2-cx,dy=s.y+s.height/2-cy,x=(dx*Math.cos(angle)+dy*Math.sin(angle))/rx,y=(-dx*Math.sin(angle)+dy*Math.cos(angle))/ry;
    assert.ok(Math.abs(x*x+y*y-1)<.00001,`${count}: ${s.id} is not on an ellipse`);
    assert.ok(s.height>=44,'live avatars must have room for at least 30px plus a readable name');
+   assert.equal(s.rotation,undefined,'rotation belongs to the orbit geometry, never to the avatar or its name');
+   assert.equal(s.text,model.web!.room!.game!.players.find(player=>'player:'+player.id===s.id)!.nickname,'retain the full interaction name');
    const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
-   assert.ok(!convexPolygonIntersectsRect(polygon,s,2.99),'opaque table must not overlap any player card');
-   if(count%2===0){const x=s.x+s.width/2,y=s.y+s.height/2;assert.ok(seats.some(other=>Math.abs(other.x+other.width/2-(2*cx-x))<.01&&Math.abs(other.y+other.height/2-y)<.01),'even rooms must mirror every seat across the vertical table axis');}
+   const parts=s.collisionRegions;assert.ok(parts&&parts.length>=2,'retain collision blocks for both the portrait and the full nameplate');
+   for(const local of parts){
+    assert.ok(local.x>=0&&local.y>=0&&local.x+local.width<=s.width+.001&&local.y+local.height<=s.height+.001);
+    const part={...local,x:s.x+local.x,y:s.y+local.y};
+    assert.ok(!convexPolygonIntersectsRect(polygon,part,2.99),'opaque table must not overlap visible portrait, name or badge content');
+    for(const other of seats.slice(index+1))for(const region of other.collisionRegions!){const block={...region,x:other.x+region.x,y:other.y+region.y};assert.ok(part.x+part.width<=block.x||block.x+block.width<=part.x||part.y+part.height<=block.y||block.y+block.height<=part.y,'visible dynamic-height blocks must not collide');}
+   }
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
   if(width!>=393&&height!>=800)assert.ok(menu.every(n=>n.y+n.height<=v.height-v.bottom));

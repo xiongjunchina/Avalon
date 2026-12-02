@@ -25,29 +25,33 @@ test('the player orbit and table use one horizontal aspect and centre at every v
  }
 });
 
-test('native twelve-player practice expands the real clockwise ring while preserving the perspective painting',()=>{
+test('native twelve-player practice aligns its tilted clockwise ring with the gently rotated perspective painting',()=>{
  const practice=new PracticeSession({...defaultSettings,playerCount:12,brawlModeEnabled:true},'微信仙友7962'),model=gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false});
  model.web!.practice=true;
  for(const [width,height]of [[320,568],[393,844],[430,932],[1280,800]]){
   const layout=layoutWebScreen(model,{width:width!,height:height!,top:88,bottom:34}),nodes=layout.nodes;
   const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),arena=nodes.find(n=>n.id==='arena-frame')!;
-  const frame=JSON.parse(arena.detail!),radiusX=frame.orbit.width/2,radiusY=frame.orbit.height/2;
+  const frame=JSON.parse(arena.detail!),ellipse=frame.ellipse,radiusX=ellipse.radiusX,radiusY=ellipse.radiusY,rotation=ellipse.rotation*Math.PI/180;
   assert.ok(radiusX>0&&radiusY>0);
-  if(width!>=393&&width!<760)assert.ok(arena.height>arena.width,'long phones spend their remaining first screen on the actual player ring');
+  if(arena.width>=320)assert.equal(ellipse.rotation,35);else assert.ok([35,25,15,0].includes(ellipse.rotation));
+  assert.ok(Math.abs(frame.targetHeight-frame.originalHeight*.8)<.001);
+  assert.equal(frame.overflow,arena.height>frame.targetHeight+.01);
   const span=Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y));
-  assert.ok(Math.abs(span-arena.height)<.001,'the seat positions extend through the arena, not just a transparent host');
+  assert.ok(Math.abs(span-arena.height)<=1,'the actual card span fills the arena apart from its one-pixel height rounding');
   assert.ok(Math.abs(table.width/table.height-PERSPECTIVE_TABLE_ASPECT_RATIO)<.002,'the perspective painting retains its independent natural aspect');
-  assert.equal(table.rotation,0);assert.equal(table.image,'scenes/pantao-table-perspective.png');
+  assert.equal(table.rotation,ellipse.rotation-45);assert.equal(table.image,'scenes/pantao-table-perspective.png');
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
-  let previous=-1;
+  let previous=-1,start=0;
   for(const [index,seat]of seats.entries()){
    assert.equal(seat.count,index+1);
-   assert.ok(!convexPolygonIntersectsRect(polygon,seat,2.99),'keep the complete card outside the opaque table');
-   const x=(seat.x+seat.width/2-arena.x-frame.orbit.centerX)/radiusX,y=(seat.y+seat.height/2-arena.y-frame.orbit.centerY)/radiusY;
+   assert.ok(seat.collisionRegions&&seat.collisionRegions.length>=2);
+   for(const part of seat.collisionRegions)assert.ok(!convexPolygonIntersectsRect(polygon,{...part,x:seat.x+part.x,y:seat.y+part.y},2.99),'keep all visible player content outside the opaque table; transparent host corners are not content');
+   const dx=seat.x+seat.width/2-arena.x-ellipse.centerX,dy=seat.y+seat.height/2-arena.y-ellipse.centerY,x=(dx*Math.cos(rotation)+dy*Math.sin(rotation))/radiusX,y=(-dx*Math.sin(rotation)+dy*Math.cos(rotation))/radiusY;
    assert.ok(Math.abs(x*x+y*y-1)<1e-6);
-   const angle=(Math.atan2(y,x)+Math.PI/2+Math.PI*2)%(Math.PI*2);
+   if(index===0)start=Math.atan2(y,x);
+   const angle=(Math.atan2(y,x)-start+Math.PI*2)%(Math.PI*2);
    assert.ok(angle>previous+1e-6,'one top seat followed clockwise by the remaining numbers');previous=angle;
-   if(index===0)assert.ok(Math.abs(x)<1e-6&&y<-.9999);
+   assert.equal(seat.rotation,undefined,'avatar and text remain horizontal');
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
   if(height!>=800)assert.ok(menu.every(n=>n.y+n.height<=height!-34));
