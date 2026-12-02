@@ -16,8 +16,12 @@ export class MiniGameSound {
   }
   private visible = true;
   private music?: ReturnType<NonNullable<WechatPlatform['runtime']['createInnerAudioContext']>>;
+  private readonly mediaOrigin: string;
   private effects: ReturnType<NonNullable<WechatPlatform['runtime']['createInnerAudioContext']>>[] = [];
-  constructor(private readonly platform: WechatPlatform, private readonly origin: string, private readonly report: (text: string) => void) {
+  constructor(private readonly platform: WechatPlatform, origin: string, private readonly report: (text: string) => void) {
+    // Audio paths are absolute public assets. The legacy /avalon API prefix
+    // redirects media with 308; native audio should use the final URL directly.
+    this.mediaOrigin = origin.match(/^https?:\/\/[^/]+/i)?.[0] ?? origin;
     const raw = platform.get(SOUND_STORAGE_KEY);
     this.preferences = parseSoundPreferences(typeof raw === 'string' ? raw : null);
   }
@@ -32,19 +36,20 @@ export class MiniGameSound {
     this.active = true;
     if (this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
     const music = this.platform.runtime.createInnerAudioContext(); this.music = music;
-    music.src = applicationUrl(this.origin,BACKGROUND_MUSIC.file); music.loop = true; music.volume = .26;
-    music.onError?.(() => {
+    music.onError?.(error => {
       if (this.music !== music) return;
+      console.warn('[audio] music-load-failed', {src:music.src,errCode:error?.errCode,errMsg:error?.errMsg});
       music.destroy(); this.music = undefined;
       this.report('音乐暂时无法加载，可在声音设置中重试。');
     });
+    music.src = applicationUrl(this.mediaOrigin,BACKGROUND_MUSIC.file); music.loop = true; music.volume = .26;
     music.play();
   }
   effect(cue: EffectCue) {
     if (this.voice || !this.active || !this.visible || !this.preferences.effects || !this.platform.runtime.createInnerAudioContext) return;
     while (this.effects.length >= 3) { const oldest = this.effects.shift(); oldest?.stop(); oldest?.destroy(); }
     const audio = this.platform.runtime.createInnerAudioContext();
-    audio.src = applicationUrl(this.origin,effectFile(cue)); audio.volume = .55;
+    audio.src = applicationUrl(this.mediaOrigin,effectFile(cue)); audio.volume = .55;
     const cleanup = () => { this.effects = this.effects.filter(item => item !== audio); audio.destroy(); };
     audio.onEnded?.(cleanup); audio.onError?.(cleanup); this.effects.push(audio); audio.play();
   }

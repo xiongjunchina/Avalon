@@ -8,7 +8,7 @@ test('audio starts on entry with shared web assets and pauses on background', ()
   assert.deepEqual(sound.preferences, { music: true, effects: true });
   sound.activate();
   assert.equal(played.length, 1);
-  assert.ok(played[0]?.startsWith('https://game.example/avalon/audio/v2/yungong-xunyin'));
+  assert.ok(played[0]?.startsWith('https://game.example/audio/v2/yungong-xunyin'));
   sound.effect('tap'); assert.equal(played.length, 2);
   sound.foreground(false); assert.equal(paused.length, 1);
   sound.effect('tap'); assert.equal(played.length, 2);
@@ -32,12 +32,14 @@ test('saved music and effect choices remain independent across new entries', () 
   assert.deepEqual(muted.preferences, { music: false, effects: false });
 });
 
-test('failed startup music can retry on the next interaction', () => {
-  let plays = 0, destroyed = 0; let fail: (() => void) | undefined;
-  const sound = new MiniGameSound({ get() {}, set() {}, runtime: { createInnerAudioContext: () => ({ src: '', play() { plays++; }, pause() {}, stop() {}, destroy() { destroyed++; }, onError(callback: () => void) { fail = callback; } }) } } as any, 'https://game.example/avalon', () => {});
+test('failed startup music records the native error and can retry on the next interaction', t => {
+  let plays = 0, destroyed = 0; let fail: ((error:{errCode:number;errMsg:string}) => void) | undefined;
+  const warnings=t.mock.method(console,'warn',()=>{});
+  const sound = new MiniGameSound({ get() {}, set() {}, runtime: { createInnerAudioContext: () => ({ src: '', play() { plays++; }, pause() {}, stop() {}, destroy() { destroyed++; }, onError(callback: typeof fail) { fail = callback; } }) } } as any, 'https://game.example/avalon', () => {});
   sound.activate();
   assert.equal(plays, 1);
-  fail!(); assert.equal(destroyed, 1);
+  fail!({errCode:10002,errMsg:'network error'}); assert.equal(destroyed, 1);
+  assert.deepEqual(warnings.mock.calls[0]!.arguments,['[audio] music-load-failed',{src:'https://game.example/audio/v2/yungong-xunyin-f8c50d48a06f.mp3',errCode:10002,errMsg:'network error'}]);
   sound.activate(); assert.equal(plays, 2);
 });
 
