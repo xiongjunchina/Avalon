@@ -77,7 +77,7 @@ export class MiniGameApi {
   }
 
   async logout(): Promise<void> {
-    try { if (this.session.get()) await this.request<{ ok: boolean }>('/sessions', undefined, 'DELETE'); }
+    try { if (this.session.get()) await this.request<{ ok: boolean }>('/sessions', {}, 'DELETE'); }
     finally { this.session.clear(); }
   }
   clearSession() { this.session.clear(); }

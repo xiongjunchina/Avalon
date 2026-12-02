@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import Fastify from 'fastify';
 import { MiniGameApi } from '../src/net/api.js';
 import type { WechatPlatform, WxRequestOptions } from '../src/platform/wechat.js';
 import { PlayerExtras } from '../src/screens/player-extras.js';
@@ -48,6 +49,55 @@ test('logout revokes the current server session and clears local storage', async
   assert.equal(calls[0]?.header?.Authorization, 'Bearer session-token');
   assert.equal(stored.has('avalon_minigame_session'), false);
 });
+
+test('logout reaches session revocation through Fastify when WeChat supplies the default JSON header', async t => {
+  const app = Fastify();
+  t.after(() => app.close());
+  const activeSessions = new Set(['session-token']);
+  app.delete('/api/sessions', async req => {
+    const token = req.headers.authorization?.replace(/^Bearer /, '');
+    if (token) activeSessions.delete(token);
+    return { ok: true };
+  });
+  const emptyJson = await app.inject({
+    method: 'DELETE', url: '/api/sessions',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer session-token' },
+  });
+  assert.equal(emptyJson.statusCode, 400);
+  assert.equal(emptyJson.json().code, 'FST_ERR_CTP_EMPTY_JSON_BODY');
+  assert.equal(activeSessions.has('session-token'), true);
+
+  const stored = new Map<string, unknown>([['avalon_minigame_session', 'session-token']]);
+  const platform = {
+    get: (key: string) => stored.get(key), remove: (key: string) => stored.delete(key),
+    request: (options: WxRequestOptions) => {
+      // Reproduce wx.request's JSON transport while retaining the real server parser.
+      void app.inject({
+        method: options.method as 'DELETE', url: new URL(options.url).pathname,
+        headers: { 'content-type': 'application/json', ...options.header },
+        ...(options.data === undefined ? {} : { payload: JSON.stringify(options.data) }),
+      }).then(response => options.success({ statusCode: response.statusCode, data: response.json() }), options.fail);
+    },
+  } as unknown as WechatPlatform;
+  await new MiniGameApi(platform, 'https://avalon.example').logout();
+  assert.equal(activeSessions.has('session-token'), false);
+  assert.equal(stored.has('avalon_minigame_session'), false);
+});
+
+for (const failure of ['http', 'network'] as const) {
+  test(`logout clears local storage even when server revocation fails with ${failure}`, async () => {
+    const stored = new Map<string, unknown>([['avalon_minigame_session', 'session-token']]);
+    const platform = {
+      get: (key: string) => stored.get(key), remove: (key: string) => stored.delete(key),
+      request: (options: WxRequestOptions) => failure === 'http'
+        ? options.success({ statusCode: 400, data: { error: 'INVALID_REQUEST' } })
+        : options.fail({ errMsg: 'request:fail connection closed' }),
+    } as unknown as WechatPlatform;
+    const api = new MiniGameApi(platform, 'https://avalon.example');
+    await assert.rejects(api.logout(), failure === 'http' ? /INVALID_REQUEST/ : /^Error: NETWORK$/);
+    assert.equal(stored.has('avalon_minigame_session'), false);
+  });
+}
 
 test('account switch replaces the mini-game bearer token', async () => {
   const stored = new Map<string, unknown>([['avalon_minigame_session', 'old-token']]);

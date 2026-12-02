@@ -61,3 +61,15 @@
 - 已再次点击`Preview`生成新临时二维码，开发者工具显示12月2日12:45过期。正式Upload、提审和发布均未执行。扫码登录仍需先补齐配套凭据，不能以二维码生成成功代替登录验收。
 
 下一步为用户在ECS隐藏输入提示中提交正确AppSecret，工具验证并暂存后，再核对运行中对局情况、备份并校正该项目的私有配置，在合适时点应用配置，随后使用新微信登录进行扫码和房间连接验证。旧私有配置和运行服务当前保留。
+
+
+### 2026-12-02 下午：ECS 配套凭据已应用，原生登录及双模式开房验证
+
+- 用户在 ECS 隐藏输入工具中第二次输入的凭据已被微信接受并以0600暂存；随后重复运行显示`CANDIDATE_ALREADY_EXISTS`属于防覆盖保护。没有从用户截图、日志或工具输出提取Secret。
+- 应用前在共用更新锁内重新检查：进行中对局0、在线连接0。私有环境文件先备份到Git目录外0600文件，再仅替换`WECHAT_MINIGAME_APP_ID`、`WECHAT_MINIGAME_APP_SECRET`。当前测试账号为`wx85ca3e7b46062c4e`。
+- 使用原镜像`avalon-server:eb8e957`、原`APP_BASE_PATH`及同一Compose项目，仅重建server；未构建/拉取镜像。预检和应用后均比较完整环境，仅上述两键变化；镜像tag与运行不可变ID一致。应用成功容器`acee68f2afeb`，镜像ID未变，内部和公开HTTPS health均正常。本机独立访问公开health也返回`status:ok`、内容安全开启。
+- 运行容器内对固定微信`stable_token`端点使用POST、TLS验证、拒绝重定向，仅输出脱敏结果：HTTP200、`credentialsAccepted:true`、`errcode:0`。旧40125凭据阻断已消除；未输出access_token、Secret或全量私密配置。
+- 原生开发者工具重新载入`AvalonUI_996d959`后显示微信账号昵称。经典模式创建测试房`452337`，服务端只读核验`waiting / members:1 / connected:1`。随后退出本地会话、完整Reload，再成功创建乱斗房`387780`，服务端核验`brawl:true / waiting / members:1 / connected:1`。这些是开发者工具原生联网证据，不能扩大为手机扫码、多人完整对局或语音验收。
+- 顺带发现旧包退出登录`DELETE /api/sessions`返回400。本地finally仍清会话，因此后续完整Reload会执行新的`wx.login`和`POST /sessions/minigame`，不是旧token refresh。最小客户端修复为退出请求显式发送JSON空对象；未改共享传输层及其他接口。
+- 该修复的真实Fastify解析回归先失败、再通过，覆盖空JSON400、成功撤销及失败仍清本地会话。小游戏API和服务端微信会话相关测试12/12，类型检查、diff空白检查通过。原生新包退出复测与新二维码待继续完成。
+- 进行最终截图时Mac锁屏，已请求用户手动解锁。新Preview候选包准备、原生复测、临时二维码生成分别记录；正式Upload、版本提审及发布均未执行。
