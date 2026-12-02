@@ -25,7 +25,7 @@ test('setup separates gameplay and room choices as clear single-line selectors',
 });
 
 test('brawl switches reserve distinct title and explanation without oversized text',()=>{
-  const model=setup(true);model.web!.setupDetailsExpanded=true;
+  const model=setup(true);
   const nodes=layoutWebScreen(model,viewport).nodes;
   for(const id of ['brawlOrdealsEnabled','brawlPhantomVisionEnabled']){
     const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-setting');assert.ok(n.detail);

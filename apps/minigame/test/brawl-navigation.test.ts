@@ -148,9 +148,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
   await tap('create');
   assert.equal(frame.web?.document?.settings?.brawlModeEnabled, true);
   assert.equal(frame.web?.setupDetailsExpanded,false);
-  assert.ok(!visibleHit('brawlOrdealsEnabled'),'reference controls stay out of the initial setup');
-  await tap('setupDetailsToggle',true);
-  assert.equal(frame.web?.setupDetailsExpanded,true);
+  assert.ok(!visibleHit('setupDetailsToggle'),'frequent setup controls do not require a disclosure');
   await tap('brawlOrdealsEnabled', true);
   await tap('brawlPhantomVisionEnabled', true);
   await tap('createRoom', true,'up');

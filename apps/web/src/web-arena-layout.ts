@@ -15,7 +15,7 @@ export interface WebArenaScene {scene:RoundTableScene;avatarSize?:number}
 
 export function roundTableArtwork(){
   const base='/art/scenes/pantao_table_perspective';
-  return {webp:base+'.webp',png:base+'.png'};
+  return {webp:base+'.webp?v=softlight-20261202',png:base+'.png?v=softlight-20261202'};
 }
 
 export function fitWebArenaScene(count:number,input:WebArenaMetrics):WebArenaScene|undefined {

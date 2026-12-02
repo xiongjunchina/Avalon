@@ -25,19 +25,33 @@ test('the player orbit and table use one horizontal aspect and centre at every v
  }
 });
 
-test('actual twelve-player practice contains the perspective painting inside a horizontal clockwise ring',()=>{
+test('native twelve-player practice expands the real clockwise ring while preserving the perspective painting',()=>{
  const practice=new PracticeSession({...defaultSettings,playerCount:12,brawlModeEnabled:true},'微信仙友7962'),model=gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false});
  model.web!.practice=true;
  for(const [width,height]of [[320,568],[393,844],[430,932],[1280,800]]){
   const layout=layoutWebScreen(model,{width:width!,height:height!,top:88,bottom:34}),nodes=layout.nodes;
   const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),arena=nodes.find(n=>n.id==='arena-frame')!;
   const frame=JSON.parse(arena.detail!),radiusX=frame.orbit.width/2,radiusY=frame.orbit.height/2;
-  assert.ok(radiusX>radiusY,`${width}x${height}: the player ring stays horizontal`);
+  assert.ok(radiusX>0&&radiusY>0);
+  if(width!>=393&&width!<760)assert.ok(arena.height>arena.width,'long phones spend their remaining first screen on the actual player ring');
+  const span=Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y));
+  assert.ok(Math.abs(span-arena.height)<.001,'the seat positions extend through the arena, not just a transparent host');
   assert.ok(Math.abs(table.width/table.height-PERSPECTIVE_TABLE_ASPECT_RATIO)<.002,'the perspective painting retains its independent natural aspect');
   assert.equal(table.rotation,0);assert.equal(table.image,'scenes/pantao-table-perspective.png');
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
-  for(const seat of seats)assert.ok(!convexPolygonIntersectsRect(polygon,seat,2.99),'keep the complete card outside the opaque table');
-  const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);assert.ok(menu.every(n=>n.y+n.height<=height!-34));
+  let previous=-1;
+  for(const [index,seat]of seats.entries()){
+   assert.equal(seat.count,index+1);
+   assert.ok(!convexPolygonIntersectsRect(polygon,seat,2.99),'keep the complete card outside the opaque table');
+   const x=(seat.x+seat.width/2-arena.x-frame.orbit.centerX)/radiusX,y=(seat.y+seat.height/2-arena.y-frame.orbit.centerY)/radiusY;
+   assert.ok(Math.abs(x*x+y*y-1)<1e-6);
+   const angle=(Math.atan2(y,x)+Math.PI/2+Math.PI*2)%(Math.PI*2);
+   assert.ok(angle>previous+1e-6,'one top seat followed clockwise by the remaining numbers');previous=angle;
+   if(index===0)assert.ok(Math.abs(x)<1e-6&&y<-.9999);
+  }
+  const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
+  if(height!>=800)assert.ok(menu.every(n=>n.y+n.height<=height!-34));
+  else assert.ok(seats.every(n=>n.avatarSize!>=40&&n.fontSize!>=12),'short-screen scrolling preserves readable faces and names');
  }
 });
 

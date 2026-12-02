@@ -960,18 +960,14 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         panel('setup-count-frame',y,countH,'setup-count-frame',countX,countW);
         for(let count=5;count<=12;count++)button('count:'+count,String(count),y+9+Math.floor((count-5)/4)*(countD+8),{skin:'count',selected:doc.settings.playerCount===count,fontSize:18},countX+10+(count-5)%4*(countD+countGap),countD,countD);y+=countH+10;
         for(const r of model.rows.filter(r=>['createRoom','startPractice'].includes(r.id))){const main=r.id==='createRoom';button(r.id,main?'开启'+(doc.settings.brawlModeEnabled?'乱斗':'经典')+(doc.settings.voiceChatEnabled?'语音房':'常规房'):'单人试玩 · 熟悉玩法 ›',y,{primary:main,skin:main?'setup-submit':'setup-link',fontFace:'sans',fontSize:main?16:12.5},x,w,main?44:32);y+=main?48:38;}
-        // Secondary access, guidance and rule switches follow both primary actions.
+        // Frequent choices stay visible after the primary actions; reference material follows them.
+        settingsForm(doc.settings,true);
         const accessRows=model.rows.filter(r=>['chooseDedicated','creationPassword'].includes(r.id));
         if(accessRows.length){const room=accessRows.find(r=>r.id==='chooseDedicated'),password=accessRows.find(r=>r.id==='creationPassword');button('setupAccessToggle',(model.web?.setupAccessExpanded?'▾ ':'▸ ')+(room?.text.startsWith('普通房')?'普通房 · 随机房号':room?.text??'普通房')+' · '+(password?.text.includes('已设置')?'已设密码':password?.text.includes('沿用')?'沿用密码设置':'无密码'),y,{skin:'setup-access',fontFace:'sans',fontSize:12},x,w,36);y+=42;
           if(model.web?.setupAccessExpanded)for(const r of accessRows){button(r.id,r.text,y,{skin:'input',fontSize:13});y+=48;}
         }
         const voiceConstraint=doc.settings.voiceChatEnabled?'网页语音需全员使用网页版，与微信语音不互通。':MINI_GAME_VOICE_ENABLED&&doc.settings.playerCount>10?'微信语音最多10人；'+doc.settings.playerCount+'人局请自行通话。':'';
         if(voiceConstraint){const lines=wrapText(voiceConstraint,w-24,t=>measure(t,11.5,'sans')),height=lines.length*17+16;panel('setup-voice-constraint:panel',y,height,'setup-note');txt('setup-voice-constraint',voiceConstraint,y+8,11.5,{fontFace:'sans',lineHeight:17,lines,tone:'muted'},x+12,w-24);y+=height+8;}
-        button('setupDetailsToggle',(model.web?.setupDetailsExpanded?'▾ ':'▸ ')+'更多设置与角色配置',y,{skin:'setup-access',fontFace:'sans',fontSize:13},x,w,36);y+=42;
-        if(model.web?.setupDetailsExpanded){
-        const voiceCopy=roomVoiceGuidance({settings:doc.settings}),voiceLines=wrapText(voiceCopy,w-24,t=>measure(t,11.5,'sans')),voiceH=voiceLines.length*17+20;
-        panel('setup-voice-note',y,voiceH,'setup-note');txt('setup-voice-guide',voiceCopy,y+10,11.5,{fontFace:'sans',lineHeight:17,lines:voiceLines,tone:'muted'},x+12,w-24);y+=voiceH+14;
-        settingsForm(doc.settings,true);
         y+=2;txt('setup-role-preview','本局角色配置（'+doc.settings.playerCount+' 人）',y,15,{skin:'setup-caption',fontFace:'display',lineHeight:24,tone:'gold',weight:'600'});y+=32;
         if(doc.settings.brawlModeEnabled){
           const c=BRAWL_PLAYER_CONFIG[doc.settings.playerCount]!;
@@ -992,7 +988,6 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             add('button','setupRole:'+role,roleNames[role],px,y+48+Math.floor(i/3)*(cardH+8),cw,cardH,{skin:'setup-role',image:'roles/'+defaultRoleArtPrefix(role as Role)+'-160.webp',team,detail:roleTitles[role],badge:roles.filter(r=>r===role).length>1?'x'+roles.filter(r=>r===role).length:undefined});
           });
           y+=gh+14;
-        }
         }
 
       } else {if(modal)modalHeader('房间设置');settingsForm(doc.settings);for(const r of model.rows.filter(r=>['apply','createRoom','startPractice'].includes(r.id))){button(r.id,r.text,y,{primary:true,skin:'gold-button'});y+=52;}}
@@ -1105,9 +1100,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   appendSettingChoices();
   return {nodes,maxScroll,contentTop:top,contentBottom:bottom};
 
-  function brawlSettings(settings:NonNullable<typeof doc.settings>,prefix=''){
+  function brawlSettings(settings:NonNullable<typeof doc.settings>,prefix='',compact=false){
     for(const [id,label,detail] of [['brawlOrdealsEnabled','八十一难','每难一劫，按奇劫规则展开取经。'],['brawlPhantomVisionEnabled','画皮惑眼','大圣视野混入一位仙友，增加辨认难度。']] as const){
-      settingRow(prefix+id,label,detail,settings[id]);
+      settingRow(prefix+id,label,compact?(id==='brawlOrdealsEnabled'?'每难触发一项奇劫。':'大圣视野混入一位仙友。'):detail,settings[id]);
     }
     const hint='乱斗按每难累计流局，两次流局后强制出征。',lines=wrapText(hint,w-24,t=>measure(t,11.5,'sans')),height=lines.length*18+16;
     panel('brawl-rejections:panel',y,height,'setup-note');txt('brawl-rejections',hint,y+8,11.5,{fontFace:'sans',lines,lineHeight:18,tone:'muted'},x+12,w-24);y+=height+12;
@@ -1125,6 +1120,17 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     }
     const prefix=doc.kind==='presets'?'preset:':'';
     if(doc.kind==='settings'){
+      if(setupDetails){
+        const captain=settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环';
+        button('captainMode','队长分配 · '+captain,y,{skin:'admin-select',fontFace:'sans',fontSize:13.5},x,w,40);y+=46;
+        if(!settings.brawlModeEnabled){button('rejectionScope','流局计数 · '+(settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'),y,{skin:'admin-select',fontFace:'sans',fontSize:13.5},x,w,40);y+=46;}
+        for(const [id,title,detail] of [['anonymousTeamVote','匿名组队投票','进行中仅公开总票数和进度。'],['earlyAssassinationEnabled','提前刺杀','允许红孩儿在轮间发起刺杀。'],['autoRevealRoleEnabled','自动展示真身','倒计时后打开本人的身份牌。'],['treasuresEnabled','专属法宝 · 8–12人',settings.playerCount>=8?'双方按角色保留专属法宝。':'本局不足8人，升至8人后生效。']] as const){
+          if(settings.brawlModeEnabled&&['treasuresEnabled','autoRevealRoleEnabled'].includes(id))continue;
+          settingRow(id,title,detail,settings[id]);
+        }
+        if(settings.brawlModeEnabled)brawlSettings(settings,'',true);
+        y+=5;return;
+      }
       if(!setupDetails)settingRow('brawlModeEnabled','仙魔大乱斗','关闭为经典模式；开启使用30神魔与法宝奇劫。',settings.brawlModeEnabled);
       if(settings.brawlModeEnabled)brawlSettings(settings);
       if(!setupDetails){

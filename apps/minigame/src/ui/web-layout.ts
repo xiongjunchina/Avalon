@@ -1,5 +1,5 @@
 import { treasureAccess } from '../../../web/src/treasure-access.js';
-import { fitReadableRoundTableScene,fitRoundTableScene,TABLE_ART_ASPECT_RATIO,TABLE_ENTITY_FOOTPRINT } from '../../../web/src/round-table-layout.js';
+import { roundTableSeatPositions,convexPolygonIntersectsRect,TABLE_ART_ASPECT_RATIO,TABLE_ENTITY_FOOTPRINT,type RoundTableScene } from '../../../web/src/round-table-layout.js';
 import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
@@ -37,6 +37,7 @@ export interface WebSurface {
   setupDetailsExpanded?:boolean;
   nickname?: string; authMode?: 'create' | 'switch'; switchCode?: string;
   waitingMissionsExpanded?:boolean;
+  recordsExpanded?:boolean;
   friendRequests?:number;freeAccess?: boolean; practice?: boolean; sheet?: string;
   backId?: string;
   activeTab?: string;
@@ -53,12 +54,43 @@ export interface WebNode extends HitRegion {
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
-  avatarSize?:number; roleFontSize?:number; rotation?:0|90;
+  avatarSize?:number; roleFontSize?:number; statusHeight?:number; rotation?:0|90;
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
 export interface WebLayout { nodes: WebNode[]; maxScroll: number; contentTop: number; contentBottom: number }
 const cssClamp = (min: number, value: number, max: number) => Math.max(min, Math.min(value, max));
+
+/** The native screen spends its remaining first screen on the people, while
+ * the B painting keeps its own perspective. Do not inherit the web oval's
+ * aspect cap: that left a large empty cloud region on tall phones. */
+export function fitMiniGameTableScene(count:number,width:number,maxHeight:number,ended:boolean,statusCount:number):RoundTableScene&{avatarSize:number;statusHeight:number}{
+  const avatarSize=width>=560?52:width>=400?48:width>=320?44:40;
+  const preferredWidth=Math.max(64,avatarSize+24),minimumWidth=Math.max(58,avatarSize+12);
+  let cardWidth=preferredWidth,statusHeight=Math.ceil(statusCount/2)*17;
+  const cardHeight=avatarSize+(ended?36:22)+statusHeight;
+  let height=Math.max(cardHeight+8,maxHeight),positions:RoundTableScene['positions']=[];
+  // On an unusually short screen allow natural scrolling before sacrificing
+  // readable faces or overlapping a complete name/role/status card.
+  for(let extra=0;extra<=600&&!positions.length;extra+=8){
+    height=Math.max(cardHeight+8,maxHeight)+extra;
+    for(let cw=preferredWidth;cw>=minimumWidth;cw-=2){
+      positions=roundTableSeatPositions(count,{width,height,cardWidth:cw,cardHeight,gap:3});
+      if(positions.length===count){cardWidth=cw;break;}
+    }
+  }
+  if(positions.length!==count)throw new Error('Unable to place readable native player cards');
+  const orbitWidth=width-cardWidth,orbitHeight=height-cardHeight,entity=TABLE_ENTITY_FOOTPRINT.polygon;
+  const boxes=positions.map(p=>({x:p.left/100*width-cardWidth/2,y:p.top/100*height-cardHeight/2,width:cardWidth,height:cardHeight}));
+  const entityFraction=Math.max(...entity.map(p=>p.x))-Math.min(...entity.map(p=>p.x));
+  const polygonFor=(tw:number)=>entity.map(p=>({x:(width-tw)/2+p.x*tw,y:(height-tw/TABLE_ART_ASPECT_RATIO)/2+p.y*tw/TABLE_ART_ASPECT_RATIO}));
+  let lo=0,hi=Math.min(orbitWidth*.7/entityFraction,height*TABLE_ART_ASPECT_RATIO);
+  for(let i=0;i<30;i++){const mid=(lo+hi)/2,polygon=polygonFor(mid);if(boxes.some(b=>convexPolygonIntersectsRect(polygon,b,3)))hi=mid;else lo=mid;}
+  const tableWidth=lo,tableHeight=tableWidth/TABLE_ART_ASPECT_RATIO;
+  return {width,height,cardWidth,cardHeight,avatarSize,statusHeight,orientation:orbitWidth>=orbitHeight?'landscape':'portrait',positions,
+    orbit:{centerX:width/2,centerY:height/2,width:orbitWidth,height:orbitHeight},
+    table:{x:(width-tableWidth)/2,y:(height-tableHeight)/2,width:tableWidth,height:tableHeight,rotation:0,entityPolygon:polygonFor(tableWidth),entityWidthRatio:tableWidth*entityFraction/orbitWidth}};
+}
 
 export function playerMicState(web:WebSurface,id:string):WebNode['micState']{
  if(web.practice||!web.voice||!web.room||web.room.settings.playerCount>10)return;
@@ -159,6 +191,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       tools.forEach(([id],i)=>{const n=nodes.find(n=>n.id===id&&n.badge==='table-toolbar')!;Object.assign(n,{x:14+i*(tw+gap),y:nav.bodyTop,width:tw,height:30,fontSize:12});});
       y=nav.bodyTop+35;
     }
+    const tableContentTop=y;
     const drawVoiceControls=()=>{if(!web.practice&&web.voice){const voice=web.voice;
       if(count>10)add('label','voice-limit','微信语音最多10人',16,y,w-32,24,{fontSize:11,skin:'waiting-summary'});
       else if(!voice.joined)add('button',voice.connecting?'voice:leave':'voice:join',voice.connecting?'连接中 · 取消':'开启语音',16,y,w-32,36,{skin:'waiting-social',fontSize:13});
@@ -192,8 +225,8 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       add('label','waiting-missions-heading','五难人数与本局配置',12,y,w-24,28,{skin:'setup-caption',fontSize:15,fontFace:'display'});y+=32;
       drawQuests(y);y+=questH+8;drawVoiceControls();
       const maxScroll=Math.max(0,y-bottom),scroll=Math.min(model.scroll??0,maxScroll);
-      for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=top+32;n.clipBottom=bottom;}
-      appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:top+32,contentBottom:bottom};
+      for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=bottom;}
+      appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:bottom};
     }
     const ended=Boolean(game.result),wins=game.rounds.filter(r=>r.result?.passed).length,losses=game.rounds.filter(r=>r.result&&!r.result.passed).length;
     const blue=(game.brawl?BRAWL_BASE_ROLE_CONFIG:ROLE_CONFIG)[count]!.filter(role=>teamOf(role)==='blue').length;
@@ -213,46 +246,36 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=heroH+4;
     }else if(!tightView){add('label','ribbon',phaseText,12,y,w-24,28,{fontSize:12});y+=32;}
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
-    const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningH=web.warning?20:0;
-    const compactMission=missionEligible&&(compactView||w<600&&v.height>=760);
-    const actionH=ended?46:missionEligible?(compactMission?66+warningH:112+warningH):proposing?66+(wager?30:0):64;
+    const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningLines=web.warning?wrapText(web.warning,w-40,t=>measureWebText(t,12)):[],warningH=warningLines.length?warningLines.length*18+4:0;
+    const missionCardH=compactView?56:64,missionSubmitH=compactView?44:48;
+    const actionH=ended?46:missionEligible?missionCardH+missionSubmitH+20+warningH:proposing?66+(wager?30:0):64;
     const utilityH=ended?0:compactView?38:44,arenaTop=y;
-    const seatH=w<360?(ended?48:44):ended?(compactView?54:66):(compactView?44:54);
-    const voiceControlsH=!web.practice&&web.voice&&count<=10?42:0;
-    const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12-voiceControlsH);
-    const sceneOptions={width:arenaW,maxHeight:arenaLimit,cardHeight:seatH,preferredCardWidth:count>=9?(compactView?60:72):compactView?72:88,minCardWidth:w<360?(ended?44:46):48,gap:2,tableAspectRatio:TABLE_ART_ASPECT_RATIO,entityFootprint:TABLE_ENTITY_FOOTPRINT.polygon};
-    // Keep one clockwise horizontal ring on both clients. Readable avatars get
-    // priority over the old rigid axis ratio; the perspective table is contained
-    // separately and shrinks before it can touch any complete player card.
-    const readable=fitReadableRoundTableScene(count,{width:arenaW,maxHeight:arenaLimit,ended,compact:v.height<700});
-    const orbit=readable??fitRoundTableScene(count,sceneOptions)??fitRoundTableScene(count,{...sceneOptions,maxHeight:Infinity})!;
+    const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12);
+    const voteDetail=(id:string)=>{if(stage!=='team_vote')return;const ballot=!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[id]:undefined;return ballot===true?'赞成':ballot===false?'反对':ballot==='abstain'?'弃权':game.teamVote?.votedIds.includes(id)?'已投':'待投';};
+    const statusCount=Math.max(0,...game.players.map(p=>ended?(game.result!.winner===(BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[p.id]??'']?.camp??(game.revealedRoles?.[p.id]?teamOf(game.revealedRoles[p.id]!):undefined))?1:0):Number(p.id===game.captainId)+Number(selected.includes(p.id)||web.targetId===p.id)+Number(Boolean(voteDetail(p.id)))));
+    const orbit=fitMiniGameTableScene(count,arenaW,arenaLimit,ended,statusCount);
     const arenaH=orbit.height,nodeW=orbit.cardWidth,nodeH=orbit.cardHeight,positions=orbit.positions;
     const tableEntity={polygon:orbit.table.entityPolygon,orbitWidth:orbit.orbit.width,entityWidthRatio:orbit.table.entityWidthRatio,alphaThreshold:TABLE_ENTITY_FOOTPRINT.alphaThreshold,sourceSha256:TABLE_ENTITY_FOOTPRINT.sourceSha256};
     add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit,tableEntity})});
     add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:0,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
     [...game.players].sort((a,b)=>a.seat-b.seat).forEach((member,index)=>{const position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
-      const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined),ballot=stage==='team_vote'&&!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[member.id]:undefined;
-      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:readable?.avatarSize,fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+      const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined);
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:orbit.avatarSize,statusHeight:orbit.statusHeight,fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
         badge:ended&&game.result!.winner===team?'🏆 胜':!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
-        disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:ballot===true?'✓':ballot===false?'×':ballot==='abstain'?'−':undefined,
+        disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});
     });
     const dockY=arenaTop+arenaH+4;
     add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});
     const px=20,pw=w-40,py=dockY+5;
     if(ended){const canRematch=web.practice||room.hostId===web.user?.id,items=[...(canRematch?[["rematch",web.practice?'再演练':'返回房间']]:[]),...(web.practice?[]:[['openReplay','完整复盘']]),['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱']];
-      items.forEach(([id,title],i)=>add('button',id!,title!,px+i*(pw+4)/items.length,py,(pw-4*(items.length-1))/items.length,36,{skin:'core-utility',badge:'utility',fontSize:compactView?11:12,primary:id==='rematch',disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
-    }else if(compactMission){
-      add('label','mission-hint',game.failuresRequired>=2?'本难需2张失败牌':'本难1张失败牌即失败',px,py,pw,14,{skin:'text',fontSize:11,align:'center'});
-      const cw=(pw-12)/3,cardY=py+17;
-      add('choice','mission-choice:success','任务成功',px,cardY,cw,40,{skin:'mission-card',selected:web.missionChoice===true,tone:'green'});
-      add('choice','mission-choice:fail','任务失败',px+cw+6,cardY,cw,40,{skin:'mission-card',selected:web.missionChoice===false,tone:'red'});
-      add('button','submitMission','确认提交',px+2*(cw+6),cardY,cw,40,{skin:'compact-mission-submit',fontSize:12,primary:true,disabled:web.missionChoice===undefined});
-      if(web.warning)add('label','mission-warning',web.warning,px,cardY+42,pw,18,{skin:'text',fontSize:11,tone:'red',align:'center'});
-    }else if(missionEligible){add('label','mission-hint',game.failuresRequired>=2?'本难需2张失败牌':'本难1张失败牌即失败',px,py,pw,16,{skin:'text',fontSize:11,align:'center'});
-      const cw=(pw-8)/2,cardY=py+20;add('choice','mission-choice:success','任务成功',px,cardY,cw,36,{skin:'mission-card',selected:web.missionChoice===true,tone:'green'});add('choice','mission-choice:fail','任务失败',px+cw+8,cardY,cw,36,{skin:'mission-card',selected:web.missionChoice===false,tone:'red'});
-      if(web.warning)add('label','mission-warning',web.warning,px,cardY+39,pw,18,{skin:'text',fontSize:11,tone:'red',align:'center'});
-      add('button','submitMission',model.rows.find(r=>r.id==='submitMission')?.text??'确认提交',px,cardY+40+warningH,pw,44,{skin:'dragon-button',fontSize:13,primary:true,disabled:web.missionChoice===undefined});
+      items.forEach(([id,title],i)=>add('button',id!,title!,px+i*(pw+4)/items.length,py,(pw-4*(items.length-1))/items.length,44,{skin:'core-utility',badge:'utility',fontSize:14,primary:id==='rematch',disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
+    }else if(missionEligible){
+      const cw=(pw-8)/2,cardY=py;
+      add('choice','mission-choice:success','任务成功',px,cardY,cw,missionCardH,{skin:'mission-card',fontSize:18,weight:'700',selected:web.missionChoice===true,tone:'green'});
+      add('choice','mission-choice:fail','任务失败',px+cw+8,cardY,cw,missionCardH,{skin:'mission-card',fontSize:18,weight:'700',selected:web.missionChoice===false,tone:'red'});
+      if(web.warning)add('label','mission-warning',web.warning,px,cardY+missionCardH+4,pw,warningH,{skin:'text',fontSize:12,lines:warningLines,lineHeight:18,tone:'red',align:'center'});
+      add('button','submitMission',web.missionChoice===undefined?'请选择任务牌':web.missionChoice?'确认提交 · 任务成功':'确认提交 · 任务失败',px,cardY+missionCardH+8+warningH,pw,missionSubmitH,{skin:'compact-mission-submit',fontSize:15,weight:'700',primary:true,disabled:web.missionChoice===undefined});
     }else if(proposing&&captain?.id===web.user?.id){add('label','dock-rule',stage==='proposing'?'点击头像选人，确认后进入论道':'听取陈述，锁定阵容后发起表决',px,py,pw,16,{skin:'text',fontSize:11});
       const contextW=(pw-8)/2;
       add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py+20,contextW,40,{fontSize:12,disabled:teamDraftLocked(game)});
@@ -266,12 +289,17 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const utilityY=dockY+actionH+4,utility=ended?[]:[['role','真身'],['treasures','法宝'],['history','取经录'],[web.practice?'practiceSeats':'guide',web.practice?'视角':'识妖谱'],[web.practice?'exitPractice':room.hostId===web.user?.id?'endGame':'requestAbort','结束']];
     const uw=(w-32-(utility.length-1)*4)/utility.length;
     utility.forEach(([id,title],i)=>add('button',id!,title!,16+i*(uw+4),utilityY,uw,utilityH,{skin:'core-utility',badge:'utility',fontSize:12,disabled:id==='treasures'&&!game.brawl&&!treasureAccess(game,room.settings.treasuresEnabled).canOpen}));
-    y=utilityY+utilityH+8;drawVoiceControls();
-    for(const r of model.rows.filter(r=>r.id.startsWith('brawl-public:')||r.id==='brawl-private-prompt')){const lines=wrapText(r.text,w-40,t=>measureWebText(t,12)),h=lines.length*18+8;add(r.id==='brawl-private-prompt'?'button':'label',r.id,r.text,16,y,w-32,h,{skin:r.id==='brawl-private-prompt'?'pill':'text',fontSize:12,lines,lineHeight:18,align:'left'});y+=h+4;}
+    // The first screen ends cleanly with its core menus. Auxiliary text/voice
+    // rows begin wholly below the safe bottom instead of exposing a clipped
+    // white strip beneath the controls.
+    y=Math.max(utilityY+utilityH+8,v.height-v.bottom+8);drawVoiceControls();
+    const publicRows=model.rows.filter(r=>r.id.startsWith('brawl-public:')&&r.id!=='brawl-public:treasure-status'||r.id==='brawl-private-prompt');
+    if(ended&&publicRows.length){add('button','toggleGameRecords','对局记录 '+(web.recordsExpanded?'▾':'▸'),16,y,w-32,36,{skin:'core-utility',fontSize:14,weight:'700',align:'left'});y+=44;}
+    for(const r of ended&&!web.recordsExpanded?[]:publicRows){const lines=wrapText(r.text,w-40,t=>measureWebText(t,12)),h=lines.length*18+8;add(r.id==='brawl-private-prompt'?'button':'label',r.id,r.text,16,y,w-32,h,{skin:r.id==='brawl-private-prompt'?'pill':'text',fontSize:12,lines,lineHeight:18,align:'left'});y+=h+4;}
     add('label','mission-overview-heading','五难进度 · 点击查看记录',12,y,w-24,28,{skin:'current-summary',fontSize:12});y+=32;drawQuests(y);y+=questH+8;drawScore(y);y+=36;
     const maxScroll=Math.max(0,y-(v.height-v.bottom)),scroll=Math.min(model.scroll??0,maxScroll);
-    for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=top+32;n.clipBottom=v.height-v.bottom;}
-    appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:top+32,contentBottom:v.height-v.bottom};
+    for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=v.height-v.bottom;}
+    appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:v.height-v.bottom};
   }
   // Setup and secondary pages use the same lacquer sheet, tabs, fields and portrait cards as web.
   add('panel', 'sheet-frame', '', 8, top + 46, w - 16, bottom - top - 44, { fixed: true });

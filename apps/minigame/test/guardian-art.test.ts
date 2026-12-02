@@ -18,11 +18,10 @@ test('mini-game uses duel homepage and white dragon for setup and statistics', (
       ...(page === 'sheet' ? { document: { kind: 'settings' as const, activeTab: 'setup', settings: defaultSettings } } : {}) } };
     if(page==='sheet'){
       const initial=layoutWebScreen(model,viewport).nodes;
-      assert.ok(initial.some(n=>n.id==='setupDetailsToggle'));
-      assert.ok(!initial.some(n=>n.id==='setupRole:loyal'));
+      assert.ok(!initial.some(n=>n.id==='setupDetailsToggle'));
+      assert.ok(initial.some(n=>n.id==='setupRole:loyal'));
     }
-    const expanded={...model,web:{...model.web,setupDetailsExpanded:true}};
-    assert.equal(layoutWebScreen(expanded, viewport).nodes.find(n => n.id === 'setupRole:loyal')?.image, 'roles/bailong-loyal-160.webp');
+    assert.equal(layoutWebScreen(model, viewport).nodes.find(n => n.id === 'setupRole:loyal')?.image, 'roles/bailong-loyal-160.webp');
   }
   const { stats } = parityPlayerData();
   const account = { title: '功果簿', rows: [], web: { page: 'sheet' as const,

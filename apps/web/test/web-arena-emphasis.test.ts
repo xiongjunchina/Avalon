@@ -50,5 +50,5 @@ test('phase changes and resize choose a deterministic profile without feeding ch
 });
 
 test('all viewports load the approved pure perspective artwork without portrait substitution',()=>{
-  assert.deepEqual(roundTableArtwork(),{webp:'/art/scenes/pantao_table_perspective.webp',png:'/art/scenes/pantao_table_perspective.png'});
+  assert.deepEqual(roundTableArtwork(),{webp:'/art/scenes/pantao_table_perspective.webp?v=softlight-20261202',png:'/art/scenes/pantao_table_perspective.png?v=softlight-20261202'});
 });

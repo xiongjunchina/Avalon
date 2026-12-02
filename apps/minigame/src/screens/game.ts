@@ -29,6 +29,7 @@ export interface GameUiState {
   overlay?: 'guanyin-window' | 'private-notice' | 'identity' | 'vote' | 'mission' | 'history' | 'report' | 'treasures' | 'result' | 'more' | 'art';
   overlayReturn?: 'identity'|'treasures';
   earlyHistoryExpanded?: boolean;
+  recordsExpanded?: boolean;
   voteChoice?: boolean | 'abstain';
   missionChoice?: boolean;
   reportMission?: number;
@@ -38,8 +39,9 @@ export interface GameUiState {
 
 export function syncGameUi(ui: GameUiState, room: RoomView, allowAutoReveal = true, userId?: string): void {
   const game = room.game;
-  if (!game) { ui.stakeWager=false; ui.brawlSkillTargetId=undefined; ui.brawlWagerTargetId=undefined; ui.snapshotKey = undefined; ui.draftKey = undefined; ui.selectedIds = []; ui.targetId = undefined; return; }
+  if (!game) { ui.recordsExpanded=false;ui.stakeWager=false; ui.brawlSkillTargetId=undefined; ui.brawlWagerTargetId=undefined; ui.snapshotKey = undefined; ui.draftKey = undefined; ui.selectedIds = []; ui.targetId = undefined; return; }
   const key = `${game.id}:${game.mission}:${game.captainId}:${game.phase}`;
+  if(!ui.snapshotKey?.startsWith(game.id+':')||!['finished','aborted'].includes(game.phase))ui.recordsExpanded=false;
   const keepNotice=allowAutoReveal&&ui.overlay==='private-notice'&&ui.privateRoleVisible&&ui.snapshotKey?.startsWith(game.id+':')&&Boolean(
     ui.noticeKind==='mirror'?game.self?.role==='guinevere'&&game.self.treasures?.guanyinMirror?.result:
     ui.noticeKind==='bell'?game.self?.treasures?.incomingHeartBell:
@@ -141,7 +143,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
     if (treasure.bananaFan) rows.push({ id: 'treasure:bananaFan', text: treasure.bananaFan.used ? '芭蕉扇：已使用'
       : `芭蕉扇：${treasure.bananaFan.armed ? '已蓄力，点击取消' : '点击蓄力'}` });
   }
-  rows.push(...brawlPublicRows(game,user.id,ui));
+  rows.push(...brawlPublicRows(game,user.id,ui).filter(row=>row.id!=='brawl-public:treasure-status'));
   if (game.abortPoll) rows.push({ id: 'abortPoll', text: `终止投票 ${game.abortPoll.approvals}/${game.abortPoll.required}` });
   if (game.phase === 'role_reveal' && self?.confirmed) rows.push({ id: 'submitted', text: `身份已确认，等待其余仙友（${game.progress.confirmed}/${game.players.length}）` });
   if (game.phase === 'team_vote' && self?.teamVoted) rows.push({ id: 'submitted', text: '已提交组队投票，等待其余仙友' });
@@ -201,7 +203,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
       ...(brawl.ordeals?{ordeals:{...brawl.ordeals,shituoExcludedPlayerId:undefined}}:{})};
   }
   const base: ScreenModel = { title: `房间 ${room.code}`, subtitle: `${game.players.length}人 · ${phaseName[game.phase]}`, rows: ordered,
-    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice, ownTeam:game.result ? self?.team : undefined, warning:ui.warning } };
+    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice, ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded } };
   if (game.phase === 'dealing') return { title: '即将发牌', rows: ordered.filter(row => ['dealCountdown', 'status'].includes(row.id)),
     web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop' } };
   return ui.overlay && ui.overlay!=='result' ? gameOverlayScreen(room, user, ui, base, now) : base;
@@ -225,6 +227,7 @@ function canAssassinate(game:GameView,actor:string,target:string|undefined):bool
 
 export function handleGameOverlay(ui: GameUiState, room: RoomView, id: string, userId?:string): boolean {
   const game=room.game, actor=userId??ui.viewUserId;
+  if(id==='toggleGameRecords'&&game&&['finished','aborted'].includes(game.phase)){ui.recordsExpanded=!ui.recordsExpanded;return true;}
   if(id.startsWith('player:') && !ui.overlay && game?.phase==='assassination' && game.self?.role==='assassin'){
     const target=id.slice('player:'.length);
     ui.targetId=actor && canAssassinate(game,actor,target) ? target : undefined;

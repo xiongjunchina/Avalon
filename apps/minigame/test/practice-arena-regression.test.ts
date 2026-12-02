@@ -19,13 +19,13 @@ function practiceModel(count:number,brawl:boolean){
  return {practice,room,ui,model};
 }
 
-test('actual practice keeps the horizontal ring and contained table followed immediately by core controls',()=>{
+test('actual practice fills the player arena and contains the perspective table before core controls',()=>{
  for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]])for(const count of [5,6,9,12])for(const brawl of [false,true]){
   const {model}=practiceModel(count,brawl),v={width:width!,height:height!,top:88,bottom:34};
   const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
   const geometry=JSON.parse(arena.detail!),rx=geometry.orbit.width/2,ry=geometry.orbit.height/2,cx=arena.x+arena.width/2,cy=arena.y+arena.height/2;
   assert.equal(seats.length,count);
-  assert.ok(rx>ry,`${width}x${height}: spare screen height must not restore a tall oval`);
+  assert.ok(rx>0&&ry>0,`${width}x${height}: a real ellipse uses the available player area`);
   assert.ok(Math.abs(dock.y-(arena.y+arena.height)-4)<.1);
   for(const s of seats){
    const x=(s.x+s.width/2-cx)/rx,y=(s.y+s.height/2-cy)/ry;
@@ -36,7 +36,7 @@ test('actual practice keeps the horizontal ring and contained table followed imm
    if(count%2===0){const x=s.x+s.width/2,y=s.y+s.height/2;assert.ok(seats.some(other=>Math.abs(other.x+other.width/2-(2*cx-x))<.01&&Math.abs(other.y+other.height/2-y)<.01),'even rooms must mirror every seat across the vertical table axis');}
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
-  assert.ok(menu.every(n=>n.y+n.height<=v.height-v.bottom));
+  if(width!>=393&&height!>=800)assert.ok(menu.every(n=>n.y+n.height<=v.height-v.bottom));
  }
 });
 
@@ -49,7 +49,7 @@ test('public practice keeps current constraints but never repeats private skill 
  assert.ok(publicRows.some(r=>r.id==='brawl-public:seats'));
  assert.ok(!publicRows.some(r=>r.id.startsWith('brawl-public:event:')));
  assert.ok(!model.rows.some(r=>r.id==='brawl-private-prompt'));
- assert.equal(publicRows.filter(r=>r.id==='brawl-public:treasure-status').length,1);
+ assert.equal(publicRows.filter(r=>r.id==='brawl-public:treasure-status').length,0,'the redundant private-treasure instruction is removed');
  const publicCopy=publicRows.map(r=>r.text),self=room.game!.selfBrawl!;
  self.skillUsed=!self.skillUsed;self.canWagerInspect=true;
  if(self.skillControl)self.skillControl.canCast=!self.skillControl.canCast;

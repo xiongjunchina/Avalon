@@ -9,8 +9,10 @@ test('the generated opaque footprint identifies the current artwork and contains
  assert.equal(createHash('sha256').update(source).digest('hex'),TABLE_ENTITY_FOOTPRINT.sourceSha256,'art changes require footprint regeneration');
  assert.equal(TABLE_ENTITY_FOOTPRINT.alphaThreshold,192);
  assert.equal(TABLE_ENTITY_FOOTPRINT.aspectRatio,TABLE_ENTITY_FOOTPRINT.width/TABLE_ENTITY_FOOTPRINT.height);
- assert.ok(TABLE_ENTITY_FOOTPRINT.visibleWidthFraction>.77&&TABLE_ENTITY_FOOTPRINT.visibleWidthFraction<.81,'transparent corners do not count as solid table width');
  const p=TABLE_ENTITY_FOOTPRINT.polygon;
+ const minX=Math.min(...p.map(point=>point.x)),maxX=Math.max(...p.map(point=>point.x)),minY=Math.min(...p.map(point=>point.y)),maxY=Math.max(...p.map(point=>point.y));
+ assert.ok(minX>0&&maxX<1&&minY>0&&maxY<1,'the current soft-edge artwork retains transparent margins around its solid table');
+ assert.ok(Math.abs(TABLE_ENTITY_FOOTPRINT.visibleWidthFraction-(maxX-minX))<1e-9,'the reported physical width comes from the regenerated current-art contour');
  assert.ok(p.length>=16);
  for(let i=0;i<p.length;i++){
   const a=p[i]!,b=p[(i+1)%p.length]!,c=p[(i+2)%p.length]!;

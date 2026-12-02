@@ -291,15 +291,15 @@
     },
     "scenes/pantao-table-perspective.png": {
       "source": "apps/web/public/art/scenes/pantao_table_perspective.webp",
-      "sourceSha256": "46b544f61784958a9f3e8a24866da31982c31b2744c7e7e06aaec545048e77c3",
-      "sha256": "4a4ed2d13b15e77c20f9771a1dc98ca37ebcb5c82b8eeb9e57c14d6a67dd3328",
+      "sourceSha256": "2e9093083d0e4ce6e638fc77766f0724bdd10b7246c4a2dc302cd28f589d35b6",
+      "sha256": "a0d0e5767505f3dc604450fb28e4187e2de4eb7e380356f0826b14bb62707023",
       "width": 480,
       "height": 320,
       "format": "PNG",
       "paletteColors": 192,
       "quantize": "FASTOCTREE",
       "alpha": true,
-      "bytes": 55192
+      "bytes": 51695
     }
   }
 }
