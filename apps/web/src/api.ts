@@ -11,6 +11,7 @@ export const errors: Record<string, string> = {
   WECHAT_VOICE_DISABLED: '微信语音尚未开放；可继续游戏，需要内置通话时请全员使用网页版。',
   NOT_MINION: '同心铃仅限女妖精使用。',
   TREASURES_DISABLED: '本局未启用专属法宝。', ALREADY_USED: '此法宝本局已使用。',
+  PLAYER_BANNED_BY_HUMAN_BAG: '该成员被人种袋禁选，请重新选择其他队员。',
   BLUE_TREASURES_DISABLED: '已开启护法天机，蓝方法宝本局禁用；红方法宝保留。',
   HEART_BELL_TWO_FAILURES: '本轮需两张失败牌才会失败，不可使用同心铃。',
   HEART_BELL_UNAVAILABLE: '传音条件已变化：双方须同车、已相认且都未出牌，请重新选择。',

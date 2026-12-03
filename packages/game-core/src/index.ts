@@ -1756,6 +1756,9 @@ export function transition(
           requireRule(targetId && g.players.some(p => p.id === targetId), 'INVALID_TARGET');
           requireRule(targetId !== captain(g), 'CANNOT_BAN_CAPTAIN');
           g.treasuresState.humanBag = { used: true, targetId, activeBannedMission: g.mission };
+          if (g.draftTeam) {
+            g.draftTeam.playerIds = g.draftTeam.playerIds.filter(id => id !== targetId);
+          }
           break;
         }
         case 'jinguSeal': {

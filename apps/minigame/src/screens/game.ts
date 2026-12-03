@@ -79,12 +79,14 @@ export function syncGameUi(ui: GameUiState, room: RoomView, allowAutoReveal = tr
   }
   const submitted = game.phase === 'discussion' ? game.rounds.at(-1) : undefined;
   const draft = game.draftTeam ?? (submitted ? { playerIds: submitted.team, direction: submitted.direction } : undefined);
-  const draftKey = draft ? JSON.stringify(draft) : '';
+  const selectedIds = (draft?.playerIds ?? []).filter(id => id !== game.humanBagBannedPlayerId);
+  const draftKey = draft ? JSON.stringify({ ...draft, playerIds: selectedIds }) : '';
   if (changed || ui.draftKey !== draftKey) {
-    ui.selectedIds = [...(draft?.playerIds ?? [])];
+    ui.selectedIds = selectedIds;
     ui.direction = draft?.direction ?? 'clockwise';
     ui.draftKey = draftKey;
   }
+  if (game.humanBagBannedPlayerId) ui.selectedIds = ui.selectedIds?.filter(id => id !== game.humanBagBannedPlayerId);
 }
 
 const phaseName: Record<GameView['phase'], string> = {
@@ -369,7 +371,7 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   const round = game.rounds?.at(-1);
   let command: { type: Command['type']; payload: Command['payload'] } | undefined;
   if (action === 'confirmRole' && game.phase === 'role_reveal' && self && !self.confirmed) command = { type: 'confirmRole', payload: {} };
-  const selection=ui.selectedIds??[];
+  const selection=(ui.selectedIds??[]).filter(id=>id!==game.humanBagBannedPlayerId);
   const validDraft=!teamDraftLocked(game) && new Set(selection).size===selection.length && selection.every(id=>canSelectGamePlayer(game,user.id,id));
   const activeWager=game.brawl?.wager;
   const existingWager=activeWager && (activeWager.activeRoundNumber===game.rounds.length+1 || activeWager.activeCaptainId===game.captainId);
@@ -377,8 +379,8 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
     && (!existingWager || !canSelectGamePlayer(game,user.id,user.id) || selection.includes(user.id));
   const brawlPayload=action.startsWith('brawl:')?brawlCommand(game,user.id,action,ui):undefined;
   if(brawlPayload)command={type:'brawlCommand',payload:brawlPayload};
-  if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id && (ui.selectedIds?.length ?? 0) <= gameTeamSize(game)) command = { type: 'updateTeamDraft', payload: { playerIds: ui.selectedIds ?? [], direction: ui.direction ?? 'clockwise' } };
-  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && ui.selectedIds?.length === gameTeamSize(game)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: ui.selectedIds, direction: ui.direction ?? 'clockwise' } };
+  if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id && selection.length <= gameTeamSize(game)) command = { type: 'updateTeamDraft', payload: { playerIds: selection, direction: ui.direction ?? 'clockwise' } };
+  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && selection.length === gameTeamSize(game)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
   if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id) command = { type: 'startTeamVote', payload: {} };
   if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id) && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
   if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id) && ['missionSuccess', 'missionFail'].includes(action) && (action !== 'missionFail' || self.team === 'red')) command = { type: 'missionVote', payload: { success: action === 'missionSuccess' } };

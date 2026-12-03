@@ -68,3 +68,34 @@ test('confirmed commands wait for receipt, reject conflict, and reject on shutdo
  const command={type:'setRolePreferences',payload:{preferences:[]},commandId:'a',expectedVersion:1} as Command;let done=false;const p=c.sendConfirmed(command).then(()=>{done=true;});await pause(0);assert.equal(done,false);socket.emit({type:'commandResult',commandId:'a',ok:true});await p;
  const failed=c.sendConfirmed({...command,commandId:'b'});socket.emit({type:'commandResult',commandId:'b',ok:false,error:'VERSION_CONFLICT'});await assert.rejects(failed,/VERSION_CONFLICT/);const stopped=c.sendConfirmed({...command,commandId:'c'});c.stop();await assert.rejects(stopped,/未确认/);
 });
+
+test('a pending command is reported separately from an unavailable socket', async t => {
+ const socket = new FakeSocket();
+ const platform = { socket: () => socket } as unknown as WechatPlatform;
+ const api = { request: async (path:string) => path.includes('socket-ticket') ? {ticket:'t'} : {room:room(1)} } as unknown as MiniGameApi;
+ const errors:string[] = [];
+ const c = new MiniGameRoomConnection({ platform, api, roomId:'room-1', baseUrl:'https://example.com', handlers:{snapshot:()=>{},error:code=>errors.push(code)} });
+ t.after(() => c.stop());
+ c.start(); await pause(0); socket.open();
+ const command = {type:'updateTeamDraft',payload:{playerIds:[],direction:'clockwise'},commandId:'draft-1',expectedVersion:1} as Command;
+ assert.equal(c.send(command), true);
+ await assert.rejects(c.sendConfirmed({...command,commandId:'draft-2'}), {message:'COMMAND_PENDING'});
+ socket.emit({type:'commandResult',commandId:'draft-1',ok:false,error:'PLAYER_BANNED_BY_HUMAN_BAG'});
+ assert.deepEqual(errors,['PLAYER_BANNED_BY_HUMAN_BAG']);
+ assert.equal(c.send({...command,commandId:'draft-3'}),true,'a rule rejection keeps the open socket usable');
+ c.stop();
+});
+
+test('a closed socket reports network loss even while its unacknowledged draft is retained', async t => {
+ const socket = new FakeSocket();
+ const platform = { socket: () => socket } as unknown as WechatPlatform;
+ const api = { request: async (path:string) => path.includes('socket-ticket') ? {ticket:'t'} : {room:room(1)} } as unknown as MiniGameApi;
+ const c = new MiniGameRoomConnection({ platform, api, roomId:'room-1', baseUrl:'https://example.com', retryDelay:100_000, handlers:{snapshot:()=>{}} });
+ t.after(() => c.stop());
+ c.start(); await pause(0); socket.open();
+ const command = {type:'updateTeamDraft',payload:{playerIds:[],direction:'clockwise'},commandId:'draft-offline',expectedVersion:1} as Command;
+ assert.equal(c.send(command),true);
+ socket.close({code:1006});
+ assert.equal(c.send({...command,commandId:'draft-next'}),false);
+ await assert.rejects(c.sendConfirmed({...command,commandId:'draft-confirmed'}),{message:'NETWORK'});
+});

@@ -165,9 +165,10 @@ export function GamePanel({
   };
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectMission, setInspectMission] = useState<number | null>(null);
-  const selected = g.phase === 'discussion' ? round?.team ?? [] : g.draftTeam?.playerIds ?? [];
+  const selected = (g.phase === 'discussion' ? round?.team ?? [] : g.draftTeam?.playerIds ?? [])
+    .filter(id => id !== g.humanBagBannedPlayerId);
   const direction = g.phase === 'discussion' ? round?.direction ?? 'clockwise' : g.draftTeam?.direction ?? 'clockwise';
-  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected), direction } });
+  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected).filter(id => id !== g.humanBagBannedPlayerId), direction } });
   const setDirection = (value: 'clockwise' | 'counterclockwise') => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: value } });
   const [voteDismissed, setVoteDismissed] = useState(false);
   const [guanyinWindowDismissed, setGuanyinWindowDismissed] = useState(false);
@@ -1045,7 +1046,7 @@ export function GamePanel({
                       <input
                         type="checkbox"
                         checked={selected.includes(p.id)}
-                        disabled={!selected.includes(p.id) && selected.length >= size}
+                        disabled={p.id === g.humanBagBannedPlayerId || !selected.includes(p.id) && selected.length >= size}
                         onChange={e =>
                           setSelected(ids =>
                             e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id)

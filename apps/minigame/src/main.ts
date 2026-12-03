@@ -286,7 +286,7 @@ function draftEdit(table: RoomView, actor: User, targetId?: string): Command | u
   const game = table.game;
   if (!game || gameUi.overlay || game.captainId !== actor.id) return;
   if (!game.brawl?.enabled && targetId && !['proposing', 'discussion'].includes(game.phase)) return;
-  let selectedIds = gameUi.selectedIds ?? [];
+  let selectedIds = (gameUi.selectedIds ?? []).filter(id => id !== game.humanBagBannedPlayerId);
   let direction = gameUi.direction;
   if (targetId) {
     if (!canSelectGamePlayer(game, actor.id, targetId)) return;
@@ -566,7 +566,7 @@ async function select(id: string) {
       if (draft && !connection?.send(draft)) {
         gameUi.draftKey = undefined;
         syncGameUi(gameUi, room, !suspended, user.id);
-        error = '连接恢复后可调整队伍';
+        error = describeMiniGameError(new Error(connection?.sendBlockedReason ?? 'NETWORK'));
       }
       render(); return;
     }

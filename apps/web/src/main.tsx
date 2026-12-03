@@ -407,7 +407,7 @@ function App() {
         playerCode: code => {setUser(current=>current?{...current,playerCode:code}:current);setNotice('管理员已更新你的仙友码，可在功果簿查看。');},
         status: setConnection,
         busy: setBusy,
-        error: code => setError(errors[code] ?? '连接发生问题，请稍后重试。'),
+        error: code => setError(describe(new Error(code))),
         invitation: msg => {
           setPendingInvitation(msg);
         },

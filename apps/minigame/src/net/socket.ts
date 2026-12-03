@@ -35,9 +35,16 @@ export class MiniGameRoomConnection {
   }) {}
 
   private confirmation?: { resolve():void; reject(error:Error):void };
+  get sendBlockedReason(): 'CONNECTION_STOPPED' | 'CONNECTION_REPLACED' | 'COMMAND_PENDING' | 'NETWORK' | undefined {
+    if (this.stopped) return 'CONNECTION_STOPPED';
+    if (this.takenOver) return 'CONNECTION_REPLACED';
+    if (!this.open) return 'NETWORK';
+    if (this.pending) return 'COMMAND_PENDING';
+    return undefined;
+  }
   sendConfirmed(command:Command):Promise<void> {
     return new Promise((resolve,reject)=>{
-      if(!this.send(command)){reject(Error('连接恢复后可保存，当前志愿会保留'));return;}
+      if(!this.send(command)){reject(Error(this.sendBlockedReason ?? 'NETWORK'));return;}
       this.confirmation={resolve,reject};
     });
   }
@@ -57,7 +64,7 @@ export class MiniGameRoomConnection {
   }
 
   send(command: Command): boolean {
-    if (this.stopped || this.takenOver || !this.open || this.pending) return false;
+    if (this.sendBlockedReason) return false;
     this.pending = command;
     this.transmit();
     return true;

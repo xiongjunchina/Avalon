@@ -33,6 +33,34 @@ function fixedRoles10(roles: string[]): <T>(values: T[]) => T[] {
   };
 }
 
+function createEightPlayerHumanBagTurn() {
+  const players = makePlayers(8);
+  const playerIds = players.map(p => p.id);
+  const roles = ['percival', 'merlin', 'morgana', 'loyal', 'loyal', 'loyal', 'assassin', 'mordred'];
+  let game = createGame('g8-bag-draft', players, { ...defaultSettings, playerCount: 8 },
+    values => roles as unknown as typeof values, { randomBelow: () => 0n });
+  for (const playerId of playerIds) {
+    game = transition(game, playerId, { type: 'confirmRole', payload: {} }, playerIds);
+  }
+  for (const size of [3, 4]) {
+    const team = playerIds.slice(0, size);
+    const captainId = captain(game);
+    game = transition(game, captainId, {
+      type: 'proposeTeam', payload: { playerIds: team, direction: 'clockwise' },
+    }, playerIds);
+    game = transition(game, captainId, { type: 'startTeamVote', payload: {} }, playerIds);
+    for (const playerId of playerIds) {
+      game = transition(game, playerId, { type: 'teamVote', payload: { approve: true } }, playerIds);
+    }
+    for (const playerId of team) {
+      game = transition(game, playerId, { type: 'missionVote', payload: { success: true } }, playerIds);
+    }
+  }
+  assert.equal(game.mission, 3);
+  assert.equal(game.phase, 'proposing');
+  return { game, players, playerIds };
+}
+
 test('treasures: disabled for playerCount < 8 or when setting is false', () => {
   const players7 = makePlayers(7);
   const settings7 = { ...defaultSettings, playerCount: 7, treasuresEnabled: true };
@@ -301,6 +329,72 @@ test('treasures: Mordred humanBag bans a player from being nominated in mission 
     players.map(x => x.id)
   );
   assert.equal(g.phase, 'discussion');
+});
+
+test('treasures: humanBag removes a selected player so an 8-player captain can complete a replacement team', () => {
+  const setup = createEightPlayerHumanBagTurn();
+  const { players, playerIds } = setup;
+  let game = setup.game;
+  const captainId = captain(game);
+  const targetId = players[1].id;
+  const originalTeam = [players[0].id, targetId, players[2].id, players[3].id];
+  game = transition(game, captainId, {
+    type: 'updateTeamDraft', payload: { playerIds: originalTeam, direction: 'counterclockwise' },
+  }, playerIds);
+
+  game = transition(game, players[7].id, {
+    type: 'useTreasure', payload: { action: 'humanBag', targetId },
+  }, playerIds);
+
+  const expectedDraft = {
+    playerIds: [players[0].id, players[2].id, players[3].id], direction: 'counterclockwise',
+  };
+  assert.deepEqual(game.draftTeam, expectedDraft);
+  assert.deepEqual(projectGame(game, captainId).draftTeam, expectedDraft);
+  assert.equal(projectGame(game, captainId).humanBagBannedPlayerId, targetId);
+  for (const type of ['updateTeamDraft', 'proposeTeam'] as const) {
+    assert.throws(() => transition(game, captainId, {
+      type, payload: { playerIds: originalTeam, direction: 'counterclockwise' },
+    }, playerIds), (error: unknown) => error instanceof RuleError && error.message === 'PLAYER_BANNED_BY_HUMAN_BAG');
+  }
+
+  const replacementTeam = [players[0].id, players[2].id, players[3].id, players[4].id];
+  game = transition(game, captainId, {
+    type: 'updateTeamDraft', payload: { playerIds: replacementTeam, direction: 'counterclockwise' },
+  }, playerIds);
+  game = transition(game, captainId, {
+    type: 'proposeTeam', payload: { playerIds: replacementTeam, direction: 'counterclockwise' },
+  }, playerIds);
+  assert.equal(game.phase, 'discussion');
+  assert.deepEqual(game.rounds.at(-1)?.team, replacementTeam);
+  assert.equal(game.rounds.at(-1)?.direction, 'counterclockwise');
+  game = transition(game, captainId, { type: 'startTeamVote', payload: {} }, playerIds);
+  assert.equal(game.phase, 'team_vote');
+  for (const playerId of playerIds) {
+    game = transition(game, playerId, { type: 'teamVote', payload: { approve: true } }, playerIds);
+  }
+  assert.equal(game.phase, 'mission');
+});
+
+test('treasures: humanBag works without an existing draft', () => {
+  const { game, players, playerIds } = createEightPlayerHumanBagTurn();
+  assert.equal(game.draftTeam, undefined);
+  const next = transition(game, players[7].id, {
+    type: 'useTreasure', payload: { action: 'humanBag', targetId: players[1].id },
+  }, playerIds);
+  assert.equal(next.draftTeam, undefined);
+  assert.equal(projectGame(next, captain(next)).humanBagBannedPlayerId, players[1].id);
+});
+
+test('treasures: humanBag preserves a draft when its target was not selected', () => {
+  const { game, players, playerIds } = createEightPlayerHumanBagTurn();
+  const draft = { playerIds: [players[2].id, players[3].id], direction: 'counterclockwise' as const };
+  const drafted = transition(game, captain(game), { type: 'updateTeamDraft', payload: draft }, playerIds);
+  const next = transition(drafted, players[7].id, {
+    type: 'useTreasure', payload: { action: 'humanBag', targetId: players[1].id },
+  }, playerIds);
+  assert.deepEqual(next.draftTeam, draft);
+  assert.equal(projectGame(next, captain(next)).humanBagBannedPlayerId, players[1].id);
 });
 
 test('treasures: Loyal Guardian jinguSeal requires 2 failures and reveals ally to Percival only', () => {
