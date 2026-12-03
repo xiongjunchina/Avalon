@@ -1,6 +1,6 @@
-import { brawlCommand, brawlPrivateItems, brawlPublicRows, canSelectGamePlayer, canStake, gameTeamSize, privateBrawlOpen, teamDraftLocked, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
-export { gameTeamSize, canSelectGamePlayer } from './brawl.js';
-import {BRAWL_ROLE_REGISTRY, GUANYIN_WINDOW_MS} from '@avalon/game-core';
+import { brawlCommand, brawlPrivateItems, brawlPublicRows, canSelectGamePlayer, canStake, filterTeamSelection, gameTeamSize, privateBrawlOpen, teamDraftLocked, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
+export { gameTeamSize, canSelectGamePlayer, filterTeamSelection } from './brawl.js';
+import {BRAWL_ROLE_REGISTRY, GUANYIN_WINDOW_MS, getLiveMissionTeam} from '@avalon/game-core';
 import type { Command, GameView, RoomView, User } from '@avalon/contracts';
 import { commandId } from './lobby.js';
 import { formatRoleName } from '../../../web/src/roles.js';
@@ -79,14 +79,14 @@ export function syncGameUi(ui: GameUiState, room: RoomView, allowAutoReveal = tr
   }
   const submitted = game.phase === 'discussion' ? game.rounds.at(-1) : undefined;
   const draft = game.draftTeam ?? (submitted ? { playerIds: submitted.team, direction: submitted.direction } : undefined);
-  const selectedIds = (draft?.playerIds ?? []).filter(id => id !== game.humanBagBannedPlayerId);
+  const selectedIds = filterTeamSelection(game,draft?.playerIds ?? []);
   const draftKey = draft ? JSON.stringify({ ...draft, playerIds: selectedIds }) : '';
   if (changed || ui.draftKey !== draftKey) {
     ui.selectedIds = selectedIds;
     ui.direction = draft?.direction ?? 'clockwise';
     ui.draftKey = draftKey;
   }
-  if (game.humanBagBannedPlayerId) ui.selectedIds = ui.selectedIds?.filter(id => id !== game.humanBagBannedPlayerId);
+  if(ui.selectedIds)ui.selectedIds=filterTeamSelection(game,ui.selectedIds);
 }
 
 const phaseName: Record<GameView['phase'], string> = {
@@ -329,6 +329,7 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     if(t?.tinStaff?.available)game.players.filter(p=>p.id!==user.id&&!self?.merlinCandidates.includes(p.id)).forEach(p=>targetIds.add(p.id));
     if(t?.guanyinMirror?.available)game.rounds.at(-1)?.team.filter(id=>id!==user.id).forEach(id=>targetIds.add(id));
     if(t?.humanBag?.available)game.players.filter(p=>p.id!==game.captainId).forEach(p=>targetIds.add(p.id));
+    if(t?.bananaFan?.available)getLiveMissionTeam(game).forEach(id=>targetIds.add(id));
     t?.heartBell?.available&&t.heartBell.targetIds.forEach(id=>targetIds.add(id));
     if(base.rows.some(r=>['earlyAttempt','assassinate'].includes(r.id)))game.players.filter(p=>p.id!==user.id&&!self?.evilIds.includes(p.id)).forEach(p=>targetIds.add(p.id));
     rows = self?.treasures?.disabledReason === 'guardian_perks'
@@ -371,7 +372,7 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   const round = game.rounds?.at(-1);
   let command: { type: Command['type']; payload: Command['payload'] } | undefined;
   if (action === 'confirmRole' && game.phase === 'role_reveal' && self && !self.confirmed) command = { type: 'confirmRole', payload: {} };
-  const selection=(ui.selectedIds??[]).filter(id=>id!==game.humanBagBannedPlayerId);
+  const selection=filterTeamSelection(game,ui.selectedIds??[]);
   const validDraft=!teamDraftLocked(game) && new Set(selection).size===selection.length && selection.every(id=>canSelectGamePlayer(game,user.id,id));
   const activeWager=game.brawl?.wager;
   const existingWager=activeWager && (activeWager.activeRoundNumber===game.rounds.length+1 || activeWager.activeCaptainId===game.captainId);
@@ -406,8 +407,10 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
       command = { type: 'useTreasure', payload: { action: 'humanBag', targetId: targetId! } };
     if (action === 'treasure:jinguSeal' && treasures.jinguSeal?.available)
       command = { type: 'useTreasure', payload: { action: 'jinguSeal' } };
-    if (action === 'treasure:bananaFan' && treasures.bananaFan?.available)
-      command = { type: 'useTreasure', payload: { action: 'bananaFan', armed: !treasures.bananaFan.armed } };
+    if (action === 'treasure:bananaFan' && treasures.bananaFan?.available
+      && (treasures.bananaFan.armed || !!targetId && getLiveMissionTeam(game).includes(targetId)))
+      command = { type: 'useTreasure', payload: { action: 'bananaFan', armed: !treasures.bananaFan.armed,
+        ...(!treasures.bananaFan.armed && targetId ? { targetId } : {}) } };
   }
   if (action === 'rematch' && (game.phase === 'finished' || game.phase === 'aborted') && room.hostId === user.id) command = { type: 'returnToLobby', payload: {} };
   if (action === 'requestAbort' && !['finished', 'aborted'].includes(game.phase)) command = { type: 'requestAbort', payload: {} };

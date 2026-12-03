@@ -45,6 +45,11 @@ export function ensureBrawlSecrets(state: BrawlGameState): BrawlSecretState {
   return state.secrets;
 }
 
+/** Merge the legacy single caster with the cumulative list used by simultaneous vote skills. */
+export function doubleVotePlayerIds(state: { doubleVoteUserIds?: string[]; doubleVoteUserId?: string }): string[] {
+  return [...new Set([...(state.doubleVoteUserIds ?? []), ...(state.doubleVoteUserId ? [state.doubleVoteUserId] : [])])];
+}
+
 /**
  * 获取玩家当前可发动主动技能所对应的角色定义（若 5~8 人局核心配发了副法宝，则返回副法宝来源角色）
  */
@@ -127,6 +132,7 @@ export function createBrawlGameState(
     extraSeatLimit: 0,
     laojunZhuoActive: false,
     doubleVoteUserId: undefined,
+    doubleVoteUserIds: undefined,
     yishanTargetId: undefined,
     taoshouActive: false,
     yuhuangYuzhiArmed: false,
@@ -261,6 +267,7 @@ export function resetRoundBrawlEffects(state: BrawlGameState): void {
   state.qingshiTuntianTargetId = undefined;
   state.extraSeatLimit = 0;
   state.doubleVoteUserId = undefined;
+  state.doubleVoteUserIds = undefined;
   state.yishanTargetId = undefined;
   state.taoshouActive = false;
 
@@ -344,7 +351,7 @@ export function projectSelfBrawlView(
     if (secrets?.baiguLijianResult) {
       baiguLijianStatus = '💀 离间魔功已得逞：本轮出征战报已静默虚增 1 张失败牌，好人同乘已自相猜忌！';
     } else if (secrets?.baiguLijianArmed) {
-      baiguLijianStatus = '💀 离间魔骨已就绪：本轮任务出征若出现失败牌，将静默虚增 1 败制造冤案！';
+      baiguLijianStatus = '💀 离间魔骨已就绪：本轮出征任务若失败，将静默虚增 1 败制造冤案！';
     }
   }
 
@@ -354,6 +361,8 @@ export function projectSelfBrawlView(
       baiyanDuchaStatus = '🍵 黄花毒茶毒发：目标仙友投出的成功牌已静默被剧毒反转为失败牌！';
     } else if (secrets?.baiyanDuchaNotOnTeam) {
       baiyanDuchaStatus = '🍵 黄花毒茶未能生效：下毒目标未随队出征，毒茶未被饮用。';
+    } else if (secrets?.baiyanDuchaAlreadyConverted) {
+      baiyanDuchaStatus = '🍵 黄花毒茶未重复作用：目标成功牌已失效，本次未重复毒化。';
     } else if (secrets?.baiyanDuchaResult === false) {
       baiyanDuchaStatus = '🍵 黄花毒茶未奏效：目标仙友浩然正气护体（概率未命中或未投成功）。';
     } else if (secrets?.baiyanDuchaTargetId) {
@@ -382,6 +391,8 @@ export function projectSelfBrawlView(
       yutuNotice = `🐇 广寒仙药捣药迷魂（${pct}%概率命中）：已成功迷魂封印【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】投出的成功牌（强制弃权作废）！`;
     } else if (secrets?.yutuResult?.notOnTeam) {
       yutuNotice = `🐇 捣药迷魂未能生效：锁定的目标【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】未在出征车队中，药杵击空。`;
+    } else if (secrets?.yutuResult?.alreadyConverted) {
+      yutuNotice = '🐇 捣药迷魂未重复作用：目标成功牌已失效，本次未重复封印。';
     } else if (secrets?.yutuResult && !secrets.yutuResult.discarded) {
       yutuNotice = `🐇 捣药迷魂未生效：未能迷魂封印【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】（概率未命中或目标未投成功）。`;
     } else if (secrets?.yutuMihunTargetId) {
@@ -409,7 +420,7 @@ export function projectSelfBrawlView(
     } else if (effectiveRoleId === 'zhenyuan_daxian') {
       generalFeedback = '袖里乾坤混元一掷：已施展无上道法收走争议车队，本轮重新洗牌！';
     } else if (effectiveRoleId === 'nezha' || effectiveRoleId === 'niu_mowang') {
-      generalFeedback = state.doubleVoteUserId === userId
+      generalFeedback = doubleVotePlayerIds(state).includes(userId)
         ? '🔥 神力爆发显圣：已成功激活在本次表决中的双倍表决权（投出 2 票）！'
         : '🔥 神力爆发显圣：本命神力已消耗完毕。';
     } else if (effectiveRoleId === 'qingmao_shizi') {

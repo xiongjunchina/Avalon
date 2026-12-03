@@ -46,6 +46,7 @@ import {
   appendBattleEvent,
   assignCoreBonusSkills,
   createBrawlGameState,
+  doubleVotePlayerIds,
   ensureBrawlSecrets,
   getEffectiveSkillRole,
   hasBrawlSkillRole,
@@ -883,6 +884,27 @@ function cancelWager(g: GameState, round: RoundView, reason: string): void {
     '领队无法随车亲征，本轮军令状不参与结算。', 'anonymous_broadcast');
 }
 
+function setBrawlVoteReceipt(g: GameState, roleId: 'sha_wujing' | 'zhu_bajie', detail: string): void {
+  if (!g.brawl) return;
+  const actor = g.players.find(player => hasBrawlSkillRole(g.brawl!.playerStates?.[player.id], roleId));
+  setBrawlPrivateReceipt(g.brawl, actor?.id, detail);
+}
+
+function clearBrawlVoteEffects(g: GameState, reason: 'accepted' | 'rejected' | 'cancelled' | 'forced'): void {
+  if (!g.brawl) return;
+  const ended = reason === 'accepted' ? '本次表决已通过，无需施展'
+    : reason === 'cancelled' ? '本次表决因撤队取消'
+    : reason === 'forced' ? '两流必发强制出征，已跳过本次表决'
+    : '本次表决已结束';
+  if (g.brawl.shawujingBaozhangArmed) setBrawlVoteReceipt(g, 'sha_wujing', `🌊 降妖宝杖：${ended}，本次蓄力已结束。`);
+  if (g.brawl.zhubajieDaodaArmed) setBrawlVoteReceipt(g, 'zhu_bajie', `🌾 倒打一耙：${ended}，本次蓄力已结束。`);
+  g.brawl.doubleVoteUserId = undefined;
+  g.brawl.doubleVoteUserIds = undefined;
+  g.brawl.yishanTargetId = undefined;
+  g.brawl.shawujingBaozhangArmed = false;
+  g.brawl.zhubajieDaodaArmed = false;
+}
+
 function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now: number }): void {
   if (g.phase !== 'team_vote' || Object.keys(g.teamVotes).length !== g.players.length) return;
   const round = g.rounds.at(-1)!;
@@ -890,8 +912,9 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
   let rejects = 0;
   let abstentions = 0;
 
+  const doubleVoters = new Set(g.brawl ? doubleVotePlayerIds(g.brawl) : []);
   for (const [pid, ballot] of Object.entries(g.teamVotes)) {
-    const weight = g.brawl?.doubleVoteUserId === pid ? 2 : 1;
+    const weight = doubleVoters.has(pid) ? 2 : 1;
     if (ballot === true) approves += weight;
     else if (ballot === false) rejects += weight;
     else abstentions += 1;
@@ -904,6 +927,7 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
       g.brawl.shawujingBaozhangArmed = false;
       if (Math.random() < BRAWL_SKILL_PROBS.SHA_PASS) {
         approved = true;
+        setBrawlVoteReceipt(g, 'sha_wujing', '🌊 降妖宝杖判定命中，已将本次流局反转为通过，本次蓄力已消耗。');
         appendBattleEvent(
           g.brawl,
           'sha_wujing',
@@ -911,13 +935,21 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
           '组队表决若流局，50% 概率强行平定反转为发车出征！',
           'anonymous_broadcast',
         );
+      } else {
+        setBrawlVoteReceipt(g, 'sha_wujing', '🌊 降妖宝杖判定未命中，未能反转本次表决，本次蓄力已结束。');
       }
     }
 
     if (!approved && g.brawl.zhubajieDaodaArmed) {
       g.brawl.zhubajieDaodaArmed = false;
-      approves += 1;
-      rejects = Math.max(0, rejects - 1);
+      const hadRejection = rejects > 0;
+      if (hadRejection) {
+        approves += 1;
+        rejects -= 1;
+      }
+      setBrawlVoteReceipt(g, 'zhu_bajie', hadRejection
+        ? `🌾 倒打一耙已将1张反对票反转为赞成票，本次表决${approves > rejects ? '已通过' : '仍未通过'}，本次蓄力已消耗。`
+        : '🌾 本次表决没有可反转的反对票，倒打一耙未生效，本次表决未通过，本次蓄力已结束。');
       if (approves > rejects) {
         approved = true;
         appendBattleEvent(
@@ -939,6 +971,8 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
     ballots: { ...g.teamVotes },
   };
 
+  clearBrawlVoteEffects(g, approved ? 'accepted' : 'rejected');
+
   if (approved) {
     g.teamVotes = {};
     if (g.brawl) {
@@ -954,7 +988,9 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
         if (!targetId || !currentRound.team.includes(targetId)) {
           targetId = currentRound.team[0];
         }
-        const unseatedCandidates = g.players.filter(p => !currentRound.team.includes(p.id));
+        const bannedId = g.treasuresState?.humanBag?.activeBannedMission === g.mission
+          ? g.treasuresState.humanBag.targetId : undefined;
+        const unseatedCandidates = g.players.filter(p => !currentRound.team.includes(p.id) && p.id !== bannedId);
         if (unseatedCandidates.length > 0) {
           const replacement = pickRandom(unseatedCandidates);
           currentRound.team = currentRound.team.map(id => (id === targetId ? replacement.id : id));
@@ -1232,8 +1268,7 @@ export function transition(
       if (g.brawl && g.rejectionCount >= BRAWL_MAX_REJECTIONS_BEFORE_FORCE) {
         round.vote = { approvals: 0, rejections: 0, abstentions: 0, passed: true, forced: true };
         g.teamVotes = {};
-        g.brawl.doubleVoteUserId = undefined;
-        g.brawl.yishanTargetId = undefined;
+        clearBrawlVoteEffects(g, 'forced');
         appendBattleEvent(
           g.brawl,
           'ordeal_system',
@@ -1637,6 +1672,7 @@ export function transition(
       }
 
       if (payload.action === 'useSkill') {
+        const phaseBeforeSkill = g.phase;
         const { shouldCheckTeamVoteComplete } = executeBrawlSkill(
           g,
           userId,
@@ -1644,6 +1680,7 @@ export function transition(
           payload.targetPlayerId,
           rotate,
         );
+        if (phaseBeforeSkill === 'team_vote' && g.phase === 'proposing') clearBrawlVoteEffects(g, 'cancelled');
         if (shouldCheckTeamVoteComplete && g.phase === 'team_vote') {
           if (Object.keys(g.teamVotes).length === g.players.length) {
             resolveTeamVoteIfComplete(g, context);
@@ -1655,10 +1692,13 @@ export function transition(
     }
 
     case 'useTreasure': {
-      requireRule(g.settings.treasuresEnabled && g.players.length >= 8, 'TREASURES_DISABLED');
+      requireRule(!g.brawl && g.settings.treasuresEnabled && g.players.length >= 8, 'TREASURES_DISABLED');
       requireRule(treasuresEnabledFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion), 'BLUE_TREASURES_DISABLED');
       if (!g.treasuresState) g.treasuresState = {};
       const payload = action.payload as Extract<Command, { type: 'useTreasure' }>['payload'];
+      const isV7 = Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0') >= 7;
+      requireRule(!isV7 || !['savingHair', 'guanyinMirror'].includes(payload.action), 'INVALID_TREASURE_ACTION');
+      requireRule(isV7 || payload.action !== 'bambooLots', 'INVALID_TREASURE_ACTION');
       switch (payload.action) {
         case 'heartBell': {
           requireRule(g.roles[userId] === 'minion', 'NOT_MINION');
@@ -1751,6 +1791,7 @@ export function transition(
           requireRule(g.roles[userId] === 'mordred', 'NOT_MORDRED');
           requireRule(!g.treasuresState.humanBag?.used, 'ALREADY_USED');
           requireRule(g.mission >= 3, 'CANNOT_USE_YET');
+          requireRule(!isV7 || g.mission <= 4, 'TREASURE_UNAVAILABLE');
           requireRule(g.phase === 'proposing', 'WRONG_PHASE');
           const { targetId } = payload;
           requireRule(targetId && g.players.some(p => p.id === targetId), 'INVALID_TARGET');
@@ -1772,6 +1813,8 @@ export function transition(
         case 'bananaFan': {
           requireRule(g.roles[userId] === 'oberon', 'NOT_OBERON');
           requireRule(!g.treasuresState.bananaFan?.used, 'ALREADY_USED');
+          requireRule(!isV7 || g.phase !== 'assassination' || !payload.armed, 'WRONG_PHASE');
+          requireRule(!isV7 || !payload.armed || !payload.targetId || getLiveMissionTeam(g).includes(payload.targetId), 'INVALID_TARGET');
           if (!g.treasuresState.bananaFan) g.treasuresState.bananaFan = { used: false, armed: false };
           g.treasuresState.bananaFan.armed = Boolean(payload.armed);
           if (payload.targetId) {
@@ -1999,7 +2042,7 @@ export function projectGame(g: GameState, userId?: string): GameView {
           ...(role === 'mordred' && treasuresEnabled ? {
             humanBag: {
               used: Boolean(g.treasuresState?.humanBag?.used),
-              available: !g.treasuresState?.humanBag?.used && g.mission >= 3 && g.phase === 'proposing' && !ended,
+              available: !g.treasuresState?.humanBag?.used && g.mission >= 3 && (!isV7 || g.mission <= 4) && g.phase === 'proposing' && !ended,
               targetId: g.treasuresState?.humanBag?.targetId,
             },
           } : {}),
@@ -2014,7 +2057,8 @@ export function projectGame(g: GameState, userId?: string): GameView {
             bananaFan: {
               used: Boolean(g.treasuresState?.bananaFan?.used),
               armed: Boolean(g.treasuresState?.bananaFan?.armed),
-              available: !g.treasuresState?.bananaFan?.used && !ended,
+              available: !g.treasuresState?.bananaFan?.used && !ended &&
+                (!isV7 || g.phase !== 'assassination' || Boolean(g.treasuresState?.bananaFan?.armed)),
               ...(g.treasuresState?.bananaFan?.targetId ? { targetId: g.treasuresState.bananaFan.targetId } : {}),
             },
           } : {}),

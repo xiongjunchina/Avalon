@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Command, GameView, Player, Team } from '@avalon/contracts';
+import { getLiveMissionTeam } from '@avalon/game-core';
 import { Modal } from './Modal';
 import { PlayerToken } from './PlayerToken';
 import { HeartBellControls, HeartBellMessageCard } from './HeartBell';
@@ -44,7 +45,23 @@ export function TreasureModal({
 
   const handleSend = (action: Pick<Command, 'type' | 'payload'>) => {
     if (!send || disabled) return;
-    if (action.type === 'useTreasure' && !isTreasureModeActive) return;
+    if (action.type !== 'useTreasure' && (game?.phase === 'finished' || game?.phase === 'aborted')) return;
+    if (action.type === 'useTreasure') {
+      if (!isTreasureModeActive) return;
+      const payload = action.payload as Extract<Command, { type: 'useTreasure' }>['payload'];
+      const t = self.treasures, targetId = 'targetId' in payload ? payload.targetId : undefined;
+      const validOther = !!targetId && targetId !== userId && players.some(p => p.id === targetId);
+      const allowed = payload.action === 'tinStaff' ? t?.tinStaff?.available && validOther && !self.merlinCandidates.includes(targetId!)
+        : payload.action === 'bambooLots' ? t?.bambooLots?.available
+        : payload.action === 'savingHair' ? t?.savingHair?.available
+        : payload.action === 'guanyinMirror' ? t?.guanyinMirror?.available && (payload.skip || validOther && game?.rounds.at(-1)?.team.includes(targetId!))
+        : payload.action === 'humanBag' ? t?.humanBag?.available && !!targetId && targetId !== game?.captainId && players.some(p => p.id === targetId)
+        : payload.action === 'jinguSeal' ? t?.jinguSeal?.available
+        : payload.action === 'heartBell' ? t?.heartBell?.available && t.heartBell.targetIds.includes(targetId!)
+        : payload.action === 'bananaFan' ? t?.bananaFan?.available && (!payload.armed || !!targetId && !!game && getLiveMissionTeam(game).includes(targetId))
+        : false;
+      if (!allowed) return;
+    }
     send(action);
   };
 
@@ -200,7 +217,7 @@ export function TreasureModal({
                       <button
                         type="button"
                         className="treasure-confirm-btn"
-                        disabled={!selectedTarget || disabled}
+                        disabled={!selectedTarget || selectedTarget === userId || self.merlinCandidates.includes(selectedTarget) || !players.some(p=>p.id===selectedTarget) || disabled}
                         onClick={() => {
                           if (selectedTarget) {
                             handleSend({
@@ -386,7 +403,7 @@ export function TreasureModal({
                           <button
                             type="button"
                             className="treasure-confirm-btn"
-                            disabled={!selectedTarget || disabled}
+                            disabled={!selectedTarget || selectedTarget === userId || !game?.rounds.at(-1)?.team.includes(selectedTarget) || disabled}
                             onClick={() => {
                               if (selectedTarget) {
                                 handleSend({
@@ -455,7 +472,7 @@ export function TreasureModal({
                       <button
                         type="button"
                         className="treasure-confirm-btn"
-                        disabled={!selectedTarget || disabled}
+                        disabled={!selectedTarget || selectedTarget === game?.captainId || !players.some(p=>p.id===selectedTarget) || disabled}
                         onClick={() => {
                           if (selectedTarget) {
                             handleSend({
@@ -550,10 +567,9 @@ export function TreasureModal({
                   ) : (
                     <div className="treasure-fan-toggle-box">
                       {(() => {
-                        const currentRound = game?.rounds?.at(-1);
-                        const currentTeam = currentRound?.team || [];
+                        const currentTeam = game ? getLiveMissionTeam(game) : [];
                         const hasTeam = currentTeam.length > 0;
-                        const currentTargetId = selectedFanTarget || bananaFan?.targetId || (hasTeam ? currentTeam[0] : '');
+                        const currentTargetId = [selectedFanTarget, bananaFan?.targetId, currentTeam[0]].find(id => !!id && currentTeam.includes(id)) ?? '';
                         const targetPlayer = players.find(p => p.id === currentTargetId);
                         const targetName = targetPlayer ? `${String(targetPlayer.seat).padStart(2, '0')}号 · ${targetPlayer.nickname}` : '';
 
@@ -590,7 +606,7 @@ export function TreasureModal({
                             <button
                               type="button"
                               className={`treasure-confirm-btn ${bananaFan?.armed ? 'cancel-fan-btn' : 'arm-fan-btn'}`}
-                              disabled={disabled || (!bananaFan?.armed && !hasTeam)}
+                              disabled={disabled || !bananaFan?.available || (!bananaFan?.armed && (!hasTeam || !currentTargetId))}
                               onClick={() => {
                                 handleSend({
                                   type: 'useTreasure',

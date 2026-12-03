@@ -25,6 +25,10 @@ export function canSelectGamePlayer(game:GameView,userId:string,targetId:string)
     && game.humanBagBannedPlayerId !== targetId
     && !isPlayerBannedFromMission(targetId, {...game.brawl, mission:game.mission,captainId:game.captainId});
 }
+export function filterTeamSelection(game:GameView,ids:readonly string[]):string[] {
+  return ids.filter(id=>id!==game.humanBagBannedPlayerId
+    && !isPlayerBannedFromMission(id,{...game.brawl,mission:game.mission,captainId:game.captainId}));
+}
 export function canStake(game:GameView,userId:string):boolean {
   return game.phase==='proposing' && canSelectGamePlayer(game,userId,userId)
     && canCaptainStakeWager({brawlEnabled:!!game.brawl?.enabled,mission:game.mission,ordeals:game.brawl?.ordeals,wager:game.brawl?.wager});
@@ -57,8 +61,9 @@ export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):Braw
     ['prison',b.imprisonedTargetId,'五行山禁入、禁投'],['spider',b.zhizhuBannedTargetId,'盘丝禁入'],
     ['lion',b.qingshiTuntianTargetId,'大口吞天禁入'],['quicksand',b.ordeals?.quicksandBannedPlayerId,'流沙禁入'],
     ['wagerBan',b.wager?.bannedMission===game.mission?b.wager.bannedPlayerId:undefined,'军令状受罚禁入'],
-    ['abstain',b.yishanTargetId,'移山压顶强制弃权'],['doubleVote',b.doubleVoteUserId,'表决票权加倍'],
+    ['abstain',b.yishanTargetId,'移山压顶强制弃权'],
   ] as const)if(target)add(id,label+' · '+name(target));
+  for(const id of new Set([...(b.doubleVoteUserIds??[]),...(b.doubleVoteUserId?[b.doubleVoteUserId]:[])]))add('doubleVote:'+id,'表决票权加倍 · '+name(id));
   if(b.wager?.activeCaptainId)add('wager','军令状已立 · '+name(b.wager.activeCaptainId));
   if(b.wager?.redeemedCount)add('redeemed','军令状已兑现');
   if(canStake(game,userId) && ui.stakeWager && !ui.selectedIds?.includes(userId))add('wagerCaptain','已选立军令状，请将队长加入出征队伍，或取消立状。');

@@ -13,6 +13,7 @@ import {
   BRAWL_MAX_REJECTIONS_BEFORE_FORCE,
   canCaptainStakeWager,
   getActiveOrdealId,
+  isPlayerBannedFromMission,
 } from '@avalon/game-core';
 import { BrawlPanel } from './BrawlPanel';
 import { Emblem, PlayerAvatar, WuYueBackdrop, roleTeam, CloudFlourish, DragonPlinthDecor } from './Heraldry';
@@ -166,9 +167,9 @@ export function GamePanel({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectMission, setInspectMission] = useState<number | null>(null);
   const selected = (g.phase === 'discussion' ? round?.team ?? [] : g.draftTeam?.playerIds ?? [])
-    .filter(id => id !== g.humanBagBannedPlayerId);
+    .filter(id => id !== g.humanBagBannedPlayerId && !isPlayerBannedFromMission(id,{...g.brawl,mission:g.mission,captainId:g.captainId}));
   const direction = g.phase === 'discussion' ? round?.direction ?? 'clockwise' : g.draftTeam?.direction ?? 'clockwise';
-  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected).filter(id => id !== g.humanBagBannedPlayerId), direction } });
+  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected).filter(id => id !== g.humanBagBannedPlayerId && !isPlayerBannedFromMission(id,{...g.brawl,mission:g.mission,captainId:g.captainId})), direction } });
   const setDirection = (value: 'clockwise' | 'counterclockwise') => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: value } });
   const [voteDismissed, setVoteDismissed] = useState(false);
   const [guanyinWindowDismissed, setGuanyinWindowDismissed] = useState(false);
@@ -433,6 +434,7 @@ export function GamePanel({
     add(g.brawl?.imprisonedTargetId===p.id,'badge-banned','镇压','被如来佛祖压入五行山，当轮禁选禁投');
     add(g.brawl?.ordeals?.quicksandBannedPlayerId===p.id,'badge-banned','流沙','触发弱水流沙奇劫，本难禁止入选出征阵容');
     add(g.brawl?.wager?.bannedMission===g.mission&&g.brawl.wager.bannedPlayerId===p.id,'badge-banned','罚禁','上一难军令状翻车受罚，本难全程禁止上车');
+    add(!ended&&(g.brawl?.doubleVoteUserIds?.includes(p.id)||g.brawl?.doubleVoteUserId===p.id),'badge-team','双倍票','本次组队表决中拥有两票');
     add(!ended&&activeOrdealId==='selfless_captain'&&isCaptain&&['proposing','discussion'].includes(effectivePhase),'badge-banned','避嫌','触发舍己为公奇劫，队长本难不可自选上车');
     add(g.phase==='assassination'&&self?.role==='assassin'&&(g.selfBrawl?.dapengExcludedPlayerId===p.id||g.selfBrawl?.shituoExcludedPlayerId===p.id),'badge-banned','排除','已排除此人非齐天大圣');
     add(g.phase==='assassination'&&target===p.id,'badge-assassinated','锁定');

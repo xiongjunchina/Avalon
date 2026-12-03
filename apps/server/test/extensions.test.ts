@@ -15,7 +15,7 @@ test('early decision and committed assassination survive separate server restart
   const f=await fixture(t),initial=(await f.state()).game!;
   assert.equal(initial.phase,'proposing');await f.restart();assert.deepEqual((await f.state()).game,initial);
   const assassin=await rolePlayer(f,'assassin');
-  for(const p of f.people){const v=await httpGame(f,p.user.id);assert.equal(v.self!.canDecideEarly,p.user.id===assassin.user.id);const {self,...pub}=v;assert.deepEqual(pub,initial);}
+  for(const p of f.people){const v=await httpGame(f,p.user.id);assert.equal(v.self!.canDecideEarly,p.user.id===assassin.user.id);const {self,...pub}=v;assert.deepEqual(pub,JSON.parse(JSON.stringify(initial)));}
   await f.command(assassin.user.id,'earlyAssassinationDecision',{attempt:false});assert.equal((await f.state()).game!.phase,'proposing');
   // A rejected proposal after two actual missions keeps early assassination available.
   const g=(await f.state()).game!;

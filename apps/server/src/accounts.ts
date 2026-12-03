@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { teamOf, type GameState } from '@avalon/game-core';
+import { brawlReplayFields } from './replay-brawl.js';
 import { type GameSummary, type HistoryPage, type Replay, type Statistics, type Score, type Role, type Team,
   type User, type SettingPreset, profileSchema, presetSchema } from '@avalon/contracts';
 import { DomainError, type PostgresStore } from './store.js';
@@ -62,6 +63,7 @@ export class Accounts {
       return {...summary(r,userId),settings:{...g.settings},
         players:g.players.map(p=>({id:p.id,nickname:p.nickname,seat:p.seat})),
         roles:Object.fromEntries(g.players.map(p=>[p.id,g.roles[p.id]])),
+        ...brawlReplayFields(g),
         rounds:g.rounds.map(r=>({number:r.number,mission:r.mission,captainId:r.captainId,team:[...r.team],direction:r.direction,
           ...(r.vote?{vote:{approvals:r.vote.approvals,rejections:r.vote.rejections,abstentions:r.vote.abstentions??0,passed:r.vote.passed,
             ...(r.vote.ballots?{ballots:Object.fromEntries(g.players.filter(p=>(typeof r.vote!.ballots![p.id]==='boolean'||r.vote!.ballots![p.id]==='abstain')).map(p=>[p.id,r.vote!.ballots![p.id]]))}:{})}}:{}),

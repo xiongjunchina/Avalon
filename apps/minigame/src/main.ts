@@ -27,7 +27,7 @@ import { joinScreen } from './screens/join.js';
 import { LobbyController, lobbyScreen, readyReminder } from './screens/lobby.js';
 import { settingsScreen, toggleSetting, SettingsChoice } from './screens/settings.js';
 import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
-import { canSelectGamePlayer, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
+import { canSelectGamePlayer, filterTeamSelection, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
 import { layoutWebScreen } from './ui/web-layout.js';
 import { formatRoleName } from '../../web/src/roles.js';
 import { AdminApi } from './screens/admin/auth.js';
@@ -286,7 +286,7 @@ function draftEdit(table: RoomView, actor: User, targetId?: string): Command | u
   const game = table.game;
   if (!game || gameUi.overlay || game.captainId !== actor.id) return;
   if (!game.brawl?.enabled && targetId && !['proposing', 'discussion'].includes(game.phase)) return;
-  let selectedIds = (gameUi.selectedIds ?? []).filter(id => id !== game.humanBagBannedPlayerId);
+  let selectedIds = filterTeamSelection(game,gameUi.selectedIds ?? []);
   let direction = gameUi.direction;
   if (targetId) {
     if (!canSelectGamePlayer(game, actor.id, targetId)) return;
@@ -476,7 +476,7 @@ async function select(id: string) {
       if (command.type === 'brawlCommand') clearBrawlTargets();
       else if (command.type === 'useTreasure') gameUi.targetId = undefined;
     });
-    else if (['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) { error = '当前法宝不可用，或所选目标不符合条件'; render(); }
+    else if (['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror','treasure:bambooLots','treasure:savingHair', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) { error = '当前法宝不可用，或所选目标不符合条件'; render(); }
     return;
   }
   if (view === 'player' && playerPanel) return run(async () => {
@@ -571,7 +571,7 @@ async function select(id: string) {
       render(); return;
     }
     const command = gameAction(room, user, id, gameUi);
-    if (!command && ['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) {
+    if (!command && ['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror','treasure:bambooLots','treasure:savingHair', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) {
       error = '当前法宝不可用，或所选目标不符合条件'; render(); return;
     }
     if (command && (['endGame','requestAbort','assassinate'].includes(command.type) || command.type==='voteAbort'&&command.payload.approve || id === 'earlyAttempt')) {

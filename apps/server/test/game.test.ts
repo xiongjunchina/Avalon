@@ -91,7 +91,7 @@ test('WebSocket broadcasts and HTTP reconnect expose only the authenticated play
   await waitUntil(()=>clients.every(c=>c.messages.some(m=>m.type==='snapshot'&&m.room.game)));
   for(let i=0;i<clients.length;i++){
     const message=clients[i].messages.find(m=>m.type==='snapshot'&&m.room.game) as {type:'snapshot';room:RoomView};
-    assert.deepEqual(message.room.game,(await f.state(f.people[i].user.id)).game);
+    assert.deepEqual(message.room.game,JSON.parse(JSON.stringify((await f.state(f.people[i].user.id)).game)));
     assert.equal('roles' in message.room.game!,false);assert.equal(message.room.game!.revealedRoles,undefined);
     const res=await f.app.inject({method:'POST',url:'/api/rooms/join',headers:{...headers,cookie:`avalon_session=${f.people[i].token}`},payload:{key:f.room.code}});
     assert.deepEqual(res.json().room.game,message.room.game);

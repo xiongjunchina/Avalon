@@ -168,6 +168,7 @@ test('8-player treasure actions use private availability and valid targets', () 
 
 test('all five treasure commands are gated by the private server projection', () => {
   const next = room('proposing');
+  next.game!.draftTeam = { playerIds: [self.id, other.id], direction: 'clockwise' };
   next.settings.playerCount = 9;
   next.settings.treasuresEnabled = true;
   next.game!.players = [self, other, ...Array.from({ length: 7 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index + 3).padStart(12, '0')}`, seat: index + 3, nickname: `仙友${index + 3}` }))] as any;

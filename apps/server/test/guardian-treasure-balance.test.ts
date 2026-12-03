@@ -6,8 +6,15 @@ import type { GameState } from '@avalon/game-core';
 import { gameFixture, confirm } from './game-helpers.js';
 import { localSocket, origin } from './helpers.js';
 
-test('new guardian-mode games enforce blue treasure restrictions through persisted state and WebSocket commands', async t => {
+test('saved v6 guardian-mode games retain blue restrictions through persisted state and WebSocket commands', async t => {
   const f = await gameFixture(t, true, { playerCount: 12, guardianPerksEnabled: true, treasuresEnabled: true });
+  const gameId = (await f.state()).game!.id;
+  const legacy: GameState = (await f.pool.query('SELECT state FROM games WHERE id=$1', [gameId])).rows[0].state;
+  legacy.rulesetVersion = 'standard-no-lancelot-v6';
+  legacy.guardianClues = Object.fromEntries(legacy.players.filter(player => legacy.roles[player.id] === 'loyal').map(player => [player.id, {
+    kind: 'zhubajie' as const, title: '旧局巡山', description: '已保存的私密线索', targetIds: [legacy.players.find(candidate => legacy.roles[candidate.id] === 'assassin')!.id],
+  }]));
+  await f.pool.query('UPDATE games SET ruleset_version=$2,state=$3 WHERE id=$1', [gameId, legacy.rulesetVersion, legacy]);
   const byRole = new Map<Role, typeof f.people[number]>();
   for (const person of f.people) {
     const response = await f.app.inject({ url: `/api/rooms/${f.room.id}`, headers: { cookie: `avalon_session=${person.token}` } });

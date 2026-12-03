@@ -13,6 +13,7 @@ import {
 } from './brawl-registry.js';
 import {
   appendBattleEvent,
+  doubleVotePlayerIds,
   ensureBrawlSecrets,
   getEffectiveSkillRole,
   hasBrawlSkillRole,
@@ -154,12 +155,11 @@ export function computeSkillControl(g: GameState, userId: string): BrawlSkillCon
     };
   }
 
-  // 检查自身是否被如来五行山禁锢
-  if (g.brawl?.imprisonedTargetId === userId) {
+  if (g.phase === 'dealing') {
     return {
       visible: true,
       canCast: false,
-      blockedReason: '已被佛法镇压于五行山下，无法施展法宝',
+      blockedReason: '正在发牌，请等待身份开放后施展法宝',
       requiresTarget: skill.actionType === 'target_player',
     };
   }
@@ -590,6 +590,7 @@ export function executeBrawlSkill(
         : '🦅 云程万里已蓄力待命：进入刺杀阶段将自动为红孩儿排除 1 个绝非孙悟空的席位！',
     );
   } else if (role.skill.skillId === 'santou_liubi' || role.skill.skillId === 'pingtian_handi') {
+    g.brawl.doubleVoteUserIds = [...new Set([...doubleVotePlayerIds(g.brawl), userId])];
     g.brawl.doubleVoteUserId = userId;
     setBrawlPrivateReceipt(g.brawl, userId, `🔥 第 ${g.mission} 难双倍表决权已激活：本次组队表决你的选票将计为 2 票！`);
   } else if (role.skill.skillId === 'yishan_yading') {
@@ -606,10 +607,10 @@ export function executeBrawlSkill(
     setBrawlPrivateReceipt(g.brawl, userId, '📜 天尊玉旨已降旨蓄力：后续任一难出征溃败时将自动降旨尝试赦免逆转（1败60%/2败30%）！');
   } else if (role.skill.skillId === 'xiangyao_baozhang') {
     g.brawl.shawujingBaozhangArmed = true;
-    setBrawlPrivateReceipt(g.brawl, userId, '🌊 降妖宝杖定海已蓄势：后续组队表决若流局，将有 50% 概率强行镇压反转为发车通过！');
+    setBrawlPrivateReceipt(g.brawl, userId, '🌊 降妖宝杖定海已蓄势：本次组队表决若流局，将有 50% 概率强行镇压反转为发车通过！');
   } else if (role.skill.skillId === 'daoda_yipa') {
     g.brawl.zhubajieDaodaArmed = true;
-    setBrawlPrivateReceipt(g.brawl, userId, '🌾 倒打一耙已蓄势：后续组队表决若流局，将强制反转 1 张反对票为赞成票！');
+    setBrawlPrivateReceipt(g.brawl, userId, '🌾 倒打一耙已蓄势：本次组队表决若流局，将强制反转 1 张反对票为赞成票！');
   } else if (role.skill.skillId === 'bajiao_shenfeng') {
     const supremeRoleIds = ['rulai_fozu', 'yuhuang_dadi', 'guanyin_pusa', 'taishang_laojun', 'wangmu_niangniang', 'zhenyuan_daxian', 'puti_zhushi'];
     const blueInPlay = g.players
@@ -766,6 +767,7 @@ export function resolveMissionSkillEffects(
   }
   const brawl = g.brawl;
   const secrets = ensureBrawlSecrets(brawl);
+  const convertedSuccessCards = new Set<string>();
 
   // 金角大王【紫金葫芦】
   if (secrets.jinjiaoHuluTargetId) {
@@ -799,9 +801,11 @@ export function resolveMissionSkillEffects(
         detail: `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】未随队出征，紫金红葫芦吸空未能生效。`,
       });
     } else {
-      const targetVotedSuccess = missionVotes[targetId];
+      const alreadyConverted = convertedSuccessCards.has(targetId);
+      const targetVotedSuccess = missionVotes[targetId] && !alreadyConverted;
       const absorbed = targetVotedSuccess && Math.random() < BRAWL_SKILL_PROBS.JINJIAO_ABSORB;
       if (absorbed) {
+        convertedSuccessCards.add(targetId);
         failures += 1;
         successes = Math.max(0, successes - 1);
         appendBattleEvent(
@@ -834,7 +838,9 @@ export function resolveMissionSkillEffects(
         outcome: absorbed ? 'success' : 'miss',
         detail: absorbed
           ? `紫金红葫芦神威显圣（60% 概率命中）：暗中化解吸收了【${targetP?.seat}号 · ${targetP?.nickname}】投出的 1 张成功牌！`
-          : (targetVotedSuccess
+          : (alreadyConverted
+            ? `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】的成功牌已被先前法宝转换，本次紫金红葫芦未重复吸收。`
+            : targetVotedSuccess
             ? `紫金红葫芦判定未命中（60% 概率未生效）：未能化解【${targetP?.seat}号 · ${targetP?.nickname}】的成功牌。`
             : `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】未投出成功牌，紫金红葫芦未能化解吸收。`),
       });
@@ -874,9 +880,11 @@ export function resolveMissionSkillEffects(
         detail: `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】未随队出征，捣药迷魂未能生效。`,
       });
     } else {
-      const targetVotedSuccess = missionVotes[targetId];
+      const alreadyConverted = convertedSuccessCards.has(targetId);
+      const targetVotedSuccess = missionVotes[targetId] && !alreadyConverted;
       const discarded = targetVotedSuccess && Math.random() < BRAWL_SKILL_PROBS.YUTU_DISCARD;
       if (discarded) {
+        convertedSuccessCards.add(targetId);
         failures += 1;
         successes = Math.max(0, successes - 1);
         appendBattleEvent(
@@ -891,6 +899,7 @@ export function resolveMissionSkillEffects(
           targetSeat: targetP.seat,
           targetNickname: targetP.nickname,
           discarded: Boolean(discarded),
+          ...(alreadyConverted ? { alreadyConverted: true } : {}),
         };
       }
       recordBrawlReplayAction(brawl, {
@@ -909,7 +918,9 @@ export function resolveMissionSkillEffects(
         outcome: discarded ? 'success' : 'miss',
         detail: discarded
           ? `捣药迷魂生效（50% 概率命中）：迷魂封印了【${targetP?.seat}号 · ${targetP?.nickname}】投出的成功牌（强制弃权作废）！`
-          : (targetVotedSuccess
+          : (alreadyConverted
+            ? `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】的成功牌已被先前法宝转换，本次捣药迷魂未重复封印。`
+            : targetVotedSuccess
             ? `捣药迷魂判定未命中（50% 概率未生效）：未能迷魂封印【${targetP?.seat}号 · ${targetP?.nickname}】。`
             : `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】未投出成功牌，捣药迷魂未能封印。`),
       });
@@ -943,11 +954,14 @@ export function resolveMissionSkillEffects(
         detail: `下毒目标【${targetP?.seat}号 · ${targetP?.nickname}】未随队出征，黄花毒茶未能生效。`,
       });
     } else {
-      const targetVotedSuccess = missionVotes[targetId];
+      const alreadyConverted = convertedSuccessCards.has(targetId);
+      const targetVotedSuccess = missionVotes[targetId] && !alreadyConverted;
+      secrets.baiyanDuchaAlreadyConverted = alreadyConverted;
       const isBig = round.team.length >= 4;
       const chance = isBig ? BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM : BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM;
       const poisoned = targetVotedSuccess && Math.random() < chance;
       if (poisoned) {
+        convertedSuccessCards.add(targetId);
         failures += 1;
         successes = Math.max(0, successes - 1);
         secrets.baiyanDuchaResult = true;
@@ -970,7 +984,9 @@ export function resolveMissionSkillEffects(
         outcome: poisoned ? 'success' : 'miss',
         detail: poisoned
           ? `黄花毒茶毒发成功（${isBig ? '大车 60%' : '小车 50%'} 概率命中）：暗中将【${targetP?.seat}号 · ${targetP?.nickname}】投出的【成功牌】静默毒化为【失败牌】！导致本轮出征翻车！`
-          : (targetVotedSuccess
+          : (alreadyConverted
+            ? `所选目标【${targetP?.seat}号 · ${targetP?.nickname}】的成功牌已被先前法宝转换，本次黄花毒茶未重复毒化。`
+            : targetVotedSuccess
             ? `黄花毒茶未能毒发（${isBig ? '大车 60%' : '小车 50%'} 概率未命中）：【${targetP?.seat}号 · ${targetP?.nickname}】未受毒化影响。`
             : `下毒目标【${targetP?.seat}号 · ${targetP?.nickname}】未投出成功牌，黄花毒茶未生效。`),
       });
@@ -982,7 +998,7 @@ export function resolveMissionSkillEffects(
   if (secrets.baiguLijianArmed) {
     secrets.baiguLijianArmed = false;
     const baiguPlayer = g.players.find(p => hasBrawlSkillRole(brawl?.playerStates?.[p.id], 'bai_gujing'));
-    if (failures > 0) {
+    if (failures >= failuresRequired(g)) {
       failures += 1;
       successes = Math.max(0, successes - 1);
       secrets.baiguLijianResult = true;
@@ -1005,10 +1021,13 @@ export function resolveMissionSkillEffects(
         detail: `画皮离间魔功得逞：出征战报静默虚增 1 张失败牌（实际失败牌数 ${failures - 1}，虚增后展示为 ${failures} 张），成功引车内好人同室操戈！`,
       });
     } else {
+      secrets.baiguLijianResult = false;
       setBrawlPrivateReceipt(
         brawl,
         baiguPlayer?.id,
-        `💀 第 ${g.mission} 难全员投出成功牌，离间魔骨无失败牌可借势，本次未能触发虚增。`,
+        failures === 0
+          ? `💀 第 ${g.mission} 难全员投出成功牌，离间魔骨无失败牌可借势，本次未能触发虚增。`
+          : `💀 第 ${g.mission} 难任务未失败：${failures} 张失败牌未达到 ${failuresRequired(g)} 张失败阈值，本次未触发虚增。`,
       );
       recordBrawlReplayAction(brawl, {
         roundNumber: round.number,
@@ -1021,7 +1040,9 @@ export function resolveMissionSkillEffects(
         roleName: '白骨精',
         skillName: '画皮离间',
         outcome: 'miss',
-        detail: '本难出征全员投出成功牌（0 张失败牌），离间魔骨未能借势虚增。',
+        detail: failures === 0
+          ? '本难出征全员投出成功牌（0 张失败牌），离间魔骨未能借势虚增。'
+          : `本难出征仅 ${failures} 张失败牌，未达到 ${failuresRequired(g)} 张失败阈值，任务成功，离间魔骨未能借势虚增。`,
       });
     }
   }

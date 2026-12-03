@@ -40,6 +40,7 @@ export function IdentityDetails({
   const selfBrawl = game?.selfBrawl;
 
   const handleUseSkill = (skillId: string, targetId?: string) => {
+    if (!canUseSkill || skillId !== selfBrawl?.skill.skillId) return;
     if (onUseBrawlSkill) {
       onUseBrawlSkill(skillId, targetId);
     } else {
@@ -165,6 +166,10 @@ export function IdentityDetails({
       ? { visible: true, canCast: true, requiresTarget: selfBrawl.skill.actionType === 'target_player' }
       : undefined
   );
+  const validBrawlTarget = !skillControl?.requiresTarget || Boolean(brawlTarget &&
+    (skillControl.targetOptions ? skillControl.targetOptions.some(o => o.playerId === brawlTarget && !o.disabled) : players.some(p => p.id === brawlTarget)));
+  const canUseSkill = Boolean(selfBrawl && !selfBrawl.skillUsed && !disabled && skillControl?.visible && skillControl.canCast
+    && validBrawlTarget && game?.phase !== 'finished' && game?.phase !== 'aborted');
 
   return (
     <>
@@ -541,7 +546,7 @@ export function IdentityDetails({
                 )}
                 <button
                   type="button"
-                  disabled={disabled || !skillControl.canCast || (skillControl.requiresTarget && !brawlTarget)}
+                  disabled={!canUseSkill}
                   onClick={() => handleUseSkill(selfBrawl.skill.skillId, brawlTarget || undefined)}
                   style={{
                     background: 'linear-gradient(135deg, #d97706 0%, #b45309 50%, #78350f 100%)',
@@ -551,8 +556,8 @@ export function IdentityDetails({
                     borderRadius: '6px',
                     padding: '6px 12px',
                     fontSize: '12px',
-                    cursor: (disabled || !skillControl.canCast || (skillControl.requiresTarget && !brawlTarget)) ? 'not-allowed' : 'pointer',
-                    opacity: (disabled || !skillControl.canCast || (skillControl.requiresTarget && !brawlTarget)) ? 0.6 : 1,
+                    cursor: canUseSkill ? 'pointer' : 'not-allowed',
+                    opacity: canUseSkill ? 1 : 0.6,
                     margin: 0,
                     boxShadow: '0 2px 6px rgba(180, 83, 9, 0.35)',
                   }}

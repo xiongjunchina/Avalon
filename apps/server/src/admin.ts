@@ -10,6 +10,7 @@ import type {
   SystemAnnouncement,
 } from '@avalon/contracts';
 import { teamOf } from '@avalon/game-core';
+import { brawlReplayFields } from './replay-brawl.js';
 import { DomainError, PostgresStore } from './store.js';
 
 export class AdminService {
@@ -439,6 +440,7 @@ export class AdminService {
         settings: { ...g.settings },
         players: (g.players || []).map((p: any) => ({ id: p.id, nickname: p.nickname, seat: p.seat })),
         roles: Object.fromEntries((g.players || []).map((p: any) => [p.id, g.roles[p.id]])),
+        ...brawlReplayFields(g),
         rounds: (g.rounds || []).map((rnd: any) => ({
           number: rnd.number,
           mission: rnd.mission,

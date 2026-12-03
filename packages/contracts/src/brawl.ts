@@ -233,11 +233,12 @@ export interface BrawlSecretState {
   jinjiaoResult?: { targetSeat: number; targetNickname: string; absorbed: boolean; notOnTeam?: boolean };
   /** 玉兔精捣药迷魂 */
   yutuMihunTargetId?: string;
-  yutuResult?: { targetSeat: number; targetNickname: string; discarded: boolean; notOnTeam?: boolean };
+  yutuResult?: { targetSeat: number; targetNickname: string; discarded: boolean; notOnTeam?: boolean; alreadyConverted?: boolean };
   /** 百眼魔君黄花毒茶 */
   baiyanDuchaTargetId?: string;
   baiyanDuchaResult?: boolean;
   baiyanDuchaNotOnTeam?: boolean;
+  baiyanDuchaAlreadyConverted?: boolean;
   /** 白骨精画皮离间 */
   baiguLijianArmed?: boolean;
   baiguLijianResult?: boolean;
@@ -267,6 +268,7 @@ export interface BrawlGameState {
   extraSeatLimit?: number;         // 白龙马龙马负重增加的本难人数上限
   laojunZhuoActive?: boolean;      // 太上老君金刚琢悬空拦截待命
   doubleVoteUserId?: string;       // 哪吒三太子/牛魔王激活的双倍表决票用户
+  doubleVoteUserIds?: string[];    // 本次表决所有双倍票玩家；兼容上面的旧单用户字段
   yishanTargetId?: string;         // 银角大王移山压顶强制弃权目标
   taoshouActive?: boolean;         // 王母娘娘九转仙桃护体待命
   yuhuangYuzhiArmed?: boolean;     // 玉皇大帝天尊玉旨赦免待命
