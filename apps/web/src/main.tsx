@@ -47,7 +47,7 @@ import { GamePanel } from './GamePanel';
 import { PracticeSeatPicker } from './PracticeSeatPicker';
 import { RoomConnection } from './room-connection';
 import { api, describe, errors } from './api';
-import { AccountPanel } from './AccountPanel';
+import { AccountPanel, ProfileEditor } from './AccountPanel';
 import { PresetsPanel, SettingsFields, settingsText } from './PresetsPanel';
 import { Emblem, PlayerAvatar, WECHAT_SAMPLE_AVATARS, roleTeam } from './Heraldry';
 import { GuidePanel } from './GuidePanel';
@@ -137,6 +137,7 @@ function App() {
   }));
   const pendingSettingsRef = useRef<Settings | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false);
   const [rolePrefModalOpen, setRolePrefModalOpen] = useState(false);
   const [kickTarget, setKickTarget] = useState<Member | null>(null);
   const [invite, setInvite] = useState('');
@@ -437,6 +438,7 @@ function App() {
           setRoom(null);
           setPage('table');
           setSettingsModalOpen(false);
+          setProfileEditorOpen(false);
           setKickTarget(null);
           setSetupOpen(false);
           setJoinOpen(false);
@@ -1492,6 +1494,15 @@ function App() {
                             fallbackKind="cards"
                           />
                         </div>
+                        {m?.id === user.id && (
+                          <button type="button" className="seat-avatar-edit-badge"
+                            aria-label="修改我的昵称与头像" title="修改昵称与头像"
+                            onClick={() => setProfileEditorOpen(true)}>
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="m15 4 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
+                            </svg>
+                          </button>
+                        )}
                         {m && (
                           <SeatMicBadge
                             playerId={m.id}
@@ -1716,6 +1727,8 @@ function App() {
               </div>
             </Modal>
           )}
+
+          {profileEditorOpen && <ProfileEditor user={user} onUser={setUser} onClose={() => setProfileEditorOpen(false)} />}
 
           {/* Room Settings Modal */}
           {settingsModalOpen && (

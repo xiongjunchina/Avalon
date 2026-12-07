@@ -14,7 +14,7 @@ export type SafetyOptions = {
   web?: ContentSafetyProvider;
 };
 const hash = (content: string | Buffer) => createHash('sha256').update(content).digest('hex');
-const builtinAvatar = (value: string) => /^\/art\/avatars\/wx-(?:[1-9]|1[0-2])\.webp(?:\?v=[A-Za-z0-9._-]{1,30})?$/.test(value);
+const builtinAvatar = (value: string) => /^\/art\/avatars\/wx-(?:[1-9]|[12][0-9]|30)\.webp(?:\?v=[A-Za-z0-9._-]{1,30})?$/.test(value);
 const systemNickname = (value: string) => /^微信仙友\d{4}$/.test(value);
 const blocked = (decision: string) => new DomainError(decision === 'review' ? 'CONTENT_PENDING' : 'CONTENT_REJECTED', 422);
 

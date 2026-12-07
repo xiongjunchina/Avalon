@@ -1,5 +1,5 @@
 import { PrivateExtensions, ExtensionHistory } from './Extensions';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
 import { uuidToRtcUid } from '@avalon/contracts';
 import {
@@ -106,7 +106,9 @@ export function GamePanel({
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
   const [arenaGeometry, setArenaGeometry] = useState<WebArenaMetrics>();
-  useEffect(() => {
+  // Resolve the measured A layout before the browser can paint the legacy
+  // fallback ring, including when the dealing countdown first reveals seats.
+  useLayoutEffect(() => {
     const arena = arenaRef.current;
     if (!arena) return;
     const game=arena.closest<HTMLElement>('.game-play-priority');
