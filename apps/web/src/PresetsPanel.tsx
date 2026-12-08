@@ -12,11 +12,10 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
     {!setupDetails && <>
     <fieldset className="game-mode-field" style={{ marginBottom: '12px' }}>
       <legend style={{ fontWeight: 600 }}>玩法模式</legend>
-      <div className="mode-toggle-group" style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+      <div className="mode-toggle-group">
         <button
           type="button"
           className={!isBrawl ? 'primary' : 'secondary'}
-          style={{ flex: 1, padding: '7px 10px', fontSize: '0.9rem', cursor: 'pointer' }}
           onClick={() => onChange({
             brawlModeEnabled: false,
             brawlOrdealsEnabled: false,
@@ -25,12 +24,11 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
             guardianPerksEnabled: false,
           })}
         >
-          📜 经典模式（经典嘻游）
+          📜 经典模式
         </button>
         <button
           type="button"
           className={isBrawl ? 'primary' : 'secondary'}
-          style={{ flex: 1, padding: '7px 10px', fontSize: '0.9rem', cursor: 'pointer' }}
           onClick={() => onChange({
             brawlModeEnabled: true,
             brawlOrdealsEnabled: true,
@@ -39,7 +37,7 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
             guardianPerksEnabled: false,
           })}
         >
-          ⚔️ 仙魔大乱斗（30神魔）
+          ⚔️ 仙魔大乱斗
         </button>
       </div>
     </fieldset>
