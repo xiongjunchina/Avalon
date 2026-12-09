@@ -209,6 +209,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return {ticket:miniGameTickets.issue(roomId,token)};
   });
   app.delete('/api/sessions',async(req,reply)=>{
+    // A stale page must not revoke the account selected in another tab.
+    if(req.headers['x-avalon-user']!==undefined)await authenticate(req);
     const token=bearerToken(req.headers.authorization)??req.cookies.avalon_session;
     if(token)await store.revokeSession(token);
     reply.clearCookie('avalon_session', { path: '/' });

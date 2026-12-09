@@ -48,6 +48,19 @@ test('PostgreSQL stale account header cannot mutate a new identity or receive it
   assert.equal(socket.statusCode,409);assert.equal(socket.json().error,'ACCOUNT_IDENTITY_CHANGED');
 });
 
+test('PostgreSQL stale logout cannot revoke the newly selected cookie account',async t=>{
+  const f=await service(t),a=await f.store.createGuest('旧页面账号'),b=await f.store.createGuest('当前账号');
+  const denied=await f.app.inject({method:'DELETE',url:'/api/sessions',headers:{...headers,...cookie(b.token),'x-avalon-user':a.user.id}});
+  assert.equal(denied.statusCode,409);assert.equal(denied.json().error,'SESSION_IDENTITY_CHANGED');
+  assert.equal(denied.headers['set-cookie'],undefined);
+  assert.equal((await f.store.authenticate(a.token)).id,a.user.id);
+  assert.equal((await f.store.authenticate(b.token)).id,b.user.id);
+  const own=await f.app.inject({method:'DELETE',url:'/api/sessions',headers:{...headers,...cookie(b.token),'x-avalon-user':b.user.id}});
+  assert.equal(own.statusCode,200);await assert.rejects(f.store.authenticate(b.token),/UNAUTHENTICATED/);
+  assert.equal((await f.store.authenticate(a.token)).id,a.user.id);
+  const anonymous=await f.app.inject({method:'DELETE',url:'/api/sessions',headers});assert.equal(anonymous.statusCode,200);
+});
+
 test('PostgreSQL recovery rotation closes revoked sockets while healthy players continue receiving updates',async t=>{
   const f=await service(t),owner=await f.store.createGuest('原玩家'),friend=await f.store.createGuest('朋友');
   const old=await f.store.switchAccount(owner.user.playerCode!,owner.user.id,owner.token);
