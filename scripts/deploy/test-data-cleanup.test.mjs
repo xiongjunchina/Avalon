@@ -14,6 +14,7 @@ test('unknown inbound cascade prevents cleanup',()=>{
   const fk={table_schema:'public',target_schema:'public',table:'sessions',target:'users',columns:['user_id']};
   assert.doesNotThrow(()=>checkForeignKeys([fk]));
   assert.throws(()=>checkForeignKeys([{...fk,table_schema:'untracked_history'}]),/Unknown/);
+  assert.throws(()=>checkForeignKeys([{...fk,columns:'{user_id}'}]),/Unknown/);
   assert.throws(()=>checkForeignKeys([{table:'new_real_history',target:'users',columns:['owner_id'],target_columns:['id']}]),/Unknown/);
   assert.throws(()=>checkForeignKeys([{table:'sessions',target:'users',columns:['unexpected_owner'],target_columns:['id']}]),/Unknown/);
 });

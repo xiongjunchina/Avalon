@@ -18,7 +18,7 @@ const edges = [
 ];
 export function checkForeignKeys(fks) {
   for (const fk of fks) {
-    if (fk.table_schema!=='public' || fk.target_schema!=='public' || !edges.some(([table,columns,target]) => table===fk.table && columns===fk.columns.join(',') && target===fk.target))
+    if (fk.table_schema!=='public' || fk.target_schema!=='public' || !Array.isArray(fk.columns) || !edges.some(([table,columns,target]) => table===fk.table && columns===fk.columns.join(',') && target===fk.target))
       throw new Error(`Unknown foreign key: ${fk.table} -> ${fk.target}`);
   }
 }
@@ -55,7 +55,7 @@ async function snapshot(client) {
 }
 async function foreignKeys(client) {
   return (await client.query(`SELECT rel.relname AS "table",ref.relname AS target,src.nspname AS table_schema,ns.nspname AS target_schema,
-    ARRAY(SELECT a.attname FROM unnest(c.conkey) WITH ORDINALITY k(n,i) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.n ORDER BY k.i) AS columns,
+    ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY k(n,i) JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.n ORDER BY k.i) AS columns,
     pg_get_constraintdef(c.oid) AS definition
     FROM pg_constraint c JOIN pg_class rel ON rel.oid=c.conrelid JOIN pg_class ref ON ref.oid=c.confrelid
     JOIN pg_namespace src ON src.oid=rel.relnamespace
