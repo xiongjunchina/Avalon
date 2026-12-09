@@ -73,13 +73,15 @@ test('the public promotion follows system configuration and invitation context h
 test('identity prompt explains the pending action, retains account recovery, and never prints the invitation token', () => {
   const html = renderToStaticMarkup(createElement(EntryDialog, {
     intent: { type: 'join', inviteKey: 'private-invite-token' },
-    knownAccounts: [{ id: 'old', nickname: '旧仙友', playerCode: '123456', lastSeen: 0 }],
+    knownAccounts: [{ id: 'old', nickname: '旧仙友', playerCode: '123456', lastSeen: 0,recoveryCode:'private-account-proof-not-for-public-display' }],
     onClose: noop, onAuthenticated: noop,
   }));
   assert.match(html, /使用此昵称加入房间/);
-  assert.match(html, /已有仙友码/);
+  assert.match(html, /恢复账号/);
+  assert.match(html, /玩家 ID 123456/);
   assert.match(html, /旧仙友/);
   assert.doesNotMatch(html, /private-invite-token/);
+  assert.doesNotMatch(html, /private-account-proof-not-for-public-display/);
   assert.doesNotMatch(html, /id="entry-room"/);
   assert.match(html, /邀请已带好房间信息/);
 });

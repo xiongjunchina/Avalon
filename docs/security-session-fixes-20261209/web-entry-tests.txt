@@ -1,0 +1,14 @@
+✔ visitor and signed-in home expose the same hero and public guide without a registration form (7.03875ms)
+✔ both room modes retain room entries, move practice off home and disable submissions while busy (4.09875ms)
+✔ the public promotion follows system configuration and invitation context has a visible entry (2.191292ms)
+✔ identity prompt explains the pending action, retains account recovery, and never prints the invitation token (1.110542ms)
+✔ first-time number joins put the room field before the separate player nickname (0.603833ms)
+✔ waiting room displays mission preview directly without details/summary fold and adopts ivory gold theme (0.859042ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 450.636041
