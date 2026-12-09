@@ -141,7 +141,12 @@ export class RoomConnection {
         if(event.code===4003){this.terminal('expired');return;}
         this.options.handlers.status('已断线，正在重连');this.schedule();
       };
-      ws.onerror=()=>{if(current())ws.close();};
+      ws.onerror=()=>{
+        if(!current())return;
+        // A half-open mobile socket may never dispatch close after close().
+        // Detach it now so neither resume nor the retry waits on CLOSING.
+        this.invalidate();this.options.handlers.status('已断线，正在重连');this.schedule();
+      };
     }catch(err){
       if(!current())return;this.connecting=false;clearTimeout(this.responseTimer);this.responseTimer=undefined;
       const code=err instanceof Error?err.message:'NETWORK';
@@ -178,7 +183,8 @@ export class RoomConnection {
     this.ackTimer=setTimeout(()=>{
       this.ackTimer=undefined;this.options.handlers.error('ACK_PENDING');
       // A missing receipt is uncertain, not a failed action. Reconnect and replay its id.
-      this.socket?.close(4000,'Receipt timeout');
+      // Closing alone can strand the browser in CLOSING without an onclose event.
+      this.invalidate();this.options.handlers.status('已断线，正在重连');this.schedule();
     },8000);
   }
 }

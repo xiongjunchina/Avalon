@@ -284,3 +284,40 @@ test('distinct accounts in an eight-player room retain their own projections thr
     assert.equal(client.snapshots.length,4);assert.deepEqual(client.ended,['identity']);
   }
 });
+
+test('missing vote receipt reconnects even when a half-open socket never finishes closing',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=setup(undefined,{syncIntervalMs:100000,responseTimeoutMs:100000});
+  t.after(()=>f.transport.stop());f.transport.start();await flush();
+  const first=f.sockets[0];first.open();first.message({type:'snapshot',room});
+  // Browsers can leave close() in CLOSING after the mobile network disappears.
+  first.close=()=>{first.readyState=2;};
+  const vote:Command={type:'teamVote',payload:{approve:true},commandId:randomUUID(),expectedVersion:1};
+  const confirmed=f.transport.sendConfirmed(vote);
+  void confirmed.catch(()=>{}); // Ensure failure cleanup can reject without an unhandled promise.
+  t.mock.timers.tick(8000);await flush();
+  assert.deepEqual(f.state.errors,['ACK_PENDING']);
+  assert.equal(f.state.busy,true,'an uncertain vote remains pending until its receipt');
+  t.mock.timers.tick(100000);await flush();
+  assert.equal(f.sockets.length,2,'reconnect cannot depend on the stuck close event');
+  f.transport.resume();f.transport.resume();await flush();
+  assert.equal(f.sockets.length,2,'resume events must not duplicate the reconnect attempt');
+  const second=f.sockets[1];second.open();second.message({type:'snapshot',room:{...room,version:3}});
+  assert.deepEqual(second.sent,[vote],'retry uses exactly the original command ID');
+  second.message({type:'commandResult',commandId:vote.commandId,ok:true});await confirmed;
+  assert.equal(f.state.busy,false);assert.equal(f.state.versions.at(-1),3);
+});
+
+test('a socket error cannot strand vote updates in CLOSING without a close event',async t=>{
+  const f=setup(undefined,{syncIntervalMs:100000,responseTimeoutMs:100000});
+  t.after(()=>f.transport.stop());f.transport.start();await flush();
+  const first=f.sockets[0];first.open();first.message({type:'snapshot',room});
+  first.close=()=>{first.readyState=2;};
+  first.onerror?.();
+  f.transport.resume();await flush();
+  assert.equal(f.sockets.length,2);
+  f.sockets[1].open();f.sockets[1].message({type:'snapshot',room:{...room,version:4}});
+  first.message({type:'snapshot',room:{...room,version:99}});
+  first.onclose?.({code:1006});await flush();
+  assert.equal(f.state.versions.at(-1),4);assert.equal(f.state.status,'已连接');
+});

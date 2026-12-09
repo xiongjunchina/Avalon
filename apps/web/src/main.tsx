@@ -1,3 +1,4 @@
+import './array-at-compat';
 import { deployment } from './deployment';
 import { QuestMedallion } from './QuestMedallion';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';

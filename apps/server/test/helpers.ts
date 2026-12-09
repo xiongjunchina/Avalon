@@ -1,33 +1,64 @@
 import { randomBytes } from 'node:crypto';
 import { Socket } from 'node:net';
-import { createPool, migrate } from '../src/db.js';
+import { Pool } from 'pg';
+import { migrate } from '../src/db.js';
+import { requireIsolatedTestDatabase, assertConnectedTestDatabase } from './test-database-guard.js';
 import { PostgresStore } from '../src/store.js';
 import { buildApp } from '../src/app.js';
 
 export const origin='http://localhost:5173';
 export const headers={origin,'x-avalon-request':'1'};
 export const localSocket=()=>Object.defineProperty(new Socket(),'remoteAddress',{value:'127.0.0.1'});
+function fixturePool(connectionString:string,schema?:string) {
+  // Use the captured, validated URL directly: test setup must never load .env.
+  const pool=new Pool({connectionString,options:schema?`-c search_path=${schema}`:undefined,
+    max:10,connectionTimeoutMillis:3000,idleTimeoutMillis:10000,statement_timeout:5000,
+    application_name:schema??'avalon_test_admin'});
+  pool.on('error',()=>{});
+  return pool;
+}
 export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
+  const target=requireIsolatedTestDatabase(process.env);
   const schema=`avalon_test_${randomBytes(8).toString('hex')}`;
-  const admin=createPool();
-  await admin.query(`CREATE SCHEMA "${schema}"`);
-  const pool=createPool(schema); await migrate(pool);
-  let timestamp=Date.now();
-  const store=new PostgresStore(pool,()=>timestamp);
-  t.after(async()=>{
-    await pool.end();
-    // Only the random schema created by this fixture is removed; never public/development data.
-    await admin.query(`DROP SCHEMA "${schema}" CASCADE`);await admin.end();
-  });
-  return {pool,store,admin,schema,advance:(ms:number)=>{timestamp+=ms;},now:()=>timestamp};
+  const admin=fixturePool(target.connectionString);
+  let pool:Pool|undefined,created=false,disposed=false;
+  const cleanup=async()=>{
+    if(disposed)return;disposed=true;
+    const failures:unknown[]=[];
+    try{await pool?.end();}catch(error){failures.push(error);}
+    if(created){
+      try{await admin.query(`DROP SCHEMA "${schema}" CASCADE`);}catch(error){failures.push(error);}
+    }
+    try{await admin.end();}catch(error){failures.push(error);}
+    if(failures.length)throw new AggregateError(failures,'Isolated test fixture cleanup failed.');
+  };
+  t.after(cleanup);
+  try{
+    const actual=(await admin.query('SELECT current_database() AS database')).rows[0]?.database;
+    assertConnectedTestDatabase(target.database,actual);
+    await admin.query(`CREATE SCHEMA "${schema}"`);created=true;
+    pool=fixturePool(target.connectionString,schema);await migrate(pool);
+    let timestamp=Date.now();
+    const store=new PostgresStore(pool,()=>timestamp);
+    return {pool,store,admin,schema,advance:(ms:number)=>{timestamp+=ms;},now:()=>timestamp};
+  }catch(error){
+    try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Isolated test fixture initialization and cleanup failed.');}
+    throw error;
+  }
 }
 export async function service(t:{after:(fn:()=>Promise<void>)=>void}) {
-  // Register cleanup once, in dependency order (server before pool/schema).
+  // Register cleanup before application startup, including failed ready/build.
   const cleanups:(()=>Promise<void>)[]=[];
   const db=await database({after:fn=>cleanups.push(fn)});
-  let current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();
-  t.after(async()=>{await current.app.close();for(const fn of cleanups)await fn();});
-  return {...db,get app(){return current.app;},restart:async()=>{
-    await current.app.close();current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();
+  let current:Awaited<ReturnType<typeof buildApp>>|undefined,disposed=false;
+  const cleanup=async()=>{
+    if(disposed)return;disposed=true;
+    try{await current?.app.close();}finally{for(const fn of cleanups)await fn();}
+  };
+  t.after(cleanup);
+  try{current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();}
+  catch(error){try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Isolated test service initialization and cleanup failed.');}throw error;}
+  return {...db,get app(){return current!.app;},restart:async()=>{
+    await current!.app.close();current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();
   }};
 }

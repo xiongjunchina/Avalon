@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-09",
+  "transport": "in-memory synthetic API/WebSocket; localhost assets only",
+  "before": { "viewport": "393x844", "arrayAt": "undefined", "recoveryPanel": 1, "exception": "TypeError: g.rounds.at is not a function at GamePanel:106" },
+  "after": [
+    { "viewport": "393x844", "arrayAt": "function", "seatNumbers": ["1号", "2号", "3号", "4号", "5号", "6号", "7号", "8号"], "phases": ["proposing", "team_vote", "mission"], "teamVoteDialogOpen": true, "recoveryPanels": 0, "pageErrors": [] },
+    { "viewport": "1280x800", "arrayAt": "function", "phases": ["proposing", "team_vote", "mission"], "teamVoteDialogOpen": true, "recoveryPanels": 0, "pageErrors": [] }
+  ],
+  "apiRequests": [
+    { "method": "GET", "path": "/api/system/announcement" },
+    { "method": "GET", "path": "/api/me" },
+    { "method": "GET", "path": "/api/friends" },
+    { "method": "GET", "path": "/api/rooms/compat-browser-room" }
+  ]
+}
