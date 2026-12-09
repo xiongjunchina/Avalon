@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { WebSocket } from 'ws';
 import { cli, instance, root } from './lib.mjs';
+import { assertDisposableSmoke, assertOwnedSmokeInventory, cleanupDisposableSmoke, inspectSmokeDatabase, inspectSmokeEndpoint } from './friends-smoke-isolation.mjs';
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check,label,timeout=20000) {
@@ -14,8 +15,15 @@ async function until(check,label,timeout=20000) {
 }
 cli(async()=>{
   const context=instance(process.argv[2]??'friends'),origin=context.env.APP_ORIGIN;
-  assert.equal(context.env.EXPOSURE,'ngrok','Use a separate ngrok friends-test instance.');
-  const people=[],report={startedAt:new Date().toISOString(),origin,checks:[]};
+  assertDisposableSmoke(context);
+  await inspectSmokeEndpoint(context);
+  const initial=assertOwnedSmokeInventory(await inspectSmokeDatabase(context),[],{empty:true});
+  const runId=randomUUID(),createdIds=new Set(),createdRoomIds=new Set(),createdGameIds=new Set(),people=[];
+  const report={runId,startedAt:new Date().toISOString(),origin,project:context.env.PROJECT,initial,checks:[],createdUserIds:[],createdRoomIds:[],createdGameIds:[]};
+  mkdirSync(`${root}deploy/evidence`,{recursive:true,mode:0o700});
+  const reportPath=`${root}deploy/evidence/friends-smoke-${runId}.json`;
+  writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
+  const saveReport=()=>writeFileSync(reportPath,JSON.stringify({...report,createdUserIds:[...createdIds],createdRoomIds:[...createdRoomIds],createdGameIds:[...createdGameIds]},null,2)+'\n',{mode:0o600});
   const pass=label=>{report.checks.push(label);console.log(`PASS ${label}`);};
   async function request(path,{method='GET',body,user,headers={}}={}) {
     const response=await fetch(`${origin}${path}`,{method,signal:AbortSignal.timeout(20000),headers:{
@@ -23,13 +31,18 @@ cli(async()=>{
       ...(user?.cookie?{cookie:user.cookie}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
     const cookie=response.headers.get('set-cookie');if(user&&cookie)user.cookie=cookie.split(';')[0];
     const text=await response.text();let data;try{data=JSON.parse(text);}catch{}
+    if(path==='/api/sessions/guest'&&response.ok&&data?.user?.id){createdIds.add(data.user.id);saveReport();}
+    if(path==='/api/rooms'&&method==='POST'&&response.ok&&data?.room?.id){createdRoomIds.add(data.room.id);saveReport();}
     return {status:response.status,headers:response.headers,text,data};
   }
   async function api(path,options){const r=await request(path,options);assert.equal(r.status,200,`${path}: ${r.status} ${r.data?.error??''}`);return r.data;}
   async function connect(user,roomId) {
     const socket=new WebSocket(`${origin.replace(/^http/,'ws')}/api/rooms/${roomId}/socket`,{headers:{origin,cookie:user.cookie},handshakeTimeout:20000});
     user.socket=socket;user.messages=[];user.room=undefined;
-    socket.on('message',raw=>{const m=JSON.parse(raw.toString());user.messages.push(m);if(m.type==='snapshot')user.room=m.room;});
+    socket.on('message',raw=>{const m=JSON.parse(raw.toString());user.messages.push(m);if(m.type==='snapshot'){
+      user.room=m.room;
+      if(m.room?.game?.id&&!createdGameIds.has(m.room.game.id)){createdGameIds.add(m.room.game.id);saveReport();}
+    }});
     let failure;socket.on('error',err=>{failure=err;});
     await until(()=>{if(failure)throw failure;return !!user.room;},'WebSocket snapshot');
   }
@@ -52,7 +65,7 @@ cli(async()=>{
     assert.equal((await request('/api/sessions/guest',{method:'POST',body:{nickname:'跨源测试'},headers:{origin:'https://outside.invalid'}})).status,403);
     assert.equal((await request('/api/sessions/guest',{method:'POST',body:{nickname:'缺少标识'},headers:{'x-avalon-request':''}})).status,403);
     for(let i=0;i<7;i++) {
-      const user={};const r=await request('/api/sessions/guest',{method:'POST',body:{nickname:`公网验收${i+1}`},user});
+      const user={};const r=await request('/api/sessions/guest',{method:'POST',body:{nickname:`公网验收${runId.slice(0,6)}-${i+1}`,registrationId:randomUUID()},user});
       assert.equal(r.status,200);user.id=r.data.user.id;people.push(user);
       for(const pattern of [/HttpOnly/i,/SameSite=Strict/i,/; Secure/i])assert.match(r.headers.get('set-cookie'),pattern);
     }
@@ -130,8 +143,19 @@ cli(async()=>{
       if(r.status===429){limited=true;break;}assert.equal(r.status,200);
     }
     assert.ok(limited);pass('spoofed forwarding IP cannot evade public guest rate limit');
-    report.finishedAt=new Date().toISOString();mkdirSync(`${root}deploy/evidence`,{recursive:true,mode:0o700});
-    const path=`${root}deploy/evidence/friends-smoke-${Date.now()}.json`;
-    writeFileSync(path,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});console.log(`Report: ${path}`);
-  } finally {for(const p of people)p.socket?.close();}
+    report.smokePassed=true;
+  } catch(error) {
+    report.smokePassed=false;report.failure=error.message;throw error;
+  } finally {
+    for(const p of people)p.socket?.terminate();
+    try {
+      report.cleanup=await cleanupDisposableSmoke(context,[...createdIds]);
+      pass('isolated endpoint and app stopped; all run-owned test rows removed and empty database verified');
+    } catch(error) {
+      report.cleanup={cleaned:false,error:error.message};
+      throw new Error(`Smoke cleanup incomplete: ${error.message}${report.failure?`; original smoke failure: ${report.failure}`:''}. Inspect ${reportPath}; do not report the run complete.`);
+    } finally {
+      report.finishedAt=new Date().toISOString();saveReport();console.log(`Report: ${reportPath}`);
+    }
+  }
 });
