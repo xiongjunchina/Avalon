@@ -23,7 +23,7 @@ test('simultaneous identity submissions share one registration and retain the in
   const second = session.authenticate({ nickname: '陈欣', roomKey: 'private-invite' });
   assert.equal(first, second);
   assert.deepEqual(calls, [{ path: '/sessions/guest', body: {
-    nickname: '陈欣', registrationId: 'registration-id', roomKey: 'private-invite',
+    nickname: '陈欣', registrationId: 'registration-id', roomKey: 'private-invite', forceNew: true,
   } }]);
   finish({ user });
   assert.deepEqual(await first, { user, roomId: 'room-id' });
@@ -68,20 +68,20 @@ test('a successful registration is saved before room lookup and restored after t
   await assert.rejects(session.authenticate({ nickname: '陈欣' }), /NETWORK/);
   assert.deepEqual(events, ['/sessions/guest', 'remember', '/me']);
   assert.equal((await session.authenticate({ nickname: '陈欣' })).roomId, 'old-seat');
-  assert.deepEqual(calls[2], { path: '/sessions/switch', body: { playerCode: '123456', expectedUserId: user.id } });
+  assert.equal(calls.filter(call => call.path === '/sessions/switch').length, 0);
   assert.equal(calls.filter(call => call.path === '/sessions/guest').length, 1);
 });
 
-test('typing a locally known nickname restores its exact stored identity without creating a guest', async () => {
+test('typing a known nickname creates a new identity instead of implicitly logging into the saved account', async () => {
   const calls: Array<{ path: string; body?: unknown }> = [];
   const session = new EntrySession({
     request: requestUsing(async (path, body) => {
       calls.push({ path, body }); return path === '/me' ? { user, roomId: 'old-seat' } : { user };
     }),
-    knownAccounts: () => [account], remember: () => {}, registrationId: () => { throw Error('must not register'); },
+    knownAccounts: () => [account], remember: () => {}, registrationId: () => 'new-registration',
   });
   await session.authenticate({ nickname: ' 陈欣 ' });
-  assert.deepEqual(calls[0], { path: '/sessions/switch', body: { playerCode: '123456', expectedUserId: user.id } });
+  assert.deepEqual(calls[0], { path: '/sessions/guest', body: { nickname: '陈欣', registrationId: 'new-registration', forceNew: true } });
 });
 
 test('a changed or recycled saved code fails visibly instead of silently creating or taking over an account', async () => {
@@ -90,7 +90,7 @@ test('a changed or recycled saved code fails visibly instead of silently creatin
     request: requestUsing(async path => { calls.push(path); throw Error('ACCOUNT_CODE_CHANGED'); }),
     knownAccounts: () => [account], remember: () => { throw Error('must not save'); }, registrationId: () => 'id',
   });
-  await assert.rejects(session.authenticate({ nickname: '陈欣' }), /ACCOUNT_CODE_CHANGED/);
+  await assert.rejects(session.authenticate({ nickname: '', account: {...account, recoveryCode: 'private-recovery-key-with-entropy'} }), /ACCOUNT_CODE_CHANGED/);
   assert.deepEqual(calls, ['/sessions/switch']);
 });
 
@@ -109,14 +109,35 @@ test('six-digit room numbers cannot create a nickname or make any registration r
   }
 });
 
-test('a saved legacy numeric nickname still restores its exact original account',async()=>{
+test('a legacy numeric nickname does not silently restore an account',async()=>{
   const numeric={...user,nickname:'999999'},known={...account,nickname:numeric.nickname};
   const calls:Array<{path:string;body?:unknown}>=[];
   const session=new EntrySession({request:requestUsing(async(path,body)=>{
     calls.push({path,body});return path==='/me'?{user:numeric,roomId:'old-room'}:{user:numeric};
   }),knownAccounts:()=>[known],remember:()=>{},registrationId:()=>{throw Error('must not register');}});
-  await session.authenticate({nickname:'999999'});
-  assert.deepEqual(calls[0],{path:'/sessions/switch',body:{playerCode:'123456',expectedUserId:user.id}});
+  await assert.rejects(session.authenticate({nickname:'999999'}),/NICKNAME_LOOKS_LIKE_ROOM_CODE/);
+  assert.equal(calls.length,0);
+});
+
+test('a public player ID without a private key never issues a switch request for another account',async()=>{
+  const calls:string[]=[];
+  const session=new EntrySession({request:requestUsing(async(path)=>{calls.push(path);return {user:{...user,id:'someone-else',playerCode:'654321'},roomId:null};}),knownAccounts:()=>[],remember:()=>{},registrationId:()=> 'unused'});
+  await assert.rejects(session.authenticate({nickname:'',playerCode:'123456'}),/ACCOUNT_RECOVERY_REQUIRED/);
+  assert.deepEqual(calls,['/me']);
+});
+
+test('explicit recovery uses the private key and rejects a different identity returned by me',async()=>{
+  const calls:Array<{path:string;body?:unknown}>=[];
+  const session=new EntrySession({request:requestUsing(async(path,body)=>{calls.push({path,body});return path==='/me'?{user:{...user,id:'different-id'},roomId:null}:{user};}),knownAccounts:()=>[],remember:()=>{},registrationId:()=> 'unused'});
+  await assert.rejects(session.authenticate({nickname:'',playerCode:'123456',recoveryCode:'private-recovery-key-with-entropy'}),/SESSION_IDENTITY_CHANGED/);
+  assert.deepEqual(calls[0],{path:'/sessions/switch',body:{playerCode:'123456',recoveryCode:'private-recovery-key-with-entropy'}});
+});
+
+test('guest recovery key is saved before the following room lookup can fail',async()=>{
+  const saved:Array<{id:string;key?:string}>=[];
+  const session=new EntrySession({request:requestUsing(async path=>{if(path==='/me')throw Error('NETWORK');return {user,recoveryCode:'new-private-key-with-entropy'};}),knownAccounts:()=>[],remember:(u,key)=>saved.push({id:u.id,key}),registrationId:()=> 'registration'});
+  await assert.rejects(session.authenticate({nickname:'新玩家'}),/NETWORK/);
+  assert.deepEqual(saved,[{id:user.id,key:'new-private-key-with-entropy'}]);
 });
 
 test('room entry accepts a room number or extracts an invitation without confusing it with a player code',()=>{

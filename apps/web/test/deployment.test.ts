@@ -22,3 +22,11 @@ test('root development stays compatible and URL prefixes cannot be arbitrary URL
   assert.equal(urls.isAdmin('/admin'), true);
   for (const prefix of ['https://example.com/', '/../mafia/', '/avalon?x=1', '/avalon//']) assert.throws(() => deploymentUrls(prefix));
 });
+
+test('web sockets can bind their expected account without exposing recovery credentials', () => {
+  const urls=deploymentUrls('/avalon');
+  const socket=new URL(urls.socket('https://game.example','room','user-123'));
+  assert.equal(socket.searchParams.get('expectedUserId'),'user-123');
+  assert.equal(socket.searchParams.has('recoveryCode'),false);
+  assert.equal(socket.pathname,'/avalon/api/rooms/room/socket');
+});

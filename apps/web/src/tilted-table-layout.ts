@@ -21,6 +21,11 @@ const radians=Math.PI/180;
 const phases=[0,5,-5,10,-10,15,-15,20,-20,25,-25,30,-30];
 const cache=new Map<string,TiltedTableScene|undefined>();
 const MAX_CACHE=96;
+// Bound deterministic sampling rather than spending seconds backtracking a
+// horizontally impossible orbit on the main thread. Successful scenes still
+// pass the same exact footprint checks; no partial/overlapping fit is returned.
+const MAX_ORBIT_SAMPLES=3_000_000;
+interface SearchBudget {remaining:number;seen:Set<string>}
 interface Point {cx:number;cy:number;angle:number}
 interface OrbitFit {a:number;b:number;points:Point[]}
 
@@ -41,20 +46,25 @@ export function fitTiltedTableScene(count:number,options:TiltedTableOptions):Til
  const initial=Math.max(Math.max(...heights)+8,maxHeight);
  const growth=[0,4,8,12,16,24,32,48,64,96,128,192,256,384,512,640];
  let fit:OrbitFit|undefined,rawHeight=initial,collisionMode:'cards'|'regions'='cards',orbitRotation=ORBIT_ROTATION;
- // A bounded beam searches actual rectangles, including asymmetric badges.
+ // Approved contour seeds plus a monotone sweep search actual rectangles,
+ // including asymmetric badges, without a combinatorial path beam.
  // Normal long phones resolve at the first budget; only genuinely dense or
  // short screens grow rather than shrinking readable avatar/name/role rows.
  // A very narrow screen can exhaust the horizontal room of a tilted ellipse.
  // Only after the approved angle has no readable fit do its axes turn upright;
  // the table turns by the same amount, keeping the inner and outer axes aligned.
- search:for(const rotation of rotations)for(const extra of growth){
+ search:for(const rotation of rotations){
+  const budget:SearchBudget={remaining:MAX_ORBIT_SAMPLES,seen:new Set()};
+  for(const extra of growth){
   rawHeight=initial+extra;
   for(const mode of (regions?['cards','regions']:['cards']) as ('cards'|'regions')[]){
    for(const ratio of [.8,.75,.7,.65,.6,.55,.5,.45,.4,.35,.3])for(const phase of phases){
-    fit=fitOrbit(count,width,rawHeight,cardWidth,heights,gap,ratio,phase,rotation,mode==='regions'?regions:undefined);
+    if(budget.remaining<=0)break;
+    fit=fitOrbit(count,width,rawHeight,cardWidth,heights,gap,ratio,phase,rotation,budget,mode==='regions'?regions:undefined);
     if(fit){collisionMode=mode;orbitRotation=rotation;break search;}
    }
   }
+ }
  }
  if(!fit){remember(key,undefined);return;}
  const minY=Math.min(...fit.points.map((p,i)=>p.cy-heights[i]!/2));
@@ -92,12 +102,18 @@ export function fitTiltedTableScene(count:number,options:TiltedTableOptions):Til
 }
 function remember(key:string,value:TiltedTableScene|undefined){if(cache.size>=MAX_CACHE)cache.delete(cache.keys().next().value!);cache.set(key,value);}
 
-function fitOrbit(count:number,width:number,height:number,cardWidth:number,heights:number[],gap:number,ratio:number,phase:number,rotation:number,regions?:TableRect[][]):OrbitFit|undefined {
+function fitOrbit(count:number,width:number,height:number,cardWidth:number,heights:number[],gap:number,ratio:number,phase:number,rotation:number,budget:SearchBudget,regions?:TableRect[][]):OrbitFit|undefined {
  const cos=Math.cos(rotation*radians),sin=Math.sin(rotation*radians);
  const halfWidth=(width-cardWidth)/2,halfHeight=(height-Math.min(...heights))/2;
  const b=Math.min(halfWidth/Math.hypot(ratio*cos,sin),halfHeight/Math.hypot(ratio*sin,cos)),a=b*ratio;
  if(a<=0||b<=0)return;
- const point=(angle:number):Point=>{const t=(angle+phase)*radians,x=a*Math.sin(t),y=-b*Math.cos(t);return{cx:width/2+x*cos-y*sin,cy:height/2+x*sin+y*cos,angle:angle+phase};};
+ // Once width caps both radii, a taller host only translates the same failed
+ // orbit. Do not repeat that search at every subsequent growth candidate.
+ const verticalEnvelope=2*Math.hypot(a*sin,b*cos)+Math.max(...heights);
+ const shape=JSON.stringify([a,b,Math.min(height,verticalEnvelope),phase,Boolean(regions)]);
+ if(budget.seen.has(shape))return;
+ budget.seen.add(shape);
+ const point=(angle:number):Point=>{budget.remaining--;const t=(angle+phase)*radians,x=a*Math.sin(t),y=-b*Math.cos(t);return{cx:width/2+x*cos-y*sin,cy:height/2+x*sin+y*cos,angle:angle+phase};};
  const inside=(p:Point,i:number)=>p.cx>=cardWidth/2-1e-7&&p.cx<=width-cardWidth/2+1e-7&&p.cy>=heights[i]!/2-1e-7&&p.cy<=height-heights[i]!/2+1e-7;
  const apart=(p:Point,i:number,q:Point,j:number)=>{
   if(!regions)return Math.abs(p.cx-q.cx)>=cardWidth+gap-1e-7||Math.abs(p.cy-q.cy)>=(heights[i]!+heights[j]!)/2+gap-1e-7;
@@ -118,31 +134,10 @@ function fitOrbit(count:number,width:number,height:number,cardWidth:number,heigh
  // monotone sweep is bounded to 720 samples and does not backtrack or recurse.
  // The approved seed above still wins for ordinary phones.
  const greedy=[first];
- for(let angle=.5;angle<360&&greedy.length<count;angle+=.5){
+ for(let angle=.5;angle<360&&greedy.length<count&&budget.remaining>0;angle+=.5){
   const i=greedy.length,p=point(angle);
   if(inside(p,i)&&greedy.every((q,j)=>apart(p,i,q,j)))greedy.push(p);
  }
  if(greedy.length===count&&valid(greedy))return{a,b,points:greedy};
- interface State {points:Point[];cost:number}
- let beam:State[]=[{points:[first],cost:0}];
- const step=360/count,limit=Math.min(30,step*.8),offsets=[0];
- for(let d=1;d<=limit;d+=1)offsets.push(-d,d);
- for(let i=1;i<count;i++){
-  const candidates=offsets.map(offset=>({offset,p:point(i*step+offset)})).filter(c=>inside(c.p,i));
-  const next:State[]=[];
-  // Keep two best paths for each distinct last angle. A global low-cost
-  // beam discarded a necessary shoulder angle before the next card arrived.
-  for(const {offset,p}of candidates){
-   const paths:State[]=[];
-   for(const state of beam){
-    if(p.angle<=state.points.at(-1)!.angle+8||!state.points.every((q,j)=>apart(p,i,q,j)))continue;
-    paths.push({points:[...state.points,p],cost:state.cost+offset*offset});
-   }
-   paths.sort((x,y)=>x.cost-y.cost);next.push(...paths.slice(0,3));
-  }
-  if(!next.length)return;
-  beam=next;
- }
- const winner=beam.find(state=>valid(state.points));
- return winner?{a,b,points:winner.points}:undefined;
+ return;
 }

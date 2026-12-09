@@ -8,6 +8,16 @@
   --accent: #78350f;
   --border: #d4af37;
 }
+/* Keep the game canvas width independent of document overflow. Scrolling by
+   touch, wheel and keyboard still works; cleanup removes this class on exit. */
+html.game-arena-page { scrollbar-width: none; }
+html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
+.render-error-shell { min-height: 100dvh; display: grid; place-items: center; padding: 20px; box-sizing: border-box; color: #241208; }
+.render-error-panel { width: min(100%, 480px); box-sizing: border-box; padding: 24px; background: linear-gradient(#fefcf5, #f5ebd2); border: 1px solid #d4af37; border-radius: 18px; }
+.render-error-panel h1 { margin: 0 0 12px; font-size: 22px; color: #831843; }
+.render-error-panel p { line-height: 1.6; margin: 0 0 20px; }
+.render-error-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.render-error-actions button { flex: 1; min-width: 120px; min-height: 48px; border: 1px solid #d4af37; border-radius: 14px; font: 700 16px/1.2 sans-serif; color: #78350f; background: #fff8dd; }
 .app-shell { color: #241208; }
 .app-shell :is(input, select, textarea) { color: #241208; }
 .app-shell :is(.notice, .error) { background: #fffbeb; color: #78350f; border-color: #d4af37; }

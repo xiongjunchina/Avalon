@@ -65,7 +65,7 @@ test('periodic roster sync recovers missed broadcasts without requiring a game a
 
 test('a roster without the authenticated player cannot be displayed as their room',async t=>{
   let displayed=false,ended='';
-  const transport=new RoomConnection({userId:'道友辉',fetchRoom:async()=>({room,invite:'test'}),
+  const transport=new RoomConnection({userId:'道友辉',fetchRoom:async()=>({room:{...room,viewerId:'道友辉'},invite:'test'}),
     socket:()=>{throw Error('must not open a socket for another identity');},
     handlers:{snapshot:()=>{displayed=true;},invite:()=>{},status:()=>{},error:()=>{},busy:()=>{},ended:reason=>{ended=reason;}},
   });
@@ -220,3 +220,67 @@ test('roomChat and directChat messages are dispatched to handlers without mutati
   assert.equal(directChats[0].fromUser.nickname, '猪八戒');
 });
 
+test('authenticated rooms reject another member private view and missing viewer identity before opening a socket', async t => {
+  for (const viewerId of ['other', undefined]) {
+    const members = [{id:'self'}, {id:'other'}] as RoomView['members'];
+    let applied = false, opened = false, ended = '';
+    const transport = new RoomConnection({userId:'self',
+      fetchRoom:async()=>({room:{...room,members,viewerId},invite:'local'}),
+      socket:()=>{opened=true;return new FakeSocket() as unknown as WebSocket;},
+      handlers:{snapshot:()=>{applied=true;},invite:()=>{},status:()=>{},busy:()=>{},error:()=>{},ended:reason=>{ended=reason;}},
+    });
+    t.after(()=>transport.stop());transport.start();await flush();
+    assert.equal(applied,false,`viewer ${viewerId} must not be applied`);
+    assert.equal(opened,false);assert.equal(ended,'identity');
+  }
+});
+
+test('reconnect and incoming snapshots remain bound to the expected authenticated identity', async t => {
+  const members = [{id:'self'}, {id:'other'}] as RoomView['members'];
+  let current = {...room,members,viewerId:'self'}, ended = '', applied = 0;
+  const sockets:FakeSocket[]=[];
+  const transport = new RoomConnection({userId:'self',fetchRoom:async()=>({room:current,invite:'local'}),
+    socket:()=>{const s=new FakeSocket();sockets.push(s);return s as unknown as WebSocket;},
+    handlers:{snapshot:()=>applied++,invite:()=>{},status:()=>{},busy:()=>{},error:()=>{},ended:reason=>{ended=reason;}},
+  });t.after(()=>transport.stop());transport.start();await flush();assert.equal(applied,1);
+  current = {...current,viewerId:'other',version:2};
+  transport.reconnect();await flush();assert.equal(applied,1);assert.equal(ended,'identity');assert.equal(sockets.length,1);
+
+  const f=setup();t.after(()=>f.transport.stop());f.transport.start();await flush();f.sockets[0].open();
+  f.sockets[0].message({type:'error',error:'ACCOUNT_IDENTITY_CHANGED'});
+  assert.deepEqual(f.state.ended,['identity']);
+});
+
+test('takeover discards ordinary unacknowledged game actions before a deliberate reconnect', async t => {
+  for (const byMessage of [true,false]) {
+    const f=setup();t.after(()=>f.transport.stop());f.transport.start();await flush();
+    f.sockets[0].open();f.sockets[0].message({type:'snapshot',room});
+    assert.equal(f.transport.send(action()),true);
+    if(byMessage)f.sockets[0].message({type:'takenOver'});else f.sockets[0].close(4001);
+    await flush();f.transport.reconnect();await flush();f.sockets[1].open();
+    f.sockets[1].message({type:'snapshot',room:{...room,version:8}});
+    assert.deepEqual(f.sockets[1].sent,[], 'old intent cannot be replayed after account takeover');
+  }
+});
+
+test('distinct accounts in an eight-player room retain their own projections through vote and mission updates', async t => {
+  const members = Array.from({length:8},(_,index)=>({id:`player-${index+1}`,seat:index+1})) as RoomView['members'];
+  const clients = await Promise.all(['player-1','player-2'].map(async userId => {
+    const snapshots:RoomView[] = [], sockets:FakeSocket[] = [], ended:string[]=[];
+    const initial = {...room,members,viewerId:userId};
+    const transport = new RoomConnection({userId,fetchRoom:async()=>({room:initial,invite:'local'}),socket:()=>{
+      const socket=new FakeSocket();sockets.push(socket);return socket as unknown as WebSocket;
+    },handlers:{snapshot:value=>snapshots.push(value),invite:()=>{},status:()=>{},busy:()=>{},error:()=>{},ended:reason=>ended.push(reason)}});
+    t.after(()=>transport.stop());transport.start();await flush();sockets[0].open();
+    return {transport,snapshots,sockets,ended,userId};
+  }));
+  for(const client of clients){
+    for(const [index,phase] of ['teamBuilding','teamVote','mission'].entries()){
+      client.sockets[0].message({type:'snapshot',room:{...room,members,viewerId:client.userId,version:index+2,phase:'playing',game:{phase}} as RoomView});
+    }
+    assert.deepEqual(client.snapshots.map(value=>value.game?.phase),[undefined,'teamBuilding','teamVote','mission']);
+    assert.ok(client.snapshots.every(value=>value.viewerId===client.userId));
+    client.sockets[0].message({type:'snapshot',room:{...room,members,viewerId:'player-8',version:20}});
+    assert.equal(client.snapshots.length,4);assert.deepEqual(client.ended,['identity']);
+  }
+});

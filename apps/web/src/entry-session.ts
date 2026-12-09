@@ -1,10 +1,11 @@
 import {looksLikeRoomNumber, type User} from '@avalon/contracts';
 import { api } from './api';
-import { knownAccountForNickname, type KnownAccount } from './known-accounts';
+import { type KnownAccount } from './known-accounts';
 
 export interface EntrySessionInput {
   nickname: string;
   playerCode?: string;
+  recoveryCode?: string;
   account?: KnownAccount;
   roomKey?: string;
 }
@@ -30,9 +31,10 @@ export class EntrySession {
   constructor(private options: {
     request: typeof api;
     knownAccounts: () => KnownAccount[];
-    remember: (user: User) => void;
+    remember: (user: User, recoveryCode?: string) => void;
     forget?: (playerCode: string) => void;
     registrationId: () => string;
+    changed?: () => void;
   }) {}
 
   authenticate(input: EntrySessionInput): Promise<EntryIdentity> {
@@ -47,16 +49,30 @@ export class EntrySession {
     const nickname = input.nickname.trim();
     const accounts = this.options.knownAccounts();
     const previous = !input.playerCode && this.savedUser?.nickname === nickname ? this.savedUser : undefined;
-    const account = input.account ?? (input.playerCode
-      ? accounts.find(account => account.playerCode === input.playerCode)
-      : knownAccountForNickname(accounts, nickname));
-    const playerCode = input.playerCode ?? previous?.playerCode ?? account?.playerCode;
+    const account = input.account ?? (input.playerCode ? accounts.find(account => account.playerCode === input.playerCode) : undefined);
+    const playerCode = input.playerCode ?? account?.playerCode;
     const expectedUserId = previous?.id ?? account?.id;
+    const recoveryCode = input.recoveryCode?.trim() || account?.recoveryCode;
     let user: User;
-    if (playerCode) {
+    if(previous){
+      user=previous;
+    }else if (playerCode) {
+      // A saved public number is not proof of ownership. It can only continue
+      // the very same active session, or be accompanied by a private key.
+      if(!recoveryCode){
+        try{
+          const current=await this.options.request<EntryIdentity>('/me');
+          if(current.user.playerCode===playerCode&&(!expectedUserId||current.user.id===expectedUserId)){
+            this.options.remember(current.user);return current;
+          }
+        }catch(err){
+          if(!(err instanceof Error)||err.message!=='UNAUTHENTICATED')throw err;
+        }
+        throw Error('ACCOUNT_RECOVERY_REQUIRED');
+      }
       try {
         ({ user } = await this.options.request<{ user: User }>('/sessions/switch', {
-          playerCode, ...(expectedUserId ? { expectedUserId } : {}),
+          playerCode, recoveryCode, ...(expectedUserId ? { expectedUserId } : {}),
         }));
       } catch (err) {
         if (err instanceof Error && err.message === 'ACCOUNT_CODE_CHANGED' && (input.account || account)) {
@@ -67,14 +83,18 @@ export class EntrySession {
     } else {
       if(looksLikeRoomNumber(nickname))throw Error('NICKNAME_LOOKS_LIKE_ROOM_CODE');
       if (this.registration?.nickname !== nickname) this.registration = { nickname, id: this.options.registrationId() };
-      ({ user } = await this.options.request<{ user: User }>('/sessions/guest', {
-        nickname, registrationId: this.registration.id, ...(input.roomKey ? { roomKey: input.roomKey } : {}),
-      }));
+      const created=await this.options.request<{user:User;recoveryCode?:string}>('/sessions/guest', {
+        nickname, registrationId: this.registration.id, forceNew:true, ...(input.roomKey ? { roomKey: input.roomKey } : {}),
+      });
+      user=created.user;
+      this.options.remember(user,created.recoveryCode);
     }
     // A successful POST already created/restored the identity even if the next network request fails.
     this.savedUser = user;
-    this.options.remember(user);
+    if(playerCode||previous)this.options.remember(user,recoveryCode);
+    if(!previous)this.options.changed?.();
     const identity = await this.options.request<EntryIdentity>('/me');
+    if(identity.user.id!==user.id)throw Error('SESSION_IDENTITY_CHANGED');
     this.options.remember(identity.user);
     return identity;
   }

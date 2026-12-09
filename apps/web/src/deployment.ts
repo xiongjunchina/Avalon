@@ -8,7 +8,7 @@ export function deploymentUrls(base = '/') {
     asset: (value: string) => /^\/(art|audio|assets)\//.test(value) ? path(value) : value,
     isAdmin: (pathname: string) => pathname === path('admin') || pathname.startsWith(path('admin/')),
     invite: (origin: string, key: string) => `${origin}${basePath}?invite=${encodeURIComponent(key)}`,
-    socket: (origin: string, roomId: string) => `${origin.replace(/^http/, 'ws')}${path(`api/rooms/${encodeURIComponent(roomId)}/socket`)}`,
+    socket: (origin: string, roomId: string, expectedUserId?: string) => `${origin.replace(/^http/, 'ws')}${path(`api/rooms/${encodeURIComponent(roomId)}/socket`)}${expectedUserId ? `?expectedUserId=${encodeURIComponent(expectedUserId)}` : ''}`,
   };
 }
 

@@ -228,8 +228,9 @@ test('verified WeChat operator identity survives account switching and never cha
   assert.equal(f.wechat.textCalls[0].openid, 'verified-operator');
   assert.equal((await f.pool.query('SELECT wechat_actor_openid FROM sessions WHERE token_hash=$1', [digest(token)])).rows[0].wechat_actor_openid, 'verified-operator');
   const target = await f.store.loginWechat({ openid: 'different-account-owner', nickname: '另一个账号' });
+  const { recoveryCode } = await f.store.replaceRecoveryCode(target.user.id,target.token);
   const switched = await f.app.inject({ method: 'POST', url: '/api/sessions/switch', headers: bearer(token),
-    payload: { playerCode: target.user.playerCode } });
+    payload: { playerCode: target.user.playerCode, recoveryCode } });
   assert.equal(switched.statusCode, 200, switched.body);
   const switchedToken = switched.json<{ token: string }>().token;
   assert.deepEqual(await f.safety.actor(switchedToken), { userId: target.user.id, openid: 'verified-operator' });
@@ -241,7 +242,7 @@ test('verified WeChat operator identity survives account switching and never cha
 
   // A web recovery session has no right to borrow the recovered account's bound identity.
   const webSwitch = await f.app.inject({ method: 'POST', url: '/api/sessions/switch', headers,
-    payload: { playerCode: target.user.playerCode } });
+    payload: { playerCode: target.user.playerCode, recoveryCode } });
   const webToken = webSwitch.cookies.find(item => item.name === 'avalon_session')!.value;
   assert.deepEqual(await f.safety.actor(webToken), { userId: target.user.id });
   const webUpdate = await f.app.inject({ method: 'PATCH', url: '/api/me', headers: cookie(webToken), payload: profile('网页身份修改') });

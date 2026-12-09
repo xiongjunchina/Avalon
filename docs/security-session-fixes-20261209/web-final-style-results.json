@@ -1,0 +1,35 @@
+[
+  {
+    "width": 320,
+    "height": 720,
+    "kind": "entry",
+    "tabs": [
+      {
+        "text": "新玩家",
+        "width": 115.6953125,
+        "height": 38,
+        "lineHeight": "normal"
+      },
+      {
+        "text": "恢复账号",
+        "width": 113.703125,
+        "height": 38,
+        "lineHeight": "normal"
+      }
+    ],
+    "errors": []
+  },
+  {
+    "width": 393,
+    "height": 844,
+    "kind": "recovery",
+    "field": {
+      "type": "password",
+      "width": 297,
+      "background": "rgb(255, 250, 240)",
+      "color": "rgb(53, 39, 31)",
+      "documentWidth": 378
+    },
+    "errors": []
+  }
+]

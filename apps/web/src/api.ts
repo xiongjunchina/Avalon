@@ -1,10 +1,15 @@
 import { deployment } from './deployment';
+import {announceAccountSessionChange} from './account-session-sync';
 export const errors: Record<string, string> = {
   CONTENT_REJECTED: '内容未通过安全检测，请修改文字或更换头像后重试。',
   CONTENT_PENDING: '内容需要进一步复核，暂未公开，请修改后重试或稍后再试。',
   CONTENT_CHECK_UNAVAILABLE: '内容检测暂时不可用，本次内容未发布，请稍后重试。',
   CONTENT_IDENTITY_REQUIRED: '微信身份已过期，请重新微信登录后重试。',
   INVALID_AVATAR: '头像格式或来源不受支持，请重新从相册选择上传。',
+  ACCOUNT_RECOVERY_REQUIRED: '恢复账号需要私密找回密钥，玩家 ID 和房间号都不能作为登录凭证。请在仍登录的设备中打开账号设置获取密钥。',
+  ACCOUNT_RECOVERY_INVALID: '找回密钥不正确或已被更换，请使用该账号最新保存的密钥。',
+  SESSION_IDENTITY_CHANGED: '当前登录账号已在其他页面改变，已暂停操作，请确认当前账号后继续。',
+  ACCOUNT_IDENTITY_CHANGED: '房间返回的账号身份不一致，已停止连接，请确认当前账号后继续。',
   HANDOFF_EXPIRED: '接续链接已过期、已使用或已被新链接替换，请回到小游戏重新复制本人接续链接。',
   HANDOFF_ROOM_CHANGED: '原房间或席位已变化，请回到小游戏确认后重新生成接续链接。',
   HANDOFF_UNAVAILABLE: '接续服务暂时繁忙，请稍后重试；原房间可以继续游戏。',
@@ -40,7 +45,7 @@ export const errors: Record<string, string> = {
   SEATS_OCCUPIED: '目标人数中有座位已被占用，不能缩减。', INVALID_INPUT: '输入格式不正确，请检查后重试。',
   ROOM_CLOSED: '房间已关闭，请重新创建或加入其他房间。', JOIN_DISABLED: '房主已关闭新成员加入，请联系房主。',
   USER_NOT_FOUND: '未找到该玩家，请核对6位仙友码或昵称。',
-  NICKNAME_ALREADY_IN_ROOM: '房间里已有这个昵称的玩家。若是你，请用原仙友码找回账号；若是另一位朋友，请换个昵称。',
+  NICKNAME_ALREADY_IN_ROOM: '房间里已有这个昵称。恢复原账号需要玩家 ID 和私密找回密钥；新玩家请换一个昵称。',
   NICKNAME_LOOKS_LIKE_ROOM_CODE: '这是房间号，请在昵称里填写朋友认识的称呼，例如“小陈”或“阿辉”。',
   INVALID_ROOM_ENTRY: '请在房间号一栏填写朋友发来的 6 位号码，或粘贴完整邀请链接。',
   USER_BANNED: '此账号已被系统封禁。',
@@ -53,13 +58,24 @@ export const errors: Record<string, string> = {
   REQUEST_NOT_FOUND: '未找到对应的好友申请。',
   RATE_LIMITED: '操作过于频繁，请稍后再试。', NETWORK: '连接失败，请检查网络后重试。',
 };
-export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', options: { timeoutMs?: number } = {}): Promise<T> {
+let expectedAccountUserId:string|undefined;
+let accountGeneration=0;
+export function setExpectedAccountUserId(id:string|undefined){if(expectedAccountUserId!==id)accountGeneration++;expectedAccountUserId=id;}
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', options: { timeoutMs?: number;expectedUserId?:string|null } = {}): Promise<T> {
   const controller=new AbortController(); const timer=setTimeout(()=>controller.abort(),options.timeoutMs ?? 10_000);
   try {
+    const expected=options.expectedUserId===null?undefined:options.expectedUserId??(path.startsWith('/sessions/')||(path==='/me'&&method==='GET')?undefined:expectedAccountUserId);
+    const generation=accountGeneration;
     const response = await fetch(deployment.path(`api${path}`), { method,
-      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(method === 'GET' ? {} : { 'X-Avalon-Request': '1' }) },
+      headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(method === 'GET' ? {} : { 'X-Avalon-Request': '1' }),...(expected?{'X-Avalon-User':expected}:{}) },
       body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin', signal:controller.signal });
-    const data = await response.json(); if (!response.ok) throw new Error(data.error ?? 'NETWORK'); return data;
+    const data = await response.json();
+    if(expected&&generation!==accountGeneration)throw Error('SESSION_IDENTITY_CHANGED');
+    if (!response.ok) {
+      if(data.error==='SESSION_IDENTITY_CHANGED'||data.error==='ACCOUNT_IDENTITY_CHANGED')announceAccountSessionChange();
+      throw new Error(data.error ?? 'NETWORK');
+    }
+    return data;
   } finally {clearTimeout(timer);}
 
 }

@@ -28,6 +28,7 @@ export class MiniGameRoomConnection {
     api: MiniGameApi;
     platform: WechatPlatform;
     roomId: string;
+    userId?: string;
     baseUrl: string;
     handlers: MiniGameRoomHandlers;
     retryDelay?: number;
@@ -71,9 +72,15 @@ export class MiniGameRoomConnection {
   }
 
   private acceptSnapshot(room: RoomView) {
-    if (room.version < this.lastVersion) return;
+    if (this.options.userId && room.viewerId !== this.options.userId) {
+      this.options.handlers.error?.('ACCOUNT_IDENTITY_CHANGED');
+      this.terminal('expired');
+      return false;
+    }
+    if (room.version < this.lastVersion) return false;
     this.lastVersion = room.version;
     this.options.handlers.snapshot(room);
+    return true;
   }
 
   private transmit() {
@@ -109,10 +116,12 @@ export class MiniGameRoomConnection {
       const data = await this.options.api.request<{ room: RoomView }>(`/rooms/${this.options.roomId}`);
       if (!current()) return;
       this.acceptSnapshot(data.room);
+      if (!current()) return;
       const { ticket } = await this.options.api.request<{ ticket: string }>('/minigame/socket-ticket', { roomId: this.options.roomId });
       if (!current()) return;
       const base = this.options.baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:').replace(/\/$/, '');
-      const socket = this.options.platform.socket(applicationUrl(base,`api/rooms/${this.options.roomId}/socket?ticket=${encodeURIComponent(ticket)}`));
+      const expected = this.options.userId ? `&expectedUserId=${encodeURIComponent(this.options.userId)}` : '';
+      const socket = this.options.platform.socket(applicationUrl(base,`api/rooms/${this.options.roomId}/socket?ticket=${encodeURIComponent(ticket)}${expected}`));
       this.socket = socket;
       socket.onOpen(() => {
         if (!current()) return;
@@ -137,6 +146,7 @@ export class MiniGameRoomConnection {
           else if (leaving) this.terminal('left');
         } else if (message.type === 'takenOver') {
           this.confirmation?.reject(Error('其他设备已接管'));this.confirmation=undefined;
+          this.pending = undefined;
           this.takenOver = true;
           clearTimeout(this.ackTimer);
           this.options.handlers.busy?.(false);
@@ -144,6 +154,7 @@ export class MiniGameRoomConnection {
         } else if (message.type === 'roomClosed') this.terminal('closed');
         else if (message.type === 'left') this.terminal('left');
         else if (message.type === 'error' && message.error === 'UNAUTHENTICATED') this.terminal('expired');
+        else if (message.type === 'error' && ['ACCOUNT_IDENTITY_CHANGED','SESSION_IDENTITY_CHANGED'].includes(message.error)) { this.options.handlers.error?.(message.error); this.terminal('expired'); }
         else if (message.type === 'error') this.options.handlers.error?.(message.error);
         this.options.handlers.message?.(message);
       });
@@ -152,6 +163,14 @@ export class MiniGameRoomConnection {
         this.open = false;
         this.connecting = false;
         clearTimeout(this.ackTimer);
+        if (event.code === 4001) {
+          this.confirmation?.reject(Error('其他设备已接管'));this.confirmation=undefined;
+          this.pending = undefined;
+          this.takenOver = true;
+          this.options.handlers.busy?.(false);
+          this.options.handlers.status?.('其他设备已接管');
+          return;
+        }
         if (event.code === 4003) { this.terminal('expired'); return; }
         this.options.handlers.status?.('已断线，正在重连');
         this.schedule();
@@ -162,6 +181,7 @@ export class MiniGameRoomConnection {
       this.connecting = false;
       const code = error instanceof Error ? error.message : 'NETWORK';
       if (code === 'UNAUTHENTICATED') this.terminal('expired');
+      else if (['ACCOUNT_IDENTITY_CHANGED','SESSION_IDENTITY_CHANGED'].includes(code)) { this.options.handlers.error?.(code); this.terminal('expired'); }
       else if (['ROOM_CLOSED', 'FORBIDDEN', 'ROOM_NOT_FOUND'].includes(code)) this.terminal('closed');
       else { this.options.handlers.error?.(code); this.schedule(); }
     }

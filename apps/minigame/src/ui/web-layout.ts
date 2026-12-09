@@ -37,7 +37,7 @@ export interface WebSurface {
   guestHome?:boolean;
   setupAccessExpanded?:boolean;
   setupDetailsExpanded?:boolean;
-  nickname?: string; authMode?: 'create' | 'switch'; switchCode?: string;
+  nickname?: string; authMode?: 'create' | 'switch'; switchCode?: string; recoveryCode?:string;
   waitingMissionsExpanded?:boolean;
   recordsExpanded?:boolean;
   friendRequests?:number;freeAccess?: boolean; practice?: boolean; sheet?: string;

@@ -1,0 +1,22 @@
+{
+  "branch": "codex/account-isolation-and-sync",
+  "baseCommit": "c13d62a7a5d716c1ed40e0e83f031a1e3471b5b6",
+  "status": "local repair build; not deployed or uploaded",
+  "files": [
+    {
+      "path": "apps/web/dist/assets/index-DhiBKUJ3.js",
+      "bytes": 897185,
+      "sha256": "35cdfd42044a99dc154e457ba0896ba8807b15a58e1ca426419b9e71c7980004"
+    },
+    {
+      "path": "apps/web/dist/assets/index-B7Mj3rTf.css",
+      "bytes": 471004,
+      "sha256": "d1472c45a922e5a5d200736d44fffa023198a7263999886bf248cb97b102cf4b"
+    },
+    {
+      "path": "dist/minigame/bundle.js",
+      "bytes": 1186358,
+      "sha256": "37ec09266986612863aad5fc087c25e5ff48b449241addd2ed8e82c0725fd32e"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import { Emblem, PlayerAvatar, roleTeam } from './Heraldry';
 import { AVATAR_CATEGORIES, BUILTIN_AVATARS, builtinAvatarFor, findBuiltinAvatar, type AvatarCategoryId } from './avatar-catalog';
 import { SoundControls } from './SoundSettings';
 import { usePageSound } from './audio-interactions';
+import {AccountRecovery} from './AccountRecovery';
 
 const reasons:Record<GameResult['reason'],string>={three_failures:'三次取经任务失败',five_rejections:'五次组队未通过',merlin_found:'红孩儿刺中孙悟空',merlin_survived:'孙悟空躲过刺杀',early_merlin_found:'提前刺杀命中孙悟空',early_merlin_survived:'提前刺杀未命中孙悟空',unanimous_abort:'在线成员一致同意中断',host_ended:'房主结束游戏',offline_timeout:'全员离线超过 24 小时'};
 const date=(s:string)=>new Date(s).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -250,7 +251,7 @@ export function ProfileEditor({user,onUser,onClose}:{user:User;onUser:(u:User)=>
         </div>
       </fieldset>
     </fieldset>
-    <p className="hint">旧对局保留当时昵称。浏览器登录状态连续 30 天未使用会失效；换设备或清除浏览器数据后，可输入当前仙友码找回原账号。</p>
+    <p className="hint">旧对局保留当时昵称。换设备或清除浏览器数据后，恢复账号需要玩家 ID 和私密找回密钥；微信账号也可重新微信登录。</p>
   </form><details className="profile-vip-details flow-details"><summary>VIP 兑换与权益</summary>
     <div style={{ margin: '10px 0 14px', padding: '12px 14px', background: 'rgba(212,163,89,0.08)', border: '1px solid rgba(212,163,89,0.3)', borderRadius: '10px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
@@ -336,8 +337,9 @@ export function AccountPanel({user,onUser,initialReplay,onBack,onLogout}:{user:U
   const [copyNotice,setCopyNotice]=useState('');
   usePageSound(`${tab}:${replay ?? ''}`);
   if(replay)return <ReplayPanel key={replay} id={replay} onBack={()=>{setReplay(null);if(initialReplay)setTab('history');}}/>;
-  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><span>我的取经手记</span><button type="button" className="secondary compact-button" onClick={onBack} aria-label="返回原页面" title="返回原页面"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">嘻游 · 谁是真悟空 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('仙友码已复制，换设备时可用它找回战绩。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>仙友码 {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
+  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><span>我的取经手记</span><button type="button" className="secondary compact-button" onClick={onBack} aria-label="返回原页面" title="返回原页面"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">嘻游 · 谁是真悟空 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('玩家 ID 已复制；恢复账号还需要私密找回密钥。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>玩家 ID {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
     <div className="account-quick-tools"><button type="button" className="secondary" onClick={()=>setProfileOpen(true)}>修改昵称与头像</button><button type="button" className="secondary" onClick={()=>setSoundOpen(true)}>声音设置</button></div>
+    <AccountRecovery key={user.id} user={user}/>
     {profileOpen&&<ProfileEditor user={user} onUser={onUser} onClose={()=>setProfileOpen(false)}/>}
     {soundOpen&&<Modal label="声音设置" scene="dawn" onClose={()=>setSoundOpen(false)}><section className="table-modal-sheet flow-editor-sheet account-editor"><header className="table-modal-head"><strong>声音设置</strong><button type="button" className="secondary tool-pill" onClick={()=>setSoundOpen(false)}>关闭</button></header><div className="flow-scroll-body"><SoundControls /></div></section></Modal>}
     <nav className="account-tabs" aria-label="个人中心栏目">{([['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']] as const).map(([id,label])=><button className="secondary" key={id} aria-current={id===tab?'page':undefined} onClick={()=>setTab(id)}>{label}</button>)}</nav>

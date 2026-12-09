@@ -57,10 +57,20 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   catch(err) { owner.release(true); throw err; }
   const broadcast=(roomId:string)=>serial(`broadcast:${roomId}`,async()=>{
     for(const c of connections.values()) if(c.roomId===roomId) {
-      // Each socket receives only its authenticated player's projection.
-      const room=await store.snapshot(roomId,c.userId);
-      send(c.socket,room?{type:'snapshot',room}:{type:'roomClosed'});
-      if(!room)c.socket.close(1000,'Room closed');
+      // Revocation applies to passive recipients too, not only their next command.
+      // A failed recipient must never prevent the rest of the room from updating.
+      if(c.socket.readyState!==1)continue;
+      try {
+        await store.authenticate(c.token);
+        const room=await store.snapshot(roomId,c.userId);
+        if(connections.get(c.userId)!==c)continue;
+        send(c.socket,room?{type:'snapshot',room}:{type:'roomClosed'});
+        if(!room)c.socket.close(1000,'Room closed');
+      } catch(err) {
+        const error=err instanceof DomainError?err.code:'SERVICE_UNAVAILABLE';
+        send(c.socket,{type:'error',error});
+        if(error==='UNAUTHENTICATED'||error==='USER_BANNED')c.socket.close(4003,'Session expired');
+      }
     }
   });
   const publish=(id:string)=>{void broadcast(id).catch(()=>{
@@ -97,6 +107,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const bearer=bearerToken(req.headers.authorization);
     const token=bearer??req.cookies.avalon_session;
     const user=await store.authenticate(token,!!reply);
+    const expectedUserId=req.headers['x-avalon-user'];
+    if(expectedUserId!==undefined&&expectedUserId!==user.id)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
     if(reply&&!bearer)setSession(reply,token!); return user;
   };
   const safetyActor=(req:FastifyRequest)=>safety.actor(bearerToken(req.headers.authorization)??req.cookies.avalon_session);
@@ -150,17 +162,17 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       try{return {user:await authenticate(req,reply)};}catch(err){if(!(err instanceof DomainError)||err.code!=='UNAUTHENTICATED')throw err;}
     }
     await safety.text(nickname,'profile');
-    const {user,token}=await store.createGuest(nickname,{registrationId,roomKey}); setSession(reply,token);return {user};
+    const {user,token,recoveryCode}=await store.createGuest(nickname,{registrationId,roomKey}); setSession(reply,token);
+    return {user,...(recoveryCode?{recoveryCode}:{})};
   });
   app.post('/api/sessions/refresh',async(req,reply)=>({user:await authenticate(req,reply)}));
   app.post('/api/sessions/switch', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const miniGameToken = bearerToken(req.headers.authorization);
     if(miniGameToken)await authenticate(req,reply);
-    // Tolerate the obsolete recovery field from cached clients without requiring or using it.
-    const { playerCode, expectedUserId } = z.object({
+    const { playerCode, expectedUserId, recoveryCode } = z.object({
       playerCode: specialCodeSchema, recoveryCode: z.string().min(1).max(128).optional(), expectedUserId: z.string().uuid().optional(),
     }).strict().parse(req.body);
-    const { user, token } = await store.switchAccount(playerCode, expectedUserId, miniGameToken);
+    const { user, token } = await store.switchAccount(playerCode, expectedUserId, miniGameToken??req.cookies.avalon_session, recoveryCode);
     setSession(reply, token);
     return miniGameToken ? { user, token } : { user };
   });
@@ -203,6 +215,16 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return { ok: true };
   });
   app.get('/api/me',async(req,reply)=>{const user=await authenticate(req,reply);return {user,roomId:await store.currentRoom(user.id)};});
+  app.post('/api/me/recovery',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
+    const current=await authenticate(req,reply);
+    const {expectedUserId}=z.object({expectedUserId:z.string().uuid()}).strict().parse(req.body);
+    if(current.id!==expectedUserId)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
+    const token=bearerToken(req.headers.authorization)??req.cookies.avalon_session!;
+    const result=await store.replaceRecoveryCode(current.id,token);
+    const old=connections.get(current.id);
+    if(old&&old.token!==token){send(old.socket,{type:'error',error:'UNAUTHENTICATED'});old.socket.close(4003,'Session expired');}
+    return result;
+  });
   app.patch('/api/me',async(req,reply)=>{
     const current=await authenticate(req,reply),input=profileSchema.parse(req.body),actor=await safetyActor(req);
     const [,avatarUrl,wechatAvatarUrl]=await Promise.all([
@@ -625,6 +647,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       const ticket=(req.query as {ticket?:string}).ticket;
       const token=ticket?miniGameTickets.consume(ticket,roomId):req.cookies.avalon_session;
       const user=await store.authenticate(token);
+      const expectedUserId=z.string().uuid().optional().parse((req.query as {expectedUserId?:string}).expectedUserId);
+      if(expectedUserId&&expectedUserId!==user.id)throw new DomainError('ACCOUNT_IDENTITY_CHANGED',409);
       await store.roomFor(user.id,roomId);
       wsUsers.set(req,{user,token:token!});
     },

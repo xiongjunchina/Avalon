@@ -170,15 +170,16 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   };
   const game=doc.game;
   if(auth){
-    const switching=model.web!.authMode==='switch';const authTitle=txt('auth-title',switching?'找回原来的仙友身份':'取个朋友认识的昵称',y,22,{fontFace:'display',tone:'gold',align:'left',fixed:true,lineHeight:33},x,w-56);button(model.web!.backId??'authClose','关闭',y+Math.max(0,(authTitle.height-32)/2),{skin:'pill',fontSize:12,fixed:true},x+w-42,42,32);y+=Math.max(42,authTitle.height+9);add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true});y+=11.5;bodyStart=y;
-    const intro=txt('auth-intro','填好玩家昵称后继续创建房间。',y,14.5,{lineHeight:21.75});y+=intro.height+12;
+    const switching=model.web!.authMode==='switch';const authTitle=txt('auth-title',switching?'恢复我的账号':'取个朋友认识的昵称',y,22,{fontFace:'sans',weight:'700',tone:'gold',align:'left',fixed:true,lineHeight:33},x,w-56);button(model.web!.backId??'authClose','关闭',y+Math.max(0,(authTitle.height-32)/2),{skin:'pill',fontSize:12,fixed:true},x+w-42,42,32);y+=Math.max(42,authTitle.height+9);add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true});y+=11.5;bodyStart=y;
+    const intro=txt('auth-intro',switching?'恢复本人账号，需要玩家 ID 和私密找回密钥。':'新玩家取个昵称即可；房间号只用于进入房间。',y,14.5,{lineHeight:21.75});y+=intro.height+12;
     for(const account of model.web!.knownAccounts??[]){button('known:'+account.playerCode,account.nickname+'  #'+account.playerCode+' · 继续',y,{skin:'pill'});y+=48;}
-    button('auth:create','第一次玩 · 取昵称',y,{skin:'auth-tab',selected:!switching,fontSize:14},x,(w-8)/2,44);button('auth:switch','已有仙友码',y,{skin:'auth-tab',selected:switching,fontSize:14},x+(w+8)/2,(w-8)/2,44);y+=56;
-    txt('auth-label',switching?'原账号的 6 位仙友码':'玩家昵称（大家怎么称呼你）',y,16);y+=32;
+    button('auth:create','第一次玩 · 取昵称',y,{skin:'auth-tab',selected:!switching,fontSize:14},x,(w-8)/2,44);button('auth:switch','恢复我的账号',y,{skin:'auth-tab',selected:switching,fontSize:14},x+(w+8)/2,(w-8)/2,44);y+=56;
+    txt('auth-label',switching?'我的玩家 ID（不是房间号）':'玩家昵称（大家怎么称呼你）',y,16);y+=32;
     button(switching?'input:switch':'input:nickname',switching?model.web!.switchCode||'例如：123456':model.web!.nickname||'例如：小陈、阿辉',y,{skin:'input',fontSize:16,muted:switching?!model.web!.switchCode:!model.web!.nickname},x,w,50);y+=60;
-    const hint=txt('auth-note',switching?'输入仙友码即可找回原账号，继续使用原昵称、头像和战绩。':'填朋友认识的称呼，别填房间号；仙友码由系统自动分配。',y,14.5,{lineHeight:21.75});y+=hint.height+14;
+    if(switching){txt('auth-key-label','私密找回密钥',y,16);y+=32;button('input:recovery',model.web!.recoveryCode?'••••••••（已填写）':'从原设备账号设置获取',y,{skin:'input',fontSize:16,muted:!model.web!.recoveryCode},x,w,50);y+=60;}
+    const hint=txt('auth-note',switching?'公开玩家 ID 不能单独登录。请勿把房间号填入玩家 ID，也不要分享私密密钥。':'填朋友认识的称呼，别填房间号；玩家 ID 由系统自动分配。',y,14.5,{lineHeight:21.75});y+=hint.height+14;
     if(!switching)para('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
-    button('login',switching?'找回账号，继续游戏':model.web!.authIntent==='create'?'取好昵称，创建房间':model.web!.authIntent==='join'?'取好昵称，加入房间':'取好昵称，继续游戏',y,{skin:'waiting-primary',fontSize:18,disabled:switching?!/^\d{6}$/.test(model.web!.switchCode??''):!model.web!.nickname?.trim()},x,w,50);y+=57.5;bodyEnd=y;
+    button('login',switching?'验证密钥，恢复账号':model.web!.authIntent==='create'?'取好昵称，创建房间':model.web!.authIntent==='join'?'取好昵称，加入房间':'取好昵称，继续游戏',y,{skin:'waiting-primary',fontSize:18,disabled:switching?!/^\d{6}$/.test(model.web!.switchCode??'')||(model.web!.recoveryCode?.trim().length??0)<24:!model.web!.nickname?.trim()},x,w,50);y+=57.5;bodyEnd=y;
   }else if(adminFriends){
     const title=txt('admin-friends-title','【'+(doc.adminFriendOwner??'')+'】的仙友圈子',y+3.5,21,{fontFace:'display',tone:'gold',fixed:true,lineHeight:21},x,w-60);button('page:users','关闭',y,{skin:'admin-tool',fontSize:12,fixed:true},x+w-49,49,28);y+=Math.max(42,title.height+21);bodyStart=y;
     if(!doc.adminFriends?.length){txt('admin-friends-empty','暂无好友记录',y+12,14,{fontFace:'system',tone:'muted'});y+=48;}
@@ -766,9 +767,11 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
       add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'display',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
-      txt('account-help','专属仙友码全局唯一 · 微信小程序静默对应 · 换号凭此码随时找回战绩',y+74+profileExtra,11.5,{},x+78,w-90);
+      txt('account-help','玩家 ID 为公开编号；恢复账号需微信登录或私密找回密钥。',y+74+profileExtra,11.5,{},x+78,w-90);
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
+      button('copyRecovery','获取并复制私密找回密钥',y,{skin:'pill',fontSize:13},x,w,40);y+=46;
+      const recoveryNote=txt('account-recovery-help','首次获取会生成密钥并退出其他设备；已有密钥仅复制。请仅本人保存。',y,12.5,{lineHeight:19});y+=recoveryNote.height+14;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {

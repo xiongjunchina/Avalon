@@ -103,11 +103,32 @@ test('account switch replaces the mini-game bearer token', async () => {
   const stored = new Map<string, unknown>([['avalon_minigame_session', 'old-token']]);
   const platform = {
     get: (key: string) => stored.get(key), set: (key: string, value: unknown) => stored.set(key, value),
-    request: (options: WxRequestOptions) => { assert.deepEqual(options.data,{playerCode:'123456',expectedUserId:'new-user'});options.success({ statusCode: 200, data: { user: { id: 'new-user' }, token: 'new-token' } }); },
+    request: (options: WxRequestOptions) => { assert.deepEqual(options.data,{playerCode:'123456',expectedUserId:'new-user',recoveryCode:'private-recovery-key-with-entropy'});options.success({ statusCode: 200, data: { user: { id: 'new-user',playerCode:'123456' }, token: 'new-token' } }); },
   } as unknown as WechatPlatform;
   const api = new MiniGameApi(platform, 'https://avalon.example:8443');
-  assert.equal((await api.switchAccount('123456','new-user')).id, 'new-user');
+  assert.equal((await api.switchAccount('123456','new-user','private-recovery-key-with-entropy')).id, 'new-user');
   assert.equal(stored.get('avalon_minigame_session'), 'new-token');
+});
+
+test('account switch does not save a token for a different identity than requested',async()=>{
+  const stored=new Map<string,unknown>([['avalon_minigame_session','original-token']]);
+  const platform={get:(k:string)=>stored.get(k),set:(k:string,v:unknown)=>stored.set(k,v),request:(options:WxRequestOptions)=>options.success({statusCode:200,data:{user:{id:'wrong-user',playerCode:'654321'},token:'wrong-token'}})} as unknown as WechatPlatform;
+  const api=new MiniGameApi(platform,'https://game.example');
+  await assert.rejects(api.switchAccount('123456','expected-user','private-recovery-key-with-entropy'),/SESSION_IDENTITY_CHANGED/);
+  assert.equal(stored.get('avalon_minigame_session'),'original-token');
+});
+
+test('private-key recovery refreshes an expired WeChat bearer once before retrying',async()=>{
+  const stored=new Map<string,unknown>([['avalon_minigame_session','expired-token']]);
+  let switches=0,logins=0;
+  const platform={get:(k:string)=>stored.get(k),set:(k:string,v:unknown)=>stored.set(k,v),remove:(k:string)=>stored.delete(k),login:async()=>{logins++;return 'wx-code';},request:(options:WxRequestOptions)=>{
+    if(options.url.endsWith('/sessions/minigame'))options.success({statusCode:200,data:{user:{id:'wechat-user'},token:'verified-token'}});
+    else if(++switches===1)options.success({statusCode:401,data:{error:'UNAUTHENTICATED'}});
+    else options.success({statusCode:200,data:{user:{id:'recovered-user',playerCode:'123456'},token:'restored-token'}});
+  }} as unknown as WechatPlatform;
+  const api=new MiniGameApi(platform,'https://game.example');
+  assert.equal((await api.switchAccount('123456',undefined,'private-recovery-key-with-entropy')).id,'recovered-user');
+  assert.equal(logins,1);assert.equal(switches,2);assert.equal(stored.get('avalon_minigame_session'),'restored-token');
 });
 
 test('profile updates wait 20 seconds while game and voice calls retain their default 10-second timeout', async t => {

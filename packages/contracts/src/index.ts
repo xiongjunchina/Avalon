@@ -165,6 +165,8 @@ export interface Member extends User {
 }
 export interface RoomView {
   id: string;
+  /** Authenticated viewer of this private projection; omitted only for public/internal views. */
+  viewerId?: string;
   code: string;
   hostId: string;
   version: number;

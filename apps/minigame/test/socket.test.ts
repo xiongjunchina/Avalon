@@ -99,3 +99,30 @@ test('a closed socket reports network loss even while its unacknowledged draft i
  assert.equal(c.send({...command,commandId:'draft-next'}),false);
  await assert.rejects(c.sendConfirmed({...command,commandId:'draft-confirmed'}),{message:'NETWORK'});
 });
+
+test('authenticated mini socket rejects missing or mismatched private viewers before ticket creation', async () => {
+ for (const viewerId of [undefined,'other']) {
+  const paths:string[]=[],snapshots:RoomView[]=[],errors:string[]=[],sockets:FakeSocket[]=[];
+  const api={request:async(path:string)=>{paths.push(path);return{room:{...room(1),viewerId}};}} as unknown as MiniGameApi;
+  const platform={socket:()=>{const s=new FakeSocket();sockets.push(s);return s;}} as unknown as WechatPlatform;
+  const c=new MiniGameRoomConnection({api,platform,userId:'self',roomId:'room-1',baseUrl:'https://example.com',handlers:{snapshot:s=>snapshots.push(s),error:e=>errors.push(e)}});
+  c.start();await pause(0);c.stop();assert.deepEqual(snapshots,[]);assert.deepEqual(errors,['ACCOUNT_IDENTITY_CHANGED']);assert.equal(paths.length,1);assert.equal(sockets.length,0);
+ }
+});
+
+test('authenticated mini socket binds tickets to its viewer and stops on later projection change',async()=>{
+ const urls:string[]=[],snapshots:RoomView[]=[],errors:string[]=[],socket=new FakeSocket();
+ const api={request:async(path:string)=>path.includes('socket-ticket')?{ticket:'t'}:{room:{...room(1),viewerId:'self'}}} as unknown as MiniGameApi;
+ const platform={socket:(url:string)=>{urls.push(url);return socket;}} as unknown as WechatPlatform;
+ const c=new MiniGameRoomConnection({api,platform,userId:'self',roomId:'room-1',baseUrl:'https://example.com',handlers:{snapshot:s=>snapshots.push(s),error:e=>errors.push(e)}});
+ c.start();await pause(0);socket.open();assert.equal(new URL(urls[0]).searchParams.get('expectedUserId'),'self');
+ socket.emit({type:'snapshot',room:{...room(2),viewerId:'other'}});assert.equal(snapshots.length,1);assert.deepEqual(errors,['ACCOUNT_IDENTITY_CHANGED']);assert.equal(c.sendBlockedReason,'CONNECTION_STOPPED');c.stop();
+});
+
+test('takeover close code clears ordinary pending actions and blocks automatic recovery',async()=>{
+ const sockets:FakeSocket[]=[],statuses:string[]=[];
+ const api={request:async(path:string)=>path.includes('socket-ticket')?{ticket:'t'}:{room:room(1)}} as unknown as MiniGameApi;
+ const platform={socket:()=>{const socket=new FakeSocket();sockets.push(socket);return socket;}} as unknown as WechatPlatform;
+ const c=new MiniGameRoomConnection({api,platform,roomId:'room-1',baseUrl:'https://example.com',retryDelay:0,handlers:{snapshot:()=>{},status:s=>statuses.push(s)}});
+ c.start();await pause(0);sockets[0].open();c.send({type:'setReady',payload:{ready:true},commandId:'stale',expectedVersion:1} as Command);sockets[0].close({code:4001});c.resume();await pause(5);assert.equal(sockets.length,1);assert.equal(c.sendBlockedReason,'CONNECTION_REPLACED');assert.equal(statuses.at(-1),'其他设备已接管');c.stop();
+});

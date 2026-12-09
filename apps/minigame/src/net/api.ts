@@ -13,6 +13,7 @@ export function networkCode(error: unknown): string {
 
 export class MiniGameApi {
   readonly session: MiniGameSession;
+  private expectedUserId?:string;
   constructor(
     private readonly platform: WechatPlatform,
     private readonly baseUrl: string,
@@ -38,6 +39,7 @@ export class MiniGameApi {
         header: {
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(!path.startsWith('/sessions/')&&!(path==='/me'&&method==='GET')&&this.expectedUserId?{'X-Avalon-User':this.expectedUserId}:{}),
         },
         ...(body === undefined ? {} : { data: body }),
         success: response => finish(() => {
@@ -60,25 +62,35 @@ export class MiniGameApi {
       code, ...(nickname ? { nickname } : {}),
     });
     this.session.set(result.token);
+    this.expectedUserId=result.user.id;
     return result;
   }
 
   async refresh(): Promise<User> {
     const result = await this.request<{ user: User }>('/sessions/refresh', {}, 'POST');
+    this.expectedUserId=result.user.id;
     return result.user;
   }
 
-  async switchAccount(playerCode: string, expectedUserId?: string): Promise<User> {
+  async switchAccount(playerCode: string, expectedUserId?: string,recoveryCode?:string): Promise<User> {
     if (!this.session.get()) throw new Error('UNAUTHENTICATED');
-    const result = await this.request<{ user: User; token: string }>('/sessions/switch', { playerCode, ...(expectedUserId?{expectedUserId}:{}) });
+    const restore=()=>this.request<{ user: User; token: string }>('/sessions/switch', { playerCode, ...(expectedUserId?{expectedUserId}:{}),...(recoveryCode?{recoveryCode}:{}) });
+    let result:{user:User;token:string};
+    try{result=await restore();}
+    catch(error){
+      if(!recoveryCode||!(error instanceof Error)||error.message!=='UNAUTHENTICATED')throw error;
+      this.clearSession();await this.login();result=await restore();
+    }
     if (!result.token) throw new Error('SESSION_TOKEN_MISSING');
+    if((expectedUserId&&result.user.id!==expectedUserId)||result.user.playerCode!==playerCode)throw Error('SESSION_IDENTITY_CHANGED');
     this.session.set(result.token);
+    this.expectedUserId=result.user.id;
     return result.user;
   }
 
   async logout(): Promise<void> {
     try { if (this.session.get()) await this.request<{ ok: boolean }>('/sessions', {}, 'DELETE'); }
-    finally { this.session.clear(); }
+    finally { this.session.clear();this.expectedUserId=undefined; }
   }
-  clearSession() { this.session.clear(); }
+  clearSession() { this.session.clear();this.expectedUserId=undefined; }
 }

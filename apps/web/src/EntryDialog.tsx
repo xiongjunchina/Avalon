@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect,useRef, useState } from 'react';
 import * as Label from '@radix-ui/react-label';
 import type { User } from '@avalon/contracts';
 import { api, describe } from './api';
 import { NICKNAME_CONTENT_SAFETY_NOTICE } from './content-safety-copy';
 import { Modal } from './Modal';
 import { entryRoomKey, EntrySession } from './entry-session';
+import {announceAccountSessionChange,subscribeAccountSessionChanges} from './account-session-sync';
 
 import { rememberAccount, forgetAccount, type KnownAccount } from './known-accounts';
 export type { KnownAccount } from './known-accounts';
@@ -17,6 +18,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
   const [mode, setMode] = useState<'create' | 'switch'>('create');
   const [nickname, setNickname] = useState('');
   const [code, setCode] = useState('');
+  const [recoveryCode,setRecoveryCode]=useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [roomInput,setRoomInput]=useState('');
@@ -26,32 +28,47 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
   const accountsRef = useRef(accounts);
   accountsRef.current = accounts;
   const submitting = useRef(false);
+  const mounted=useRef(true),generation=useRef(0),announcing=useRef(false);
   const session = useRef<EntrySession | null>(null);
   if (!session.current) session.current = new EntrySession({
     request: api, knownAccounts: () => accountsRef.current,
-    remember: user => { const next = rememberAccount(user); accountsRef.current = next; setAccounts(next); },
+    remember: (user,key) => { const next = rememberAccount(user,key); accountsRef.current = next; setAccounts(next); },
     forget: playerCode => { const next = forgetAccount(playerCode); accountsRef.current = next; setAccounts(next); },
     registrationId: () => crypto.randomUUID(),
+    changed:()=>{announcing.current=true;try{announceAccountSessionChange();}finally{announcing.current=false;}},
   });
+  useEffect(()=>{
+    mounted.current=true;
+    const unsubscribe=subscribeAccountSessionChanges(()=>{
+      if(announcing.current)return;
+      generation.current++;session.current=null;
+      setError('登录已在其他页面改变，本次进入已取消，请重新确认账号。');
+    });
+    return()=>{mounted.current=false;generation.current++;unsubscribe();};
+  },[]);
   const purpose = intent.type === 'create' ? '创建房间' : intent.type === 'join' ? '加入房间'
     : intent.type === 'practice' ? '开始试玩' : intent.type === 'account' ? '查看功果簿' : '踏入取经大道';
 
   async function authenticate(playerCode?: string, account?: KnownAccount) {
     if (submitting.current) return;
     submitting.current = true;
+    const requestGeneration=++generation.current;
     setBusy(true);
     setError('');
     try {
       const roomKey=joining?(intent.inviteKey||entryRoomKey(roomInput)):undefined;
       const data = await session.current!.authenticate({
-        nickname, playerCode, account, roomKey,
+        nickname, playerCode, recoveryCode:playerCode&&!account?recoveryCode:undefined, account, roomKey,
       });
+      if(!mounted.current||requestGeneration!==generation.current)return;
       onAuthenticated(data.user, data.roomId, joining?{...intent,inviteKey:roomKey}:intent);
     } catch (err) {
+      if(!mounted.current||requestGeneration!==generation.current)return;
+      if(err instanceof Error&&err.message==='ACCOUNT_RECOVERY_REQUIRED'&&playerCode){setMode('switch');setCode(playerCode);setRecoveryCode('');}
       setError(describe(err));
     } finally {
       submitting.current = false;
-      setBusy(false);
+      if(mounted.current)setBusy(false);
     }
   }
 
@@ -79,7 +96,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
             <div key={account.playerCode} className="guest-known-row">
               <button type="button" disabled={busy}
                 className="guest-known-item" onClick={() => void authenticate(account.playerCode, account)}>
-                <span>{account.nickname}</span><small>#{account.playerCode} · 继续</small>
+                <span>{account.nickname}</span><small>玩家 ID {account.playerCode} · 继续</small>
               </button>
               <button
                 type="button"
@@ -103,12 +120,12 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
       <div className="guest-tabs-bar" role="group" aria-label="登录模式选择">
         <button type="button" aria-pressed={mode === 'create'} disabled={busy}
           className={`guest-tab-btn ${mode === 'create' ? 'is-active' : ''}`}
-          onClick={() => { setMode('create'); setError(''); }}>第一次玩 · 取昵称</button>
+          onClick={() => { setMode('create'); setError(''); }}>新玩家</button>
         <button type="button" aria-pressed={mode === 'switch'} disabled={busy}
           className={`guest-tab-btn is-switch ${mode === 'switch' ? 'is-active is-switch' : ''}`}
-          onClick={() => { setMode('switch'); setError(''); }}>已有仙友码</button>
+          onClick={() => { setMode('switch'); setError(''); }}>恢复账号</button>
       </div>
-        <Label.Root htmlFor="entry-identity">{mode === 'create' ? '玩家昵称（大家怎么称呼你）' : '原账号的 6 位仙友码'}</Label.Root>
+        <Label.Root htmlFor="entry-identity">{mode === 'create' ? '玩家昵称（大家怎么称呼你）' : '我的玩家 ID（不是房间号）'}</Label.Root>
         {mode === 'create' ? <input key="nickname" id="entry-identity" value={nickname}
           maxLength={20} required autoComplete="nickname" placeholder="例如：小陈、阿辉" disabled={busy}
           aria-describedby="entry-identity-hint" onChange={e => { setNickname(e.target.value); setError(''); }} />
@@ -118,10 +135,15 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
             onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} />}
         <p className="hint" id="entry-identity-hint">{mode === 'create'
           ? '填朋友认识的称呼，别填房间号；仙友码由系统自动分配。'
-          : '输入仙友码即可找回原账号，继续使用原昵称、头像和战绩。'}</p>
+          : '玩家 ID 是公开编号；必须同时填写该账号的私密找回密钥。房间邀请不会授予账号权限。'}</p>
+        {mode==='switch'&&<>
+          <Label.Root htmlFor="entry-recovery">私密找回密钥</Label.Root>
+          <input id="entry-recovery" type="password" autoComplete="off" maxLength={128} value={recoveryCode} placeholder="从原设备的账号设置获取" disabled={busy} onChange={e=>{setRecoveryCode(e.target.value);setError('');}}/>
+          <p className="hint">没有密钥时，请回到仍登录的设备获取；第一次玩请选择“新玩家”。</p>
+        </>}
         {mode === 'create' && <p className="hint">{NICKNAME_CONTENT_SAFETY_NOTICE}</p>}
         {error && <p className="error entry-error" role="alert">{error}</p>}
-        <button className="entry-submit-btn btn-primary-cta" disabled={busy || (mode === 'create' ? !nickname.trim() : code.length !== 6)} type="submit">
+        <button className="entry-submit-btn btn-primary-cta" disabled={busy || (mode === 'create' ? !nickname.trim() : code.length !== 6||recoveryCode.trim().length<24)} type="submit">
           {busy ? '正在进入…' : mode==='create'?joining?'使用此昵称加入房间':`取好昵称，${purpose}`:joining?'找回账号并加入房间':`找回账号，${purpose}`}
         </button>
       </form>

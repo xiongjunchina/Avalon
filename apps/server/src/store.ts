@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, randomInt } from 'node:crypto';
-import { hashSecret, verifySecret } from './access-secrets.js';
+import { hashSecret, verifySecret, newRecoveryCode } from './access-secrets.js';
 import { allocatePlayerCode } from './player-codes.js';
 import { secureRandomBelow } from './secure-random.js';
 import { createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, BRAWL_ROLE_REGISTRY, type GameState } from '@avalon/game-core';
@@ -50,6 +50,7 @@ export class PostgresStore {
     const selfMember = userId ? members.find(m => m.user_id === userId) : undefined;
     const dedicatedName = r.dedicated_room_id ? (await c.query('SELECT name FROM dedicated_rooms WHERE id=$1', [r.dedicated_room_id])).rows[0]?.name : undefined;
     return { id: r.id, code: r.code, hostId: r.host_id, version: r.version, settings: r.settings,
+      ...(userId ? { viewerId: userId } : {}),
       hasPassword: Boolean(r.password_hash), inviteKey: r.invite,
       ...(r.dedicated_room_id ? { dedicatedRoomId: r.dedicated_room_id, dedicatedRoomName: dedicatedName } : {}),
       serverTime: this.date().toISOString(),
@@ -85,11 +86,12 @@ export class PostgresStore {
     let user: User = { id: randomUUID(), nickname, avatar:'leaf' };
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
+      let recoveryCode: string | undefined;
       if(options.registrationId){
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`guest:${options.registrationId}`]);
         const existing=(await c.query<{id:string;nickname:string;avatar:User['avatar'];avatar_url:string|null;wechat_avatar_url:string|null;player_code:string;is_banned:boolean|null;vip_until:Date|null}>(
           `SELECT u.id,u.nickname,u.avatar,u.avatar_url,u.wechat_avatar_url,u.player_code,m.is_banned,m.vip_until
-           FROM users u LEFT JOIN user_memberships m ON m.user_id=u.id WHERE u.guest_registration_id=$1`,[options.registrationId])).rows[0];
+           FROM users u LEFT JOIN user_memberships m ON m.user_id=u.id WHERE u.guest_registration_id=$1 FOR SHARE OF u`,[options.registrationId])).rows[0];
         if(existing){
           if(existing.is_banned)throw new DomainError('USER_BANNED',403);
           user={id:existing.id,nickname:existing.nickname,avatar:existing.avatar,playerCode:existing.player_code,
@@ -107,13 +109,16 @@ export class PostgresStore {
           if(duplicate.rowCount)throw new DomainError('NICKNAME_ALREADY_IN_ROOM',409);
         }
         user.playerCode = await allocatePlayerCode(c);
-        await c.query('INSERT INTO users(id,nickname,created_at,player_code,guest_registration_id) VALUES($1,$2,$3,$4,$5)', [user.id,nickname,this.date(),user.playerCode,options.registrationId??null]);
+        recoveryCode = newRecoveryCode();
+        await c.query('INSERT INTO users(id,nickname,created_at,player_code,guest_registration_id,recovery_hash) VALUES($1,$2,$3,$4,$5,$6)',
+          [user.id,nickname,this.date(),user.playerCode,options.registrationId??null,await hashSecret(recoveryCode)]);
       }
       await c.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [digest(token),user.id,new Date(this.now()+SESSION_MS)]);
-      return { user, token };
+      // A registration retry may restore its session, but never rotates an existing key.
+      return { user, token, ...(recoveryCode ? { recoveryCode } : {}) };
     });
   }
-  async switchAccount(playerCode: string, expectedUserId?: string, sourceToken?: string): Promise<{ user: User; token: string }> {
+  async switchAccount(playerCode: string, expectedUserId?: string, sourceToken?: string, recoveryCode?: string): Promise<{ user: User; token: string }> {
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
       const u = (await c.query<{
@@ -123,10 +128,11 @@ export class PostgresStore {
         avatar_url?: string | null;
         wechat_avatar_url?: string | null;
         player_code: string;
+        recovery_hash: string | null;
         is_banned?: boolean | null;
         vip_until?: Date | null;
       }>(
-        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code,
+        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code, u.recovery_hash,
                 m.is_banned, m.vip_until
          FROM users u
          LEFT JOIN user_memberships m ON m.user_id = u.id
@@ -137,6 +143,14 @@ export class PostgresStore {
       if (!u) throw new DomainError('USER_NOT_FOUND', 404);
       if (expectedUserId && expectedUserId !== u.id) throw new DomainError('ACCOUNT_CODE_CHANGED', 409);
       if (u.is_banned) throw new DomainError('USER_BANNED', 403);
+
+      const source = sourceToken ? (await c.query<{user_id:string}>(
+        'SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR SHARE', [digest(sourceToken),this.date()])).rows[0] : undefined;
+      // If the user supplies a key, it must really be verified before a client
+      // can save it. A same-account cookie only substitutes for an absent key.
+      if (recoveryCode) {
+        if (!await verifySecret(recoveryCode,u.recovery_hash)) throw new DomainError('ACCOUNT_RECOVERY_INVALID',403);
+      }else if(source?.user_id!==u.id)throw new DomainError('ACCOUNT_RECOVERY_REQUIRED',403);
 
       await c.query('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES($1, $2, $3)', [
         digest(token),
@@ -160,6 +174,23 @@ export class PostgresStore {
         ...(u.vip_until ? { vipUntil: u.vip_until.toISOString() } : {}),
       };
       return { user, token };
+    });
+  }
+  async replaceRecoveryCode(userId: string, currentToken: string): Promise<{userId:string;recoveryCode:string}> {
+    return this.tx(async c => {
+      // Every credential-based session mint takes this user's SHARE lock first;
+      // serialize replacement before taking a fresh snapshot of all sessions.
+      await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId]);
+      const session=(await c.query<{user_id:string}>(
+        'SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR UPDATE',[digest(currentToken),this.date()])).rows[0];
+      if (!session) throw new DomainError('UNAUTHENTICATED',401);
+      if (session.user_id!==userId) throw new DomainError('SESSION_IDENTITY_CHANGED',409);
+      const recoveryCode=newRecoveryCode();
+      // A registration retry nonce also restores a session: retire it together
+      // with the old key so a captured pre-rotation request cannot sign back in.
+      await c.query('UPDATE users SET recovery_hash=$2,guest_registration_id=NULL WHERE id=$1',[userId,await hashSecret(recoveryCode)]);
+      await c.query('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2',[userId,digest(currentToken)]);
+      return {userId,recoveryCode};
     });
   }
   async loginWechat(input: {
@@ -277,6 +308,9 @@ export class PostgresStore {
   }
   async createWebHandoffSession(sourceToken: string, userId: string, roomId?: string): Promise<{user:User;token:string}> {
     return this.tx(async c=>{
+      // Match recovery login and replacement lock order. Otherwise a handoff
+      // can commit a new session outside a concurrently started DELETE snapshot.
+      await c.query('SELECT id FROM users WHERE id=$1 FOR SHARE',[userId]);
       // Lock the source session until the new session is committed, including against logout.
       const source=await c.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR SHARE',[digest(sourceToken),this.date()]);
       if(source.rows[0]?.user_id!==userId)throw new DomainError('HANDOFF_EXPIRED',401);

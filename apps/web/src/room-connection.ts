@@ -7,7 +7,7 @@ export interface ConnectionHandlers {
   status(value:string):void;
   error(code:string):void;
   busy(value:boolean):void;
-  ended(reason:'left'|'closed'|'expired'):void;
+  ended(reason:'left'|'closed'|'expired'|'identity'):void;
   invitation?(msg:{fromUser:import('@avalon/contracts').User;roomId:string;roomCode:string}):void;
   announcement?(msg:{text:string;enabled:boolean}):void;
   roomChat?(msg:import('@avalon/contracts').RoomChatMessage):void;
@@ -57,8 +57,8 @@ export class RoomConnection {
     clearTimeout(this.syncTimer);clearTimeout(this.responseTimer);this.responseTimer=undefined;
     const old=this.socket;this.socket=null;old?.close();
   }
-  private terminal(reason:'left'|'closed'|'expired') {
-    this.rejectConfirmation(reason==='expired'?'UNAUTHENTICATED':reason==='closed'?'ROOM_CLOSED':'FORBIDDEN');
+  private terminal(reason:'left'|'closed'|'expired'|'identity') {
+    this.rejectConfirmation(reason==='expired'?'UNAUTHENTICATED':reason==='closed'?'ROOM_CLOSED':reason==='identity'?'ACCOUNT_IDENTITY_CHANGED':'FORBIDDEN');
     this.stop();this.options.handlers.ended(reason);
   }
   private schedule(){
@@ -103,6 +103,7 @@ export class RoomConnection {
         if(data.type==='snapshot') {if(!this.acceptSnapshot(data.room))return;this.receivedSnapshot();if(this.pending&&!this.ackTimer)this.transmit();}
         else if(data.type==='takenOver'){
           this.rejectConfirmation('CONNECTION_REPLACED');
+          this.pending=null;
           this.takenOver=true;clearTimeout(this.ackTimer);this.ackTimer=undefined;
           clearTimeout(this.syncTimer);clearTimeout(this.responseTimer);this.responseTimer=undefined;
           this.options.handlers.busy(false);this.options.handlers.status('其他页面已接管');
@@ -110,6 +111,7 @@ export class RoomConnection {
         else if(data.type==='roomClosed')this.terminal('closed');
         else if(data.type==='error'){
           if(data.error==='UNAUTHENTICATED')this.terminal('expired');
+          else if(['ACCOUNT_IDENTITY_CHANGED','SESSION_IDENTITY_CHANGED'].includes(data.error))this.terminal('identity');
           else if(data.error==='ROOM_CLOSED')this.terminal('closed');
           else this.options.handlers.error(data.error);
         }else if(data.type==='commandResult'&&this.pending?.commandId===data.commandId){
@@ -135,7 +137,7 @@ export class RoomConnection {
         if(!current())return;
         this.socket=null;this.connecting=false;clearTimeout(this.ackTimer);this.ackTimer=undefined;
         clearTimeout(this.syncTimer);clearTimeout(this.responseTimer);this.responseTimer=undefined;
-        if(event.code===4001||this.takenOver){this.rejectConfirmation('CONNECTION_REPLACED');this.takenOver=true;this.options.handlers.busy(false);this.options.handlers.status('其他页面已接管');return;}
+        if(event.code===4001||this.takenOver){this.rejectConfirmation('CONNECTION_REPLACED');this.pending=null;this.takenOver=true;this.options.handlers.busy(false);this.options.handlers.status('其他页面已接管');return;}
         if(event.code===4003){this.terminal('expired');return;}
         this.options.handlers.status('已断线，正在重连');this.schedule();
       };
@@ -144,11 +146,13 @@ export class RoomConnection {
       if(!current())return;this.connecting=false;clearTimeout(this.responseTimer);this.responseTimer=undefined;
       const code=err instanceof Error?err.message:'NETWORK';
       if(code==='UNAUTHENTICATED'){this.terminal('expired');return;}
+      if(['ACCOUNT_IDENTITY_CHANGED','SESSION_IDENTITY_CHANGED'].includes(code)){this.terminal('identity');return;}
       if(['ROOM_CLOSED','FORBIDDEN','ROOM_NOT_FOUND'].includes(code)){this.terminal('closed');return;}
       this.options.handlers.error(code);this.options.handlers.status('服务暂不可用，正在重连');this.schedule();
     }
   }
   private acceptSnapshot(room:RoomView){
+    if(this.options.userId && room.viewerId!==this.options.userId){this.terminal('identity');return false;}
     if(this.options.userId&&!room.members.some(member=>member.id===this.options.userId)){this.terminal('left');return false;}
     if(room.version>=this.lastVersion){this.lastVersion=room.version;this.options.handlers.snapshot(room);}
     return true;

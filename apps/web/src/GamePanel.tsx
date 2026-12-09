@@ -42,6 +42,7 @@ import { assetUrl } from './deployment';
 import { roundTableSeatPositions } from './round-table-layout';
 import { fitWebArenaScene, roundTableArtwork, type WebArenaMetrics } from './web-arena-layout';
 import { CORE_ACTION_STYLE } from './core-action-style';
+import { observeElementSizes } from './browser-support';
 export { roleNames } from './roles';
 
 const coreActionVariables = {
@@ -111,6 +112,9 @@ export function GamePanel({
   useLayoutEffect(() => {
     const arena = arenaRef.current;
     if (!arena) return;
+    const root=document.documentElement;
+    const hadArenaClass=root.classList.contains('game-arena-page');
+    root.classList.add('game-arena-page');
     const game=arena.closest<HTMLElement>('.game-play-priority');
     const measure = () => {
       if (!arena.clientWidth) return;
@@ -129,10 +133,10 @@ export function GamePanel({
     const resize = () => measure();
     window.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('resize',resize);
-    const observer = new ResizeObserver(measure);
-    observer.observe(arena);
-    if(game)observer.observe(game);
-    return () => { observer.disconnect(); window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize); };
+    const stopObserving=observeElementSizes(game?[arena,game]:[arena],measure);
+    let active=true;
+    void document.fonts?.ready.then(()=>{if(active)measure();});
+    return () => { active=false;stopObserving();if(!hadArenaClass)root.classList.remove('game-arena-page');window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize); };
   }, [g.players.length, ended, g.phase, self?.role]);
   const tableArtwork=roundTableArtwork();
   // Roster transport order is not the seating order. Keep physical seats

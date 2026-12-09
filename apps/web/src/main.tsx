@@ -1,6 +1,6 @@
 import { deployment } from './deployment';
 import { QuestMedallion } from './QuestMedallion';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as Label from '@radix-ui/react-label';
 import {
@@ -46,7 +46,10 @@ import { Modal } from './Modal';
 import { GamePanel } from './GamePanel';
 import { PracticeSeatPicker } from './PracticeSeatPicker';
 import { RoomConnection } from './room-connection';
-import { api, describe, errors } from './api';
+import { api, describe, setExpectedAccountUserId } from './api';
+import { AccountIdentityCheck, announceAccountSessionChange, subscribeAccountSessionChanges } from './account-session-sync';
+import { GameErrorBoundary } from './GameErrorBoundary';
+import './account-session-sync.css';
 import { AccountPanel, ProfileEditor } from './AccountPanel';
 import { PresetsPanel, SettingsFields, settingsText } from './PresetsPanel';
 import { Emblem, PlayerAvatar, WECHAT_SAMPLE_AVATARS, roleTeam } from './Heraldry';
@@ -105,6 +108,17 @@ function App() {
   const guideReturn = useRef<'table' | 'account'>('table');
   const [replayId, setReplayId] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const currentUserRef = useRef<User | null>(null);
+  const identityGeneration = useRef(0);
+  const identityCheck = useRef(new AccountIdentityCheck(() => api<{user:User;roomId:string|null}>('/me')));
+  const [accountConflict, setAccountConflict] = useState('');
+  const [identityEpoch, setIdentityEpoch] = useState(0);
+  const [checkingIdentity, setCheckingIdentity] = useState(false);
+  const checkingIdentityRef = useRef(false);
+  useLayoutEffect(() => {
+    currentUserRef.current = user;
+    setExpectedAccountUserId(user?.id);
+  }, [user?.id]);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [room, setRoom] = useState<RoomView | null>(null);
   const [announcement, setAnnouncement] = useState<{ text: string; enabled: boolean } | null>(null);
@@ -317,6 +331,97 @@ function App() {
     page === 'table' && !loading && !!user, !!practiceGame || !roomId || connection === '已连接');
   useNavigationSound(`${page}:${!!user}:${roomId ?? ''}:${practiceGame?.id ?? ''}:${setupOpen}:${joinOpen}`, !loading);
 
+  function clearPrivateAccountView() {
+    identityGeneration.current++;
+    identityCheck.current.invalidate();
+    currentUserRef.current = null;
+    checkingIdentityRef.current = false; setCheckingIdentity(false);
+    setExpectedAccountUserId(undefined);
+    transportRef.current?.stop();
+    transportRef.current = null;
+    void voiceSessionRef.current?.leave();
+    pendingSettingsRef.current = null;
+    practiceGameRef.current = null;
+    setUser(null); setRoom(null); setRoomId(null); setPracticeGame(null);
+    setReplayId(null); setPage('table'); setInvite(''); setBusy(false);
+    setSettingsModalOpen(false); setProfileEditorOpen(false); setRolePrefModalOpen(false);
+    setKickTarget(null); setSetupOpen(false); setJoinOpen(false); setEntryIntent(null);
+    setFriendsModalOpen(false); setPendingInvitation(null); setIncomingFriendRequestsCount(0);
+    setRoomChatMessages([]); setChatBubbles({}); setChatDrawerOpen(false); setUnreadChatCount(0);
+    setPendingDirectChat(null); setChatFriendToOpen(null);
+    setIdentityEpoch(value => value + 1);
+  }
+
+  function acceptIdentity(authenticatedUser:User, existingRoomId:string|null) {
+    identityGeneration.current++;
+    identityCheck.current.invalidate();
+    currentUserRef.current = authenticatedUser;
+    setExpectedAccountUserId(authenticatedUser.id);
+    setAccountConflict(''); setCheckingIdentity(false); checkingIdentityRef.current = false;
+    setUser(authenticatedUser); saveKnownAccount(authenticatedUser); setRoomId(existingRoomId);
+    setIdentityEpoch(value => value + 1);
+  }
+
+  function updateCurrentProfile(updated:User) {
+    if (currentUserRef.current?.id !== updated.id) return;
+    currentUserRef.current = updated;
+    setUser(updated); saveKnownAccount(updated);
+  }
+
+  function pauseForAccountConflict(message = '登录状态已在其他页面改变。已停止旧连接，请确认当前账号后继续。') {
+    clearPrivateAccountView();
+    setAccountConflict(message);
+    setConnection('账号已改变');
+  }
+
+  async function verifyCurrentAccount(manualReconnect = false) {
+    const expected = currentUserRef.current?.id;
+    if (!expected) return;
+    const generation = identityGeneration.current;
+    checkingIdentityRef.current = true; setCheckingIdentity(true);
+    try {
+      const data = await identityCheck.current.check(expected);
+      if (!data || generation !== identityGeneration.current || currentUserRef.current?.id !== expected) return;
+      setUser(data.user); saveKnownAccount(data.user);
+      if (data.roomId !== roomId) setRoomId(data.roomId);
+      else if (manualReconnect) transportRef.current?.reconnect();
+      else transportRef.current?.resume();
+    } catch (err) {
+      if (generation !== identityGeneration.current) return;
+      if (err instanceof Error && ['ACCOUNT_IDENTITY_CHANGED','SESSION_IDENTITY_CHANGED'].includes(err.message)) pauseForAccountConflict();
+      else if (err instanceof Error && err.message === 'UNAUTHENTICATED') pauseForAccountConflict('登录已失效，旧房间和私密信息已关闭，请重新登录。');
+      else setError(describe(err));
+    } finally {
+      if (generation === identityGeneration.current) { checkingIdentityRef.current = false; setCheckingIdentity(false); }
+    }
+  }
+
+  async function confirmCurrentAccount() {
+    const generation = ++identityGeneration.current;
+    checkingIdentityRef.current = true; setCheckingIdentity(true);
+    try {
+      const data = await api<{user:User;roomId:string|null}>('/me');
+      if (generation === identityGeneration.current) acceptIdentity(data.user,data.roomId);
+    } catch (err) {
+      if (generation === identityGeneration.current) setAccountConflict(err instanceof Error && err.message === 'UNAUTHENTICATED' ? '当前没有有效登录，请重新登录。' : describe(err));
+    } finally {
+      if (generation === identityGeneration.current) { checkingIdentityRef.current = false; setCheckingIdentity(false); }
+    }
+  }
+
+  useEffect(() => subscribeAccountSessionChanges(() => {
+    if (!currentUserRef.current && !checkingIdentityRef.current) {
+      // Also invalidate an in-flight initial /me before EntrySession changes the cookie.
+      identityGeneration.current++;
+      identityCheck.current.invalidate();
+      return;
+    }
+    pauseForAccountConflict();
+    // Read the new cookie identity only after removing the old private projection.
+    // Resuming it still requires the explicit confirmation above.
+    void api('/me').catch(() => {});
+  }), []);
+
   // Auto-dismiss notice toast after 2 seconds
   useEffect(() => {
     if (!notice) return;
@@ -332,16 +437,13 @@ function App() {
 
   useEffect(() => {
     let active = true;
+    const generation = identityGeneration.current;
     api<{ user: User; roomId: string | null }>('/me')
       .then(data => {
-        if (active) {
-          setUser(data.user);
-          saveKnownAccount(data.user);
-          setRoomId(data.roomId);
-        }
+        if (active && generation === identityGeneration.current) acceptIdentity(data.user,data.roomId);
       })
       .catch(err => {
-        if (active && err.message !== 'UNAUTHENTICATED') setError(describe(err));
+        if (active && generation === identityGeneration.current && err.message !== 'UNAUTHENTICATED') setError(describe(err));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -353,59 +455,39 @@ function App() {
 
   useEffect(() => {
     if (!user) return;
-    let active = true;
-    let refreshing = false;
-    const refresh = async () => {
-      if (document.visibilityState !== 'visible' || refreshing) return;
-      refreshing = true;
-      try {
-        const data=await api<{user:User;roomId:string|null}>('/me');
-        if(active){
-          if(data.user.id!==user.id){setRoom(null);setRoomId(data.roomId);}
-          setUser(data.user);saveKnownAccount(data.user);
-        }
-      } catch (err) {
-        if (active) {
-          setError(describe(err));
-          if (err instanceof Error && err.message === 'UNAUTHENTICATED') {
-            setUser(null);
-            setRoomId(null);
-            setRoom(null);
-          }
-        }
-      } finally {
-        refreshing = false;
-      }
-    };
-    const interval = setInterval(() => void refresh(), 15 * 60 * 1000);
     const resume = () => {
-      void refresh();
+      if (document.visibilityState === 'visible') void verifyCurrentAccount();
     };
+    const interval = setInterval(resume, 15 * 60 * 1000);
     document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
+    window.addEventListener('pageshow', resume);
     return () => {
-      active = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('pageshow', resume);
     };
-  }, [user?.id]);
+  }, [user?.id,roomId]);
 
   useEffect(() => {
     if (!roomId || !user) return;
-    setRoom(current=>current?.id===roomId&&current.members.some(member=>member.id===user.id)?current:null);
+    setRoom(current=>current?.id===roomId&&current.viewerId===user.id?current:null);
     const transport = new RoomConnection({
       userId:user.id,
-      fetchRoom: () => api(`/rooms/${roomId}`),
+      fetchRoom: () => api(`/rooms/${roomId}`,undefined,'GET',{expectedUserId:user.id}),
       socket: () =>
         new WebSocket(
-          deployment.socket(location.origin, roomId)
+          deployment.socket(location.origin, roomId, user.id)
         ),
       handlers: {
         snapshot: snap => {
+          if (currentUserRef.current?.id !== user.id) return;
           setRoom(snap);
           if(snap.inviteKey)setInvite(snap.inviteKey);
         },
         invite: setInvite,
-        playerCode: code => {setUser(current=>current?{...current,playerCode:code}:current);setNotice('管理员已更新你的仙友码，可在功果簿查看。');},
+        playerCode: code => {if(currentUserRef.current?.id!==user.id)return;updateCurrentProfile({...currentUserRef.current,playerCode:code});setNotice('管理员已更新你的仙友码，可在功果簿查看。');},
         status: setConnection,
         busy: setBusy,
         error: code => setError(describe(new Error(code))),
@@ -434,6 +516,7 @@ function App() {
           setPendingDirectChat(msg);
         },
         ended: reason => {
+          if (reason === 'identity') { pauseForAccountConflict(); return; }
           setRoomId(null);
           setRoom(null);
           setPage('table');
@@ -449,26 +532,18 @@ function App() {
           setChatDrawerOpen(false);
           setUnreadChatCount(0);
           if (reason === 'expired') {
-            setUser(null);
-            setError(errors.UNAUTHENTICATED);
+            pauseForAccountConflict('登录已失效，旧房间和私密信息已关闭，请重新登录。');
           } else if (reason === 'closed') { setError(''); setNotice('房间已关闭，已返回游戏大厅。'); }
         },
       },
     });
     transportRef.current = transport;
     transport.start();
-    const resume = () => {
-      if (document.visibilityState === 'visible') transport.resume();
-    };
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('online', resume);
     return () => {
       transport.stop();
       if (transportRef.current === transport) transportRef.current = null;
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('online', resume);
     };
-  }, [roomId,user?.id]);
+  }, [roomId,user?.id,identityEpoch]);
 
   // Apply pre-room setup settings once connected as host
   useEffect(() => {
@@ -518,11 +593,10 @@ function App() {
   async function handleLogout() {
     await run(async () => {
       await api('/sessions', {}, 'DELETE');
-      setUser(null);
+      clearPrivateAccountView();
+      setAccountConflict('');
+      announceAccountSessionChange();
       setKnownAccounts(knownAccountsList());
-      setRoomId(null);
-      setRoom(null);
-      setPage('table');
       setNotice('已注销当前身份，请重新输入尊号入局');
     });
   }
@@ -556,9 +630,13 @@ function App() {
   }
 
   async function joinRoom(value: string, password?: string) {
+    const expected = currentUserRef.current?.id;
+    if (!expected || checkingIdentityRef.current) return;
     let data:{room:RoomView};
     try { data=await api<{room:RoomView}>('/rooms/join',{key:value,...(password?{password}:{})}); }
     catch(err){if(err instanceof Error && ['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(err.message)){setKey(value);setJoinNeedsPassword(true);setJoinOpen(true);setError(err.message==='ROOM_PASSWORD_INVALID'?'房间密码不正确，请重新输入。':'请输入房间密码。');return;}throw err;}
+    if (currentUserRef.current?.id !== expected) return;
+    if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
     setRoom(data.room);
     setRoomId(data.room.id);
     setKey('');
@@ -571,7 +649,7 @@ function App() {
   }
 
   function command(action: Pick<Command, 'type' | 'payload'>) {
-    if (!room || busy) return;
+    if (!room || busy || checkingIdentityRef.current || !user || currentUserRef.current?.id !== user.id || room.viewerId !== user.id) return;
     setError('');
     transportRef.current?.send({
       ...action,
@@ -755,7 +833,7 @@ function App() {
 
   const me = room?.members.find(m => m.id === user?.id);
   const host = room?.hostId === user?.id;
-  const disabled = busy || connection !== '已连接';
+  const disabled = busy || checkingIdentity || !!accountConflict || connection !== '已连接';
   const settings = room?.settings;
 
   function updateSettings(patch: Partial<Settings>) {
@@ -778,6 +856,19 @@ function App() {
 
   return (
     <main data-scene={scene} data-game-mode={activeMode} data-view={setupOpen ? 'setup' : page} data-sound="tap" className={`app-shell ${inTableViewport ? 'is-table-viewport is-live-table' : ''} ${inHomeViewport ? 'is-home-viewport' : ''}`}>
+      {accountConflict && <Modal label="确认当前登录账号" onClose={() => {}} sound={false}>
+        <section className="account-sync-panel" role="alert">
+          <h2>账号连接已暂停</h2><p>{accountConflict}</p>
+          <div className="account-sync-actions">
+            <button type="button" disabled={checkingIdentity} onClick={() => void confirmCurrentAccount()}>{checkingIdentity ? '正在核对…' : '确认当前账号继续'}</button>
+            <button type="button" className="secondary" disabled={checkingIdentity} onClick={() => {setAccountConflict('');setEntryIntent({type:'home'});}}>重新登录</button>
+          </div>
+        </section>
+      </Modal>}
+          {roomId && !practiceGame && connection === '其他页面已接管' && <section className="account-sync-panel account-sync-takeover" role="alert">
+            <strong>其他页面已接管此账号</strong><p>本页已暂停同步和操作。请只保留一个游戏页面；确认要在本页继续后再恢复连接。</p>
+            <button type="button" disabled={checkingIdentity} onClick={() => void verifyCurrentAccount(true)}>{checkingIdentity ? '正在核对…' : '在本页恢复连接'}</button>
+          </section>}
       {/* Global Announcement Marquee */}
       {announcement?.enabled && announcement.text && !announcement.text.includes('欢迎光临') && page !== 'admin' && (
         <div className="global-announcement-marquee" role="alert">
@@ -831,7 +922,7 @@ function App() {
         <AccountPanel
           key={user.id}
           user={user}
-          onUser={setUser}
+          onUser={updateCurrentProfile}
           initialReplay={replayId}
           onBack={() => setPage('table')}
           onLogout={handleLogout}
@@ -839,6 +930,7 @@ function App() {
       ) : practiceGame && user ? (
         /* Single-Player Interactive Sandbox Game Table */
         <div className="room-table-screen">
+
           <header className="room-top-bar is-practice-top-bar">
             <div className="room-top-left">
               <button
@@ -1028,8 +1120,12 @@ function App() {
                 disabled={busy || (typeof creationAccess.password==='string' && (creationAccess.password.length<4||creationAccess.password.length>8))}
                 onClick={() =>
                   void run(async () => {
+                    const expected = currentUserRef.current?.id;
+                    if (!expected || checkingIdentityRef.current) return;
                     pendingSettingsRef.current = setupSettings;
                     const data = await api<{ room: RoomView }>('/rooms', { settings: setupSettings,...creationAccess });
+                    if (currentUserRef.current?.id !== expected) return;
+                    if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
                     setRoom(data.room);
                     setRoomId(data.room.id);
                     setSetupOpen(false);
@@ -1307,7 +1403,8 @@ function App() {
                 <button
                   type="button"
                   className="secondary tool-pill pulse-action"
-                  onClick={() => transportRef.current?.reconnect()}
+                  disabled={checkingIdentity}
+                  onClick={() => void verifyCurrentAccount(true)}
                 >
                   重连
                 </button>
@@ -1728,7 +1825,7 @@ function App() {
             </Modal>
           )}
 
-          {profileEditorOpen && <ProfileEditor user={user} onUser={setUser} onClose={() => setProfileEditorOpen(false)} />}
+          {profileEditorOpen && <ProfileEditor user={user} onUser={updateCurrentProfile} onClose={() => setProfileEditorOpen(false)} />}
 
           {/* Room Settings Modal */}
           {settingsModalOpen && (
@@ -1812,7 +1909,7 @@ function App() {
                       </div>
                     </details>
                   )}
-                  {host && <details className="flow-details room-password-details"><summary>房间密码 · {room.hasPassword ? '已设置' : '未设置'}</summary><RoomPasswordSettings room={room} onSaved={next=>{setRoom(next);if(next.inviteKey)setInvite(next.inviteKey);}}/></details>}
+                  {host && <details className="flow-details room-password-details"><summary>房间密码 · {room.hasPassword ? '已设置' : '未设置'}</summary><RoomPasswordSettings room={room} onSaved={next=>{if(next.viewerId!==currentUserRef.current?.id||next.id!==roomId)return;setRoom(next);if(next.inviteKey)setInvite(next.inviteKey);}}/></details>}
 
                 </div>
                 <button type="button" className="return-table-btn" onClick={() => setSettingsModalOpen(false)}>返回法坛</button>
@@ -1901,10 +1998,8 @@ function App() {
       {!user && entryIntent && <EntryDialog intent={entryIntent} knownAccounts={knownAccounts}
         onClose={() => setEntryIntent(null)}
         onAuthenticated={(authenticatedUser, existingRoomId, destination) => {
-          setUser(authenticatedUser);
-          saveKnownAccount(authenticatedUser);
+          acceptIdentity(authenticatedUser,existingRoomId);
           setEntryIntent(null);
-          setRoomId(existingRoomId);
           if (existingRoomId) {
             setPage('table');
             setNotice('已返回当前账号所在的房间。');
@@ -1920,5 +2015,5 @@ const webHandoff = readWebHandoff(window.location.href);
 // Remove even an invalid credential before rendering or starting any API requests.
 if (webHandoff) window.history.replaceState(window.history.state, '', webHandoff.cleanUrl);
 createRoot(document.getElementById('root')!).render(
-  <WebHandoffEntry initialIntent={webHandoff}><SoundProvider><App /></SoundProvider></WebHandoffEntry>
+  <GameErrorBoundary><WebHandoffEntry initialIntent={webHandoff}><SoundProvider><App /></SoundProvider></WebHandoffEntry></GameErrorBoundary>
 );
