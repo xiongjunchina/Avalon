@@ -64,7 +64,7 @@ test('creation text is covered by its real local paper surface, including shared
   model.rows.push({id:'createRoom',text:'创建房间'},{id:'startPractice',text:'单人试玩'});
   const v:SafeViewport={width,height:844,top:native?44:88,bottom:34,...(native?{menuButton:{left:width-94,right:width-7,top:48,bottom:80,width:87,height:32}}:{})};
   const base=layoutWebScreen(model,v);
-  const ids=['setup-title','setup-voice-constraint','setup-role-preview','captainMode','anonymousTeamVote','earlyAssassinationEnabled',...(brawl?['brawlOrdealsEnabled','brawlPhantomVisionEnabled','setup-brawl-blind']:['rejectionScope','autoRevealRoleEnabled','treasuresEnabled'])];
+  const ids=['setup-title','setup-count-label','setup-voice-constraint','captainMode','anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['rolePreferenceEnabled','brawlOrdealsEnabled','brawlPhantomVisionEnabled']:['rejectionScope','treasuresEnabled'])];
   for(const id of ids){
    const initial=base.nodes.find(n=>n.id===id)!;assert.ok(initial,id);
    const scroll=initial.fixed?0:Math.max(0,Math.min(base.maxScroll,initial.y-base.contentTop-32));
@@ -72,9 +72,9 @@ test('creation text is covered by its real local paper surface, including shared
    const recorded=recordingCanvas();
    // Keep the actual parent panels, clipping, fixed navigation and scroll position.
    renderWebScreen(visibleModel,recorded.canvas,v,undefined,layout);
-   const copies=node.skin==='setup-setting'?[node.text,...node.lines??[node.detail??'']]:node.lines??[node.text];
+   const copies=['setup-c-field','setup-c-toggle'].includes(node.skin??'')?[node.text,...(node.detail?[node.detail]:[])]:node.lines??[node.text];
    const runs=copies.flatMap(copy=>textWithin(node,recorded.labels,copy));
-   const localSurfaces=recorded.surfaces.filter(surface=>lightPaper(surface.ink)&&surface.width<=width&&surface.height<=Math.max(120,node.height+24));
+   const localSurfaces=recorded.surfaces.filter(surface=>lightPaper(surface.ink)&&surface.width<width&&surface.height<=500);
    assert.ok(runs.length,id+' paints visible text');
    for(const run of runs)assert.ok(localSurfaces.some(surface=>surface.order<run.order&&contains(surface,run)),id+' text must be inside a painted local paper surface at '+width+'px '+(native?'capsule':'legacy'));
    if(id==='setup-voice-constraint')assert.ok(layout.nodes.some(n=>n.id==='setup-voice-constraint:panel'&&contains(n,node)),'one short conditional voice constraint uses a shared note');
@@ -82,6 +82,6 @@ test('creation text is covered by its real local paper surface, including shared
   const practice=base.nodes.find(n=>n.id==='startPractice')!,recorded=recordingCanvas();renderWebScreen(model,recorded.canvas,v,undefined,base);
   const practiceText=textWithin(practice,recorded.labels,practice.text);
   assert.ok(practiceText.every(run=>run.size>=12.5),'practice remains a readable secondary link');
-  assert.equal(practice.skin,'setup-link');assert.ok(practice.height<=36,'secondary practice does not introduce another large paper button');
+  assert.equal(practice.skin,'setup-c-practice');assert.equal(practice.height,48);const primary=base.nodes.find(n=>n.id==='createRoom')!;assert.equal(primary.y,practice.y,'practice shares the primary action row rather than lengthening the page');
  }
 });

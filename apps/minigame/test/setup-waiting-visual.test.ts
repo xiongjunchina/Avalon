@@ -13,12 +13,12 @@ test('setup separates gameplay and room choices as clear single-line selectors',
   for(const brawl of [false,true]){
     const nodes=layoutWebScreen(setup(brawl),viewport).nodes;
     for(const id of ['gameMode:classic','gameMode:brawl','setup:offline','setup:web']){
-      const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-select');assert.equal(n.badge,undefined);
-      assert.equal(n.detail,undefined);assert.equal(n.height,40);assert.equal(n.fontFace,'sans');
+      const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-c-select');assert.equal(n.badge,undefined);
+      assert.equal(n.detail,undefined);assert.equal(n.height,38);assert.equal(n.fontFace,'sans');
     }
     assert.equal(nodes.find(n=>n.id==='gameMode:brawl')!.selected,brawl);
     const create=nodes.find(n=>n.id==='createRoom')!,practice=nodes.find(n=>n.id==='startPractice')!;
-    assert.equal(create.skin,'setup-submit');assert.equal(practice.skin,'setup-link');
+    assert.equal(create.skin,'setup-c-submit');assert.equal(practice.skin,'setup-c-practice');assert.equal(create.y,practice.y);assert.equal(create.height,48);assert.equal(practice.height,48);
     assert.ok(practice.y+practice.height<=viewport.height-viewport.bottom);
     assert.ok(nodes.find(n=>n.id==='setupAccessToggle')!.y>practice.y+practice.height);
   }
@@ -28,8 +28,8 @@ test('brawl switches reserve distinct title and explanation without oversized te
   const model=setup(true);
   const nodes=layoutWebScreen(model,viewport).nodes;
   for(const id of ['brawlOrdealsEnabled','brawlPhantomVisionEnabled']){
-    const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-setting');assert.ok(n.detail);
-    assert.equal(n.fontSize,13);assert.ok(n.height<=66);assert.ok(n.width>=280);
+    const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-c-toggle');
+    assert.equal(n.fontSize,13);assert.equal(n.height,46);assert.ok(n.width>=120);assert.ok(n.width<200);
   }
 });
 

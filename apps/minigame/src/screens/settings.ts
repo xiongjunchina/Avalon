@@ -11,6 +11,7 @@ export function settingsScreen(input: Settings): ScreenModel {
     { id: 'captainMode', text: `队长：${settings.captainMode === 'seat_order' ? '座位循环' : '随机顺序'}` },
     ...(brawl ? [
       { id: 'brawlOrdealsEnabled', text: `八十一难奇劫：${settings.brawlOrdealsEnabled ? '开' : '关'}` },
+      { id: 'rolePreferenceEnabled', text: `心仪选角：${settings.rolePreferenceEnabled ? '开' : '关'}` },
       { id: 'brawlPhantomVisionEnabled', text: `画皮惑眼：${settings.brawlPhantomVisionEnabled ? '开' : '关'}` },
     ] : [{ id: 'rejectionScope', text: `流局：${settings.rejectionScope === 'game' ? '全局累计' : '每轮累计'}` }]),
     { id: 'anonymousTeamVote', text: `匿名投票：${settings.anonymousTeamVote ? '开' : '关'}` },
@@ -26,7 +27,7 @@ export function settingsScreen(input: Settings): ScreenModel {
 
 export function toggleSetting(settings: Settings, key: keyof Settings): Settings {
   if (key === 'brawlModeEnabled') return selectGameMode(settings, !settings.brawlModeEnabled);
-  if (key === 'brawlOrdealsEnabled' || key === 'brawlPhantomVisionEnabled')
+  if (key === 'brawlOrdealsEnabled' || key === 'brawlPhantomVisionEnabled' || key === 'rolePreferenceEnabled')
     return settings.brawlModeEnabled ? { ...settings, [key]: !settings[key] } : settings;
   if (settings.brawlModeEnabled && ['rejectionScope', 'ladyEnabled', 'treasuresEnabled'].includes(key)) return settings;
   if (key === 'playerCount') {

@@ -1,0 +1,28 @@
+{
+  "recordedAt": "2026-12-10T16:41:23.206527+08:00",
+  "sourceBase": "ec909793314d82543afd3621fea74ad707d1f05e",
+  "commands": {
+    "npm run build": "passed (typecheck + Vite)",
+    "npm run build:minigame": "passed"
+  },
+  "artifacts": [
+    {
+      "path": "apps/web/dist/assets/index-BHcJimDg.js",
+      "bytes": 911638,
+      "sha256": "68e0c999051e9622bff721021aba124f51ebad2f4636e6ebd4ee78f52c2e604a"
+    },
+    {
+      "path": "apps/web/dist/assets/index-Cjo25Lu7.css",
+      "bytes": 487806,
+      "sha256": "17dbef782a04d613f4615ed0eff131cdfa2b72451cc03277c430813de2573d3f"
+    },
+    {
+      "path": "dist/minigame/bundle.js",
+      "bytes": 1206448,
+      "sha256": "d1410c8a04f78f2554c43e6521672df32538bb8b1f10e36f8002d719d323116a"
+    }
+  ],
+  "actualDatabaseResourcesCreated": [],
+  "deployed": false,
+  "wechatUploaded": false
+}

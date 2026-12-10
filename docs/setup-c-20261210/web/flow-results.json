@@ -1,0 +1,80 @@
+{
+  "runId": "setup-c-web-1796891397482",
+  "actualDatabaseResourcesCreated": [],
+  "renderedStages": [
+    {
+      "name": "classic11-rules",
+      "width": 393
+    },
+    {
+      "name": "classic11-roster",
+      "width": 393
+    },
+    {
+      "name": "brawl11-rules",
+      "width": 393
+    },
+    {
+      "name": "brawl11-roster",
+      "width": 393
+    },
+    {
+      "name": "classic11-rules",
+      "width": 320
+    },
+    {
+      "name": "classic11-roster",
+      "width": 320
+    },
+    {
+      "name": "brawl11-rules",
+      "width": 320
+    },
+    {
+      "name": "brawl11-roster",
+      "width": 320
+    },
+    {
+      "name": "classic11-rules",
+      "width": 1280
+    },
+    {
+      "name": "classic11-roster",
+      "width": 1280
+    },
+    {
+      "name": "brawl11-rules",
+      "width": 1280
+    },
+    {
+      "name": "brawl11-roster",
+      "width": 1280
+    }
+  ],
+  "results": [
+    {
+      "scenario": "draft-and-guide-continuity",
+      "incompleteBlocked": true,
+      "createdCount": 1,
+      "expectedDedicatedId": "00000000-0000-4000-8000-000000000062",
+      "passwordPreserved": true,
+      "settingsPreserved": true
+    },
+    {
+      "width": 393,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "width": 320,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "width": 1280,
+      "errors": [],
+      "unexpected": []
+    }
+  ],
+  "scope": "Functional run before final note-background/thumbnail CSS-only feedback; see final-render.json for current visual measurements."
+}

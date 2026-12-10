@@ -29,7 +29,7 @@ import { settingsScreen, toggleSetting, SettingsChoice } from './screens/setting
 import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
 import { canSelectGamePlayer, filterTeamSelection, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
 import { layoutWebScreen } from './ui/web-layout.js';
-import { formatRoleName } from '../../web/src/roles.js';
+import { formatRoleName,getRoleGalleryItem,roleNames } from '../../web/src/roles.js';
 import { AdminApi } from './screens/admin/auth.js';
 import { AdminPanel } from './screens/admin/panel.js';
 import { PlayerExtras } from './screens/player-extras.js';
@@ -107,8 +107,7 @@ let commandBusy = false;
 let roleIndex = 0;
 let horizontalScroll=0, horizontalContext="", roomChatScrollKey="";
 let activeRound:number|undefined;
-let setupAccessExpanded=false;
-let setupDetailsExpanded=false;
+let setupTab:'rules'|'roster'='rules';
 let nickname = '';
 let switchCode = '';
 let recoveryCode = '';
@@ -117,13 +116,14 @@ let newAccountReminder:{userId:string;resume:()=>Promise<void>}|undefined;
 let guestHomeVisible=true;let authIntent:'create'|'join'|undefined;
 let authMode: 'create' | 'switch' = 'create';
 let waitingMissionsExpanded=false;
-let auxiliary: 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'passphrase' | 'join' | 'webHandoff' | undefined;
+let auxiliary: 'setupAccess' | 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'passphrase' | 'join' | 'webHandoff' | undefined;
 let joinKey = '';
 let joinSubmitting = false;
 let dedicatedRooms: DedicatedRoom[] = [];
 let creationAccess: {dedicatedRoomId?:string;password?:string|null} = {};
 let selectedDedicated: DedicatedRoom | undefined;
 let reminderDismissed = '';
+let dedicatedReturn:'setupAccess'|undefined;
 let guideReturn: 'entry' | 'lobby' | 'game' | 'practice' | 'settings' = 'entry';
 let freeAccess = true;
 let setupIntent: 'create' | 'room' | 'practice' = 'create';
@@ -142,6 +142,20 @@ function guideBrawlMode() {
     : guideReturn === 'game' || guideReturn === 'lobby' ? room?.settings
     : guideReturn === 'settings' ? editableSettings : entrySettings;
   return Boolean(settings?.brawlModeEnabled);
+}
+
+function setupSettingsModel():ScreenModel {
+  const result=settingsScreen(editableSettings),roomSettings=setupIntent==='room';
+  result.web={...result.web!,background:'library',backId:'cancelSettings',
+    document:{...result.web!.document!,activeTab:roomSettings?'room':'setup',setupTab,modal:roomSettings},
+    underlay:roomSettings&&room&&user?(room.game?gameUnderlay(room,user):lobbyScreen(room,user)):undefined};
+  if(setupIntent==='create')result.rows.unshift(...creationAccessRows());
+  if(!roomSettings)result.rows=result.rows.filter(row=>row.id!=='apply').concat([...(setupIntent==='create'?[{id:'createRoom',text:'敕令开坛 · 创建房间'}]:[]),{id:'startPractice',text:'幻化分身试玩此板子'}]);
+  return result;
+}
+function creationAccessRows():ScreenModel['rows'] {
+  return [{id:'chooseDedicated',text:selectedDedicated?selectedDedicated.code+' · '+selectedDedicated.name:'普通房 · 随机房号'},
+    {id:'creationPassword',text:creationAccess.password===null?'入房密码：不设置':typeof creationAccess.password==='string'?'入房密码：已设置':selectedDedicated?'入房密码：沿用已保存设置':'入房密码：不设置'}];
 }
 
 function feedback(result: ScreenModel): ScreenModel {
@@ -198,6 +212,7 @@ function model(): ScreenModel {
     web: { page: 'sheet', sheet: 'ready', background: 'pavilion', backId: 'readyLater',document:{kind:'tools',modal:true},underlay:lobbyScreen(room,user) },
   });
   if (auxiliary === 'join') return feedback(joinScreen(user, joinKey, joinSubmitting));
+  if(auxiliary==='setupAccess')return feedback({title:'房号与密码',rows:creationAccessRows(),web:{page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),document:{kind:'setup-access',modal:true,settings:editableSettings}}});
   if(auxiliary==='dedicated')return feedback({title:'选择开桌方式',rows:[{id:'dedicated:normal',text:'普通房 · 随机房号'},...dedicatedRooms.map(r=>({id:'dedicated:'+r.id,text:r.code+' · '+r.name+(r.activeRoomId?'（已开桌）':''),disabled:!!r.activeRoomId}))],web:{page:'sheet',background:'library',backId:'auxiliaryClose',document:{kind:'tools',modal:true}}});
   if (auxiliary === 'switchAccount') return feedback({ ...entryScreen(undefined,undefined,true), web: {...entryScreen(undefined,undefined,true).web!, authMode, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', knownAccounts:accountShortcuts(), backId: 'auxiliaryClose' } });
   if (auxiliary === 'webHandoff' && room && user) return feedback(webHandoffScreen(room, user));
@@ -208,7 +223,15 @@ function model(): ScreenModel {
   if (auxiliary === 'practiceSeats' && practice) return feedback({ title: '选择演练视角', rows: practice.perspectives().map(player => ({ id: 'practiceSeat:' + player.id, text: `${player.seat}号 · ${player.nickname} · ${player.roleName ?? formatRoleName(player.role)}${player.bonusRoleName ? ' · 附带法宝：' + player.bonusRoleName : ''}` })), web: { page: 'sheet', background: 'sword', backId: 'auxiliaryClose',document:{kind:'tools',modal:true},underlay:gameUnderlay(practice.view(),practice.user) } });
   if (auxiliary === 'roomTools' && room && user) return feedback({ ...lobbyScreen(room, user), title: '房间工具', web: { page: 'sheet', backId: 'auxiliaryClose', background: 'pavilion',document:{kind:'tools',modal:true},underlay:lobbyScreen(room,user) } });
   if (view === 'admin') result = adminPanel.model();
-  else if (view === 'guide') result = guideScreen(guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll,guideBrawlMode());
+  else if (view === 'guide') {
+    const category=guideReturn==='settings'&&!guideBrawlMode()&&(guideRoleId==='loyal'||guideRoleId==='minion')?guideRoleId:undefined;
+    result=guideScreen(category?getRoleGalleryItem(category).id:guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll,guideBrawlMode());
+    if(guideReturn==='settings'&&guideRoleId&&result.web)result.web.backId='back';
+    if(category&&result.web?.document?.roleItem){
+      result.title=roleNames[category];result.web.document.roleItem={...result.web.document.roleItem,name:roleNames[category],fullName:roleNames[category],title:'角色类别',motto:'具体法相在开局时随机分配'};
+      result.rows=result.rows.filter(row=>!['role-story','role-title','role-motto'].includes(row.id));
+    }
+  }
   else if (view === 'player' && playerPanel) {result = playerPanel.model();if(result.web?.document?.modal&&!result.web.underlay&&room&&user)result.web.underlay=room.game?gameUnderlay(room,user):lobbyScreen(room,user);}
   else if (view === 'practice' && practice) {
     const local = practice.view();
@@ -217,15 +240,7 @@ function model(): ScreenModel {
     result.rows.push({ id: 'bot', text: '电脑代操下一步' }, ...(['finished','aborted'].includes(local.game?.phase??'')?[{id:'rematch',text:'重新演练'}]:[]), { id: 'exitPractice', text: '退出练习' });
     if (result.web) result.web.practice = true;
   }
-  else if (view === 'settings') {
-    result = settingsScreen(editableSettings);
-    const roomSettings = setupIntent === 'room';
-    result.web = { ...result.web!, setupAccessExpanded, setupDetailsExpanded, background:'library',backId:'cancelSettings',
-      document: { ...result.web!.document!, activeTab: roomSettings ? 'room' : 'setup', modal: roomSettings },
-      underlay: roomSettings && room && user ? (room.game ? gameUnderlay(room,user) : lobbyScreen(room,user)) : undefined };
-    if (setupIntent === 'create') result.rows.unshift({id:'chooseDedicated',text:selectedDedicated?selectedDedicated.code+' · '+selectedDedicated.name:'普通房 · 选择专属房'},{id:'creationPassword',text:creationAccess.password===null?'入房密码：不设置':typeof creationAccess.password==='string'?'入房密码：已设置':selectedDedicated?'入房密码：沿用已保存设置':'入房密码：不设置'});
-    if (!roomSettings) result.rows = result.rows.filter(row => row.id !== 'apply').concat([...(setupIntent === 'create' ? [{ id: 'createRoom', text: '敕令开坛 · 创建房间' }] : []), { id: 'startPractice', text: '幻化分身试玩此板子' }]);
-  }
+  else if (view === 'settings') result = setupSettingsModel();
   else if (room?.game && view === 'game' && user) result = gameScreen(room, user, gameUi,serverClock.now());
   else if (room && user && view === 'lobby') result = lobbyScreen(room, user, connectionStatus);
   else {result = entryScreen(user, error,!guestHomeVisible);if(!user&&guestHomeVisible)result.web={page:'home',guestHome:true};}
@@ -317,7 +332,7 @@ function openRoomSetup() {
   creationAccess = {};
   selectedDedicated = undefined;
   setupIntent = 'create';
-  setupDetailsExpanded = false;
+  setupTab='rules';
   editableSettings = entrySettings;
   navigate('settings');
 }
@@ -465,8 +480,8 @@ async function select(id: string) {
   if(id==='openReplay'&&room?.game&&playerPanel)return run(async()=>{previousView='game';await playerPanel!.openReplay(room!.game!.id,'back');navigate('player');});
   if(id==='switch'&&view==='player'){authMode='switch';switchCode='';recoveryCode='';navigate('entry');auxiliary='switchAccount';render();return;}
   if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{status='输入新密码（4–8位字符），留空则关闭密码';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);notice='密码已更新，旧邀请链接已失效，请重新分享';});
-  if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;auxiliary='dedicated';scroll=0;});
-  if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=undefined;render();return;}
+  if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;dedicatedReturn=auxiliary==='setupAccess'?'setupAccess':undefined;auxiliary='dedicated';scroll=0;});
+  if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=dedicatedReturn;dedicatedReturn=undefined;render();return;}
   if(id==='creationPassword')return run(async()=>{status='输入入房密码（4–8位字符），留空则不设置';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；恢复账号还需私密密钥'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
@@ -491,7 +506,7 @@ async function select(id: string) {
   }
   if (id === 'notice' || id === 'error') { notice = ''; error = ''; render(); return; }
   if (id === 'announcement') { announcement = ''; render(); return; }
-  if (id === 'auxiliaryClose') { auxiliary = undefined; scroll = 0; render(); return; }
+  if (id === 'auxiliaryClose') { auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return; }
   if (id === 'input:join') return run(async () => { const value = await askText(wx, joinKey, 200, { retainOnComplete: true }); if (value !== undefined) joinKey = value; }, true);
   if (id === 'joinSubmit' && lobby) return run(async () => {
     const encoded = /(?:\?|&)invite=([^&#]+)/.exec(joinKey)?.[1];
@@ -529,7 +544,7 @@ async function select(id: string) {
       else hideGameSensitiveView();
       navigate(room ? room.game ? 'game' : 'lobby' : 'entry'); return;
     }
-    if (id === 'practiceSettings') { setupIntent = 'practice'; setupDetailsExpanded=false; editableSettings = { ...practice.settings }; navigate('settings'); return; }
+    if (id === 'practiceSettings') { setupIntent = 'practice'; setupTab='rules'; editableSettings = { ...practice.settings }; navigate('settings'); return; }
     if (id === 'bot') { applyPracticeAction(local => local.stepBot(true)); return; }
     if (id === 'direction' || id.startsWith('player:')) {
       const draft = id === 'direction' ? draftEdit(activeRoom, practice.user) : selectGameTarget(activeRoom, practice.user, id.slice(7));
@@ -605,8 +620,8 @@ async function select(id: string) {
   }
   if (view === 'settings') {
     if (id === 'setup:offline' || id === 'setup:web') { updateEditableSettings({ ...editableSettings, voiceChatEnabled: id === 'setup:web' }); render(); return; }
-    if(id==='setupAccessToggle'){setupAccessExpanded=!setupAccessExpanded;render();return;}
-    if(id==='setupDetailsToggle'){setupDetailsExpanded=!setupDetailsExpanded;render();return;}
+    if(id==='setupAccessToggle'){auxiliary='setupAccess';scroll=0;render();return;}
+    if(id==='setupTab:rules'||id==='setupTab:roster'){setupTab=id==='setupTab:rules'?'rules':'roster';scroll=0;render();return;}
     if (id.startsWith('setupRole:')) { guideReturn='settings'; guideRoleId=id.slice(10); guideSection='roles'; guideArt=false; navigate('guide'); return; }
     if (id === 'cancelSettings') { navigate(setupIntent === 'practice' && practice ? 'practice' : setupIntent === 'room' && room ? 'lobby' : 'entry'); return; }
     if (id.startsWith('count:')) { const count = Number(id.slice(6)); if (count >= 5 && count <= 12) updateEditableSettings({ ...editableSettings, playerCount: count, anonymousTeamVote: defaultAnonymousTeamVote(count) }); render(); return; }

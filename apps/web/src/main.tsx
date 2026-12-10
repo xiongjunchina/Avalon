@@ -56,10 +56,11 @@ import { ForcedPassphraseScreen } from './AccountRecovery';
 import { PresetsPanel, SettingsFields, settingsText } from './PresetsPanel';
 import { Emblem, PlayerAvatar, WECHAT_SAMPLE_AVATARS, roleTeam } from './Heraldry';
 import { GuidePanel } from './GuidePanel';
-import { RolePortrait } from './RolePortrait';
-import { WUYUE_MISSIONS, roleNames, roleTitles } from './roles';
+import { WUYUE_MISSIONS, roleNames } from './roles';
 import { knownAccountsList, rememberAccount } from './known-accounts';
-import { RoomCreationAccess, RoomPasswordSettings, type CreationAccess } from './RoomAccess';
+import { RoomPasswordSettings, type CreationAccess } from './RoomAccess';
+import {SetupPage,type SetupTab} from './SetupPage';
+import './setup-c.css';
 import { LobbyHome } from './LobbyHome';
 import { EntryDialog, type EntryIntent, type KnownAccount } from './EntryDialog';
 import { SoundProvider, SoundButton, useSound, useGameSound, useNavigationSound } from './SoundSettings';
@@ -78,12 +79,6 @@ import { readWebHandoff } from './web-handoff';
 import { RoomVoiceHint } from './RoomVoiceHint';
 
 const BOT_NAMES = ['仙友2号', '仙友3号', '仙友4号', '仙友5号', '仙友6号', '仙友7号', '仙友8号', '仙友9号', '仙友10号', '仙友11号', '仙友12号'];
-
-function groupRoles(roles: Role[]): Array<{ role: Role; count: number }> {
-  const counts = new Map<Role, number>();
-  for (const r of roles) counts.set(r, (counts.get(r) ?? 0) + 1);
-  return [...counts.entries()].map(([role, count]) => ({ role, count }));
-}
 
 function shuffleArray<T>(items: T[]): T[] {
   const copy = [...items];
@@ -137,6 +132,7 @@ function App() {
   const [key, setKey] = useState('');
   const [joinOpen, setJoinOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [setupTab,setSetupTab]=useState<SetupTab>('rules');
   const [selectedMode, setSelectedMode] = useState<'classic' | 'brawl'>(() => {
     if (typeof window !== 'undefined') {
       const search = new URLSearchParams(window.location.search);
@@ -622,6 +618,7 @@ function App() {
     if(authenticatedUser?.mustChangePassphrase)return;
     if (intent.type === 'create') {
       setCreationAccess({});
+      setSetupTab('rules');
       setSetupSettings(s => ({
         ...s,
         brawlModeEnabled: selectedMode === 'brawl',
@@ -850,12 +847,6 @@ function App() {
     if (settings) command({ type: 'updateSettings', payload: { ...settings, ...patch } });
   }
 
-  const setupRoles = ROLE_CONFIG[setupSettings.playerCount] ?? ROLE_CONFIG[6];
-  const setupBlueRoles = setupRoles.filter(r => roleTeam(r) === 'blue');
-  const setupRedRoles = setupRoles.filter(r => roleTeam(r) === 'red');
-  const groupedBlue = groupRoles(setupBlueRoles);
-  const groupedRed = groupRoles(setupRedRoles);
-
   const inTableViewport = Boolean((roomId || practiceGame) && page === 'table');
   const inHomeViewport = page === 'table' && !roomId && !practiceGame && !setupOpen;
   const activeGame = practiceGame ?? room?.game;
@@ -1019,252 +1010,20 @@ function App() {
         </div>
       ) : !roomId ? (
         setupOpen && user ? (
-          /* Pre-Room Setup View (Exact Screenshot 4 Layout: Shield Selector + Grouped Blue/Red Portrait Cards) */
-          <div className="mp-setup-screen">
-            <header className="mp-setup-topbar">
-              <button
-                type="button"
-                className="mp-back-chevron"
-                aria-label="返回首页"
-                onClick={() => setSetupOpen(false)}
-              >
-                ‹
-              </button>
-              <span className="mp-setup-title">
-                {setupSettings.brawlModeEnabled
-                  ? (setupSettings.voiceChatEnabled ? '⚔️ 开启大乱斗语音房' : '⚔️ 开启大乱斗常规房')
-                  : (setupSettings.voiceChatEnabled ? '🎙️ 开启语音房' : '🏛️ 开启常规房')}
-              </span>
-              <div className="home-tools"><SoundButton /><button
-                type="button"
-                className="secondary tool-pill"
-                onClick={() => {
-                  guideReturn.current = 'table';
-                  setPage('guide');
-                }}
-              >
-                规则
-              </button></div>
-            </header>
-
-            {/* Step 1: 玩法模式选择 (经典模式 vs 仙魔大乱斗) */}
-            <div className="mp-setup-mode-row mp-setup-game-mode-row" role="radiogroup" aria-label="玩法模式选择">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!setupSettings.brawlModeEnabled}
-                className={`mp-setup-mode-btn ${!setupSettings.brawlModeEnabled ? 'is-active' : ''}`}
-                onClick={() => {
-                  setSelectedMode('classic');
-                  setSetupSettings(s => ({ ...s, brawlModeEnabled: false, brawlOrdealsEnabled: false,
-                    brawlPhantomVisionEnabled: false, rolePreferenceEnabled: false, guardianPerksEnabled: false }));
-                }}
-              >
-                <span className="mode-btn-info">
-                  <strong>经典模式</strong>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={Boolean(setupSettings.brawlModeEnabled)}
-                className={`mp-setup-mode-btn is-brawl ${setupSettings.brawlModeEnabled ? 'is-active' : ''}`}
-                onClick={() => {
-                  setSelectedMode('brawl');
-                  setSetupSettings(s => ({
-                    ...s,
-                    brawlModeEnabled: true,
-                    brawlOrdealsEnabled: true,
-                  }));
-                }}
-              >
-                <span className="mode-btn-info">
-                  <strong>仙魔大乱斗</strong>
-                </span>
-              </button>
-            </div>
-
-            {/* Room Type Selector in Setup Screen */}
-            <div className="mp-setup-mode-row" role="radiogroup" aria-label="房间类型选择">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!setupSettings.voiceChatEnabled}
-                className={`mp-setup-mode-btn ${!setupSettings.voiceChatEnabled ? 'is-active' : ''}`}
-                onClick={() => setSetupSettings(s => ({ ...s, voiceChatEnabled: false }))}
-              >
-                <span className="mode-btn-info">
-                  <strong>线下常规房</strong>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={setupSettings.voiceChatEnabled}
-                className={`mp-setup-mode-btn ${setupSettings.voiceChatEnabled ? 'is-active' : ''}`}
-                onClick={() => setSetupSettings(s => ({ ...s, voiceChatEnabled: true }))}
-              >
-                <span className="mode-btn-info">
-                  <strong>远端语音房</strong>
-                </span>
-              </button>
-            </div>
-
-            <div className="mp-shield-row" role="radiogroup" aria-label="选择游戏人数">
-              {[5, 6, 7, 8, 9, 10, 11, 12].map(count => (
-                <button
-                  key={count}
-                  type="button"
-                  role="radio"
-                  aria-checked={setupSettings.playerCount === count}
-                  className={`mp-shield-btn ${setupSettings.playerCount === count ? 'is-active' : ''}`}
-                  onClick={() => setSetupSettings(s => ({ ...s, playerCount: count, anonymousTeamVote: defaultAnonymousTeamVote(count) }))}
-                >
-                  <span>{count}</span>
-                </button>
-              ))}
-            </div>
-
-            <footer className="mp-setup-footer">
-              <button
-                type="button"
-                className="mp-cyan-pill"
-                disabled={busy || (typeof creationAccess.password==='string' && (creationAccess.password.length<4||creationAccess.password.length>8))}
-                onClick={() =>
-                  void run(async () => {
-                    const expected = currentUserRef.current?.id;
-                    if (!expected || checkingIdentityRef.current) return;
-                    pendingSettingsRef.current = setupSettings;
-                    const data = await api<{ room: RoomView }>('/rooms', { settings: setupSettings,...creationAccess });
-                    if (currentUserRef.current?.id !== expected) return;
-                    if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
-                    setRoom(data.room);
-                    setRoomId(data.room.id);
-                    setSetupOpen(false);
-                  })
-                }
-              >
-                {busy
-                  ? '正在开启法坛…'
-                  : setupSettings.brawlModeEnabled
-                    ? (setupSettings.voiceChatEnabled ? '⚔️ 开启大乱斗语音房' : '⚔️ 开启大乱斗常规房')
-                    : (setupSettings.voiceChatEnabled ? '开启远端语音房' : '开启线下常规房')}
-              </button>
-              <button
-                type="button"
-                className="mp-subtle-link setup-practice-entry"
-                disabled={busy}
-                onClick={() => startPracticeGame(setupSettings)}
-              >
-                单人试玩 · 熟悉玩法 <span aria-hidden="true">→</span>
-              </button>
-            </footer>
-            <RoomCreationAccess onChange={setCreationAccess} onSettings={setSetupSettings}/>
-            {setupSettings.voiceChatEnabled && <p className="setup-voice-constraint">网页语音需全员使用网页版；与微信语音不互通。</p>}
-            <details className="setup-more-options">
-              <summary>更多设置与角色配置</summary>
-              <div className="setup-more-body">
-                <SettingsFields settings={setupSettings} prefix="setup-details" setupDetails onChange={patch => {
-                  if (patch.brawlModeEnabled !== undefined) setSelectedMode(patch.brawlModeEnabled ? 'brawl' : 'classic');
-                  setSetupSettings(s => ({ ...s, ...patch }));
-                }} />
-            <section className="setup-role-preview" aria-labelledby="setup-role-heading">
-              <h2 id="setup-role-heading">本局角色配置（{setupSettings.playerCount} 人）</h2>
-              {setupSettings.brawlModeEnabled ? (
-                (() => {
-                  const brawlCfg = BRAWL_PLAYER_CONFIG[setupSettings.playerCount] ?? { blueTotal: 4, redTotal: 2, blueDrawCount: 2, redDrawCount: 0 };
-                  const isNinePlus = setupSettings.playerCount >= 9;
-                  return (
-                    <div className="brawl-setup-grid">
-                      <div className="brawl-setup-card is-blue">
-                        <h4>
-                          <span>蓝方 · 取经仙佛 ({brawlCfg.blueTotal}人)</span>
-                          <span className="mp-count-tag">天命取经</span>
-                        </h4>
-                        <p className="brawl-setup-desc">固定领军神佛率队出征，其余席位从三界仙佛全明星卡池盲盒指派。</p>
-                        <div className="brawl-core-leaders">
-                          <span className="brawl-leader-chip">👑 孙悟空 (真齐天大圣)</span>
-                          <span className="brawl-leader-chip">📜 唐三藏 (大唐圣僧)</span>
-                          {isNinePlus && <span className="brawl-leader-chip">🌸 观音菩萨 (南海尊者)</span>}
-                          {brawlCfg.blueDrawCount > 0 && <span className="brawl-leader-chip">+ {brawlCfg.blueDrawCount}位 随机三界神佛</span>}
-                        </div>
-                      </div>
-
-                      <div className="brawl-setup-card is-red">
-                        <h4>
-                          <span>红方 · 混世妖魔 ({brawlCfg.redTotal}人)</span>
-                          <span className="mp-count-tag">群妖作祟</span>
-                        </h4>
-                        <p className="brawl-setup-desc">固定核心妖王暗中乱道，其余席位从混世妖魔卡池盲盒指派。</p>
-                        <div className="brawl-core-leaders">
-                          <span className="brawl-leader-chip">🔥 红孩儿 (圣婴大王)</span>
-                          <span className="brawl-leader-chip">🐒 六耳猕猴 (混世假猴)</span>
-                          {isNinePlus && <span className="brawl-leader-chip">🔔 黄眉老怪 (极乐妖王)</span>}
-                          {brawlCfg.redDrawCount > 0 && <span className="brawl-leader-chip">+ {brawlCfg.redDrawCount}位 随机混世妖魔</span>}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="brawl-guide-link-btn"
-                        onClick={() => {
-                          guideReturn.current = 'table';
-                          setPage('guide');
-                        }}
-                      >
-                        📖 查看大乱斗 30 位仙魔全明星技能图鉴与劫难规则 →
-                      </button>
-                    </div>
-                  );
-                })()
-              ) : (
-                <div className="mp-factions-stack">
-                  <section className="mp-faction-panel is-blue">
-                    <h3>蓝方 · 取经正果 ({setupBlueRoles.length}人)</h3>
-                    <div className="mp-role-card-row">
-                      {groupedBlue.map(({ role, count }) => (
-                        <div key={role} className="mp-portrait-card is-blue">
-                          <div className="mp-portrait-img">
-                            <RolePortrait role={role} size="tile" />
-                          </div>
-                          <div className="mp-portrait-label">
-                            <strong>
-                              {roleNames[role]}
-                              {count > 1 && <span className="mp-count-tag">x{count}</span>}
-                            </strong>
-                            <small>{roleTitles[role]}</small>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="mp-faction-panel is-red">
-                    <h3>红方 · 群妖乱道 ({setupRedRoles.length}人)</h3>
-                    <div className="mp-role-card-row">
-                      {groupedRed.map(({ role, count }) => (
-                        <div key={role} className="mp-portrait-card is-red">
-                          <div className="mp-portrait-img">
-                            <RolePortrait role={role} size="tile" />
-                          </div>
-                          <div className="mp-portrait-label">
-                            <strong>
-                              {roleNames[role]}
-                              {count > 1 && <span className="mp-count-tag">x{count}</span>}
-                            </strong>
-                            <small>{roleTitles[role]}</small>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                </div>
-              )}
-            </section>
-              </div>
-            </details>
-
-          </div>
+          <SetupPage settings={setupSettings} busy={busy} access={creationAccess} tab={setupTab} onTabChange={setSetupTab} soundControl={<SoundButton />}
+            onBack={() => setSetupOpen(false)} onGuide={() => { guideReturn.current = 'table'; setPage('guide'); }}
+            onChange={patch => { if (patch.brawlModeEnabled !== undefined) setSelectedMode(patch.brawlModeEnabled ? 'brawl' : 'classic'); setSetupSettings(s => ({ ...s, ...patch })); }}
+            onReplaceSettings={next => { setSelectedMode(next.brawlModeEnabled ? 'brawl' : 'classic'); setSetupSettings(next); }}
+            onAccessChange={setCreationAccess} onPractice={() => startPracticeGame(setupSettings)}
+            onCreate={() => void run(async () => {
+              const expected = currentUserRef.current?.id;
+              if (!expected || checkingIdentityRef.current) return;
+              pendingSettingsRef.current = setupSettings;
+              const data = await api<{ room: RoomView }>('/rooms', { settings: setupSettings, ...creationAccess });
+              if (currentUserRef.current?.id !== expected) return;
+              if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
+              setRoom(data.room); setRoomId(data.room.id); setSetupOpen(false);
+            })} />
         ) : (
           <>
             <LobbyHome user={user} freeAccess={freeAccessMode} busy={busy}

@@ -15,11 +15,12 @@ test('mini-game uses duel homepage and white dragon for setup and statistics', (
   assert.equal(layoutWebScreen(home, viewport).nodes.find(n => n.id === 'home-duel')?.image, 'home/duel-mobile.jpg');
   for (const page of ['setup', 'sheet'] as const) {
     const model = { title: '房间设置', rows: [], web: { page, settings: defaultSettings,
-      ...(page === 'sheet' ? { document: { kind: 'settings' as const, activeTab: 'setup', settings: defaultSettings } } : {}) } };
+      ...(page === 'sheet' ? { document: { kind: 'settings' as const, activeTab: 'setup', setupTab: 'rules' as 'rules'|'roster', settings: defaultSettings } } : {}) } };
     if(page==='sheet'){
       const initial=layoutWebScreen(model,viewport).nodes;
       assert.ok(!initial.some(n=>n.id==='setupDetailsToggle'));
-      assert.ok(initial.some(n=>n.id==='setupRole:loyal'));
+      assert.ok(!initial.some(n=>n.id==='setupRole:loyal'));
+      model.web.document!.setupTab='roster';
     }
     assert.equal(layoutWebScreen(model, viewport).nodes.find(n => n.id === 'setupRole:loyal')?.image, 'roles/bailong-loyal-160.webp');
   }
