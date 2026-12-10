@@ -41,9 +41,14 @@
 .setup-c-card>header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:7px; min-height:21px; }
 .app-shell .setup-c-card h2 { font:700 15px/22px var(--sans); color:#2b190e; }
 .setup-c-card>header>span { color:#81623a; font-size:12px; white-space:nowrap; }
-.app-shell .setup-c-select { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:0; border-bottom:1px solid #e9dcc0; min-height:44px; color:#2b190e; font:600 13px/22px var(--sans); }
+.app-shell .setup-c-select { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:4px 0; min-height:52px; color:#2b190e; font:600 13px/22px var(--sans); }
 .app-shell .setup-c-select>label { flex:none; margin:0; padding:0; color:inherit; font:inherit; }
-.app-shell .setup-c-select select { width:218px; max-width:72%; min-width:0; min-height:42px; height:42px; margin:0; padding:6px 22px 6px 5px; border:0; border-radius:0; box-shadow:none; color:#6d4f2c; background-color:transparent; text-align:right; font:400 13px/22px var(--sans); }
+.app-shell .setup-c-select-field { position:relative; display:block; flex:1; min-width:0; max-width:246px; border:1.5px solid #967337; border-radius:10px; background:#fffdf6; box-shadow:0 1px 3px #5d3f1c12; }
+.app-shell .setup-c-select-field::before { content:""; position:absolute; top:3px; bottom:3px; right:3px; width:28px; border-radius:6px; background:linear-gradient(#b45309,#78350f); pointer-events:none; }
+.app-shell .setup-c-select-field::after { content:""; position:absolute; top:14px; right:13px; width:8px; height:8px; border-right:2px solid #fffbeb; border-bottom:2px solid #fffbeb; transform:rotate(45deg); pointer-events:none; }
+.app-shell .setup-c-select-field:focus-within { outline:2px solid #075985; outline-offset:2px; }
+.app-shell .setup-c-select-field:hover { border-color:#78350f; }
+.app-shell .setup-c-select-field select { appearance:none; -webkit-appearance:none; display:block; width:100%; max-width:100%; min-width:0; min-height:41px; height:41px; margin:0; padding:6px 35px 6px 8px; border:0; border-radius:9px; box-shadow:none; outline:none; color:#382713; background:transparent; text-align:left; font:600 13px/22px var(--sans); cursor:pointer; }
 .setup-c-select option { color:#2b190e; background:#fffbef; }
 .setup-c-switches { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; margin-top:7px; }
 .app-shell .setup-c-toggle { display:flex; align-items:center; justify-content:space-between; gap:5px; min-height:47px; margin:0; padding:2px 0; color:#2b190e; cursor:pointer; font:500 13px/20px var(--sans); }
@@ -92,4 +97,4 @@
 .app-shell .setup-c-role-detail h3 { font:700 15px/23px var(--sans); margin:15px 0 6px; }
 .app-shell .setup-c-role-detail p { font:400 14px/24px var(--sans); margin:0; color:#513a23; }
 @media(min-width:600px){.setup-c-count [role="radiogroup"]{grid-template-columns:repeat(8,44px);gap:12px}.setup-c-role-item img,.setup-c-mystery{max-height:120px;object-fit:cover}.setup-c-switches{gap:0 24px}}
-@media(max-width:360px){.app-shell .setup-c{padding:10px;gap:8px}.setup-c-nav{gap:5px!important}.app-shell .setup-c-nav h1{font-size:19px}.setup-c-count [role="radiogroup"]{gap:5px 19px}.app-shell .setup-c-actions{grid-template-columns:minmax(0,1fr) 98px}.setup-c-switches{gap:0 8px}.app-shell .setup-c-card{padding:10px}.setup-c-role-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.setup-c-role-item img,.setup-c-mystery{max-height:88px}.app-shell .setup-c-card>header>span{font-size:11px}.app-shell .setup-c-select select{max-width:74%;padding-right:17px}.app-shell .setup-c-access-sheet{padding:16px}}
+@media(max-width:360px){.app-shell .setup-c{padding:10px;gap:8px}.setup-c-nav{gap:5px!important}.app-shell .setup-c-nav h1{font-size:19px}.setup-c-count [role="radiogroup"]{gap:5px 19px}.app-shell .setup-c-actions{grid-template-columns:minmax(0,1fr) 98px}.setup-c-switches{gap:0 8px}.app-shell .setup-c-card{padding:10px}.setup-c-role-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.setup-c-role-item img,.setup-c-mystery{max-height:88px}.app-shell .setup-c-card>header>span{font-size:11px}.app-shell .setup-c-access-sheet{padding:16px}}

@@ -1,0 +1,269 @@
+{
+  "runId": "setup-select-web-1796897861340",
+  "actualDatabaseResourcesCreated": [],
+  "reports": [
+    {
+      "mode": "classic",
+      "width": 393,
+      "fields": [
+        {
+          "id": "setup-c-captain",
+          "value": "random_order",
+          "text": "开局打乱一次，整局循环",
+          "options": [
+            "seat_order",
+            "random_order"
+          ],
+          "textWidth": 143,
+          "available": 200,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 103,
+            "right": 349,
+            "width": 246,
+            "height": 44
+          },
+          "labelRight": 81,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-captain",
+          "clientWidth": 378
+        },
+        {
+          "id": "setup-c-rejections",
+          "value": "mission",
+          "text": "单次任务累计，5次判负",
+          "options": [
+            "game",
+            "mission"
+          ],
+          "textWidth": 137.53952026367188,
+          "available": 200,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 103,
+            "right": 349,
+            "width": 246,
+            "height": 44
+          },
+          "labelRight": 81,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-rejections",
+          "clientWidth": 378
+        }
+      ],
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-select-20261210/web/classic12-rules-393.png",
+      "focus": "2px"
+    },
+    {
+      "mode": "brawl",
+      "width": 393,
+      "fields": [
+        {
+          "id": "setup-c-captain",
+          "value": "random_order",
+          "text": "开局打乱一次，整局循环",
+          "options": [
+            "seat_order",
+            "random_order"
+          ],
+          "textWidth": 143,
+          "available": 200,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 103,
+            "right": 349,
+            "width": 246,
+            "height": 44
+          },
+          "labelRight": 81,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-captain",
+          "clientWidth": 378
+        }
+      ],
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-select-20261210/web/brawl12-rules-393.png",
+      "focus": "2px"
+    },
+    {
+      "width": 393,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "mode": "classic",
+      "width": 320,
+      "fields": [
+        {
+          "id": "setup-c-captain",
+          "value": "random_order",
+          "text": "开局打乱一次，整局循环",
+          "options": [
+            "seat_order",
+            "random_order"
+          ],
+          "textWidth": 143,
+          "available": 157,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 81,
+            "right": 284,
+            "width": 203,
+            "height": 44
+          },
+          "labelRight": 73,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-captain",
+          "clientWidth": 305
+        },
+        {
+          "id": "setup-c-rejections",
+          "value": "mission",
+          "text": "单次任务累计，5次判负",
+          "options": [
+            "game",
+            "mission"
+          ],
+          "textWidth": 137.53952026367188,
+          "available": 157,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 81,
+            "right": 284,
+            "width": 203,
+            "height": 44
+          },
+          "labelRight": 73,
+          "arrowVisible": false,
+          "clientWidth": 305
+        }
+      ],
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-select-20261210/web/classic12-rules-320.png",
+      "focus": "2px"
+    },
+    {
+      "width": 320,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "mode": "classic",
+      "width": 1280,
+      "fields": [
+        {
+          "id": "setup-c-captain",
+          "value": "random_order",
+          "text": "开局打乱一次，整局循环",
+          "options": [
+            "seat_order",
+            "random_order"
+          ],
+          "textWidth": 143,
+          "available": 200,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 685,
+            "right": 931,
+            "width": 246,
+            "height": 44
+          },
+          "labelRight": 401,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-captain",
+          "clientWidth": 1280
+        },
+        {
+          "id": "setup-c-rejections",
+          "value": "mission",
+          "text": "单次任务累计，5次判负",
+          "options": [
+            "game",
+            "mission"
+          ],
+          "textWidth": 137.53952026367188,
+          "available": 200,
+          "font": "600 13px / 22px \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "weight": "600",
+          "appearance": "none",
+          "border": "1.5px",
+          "borderColor": "rgb(150, 115, 55)",
+          "bg": "rgb(255, 253, 246)",
+          "radius": "10px",
+          "arrowWidth": "28px",
+          "arrowBackground": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "chevronBorder": "2px",
+          "rect": {
+            "left": 685,
+            "right": 931,
+            "width": 246,
+            "height": 44
+          },
+          "labelRight": 401,
+          "arrowVisible": true,
+          "arrowHit": "setup-c-rejections",
+          "clientWidth": 1280
+        }
+      ],
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-select-20261210/web/classic12-rules-1280.png",
+      "focus": "2px"
+    },
+    {
+      "width": 1280,
+      "errors": [],
+      "unexpected": []
+    }
+  ]
+}

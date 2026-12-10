@@ -269,10 +269,13 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(n.text,cx,cy,n.width-5,n.fontSize??18,'center',display,'600',n.selected?'#fffbeb':'#4c2e14');return;
   }
   if(n.skin==='setup-c-field'){
-    const value=n.detail??'',labelW=measureWebText(n.text,n.fontSize??13,'sans','600');
-    write(n.text,n.x,n.y+n.height/2,labelW+.2,n.fontSize??13,'left',sans,'600','#382713');
-    write(value,n.x+n.width-14,cy,n.width-labelW-24,12,'right',sans,'400','#76532d');
-    write('⌄',n.x+n.width-3,cy,10,13,'center',sans,'400','#806846');ctx.fillStyle='#e7d9b8';ctx.fillRect(n.x,n.y+n.height-1,n.width,1);return;
+    const size=n.fontSize??13,value=n.detail??'',labelW=measureWebText(n.text,size,'sans','600'),fieldW=Math.min(246,n.width-labelW-8),fieldX=n.x+n.width-fieldW,fieldH=36,fieldY=cy-fieldH/2,arrowW=30,arrowX=fieldX+fieldW-arrowW;
+    write(n.text,n.x,cy,labelW+.2,size,'left',sans,'600','#382713');
+    ctx.save();rect(ctx,fieldX,fieldY,fieldW,fieldH,9);ctx.fillStyle='#fffdf6';ctx.fill();ctx.clip();
+    ctx.fillStyle=gradient(ctx,{...n,x:arrowX,y:fieldY,width:arrowW,height:fieldH},['#b45309','#78350f'],180);ctx.fillRect(arrowX,fieldY,arrowW,fieldH);ctx.restore();
+    ctx.save();rect(ctx,fieldX,fieldY,fieldW,fieldH,9);ctx.strokeStyle='#967337';ctx.lineWidth=1.5;strokeFrame(ctx);
+    ctx.beginPath();ctx.moveTo(arrowX+10,cy-2.5);ctx.lineTo(arrowX+15,cy+2.5);ctx.lineTo(arrowX+20,cy-2.5);ctx.strokeStyle='#fffbeb';ctx.lineWidth=2.2;ctx.lineCap='round';ctx.lineJoin='round';strokeFrame(ctx);ctx.restore();
+    write(value,fieldX+10,cy,fieldW-arrowW-20,size,'left',sans,'600','#382713');return;
   }
   if(n.skin==='setup-c-toggle'){
     ctx.save();if(n.disabled)ctx.globalAlpha=.6;
