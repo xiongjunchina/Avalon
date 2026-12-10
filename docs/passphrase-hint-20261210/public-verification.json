@@ -1,0 +1,24 @@
+{
+  "health": {
+    "status": "ok",
+    "storage": "postgresql",
+    "stage": 6,
+    "contentSafetyEnabled": true
+  },
+  "assets": [
+    {
+      "path": "/assets/index-COWdwgKb.js",
+      "bytes": 904723,
+      "sha256": "5b5515d29526d1c8e765e15a4ff6d3b963027adda6ada6ebd7fdc36b2e1bb9d4"
+    },
+    {
+      "path": "/assets/index-n3MKenVy.css",
+      "bytes": 475153,
+      "sha256": "c6028eed6e4442b2c4cbb44f48fd347d2389625f37ca5a2ddd8a9adf20a5dce1"
+    }
+  ],
+  "newHintPresent": true,
+  "oldPolicyCopyAbsent": true,
+  "compactPolicyStylePresent": true,
+  "matchesLocalVerifiedBuild": true
+}
