@@ -2,6 +2,7 @@ import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-s
 import { treasureAccess } from '../../../web/src/treasure-access.js';
 import { TABLE_ENTITY_FOOTPRINT,type TableRect } from '../../../web/src/round-table-layout.js';
 import { fitTiltedTableScene,type TiltedTableScene } from '../../../web/src/tilted-table-layout.js';
+import {fitStableTableScene} from '../../../web/src/stable-table-layout.js';
 import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
@@ -245,27 +246,30 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('label','current-round','第'+game.mission+'难 · '+sizeLabel+(tightView?'人':' 人出征')+(game.failuresRequired>=2?' · 需2败':'')+' · '+(tightView&&!ended?shortPhase:wins+':'+losses),81,y,w-93,24,{skin:'current-summary',fontSize:11});y+=28;
     const guardian=ended&&game.revealedRoles?assignLoyalGuardians(game.id,game.players,game.revealedRoles,game.rulesetVersion):{},demons=ended&&game.revealedRoles?assignFemaleDemons(game.id,game.players,game.revealedRoles):{};
     const revealedName=(id:string)=>{const b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''],r=game.revealedRoles?.[id];return b?.name??(r?formatRoleName(r,guardian[id],demons[id]):'未知身份');};
+    const phaseTop=y,phaseHeight=62;
     if(ended){const own=game.revealedRoles?.[web.user?.id??''],ownTeam=own?teamOf(own):web.ownTeam,headline=game.result!.winner===null?'本局不计胜负':game.result!.winner===ownTeam?'本局胜利！':'本局失败';
-      const heroH=tightView?36:58;
+      const heroH=58;
       add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=heroH+4;
-    }else if(!tightView){add('label','ribbon',phaseText,12,y,w-24,28,{fontSize:12});y+=32;}
+    }else add('label','ribbon',phaseText,12,phaseTop+15,w-24,28,{fontSize:12});
+    y=phaseTop+phaseHeight;
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
     const wager=model.rows.find(r=>r.id==='brawl:wager:toggle'),warningLines=web.warning?wrapText(web.warning,w-40,t=>measureWebText(t,12)):[],warningH=warningLines.length?warningLines.length*18+4:0;
     const missionCardH=actionStyle.height,missionSubmitH=actionStyle.height;
     const actionH=ended?46:missionEligible?missionCardH+missionSubmitH+actionStyle.gap+actionStyle.inset*2+warningH:actionStyle.height+actionStyle.inset*2+(proposing&&wager?34:0);
     const utilityH=ended?0:compactView?38:44,arenaTop=y;
-    const arenaW=w-24,arenaLimit=Math.max(1,bottom-y-actionH-utilityH-12);
+    const arenaW=w-24;
     const voteDetail=(id:string)=>{if(stage!=='team_vote')return;const ballot=!room.settings.anonymousTeamVote?game.teamVote?.ballots?.[id]:undefined;return ballot===true?'赞成':ballot===false?'反对':ballot==='abstain'?'弃权':game.teamVote?.votedIds.includes(id)?'已投':'待投';};
     const members=[...game.players].sort((a,b)=>a.seat-b.seat);
-    const statusCounts=members.map(p=>ended?0:Number(p.id===game.captainId)+Number(selected.includes(p.id)||web.targetId===p.id)+Number(Boolean(voteDetail(p.id))));
-    const orbit=fitMiniGameTableScene(count,arenaW,arenaLimit*.8,ended,statusCounts);
+    const stable=fitStableTableScene(count,{width:arenaW});
+    if(!stable)throw new Error('Unable to place stable native player cards');
+    const orbit=stable.scene;
     const arenaH=orbit.height,nodeW=orbit.cardWidth,positions=orbit.positions;
     const tableEntity={polygon:orbit.table.entityPolygon,orbitWidth:orbit.orbit.width,entityWidthRatio:orbit.table.entityWidthRatio,alphaThreshold:TABLE_ENTITY_FOOTPRINT.alphaThreshold,sourceSha256:TABLE_ENTITY_FOOTPRINT.sourceSha256};
-    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({orientation:orbit.orientation,orbit:orbit.orbit,ellipse:orbit.ellipse,originalHeight:arenaLimit,targetHeight:arenaLimit*.8,overflow:orbit.overflow,adaptiveRotation:orbit.adaptiveRotation,tableEntity})});
+    add('panel','arena-frame','',12,arenaTop,arenaW,arenaH,{skin:'orbit-canvas',detail:JSON.stringify({stable:true,gameId:game.id,layoutKey:count+':'+arenaW,orientation:orbit.orientation,orbit:orbit.orbit,ellipse:orbit.ellipse,originalHeight:arenaH,targetHeight:arenaH,overflow:orbit.overflow,adaptiveRotation:orbit.adaptiveRotation,tableEntity})});
     add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:orbit.table.rotation,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
     members.forEach((member,index)=>{const nodeH=orbit.cardHeights[index]!,position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
       const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined);
-      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:orbit.avatarSize,statusHeight:orbit.statusHeights[index],collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:stable.avatarSize,statusHeight:0,collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
         badge:!ended&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});

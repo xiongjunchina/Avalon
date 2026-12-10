@@ -373,30 +373,24 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
       const voteColor:Record<string,string>={'赞成':'#166534','反对':'#991b1b','弃权':'#674c18','已投':'#166534','待投':'#475569'};
       if(voteColor[n.detail])badges.push({label:n.detail,surface:voteColor[n.detail]!,edge:'#352f27',ink:theme.field});
     }
-    const chipW=28,chipH=16,gap=2,perRow=n.width>=2*chipW+gap?2:1;
-    const rows=Math.ceil(badges.length/perRow);
-    const statusHeight=n.statusHeight??rows*17;
+    const chipW=28,chipH=16;
+    const d=n.avatarSize??44,py=n.y,nameH=18,nameSize=n.fontSize??12,roleSize=n.roleFontSize??11,wellY=py+d+22;
     for(let i=0;i<badges.length;i++){
-      const row=Math.floor(i/perRow),col=i%perRow,items=Math.min(perRow,badges.length-row*perRow);
-      const x=cx-(items*chipW+(items-1)*gap)/2+col*(chipW+gap);
-      const y=n.y+statusHeight-(rows-row)*17+0.5;
+      const x=cx-chipW/2,y=wellY+(n.roleText?17:0)+i*18;
       const badge=badges[i]!;
       fill(ctx,{...n,selected:false,x,y,width:chipW,height:chipH},badge.surface,4,badge.edge);
       write(badge.label,x+chipW/2,y+chipH/2,chipW-2,12,'center',sans,'700',badge.ink);
     }
-    const role=!!n.roleText,nameH=n.avatarSize?17:13,roleH=n.avatarSize?14:11;
-    const d=n.avatarSize??Math.min(n.height-statusHeight-nameH-(role?roleH:0)-1,44);
-    const py=n.y+statusHeight,nameSize=n.fontSize??12,roleSize=n.roleFontSize??11;
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#0284c7':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
-    const numberX=cx-d/2+6;
-    fill(ctx,{...n,x:numberX-10,y:py+d-11,width:22,height:12},theme.background,3,theme.rule);
-    write(String(n.count)+'号',numberX+1,py+d-5,22,10,'center',sans,'700',theme.goldInk);
+    const numberX=cx-d/2+10;
+    fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},theme.background,3,theme.rule);
+    write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',theme.goldInk);
     if(n.micState)drawSeatMicBadge(ctx,Math.min(n.x+n.width-18,cx+d/2-9),py+d-16,n.micState);
-    fill(ctx,{...n,y:py+d+1,height:nameH},'#fefcf5ed',5,'transparent');
-    write(n.text,cx,py+d+1+nameH/2,n.width-4,nameSize,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
-    if(n.roleText){fill(ctx,{...n,y:n.y+n.height-roleH,height:roleH},'#fefcf5ed',4,'transparent');write(n.roleText,cx,n.y+n.height-roleH/2,n.width-2,roleSize,'center',display,'600',ink);}
+    fill(ctx,{...n,y:py+d+2,height:nameH},'#fefcf5ed',5,'transparent');
+    write(n.text,cx,py+d+2+nameH/2,n.width-4,nameSize,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
+    if(n.roleText){fill(ctx,{...n,y:wellY,height:15},'#fefcf5ed',4,'transparent');write(n.roleText,cx,wellY+7.5,n.width,roleSize,'center',sans,'600',ink);}
     return;
   }
   if(n.skin==='compact-captain'){fill(ctx,n,gradient(ctx,n,blueCard),12,theme.border);const d=Math.min(34,n.height-8);image(n.image,n.x+8,cy-d/2,d,d,true);write(n.text,n.x+d+18,cy,n.width-d-26,n.fontSize??13,'left',calligraphy,'700',theme.goldInk);return;}

@@ -39,7 +39,8 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
-import { fitWebArenaScene, roundTableArtwork, type WebArenaMetrics } from './web-arena-layout';
+import { roundTableArtwork } from './web-arena-layout';
+import { fitStableTableScene } from './stable-table-layout';
 import { CORE_ACTION_STYLE } from './core-action-style';
 import { observeElementSizes } from './browser-support';
 export { roleNames } from './roles';
@@ -105,38 +106,27 @@ export function GamePanel({
   const round = g.rounds.at(-1);
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
-  const [arenaGeometry, setArenaGeometry] = useState<WebArenaMetrics>();
-  // Resolve the measured A layout before the browser can paint the legacy
-  // fallback ring, including when the dealing countdown first reveals seats.
+  const [arenaWidth, setArenaWidth] = useState(0);
+  // Measure horizontal space only. Stage banners, browser chrome, scrolling,
+  // role reveals and badge updates cannot feed a different seating plan back.
   useLayoutEffect(() => {
     const arena = arenaRef.current;
     if (!arena) return;
     const root=document.documentElement;
     const hadArenaClass=root.classList.contains('game-arena-page');
     root.classList.add('game-arena-page');
-    const game=arena.closest<HTMLElement>('.game-play-priority');
     const measure = () => {
-      if (!arena.clientWidth) return;
-      const rect=arena.getBoundingClientRect(),footer=game?.querySelector<HTMLElement>(ended?'.ended-result-actions-bar':'.dock-utility-row');
-      let scrollOffset=window.scrollY;
-      for(let parent=arena.parentElement;parent&&parent!==document.body&&parent!==document.documentElement;parent=parent.parentElement)scrollOffset+=parent.scrollTop;
-      const reservedBelow=footer?Math.max(0,footer.getBoundingClientRect().bottom-rect.bottom):100;
-      setArenaGeometry(previous=>{
-        // Profiles specify the entire avatar/name/role footprint. Measuring a
-        // fitted child back into its next fit would create resize feedback.
-        const next={width:arena.clientWidth,viewportWidth:window.innerWidth,viewportHeight:window.visualViewport?.height??window.innerHeight,arenaTop:Math.round((rect.top+scrollOffset)*100)/100,reservedBelow:Math.round(reservedBelow*100)/100,ended};
-        return previous&&Object.keys(next).every(key=>previous[key as keyof WebArenaMetrics]===next[key as keyof WebArenaMetrics])?previous:next;
-      });
+      if(arena.clientWidth)setArenaWidth(arena.clientWidth);
     };
     measure();
     const resize = () => measure();
     window.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('resize',resize);
-    const stopObserving=observeElementSizes(game?[arena,game]:[arena],measure);
+    const stopObserving=observeElementSizes([arena],measure);
     let active=true;
     void document.fonts?.ready.then(()=>{if(active)measure();});
     return () => { active=false;stopObserving();if(!hadArenaClass)root.classList.remove('game-arena-page');window.removeEventListener('resize', resize);window.visualViewport?.removeEventListener('resize',resize); };
-  }, [g.players.length, ended, g.phase, self?.role]);
+  }, [g.id, g.players.length, g.phase==='dealing']);
   const tableArtwork=roundTableArtwork();
   // Roster transport order is not the seating order. Keep physical seats
   // continuous clockwise even after reconnect/projection reorders players.
@@ -448,7 +438,7 @@ export function GamePanel({
     if(vote)badges.push({className:vote.className,text:vote.label,title:vote.text});
     return [p.id,badges] as const;
   }));
-  const fittedArena=arenaGeometry?fitWebArenaScene(g.players.length,{...arenaGeometry,ended,statusRows:arenaPlayers.map(p=>arenaBadges.get(p.id)!.length)}):undefined;
+  const fittedArena=arenaWidth?fitStableTableScene(g.players.length,{width:arenaWidth}):undefined;
   const arenaScene=fittedArena?.scene;
   const seats=arenaScene?.positions;
   const arenaStyle=arenaScene?{
@@ -524,6 +514,7 @@ export function GamePanel({
       </div>
 
       {/* 2. Hybrid Scheme A: Scheme 3 Ink Ribbon + Scheme 6 Captain & Team Formation Spotlight Banner */}
+      <div className="arena-phase-slot">
       {ended && g.result ? (
         (() => {
           const myRevealedRole = g.revealedRoles?.[userId] ?? self?.role;
@@ -779,9 +770,10 @@ export function GamePanel({
           <span>🌪️ {g.bananaFanNotice}</span>
         </div>
       )}
+      </div>
 
-      {/* 3. Pantao Celestial Feast Ring Arena (Hidden for non-assassins during assassination phase) */}
-      {!(g.phase === 'assassination' && self?.role !== 'assassin') && (() => {
+      {/* 3. The same public seating plan remains mounted through every stage. */}
+      {(() => {
         const renderSeat = (p: Player, flank: 'left' | 'right', style?: React.CSSProperties) => {
           const member = room.members.find(m => m.id === p.id);
           const isCaptain = !ended && g.phase !== 'assassination' && p.id === g.captainId;
@@ -914,6 +906,7 @@ export function GamePanel({
                 </span>
                 {p.id === userId && <span className="flank-me-pill">我</span>}
               </div>
+              <div className="arena-seat-meta" tabIndex={arenaBadges.get(p.id)!.length+(ended?1:0)>3?0:undefined} aria-label={`${p.seat}号身份与状态`} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
               {ended && revealedRoleName && (
                 <span className={`ended-seat-role-pill team-${revealedTeam ?? 'blue'}`} title={revealedRoleName}>
                   {revealedRoleShortName}
@@ -923,6 +916,7 @@ export function GamePanel({
               {arenaBadges.get(p.id)!.length>0 && <div className="seat-status-badges arena-status-badges">
                 {arenaBadges.get(p.id)!.map((badge,index)=><span key={`${badge.className}-${index}`} className={`seat-badge ${badge.className}`} title={badge.title}>{badge.text}</span>)}
               </div>}
+              </div>
 
               {/* Hidden interactive prompt for screen-readers & test assertions */}
               <div className="seat-card-bottom sr-only">
@@ -961,7 +955,7 @@ export function GamePanel({
               ended ? 'is-ended-grid' : g.phase === 'assassination' ? 'is-assassin-picker-grid' : ''
             }`}
             data-player-count={g.players.length}
-            data-orbit-layout={arenaScene?'perspective':arenaGeometry?'flow':'pending'}
+            data-orbit-layout={arenaScene?'perspective':'pending'}
             data-orbit-orientation={arenaScene?'tilted':'landscape'}
             aria-label="对局座位表"
             ref={arenaRef}

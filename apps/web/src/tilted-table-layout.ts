@@ -3,6 +3,7 @@ import {convexPolygonIntersectsRect,TABLE_ART_ASPECT_RATIO,TABLE_ENTITY_FOOTPRIN
 export interface TiltedTableOptions {
  width:number;maxHeight:number;cardWidth:number;cardHeight?:number;cardHeights?:readonly number[];
  gap?:number;targetEntityRatio?:number;avatarSize?:number;cardRegions?:readonly (readonly TableRect[])[];
+ rotations?:readonly number[];
 }
 export interface TiltedTableSeatPosition {
  left:number;top:number;flank:'left'|'right';cx:number;cy:number;angle:number;
@@ -40,7 +41,7 @@ export function fitTiltedTableScene(count:number,options:TiltedTableOptions):Til
   const parts=options.cardRegions?.[i];
   return parts?.length?parts.map(part=>({...part})):[{x:0,y:0,width:cardWidth,height:heights[i]!}];
  }):undefined;
- const rotations=width<320?[ORBIT_ROTATION,25,15,0]:[ORBIT_ROTATION];
+ const rotations=options.rotations?.length?options.rotations:width<320?[ORBIT_ROTATION,25,15,0]:[ORBIT_ROTATION];
  const key=JSON.stringify([count,width,maxHeight,cardWidth,heights,gap,options.targetEntityRatio??.7,avatarSize,regions,rotations]);
  if(cache.has(key))return cache.get(key);
  const initial=Math.max(Math.max(...heights)+8,maxHeight);

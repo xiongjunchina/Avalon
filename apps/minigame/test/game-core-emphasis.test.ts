@@ -24,29 +24,29 @@ const viewport={width:393,height:852,top:47,bottom:34,menuButton:{left:295,right
 function visibleParts(seat:WebNode){
  const regions=seat.collisionRegions!;assert.ok(regions?.length>=2,'collision data must include the real portrait and name');
  for(const r of regions)assert.ok(r.width>0&&r.height>0&&r.x>=0&&r.y>=0&&r.x+r.width<=seat.width+.001&&r.y+r.height<=seat.height+.001,'visible blocks remain inside their card host');
- const avatar=seat.avatarSize!,status=seat.statusHeight??0,required=[{x:(seat.width-avatar)/2,y:status,width:avatar,height:avatar},{x:(seat.width-avatar)/2-4,y:status+avatar-11,width:22,height:12},{x:0,y:status+avatar+1,width:seat.width,height:17},...(seat.roleText?[{x:0,y:seat.height-14,width:seat.width,height:14}]:[])];
+ const avatar=seat.avatarSize!,required=[{x:(seat.width-avatar)/2,y:0,width:avatar,height:avatar},{x:(seat.width-avatar)/2,y:avatar-12,width:22,height:12},{x:0,y:avatar+2,width:seat.width,height:18},{x:0,y:avatar+22,width:seat.width,height:52}];
  for(const part of required)assert.ok(regions.some(r=>r.x<=part.x+.001&&r.y<=part.y+.001&&r.x+r.width>=part.x+part.width-.001&&r.y+r.height>=part.y+part.height-.001),'portrait, seat number, full nameplate and terminal identity cannot be omitted from collisions');
- if(status)assert.ok(regions.some(r=>r.y<status&&r.width===28&&r.height===16),'visible badge rows are part of collision geometry');
+ assert.equal(seat.statusHeight,0,'status changes cannot push the avatar');
  return regions.map(r=>({...r,x:seat.x+r.x,y:seat.y+r.y}));
 }
 
-test('long phone shortens the actual player arena from its top and moves the adjacent controls upward',()=>{
+test('one stable player arena keeps the same table and card coordinates across live and terminal states',()=>{
+ let baseline:unknown;
  for(const phase of ['role_reveal','team_vote','finished'] as const)for(const captainSeat of phase==='finished'?[1]:[1,4,8,12]){
   const f=fixture(phase),game=f.room.game!,captain=game.players.find(player=>player.seat===captainSeat)!;
   game.captainId=captain.id;game.rounds[0]!.captainId=captain.id;
   if(phase==='team_vote')game.rounds[0]!.team=[captain.id,...game.players.filter(player=>player.id!==captain.id).slice(0,2).map(player=>player.id)];
-  const nodes=layoutWebScreen(f.model(),viewport).nodes;
+  const layout=layoutWebScreen(f.model(),viewport),nodes=layout.nodes;
   const arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),menus=nodes.filter(n=>n.badge==='utility');
-  const geometry=JSON.parse(arena.detail!),heading=nodes.find(n=>n.id==='result-hero')??nodes.find(n=>n.id==='ribbon')??nodes.find(n=>n.id==='current-round')!;
-  assert.equal(arena.y,heading.y+heading.height+4,'shortening does not move the player region down or add top padding');
-  assert.ok(Math.abs(geometry.targetHeight-geometry.originalHeight*.8)<.001);
-  assert.equal(geometry.overflow,arena.height>geometry.targetHeight+.01,'any readable-card growth beyond the target remains explicit');
-  assert.ok(arena.height>=geometry.targetHeight*.9&&arena.height<=geometry.originalHeight*.86,'the actual region stays near four fifths while allowing bounded growth for dense badges');
+  const geometry=JSON.parse(arena.detail!),heading=nodes.find(n=>n.id==='current-round')!;
+  assert.equal(geometry.stable,true);
+  assert.equal(arena.y,heading.y+28+62,'the fixed phase/result slot keeps the same upper anchor');
+  const footprint={arena:[arena.x,arena.y,arena.width,arena.height],table:[table.x,table.y,table.width,table.height,table.rotation],seats:seats.map(s=>[s.count,s.x,s.y,s.width,s.height,s.avatarSize,s.collisionRegions])};
+  if(baseline)assert.deepEqual(footprint,baseline,'phase, captain and statuses cannot refit the scene');else baseline=footprint;
   assert.ok(Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y))>=arena.height-1);
-  assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001,'actions follow the shorter region rather than a retained empty host');
-  assert.ok(Math.max(...menus.map(n=>n.y+n.height))<=viewport.height-viewport.bottom-(geometry.originalHeight-arena.height)+1,'menus inherit the height saved above them');
-  assert.ok(menus.every(n=>n.y+n.height<=viewport.height-viewport.bottom));
-  assert.equal(table.rotation,-10);assert.equal(geometry.ellipse.rotation,35);
+  assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001,'actions follow the fixed arena without another retained host');
+  assert.ok(menus.every(n=>n.y+n.height<=viewport.height-viewport.bottom+layout.maxScroll+1),'all menus remain reachable by scrolling');
+  assert.ok([35,25,15,0].includes(geometry.ellipse.rotation));assert.equal(table.rotation,geometry.ellipse.rotation-45);
   assert.ok(Math.abs(table.width/table.height-TABLE_ART_ASPECT_RATIO)<1e-6);
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
   for(const [i,s]of seats.entries()){
@@ -67,7 +67,7 @@ test('mission uses two moderate parallel choices and a matching separate submit 
  assert.equal(a.height,48);assert.equal(b.height,48);assert.equal(submit.height,48);
  for(const n of [a,b,submit]){assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
  assert.ok(submit.y>=a.y+a.height+6);assert.ok(submit.width>a.width*1.9);assert.equal(submit.skin,'compact-mission-submit');
- assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.y+n.height<=viewport.height-viewport.bottom));
+ const layout=layoutWebScreen(f.model(),viewport);assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.y+n.height<=viewport.height-viewport.bottom+layout.maxScroll+1));
 });
 
 test('terminal records default to collapsed, expand without deleting rows, and reset for a new game',()=>{

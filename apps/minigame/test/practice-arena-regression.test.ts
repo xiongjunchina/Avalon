@@ -19,21 +19,20 @@ function practiceModel(count:number,brawl:boolean){
  return {practice,room,ui,model};
 }
 
-test('actual practice uses a compact tilted orbit with horizontal cards and immediately following controls',()=>{
+test('actual practice uses a stable readable orbit with horizontal cards and immediately following controls',()=>{
  for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]])for(const count of [5,6,9,12])for(const brawl of [false,true]){
   const {model}=practiceModel(count,brawl),v={width:width!,height:height!,top:88,bottom:34};
-  const nodes=layoutWebScreen(model,v).nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
+  const layout=layoutWebScreen(model,v),nodes=layout.nodes,arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat');
   const geometry=JSON.parse(arena.detail!),ellipse=geometry.ellipse,rx=ellipse.radiusX,ry=ellipse.radiusY,cx=arena.x+ellipse.centerX,cy=arena.y+ellipse.centerY,angle=ellipse.rotation*Math.PI/180;
   assert.equal(seats.length,count);
   assert.ok(rx>0&&ry>0,`${width}x${height}: a real ellipse uses the available player area`);
   assert.equal(table.rotation,ellipse.rotation-45,'table and orbit preserve their approved directional relationship');
-  if(arena.width>=320){assert.equal(ellipse.rotation,35);assert.equal(table.rotation,-10);}
-  else assert.ok([35,25,15,0].includes(ellipse.rotation),'only the constrained narrow player area may straighten its orbit');
-  assert.ok(Math.abs(geometry.targetHeight-geometry.originalHeight*.8)<.001);
-  assert.equal(geometry.overflow,arena.height>geometry.targetHeight+.01,'dense or short screens explicitly report their necessary natural growth');
-  if(!geometry.overflow)assert.ok(arena.height<=geometry.targetHeight+1);
-  const heading=nodes.find(n=>n.id==='ribbon')??nodes.find(n=>n.id==='current-round')!;
-  assert.equal(arena.y,heading.y+heading.height+4,'preserve the original upper anchor');
+  assert.ok([35,25,15,0].includes(ellipse.rotation),'the initial width/count fit selects one approved angle');
+  assert.equal(geometry.stable,true);
+  const resized=layoutWebScreen(model,{...v,height:height!+160}),resizedArena=resized.nodes.find(n=>n.id==='arena-frame')!,resizedTable=resized.nodes.find(n=>n.id==='pantao-table')!;
+  assert.deepEqual([resizedArena.x,resizedArena.y,resizedArena.width,resizedArena.height,resizedTable.x,resizedTable.y,resizedTable.width,resizedTable.height],[arena.x,arena.y,arena.width,arena.height,table.x,table.y,table.width,table.height],'same width with changed height cannot resize or move the table');
+  const heading=nodes.find(n=>n.id==='current-round')!;
+  assert.equal(arena.y,heading.y+28+62,'a fixed phase/result slot anchors every state');
   const span=Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y));
   assert.ok(Math.abs(span-arena.height)<=1,'there is no empty padding above or below the actual cards');
   assert.ok(Math.abs(dock.y-(arena.y+arena.height)-4)<.1);
@@ -53,7 +52,7 @@ test('actual practice uses a compact tilted orbit with horizontal cards and imme
    }
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
-  if(width!>=393&&height!>=800)assert.ok(menu.every(n=>n.y+n.height<=v.height-v.bottom));
+  assert.ok(menu.every(n=>n.y+n.height<=v.height-v.bottom+layout.maxScroll+1),'the fixed arena keeps all menus reachable by scroll');
  }
 });
 
