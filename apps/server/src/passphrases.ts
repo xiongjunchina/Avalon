@@ -1,11 +1,12 @@
 import { DomainError } from './store.js';
 
-/** Deliberately accepts all-letter or all-digit choices without silent trimming. */
+/** Require letters and digits; preserve optional symbols, spaces and Unicode exactly. */
 export function validatePassphrase(passphrase: string, playerCode: string): void {
   const lower = passphrase.toLowerCase();
   const common = ['password','password1','password123','qwertyui','qwerty123','qwerty1234','abcdefgh','abcdefghi','iloveyou','letmein123','admin123','admin1234','88888888','00000000'];
   const sequence = ['01234567890123456789','98765432109876543210','abcdefghijklmnopqrstuvwxyz','zyxwvutsrqponmlkjihgfedcba'];
-  if (!/^[A-Za-z0-9]{8,64}$/.test(passphrase) || /^(.{1,4})\1+$/.test(lower)
+  if (passphrase.length < 8 || passphrase.length > 64 || !/[A-Za-z]/.test(passphrase)
+    || !/[0-9]/.test(passphrase) || /\p{Cc}/u.test(passphrase) || /^(.{1,4})\1+$/.test(lower)
     || common.includes(lower) || sequence.some(s => s.includes(lower))
     || lower.includes(playerCode)) throw new DomainError('PASSPHRASE_WEAK',400);
 }

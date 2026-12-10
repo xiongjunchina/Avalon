@@ -1,0 +1,142 @@
+[
+  {
+    "width": 393,
+    "scenario": "own",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/me/stats",
+      "/api/me/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 393,
+    "scenario": "forced",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/passphrase",
+      "/api/me",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "width": 393,
+    "scenario": "admin",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/admin/overview",
+      "/api/admin/settings",
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/admin/users",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "own",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/me/stats",
+      "/api/me/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "forced",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/passphrase",
+      "/api/me",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "admin",
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/admin/overview",
+      "/api/admin/settings",
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/admin/users",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase"
+    ],
+    "completed": true
+  }
+]

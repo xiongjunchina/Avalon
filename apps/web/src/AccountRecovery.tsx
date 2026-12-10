@@ -23,7 +23,7 @@ export function PassphraseForm({user,onSaved}:{user:User;onSaved:(user:User)=>vo
     <input id="account-new-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={passphrase} disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');setNotice('');}} aria-describedby="account-passphrase-hint"/>
     <label htmlFor="account-confirm-passphrase">再次输入口令</label>
     <input id="account-confirm-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={confirmation} disabled={busy} onChange={e=>{setConfirmation(e.target.value);setError('');}}/>
-    <p id="account-passphrase-hint" className="hint">8–64位字母或数字，无需强制混合；避开连续数字、重复字符和自己的玩家 ID。{user.mustChangePassphrase?'新口令必须与管理员给你的临时口令不同。':'请自行记住口令，平时在本机继续自动登录。'}</p>
+    <p id="account-passphrase-hint" className="hint">8–64位，须同时包含英文字母和数字，可加入符号；避开常见口令、重复组合和自己的玩家 ID。{user.mustChangePassphrase?'新口令必须与管理员给你的临时口令不同。':'请自行记住口令，平时在本机继续自动登录。'}</p>
     {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="hint passphrase-success" role="status">{notice}</p>}
     <button type="submit" disabled={busy} className="btn-primary-cta">{busy?'正在保存…':user.mustChangePassphrase?'保存私密口令并继续':'保存私密口令'}</button>
   </form>;

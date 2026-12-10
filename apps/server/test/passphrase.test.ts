@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { credentialFixture, credentialHeaders as headers } from './account-credential-fixture.js';
-import { verifySecret } from '../src/access-secrets.js';
+import { hashSecret, verifySecret } from '../src/access-secrets.js';
 import { LoginAttempts, validatePassphrase } from '../src/passphrases.js';
 const cookie = (token: string) => ({ cookie: `avalon_session=${token}` });
 
@@ -57,9 +57,33 @@ test('login controls enforce IP and global budgets and allow recovery after boun
   failures.clearAccount('owner'); failures.begin('owner','fresh-ip');
 });
 
-test('policy accepts arbitrary digit or letter choices while rejecting repeated patterns', () => {
-  validatePassphrase('59380724','111111'); validatePassphrase('LotusRiver','111111');
-  assert.throws(() => validatePassphrase('abcdabcd','111111'), /PASSPHRASE_WEAK/);
+test('policy requires letters and digits while allowing symbols, exact spaces and additional Unicode', () => {
+  for (const phrase of ['Lotus8River','A7!m$z?Q',' River8@64! ','Cloud7"<雪>&39','Orchid8🌙!']) {
+    assert.doesNotThrow(() => validatePassphrase(phrase,'111111'));
+  }
+  for (const phrase of ['59380724','LotusRiver','!@#$%^&*','ab12ab12','Lake111111!']) {
+    assert.throws(() => validatePassphrase(phrase,'111111'), /PASSPHRASE_WEAK/);
+  }
+});
+
+test('policy enforces 8 to 64 code units and rejects control characters without trimming', () => {
+  assert.doesNotThrow(() => validatePassphrase('A7!m$z?Q','111111'));
+  assert.doesNotThrow(() => validatePassphrase('A7!'+ 'x'.repeat(61),'111111'));
+  for (const phrase of ['A7!m$z?','A7!'+ 'x'.repeat(62), ...['\0','\n','\r','\t','\u007f','\u0085'].map(c=>'Lotus8River'+c)]) {
+    assert.throws(() => validatePassphrase(phrase,'111111'), /PASSPHRASE_WEAK/);
+  }
+});
+
+test('existing pure digit or letter passphrases still log in without applying the new setting policy', async t => {
+  const f = await credentialFixture(t), owner = await f.store.createGuest('既有账号');
+  const account = f.users.get(owner.user.id)!;
+  account.has_passphrase = true;
+  for (const passphrase of ['59380724','LotusRiver']) {
+    account.recovery_hash = await hashSecret(passphrase);
+    const login = await f.app.inject({method:'POST',url:'/api/sessions/switch',headers,payload:{playerCode:owner.user.playerCode,passphrase}});
+    assert.equal(login.statusCode,200,login.body);
+    assert.equal(login.json().user.id,owner.user.id);
+  }
 });
 
 test('admin temporary passphrase permits only authenticated replacement and cannot be reused as a permanent passphrase', async t => {
@@ -67,15 +91,18 @@ test('admin temporary passphrase permits only authenticated replacement and cann
   t.after(() => { if (beforeKey === undefined) delete process.env.ADMIN_KEY; else process.env.ADMIN_KEY = beforeKey; });
   const f = await credentialFixture(t), owner = await f.store.createGuest('原玩家'), other = await f.store.createGuest('旁观者');
   const roomId = f.seedRoom([owner.user.id, other.user.id]);
+  const temporaryPassphrase = ' River8@64! ', privatePassphrase = 'Cloud7"<雪>&39';
   const reset = (expectedPlayerCode: string, key = process.env.ADMIN_KEY!) => f.app.inject({ method: 'POST', url: `/api/admin/users/${owner.user.id}/passphrase`,
-    headers: { ...headers, 'x-admin-key': key }, payload: { expectedPlayerCode, temporaryPassphrase: 'River8642' } });
+    headers: { ...headers, 'x-admin-key': key }, payload: { expectedPlayerCode, temporaryPassphrase } });
   assert.equal((await reset(owner.user.playerCode!, 'wrong-admin')).statusCode, 401);
   assert.equal((await reset(other.user.playerCode!)).statusCode, 409);
   const changed = await reset(owner.user.playerCode!); assert.equal(changed.statusCode, 200, changed.body);
-  assert.equal(changed.json().mustChangePassphrase, true); assert.ok(!changed.body.includes('River8642'));
+  assert.equal(changed.json().mustChangePassphrase, true); assert.ok(!changed.body.includes(temporaryPassphrase));
+  assert.equal(await verifySecret(temporaryPassphrase,f.users.get(owner.user.id)!.recovery_hash),true);
+  assert.equal(await verifySecret(temporaryPassphrase.trim(),f.users.get(owner.user.id)!.recovery_hash),false);
   await assert.rejects(f.store.authenticate(owner.token), /UNAUTHENTICATED/);
   assert.equal((await f.store.authenticate(other.token)).id, other.user.id);
-  const login = await f.app.inject({ method: 'POST', url: '/api/sessions/switch', headers, payload: { playerCode: owner.user.playerCode, passphrase: 'River8642' } });
+  const login = await f.app.inject({ method: 'POST', url: '/api/sessions/switch', headers, payload: { playerCode: owner.user.playerCode, passphrase: temporaryPassphrase } });
   assert.equal(login.statusCode, 200, login.body); assert.equal(login.json().user.mustChangePassphrase, true);
   const session = String(login.headers['set-cookie']).split(';')[0];
   const pendingHeaders = { ...headers, cookie: session, 'x-avalon-user': owner.user.id };
@@ -96,16 +123,20 @@ test('admin temporary passphrase permits only authenticated replacement and cann
   }
   const legacy = await f.app.inject({ method: 'POST', url: '/api/me/recovery', headers: pendingHeaders, payload: { expectedUserId: owner.user.id } });
   assert.equal(legacy.statusCode, 403); assert.equal(legacy.json().error, 'PASSPHRASE_CHANGE_REQUIRED');
-  const same = await f.app.inject({ method: 'POST', url: '/api/me/passphrase', headers: pendingHeaders, payload: { expectedUserId: owner.user.id, passphrase: 'River8642' } });
+  const same = await f.app.inject({ method: 'POST', url: '/api/me/passphrase', headers: pendingHeaders, payload: { expectedUserId: owner.user.id, passphrase: temporaryPassphrase } });
   assert.equal(same.statusCode, 400); assert.equal(same.json().error, 'PASSPHRASE_REUSE');
-  const replacement = await f.app.inject({ method: 'POST', url: '/api/me/passphrase', headers: pendingHeaders, payload: { expectedUserId: owner.user.id, passphrase: 'Cloud7539' } });
+  const replacement = await f.app.inject({ method: 'POST', url: '/api/me/passphrase', headers: pendingHeaders, payload: { expectedUserId: owner.user.id, passphrase: privatePassphrase } });
   assert.equal(replacement.statusCode, 200, replacement.body); assert.equal(replacement.json().user.mustChangePassphrase, false);
   assert.equal((await f.app.inject({ url: `/api/rooms/${roomId}`, headers: pendingHeaders })).statusCode, 200);
+  const privateLogin = await f.app.inject({method:'POST',url:'/api/sessions/switch',headers,payload:{playerCode:owner.user.playerCode,passphrase:privatePassphrase}});
+  assert.equal(privateLogin.statusCode,200,privateLogin.body);
+  assert.equal(privateLogin.json().user.id,owner.user.id);
+  assert.equal(privateLogin.json().user.mustChangePassphrase,false);
 });
 
 test('setting a passphrase rejects short, common, repeated and public-number choices without trimming', async t => {
   const f = await credentialFixture(t), owner = await f.store.createGuest('原玩家');
-  for (const passphrase of ['123456', '12345678', 'aaaaaaaa', 'password', owner.user.playerCode!.padEnd(8, '0'), ' Good8426']) {
+  for (const passphrase of ['123456', '12345678', 'aaaaaaaa', 'password', 'password123', owner.user.playerCode!+'Lake8', 'Good8426\n']) {
     const response = await f.app.inject({ method: 'POST', url: '/api/me/passphrase', headers: { ...headers, ...cookie(owner.token) }, payload: { expectedUserId: owner.user.id, passphrase } });
     assert.equal(response.statusCode, 400); assert.equal(response.json().error, 'PASSPHRASE_WEAK');
   }

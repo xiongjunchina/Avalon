@@ -2,7 +2,7 @@ import { errors } from '../../../web/src/api.js';
 
 const miniGameErrors: Record<string, string> = {
   PASSPHRASE_INVALID:'玩家 ID 或口令不正确，请核对后重试。',
-  PASSPHRASE_WEAK:'请使用8–64位字母或数字，避开连续数字、重复字符和玩家ID。',
+  PASSPHRASE_WEAK:'口令需为8–64位，同时包含英文字母和数字；可附加符号、空格等字符，请避免易猜内容及控制字符。',
   PASSPHRASE_CHANGE_REQUIRED:'请先把临时口令改为自己的私密口令。',
   PASSPHRASE_REUSE:'新口令不能与当前有效口令相同，请换一个。',
   LOGIN_COOLDOWN:'尝试次数较多，请稍后再试。',
