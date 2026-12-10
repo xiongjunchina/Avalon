@@ -1,0 +1,16 @@
+{
+  "baselineCommit": "f907342ac568b75299e7879fb4a0a2a7133057c2",
+  "kind": "offline production Canvas render in independent headless Chrome",
+  "files": {
+    "apps/minigame/src/ui/web-document-layout.ts": "127c6c6567ec729bb00386815292012bd6f000216e53194411799c84a5250f9a",
+    "apps/minigame/src/ui/web-render.ts": "9b691062219cd2f1d7085a00039e052644720afc5f130e824784576dee324500",
+    "dist/minigame/art/fonts/sans.ttf": "8ae779db865713e7d0e57056e5ab0d8b5ae57ced8d9d60dd40b11d000c163f76",
+    "dist/minigame/art/fonts/calligraphy.ttf": "f64fe1743872512a11e753b98cd012dd3c9eed4ba31e1d72be6a4a99c0f29a26",
+    "dist/minigame/web-fonts/sans700.ttf": "fe38853eba603d73ca314dd538130be697055d3e33ffc058e21725e2d5b2385d",
+    "dist/minigame/web-fonts/display.ttf": "b587309074367ddd254aec936eef923769ffe9cf563b974d2659599547c4915a",
+    "dist/minigame/web-fonts/homeInterface.ttf": "6924c17a179b1461b4dc536005427c59b5b557331d122d719bda73480b3938e5"
+  },
+  "runtimeServicesStarted": [],
+  "databaseResourcesCreated": [],
+  "browserClosedByFinally": true
+}

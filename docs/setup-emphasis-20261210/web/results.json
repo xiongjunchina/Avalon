@@ -1,0 +1,749 @@
+{
+  "runId": "setup-emphasis-web-1796894831311",
+  "actualDatabaseResourcesCreated": [],
+  "reports": [
+    {
+      "mode": "classic",
+      "tab": "rules",
+      "width": 393,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/classic12-rules-393.png",
+      "clientWidth": 378,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 250.75,
+            "right": 287.375,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 312.375,
+            "right": 349,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 21,
+            "right": 185,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 193,
+            "right": 357,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "mode": "classic",
+      "tab": "roster",
+      "width": 393,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/classic12-roster-393.png",
+      "clientWidth": 378,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 250.75,
+            "right": 287.375,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 312.375,
+            "right": 349,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 21,
+            "right": 185,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 193,
+            "right": 357,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "mode": "brawl",
+      "tab": "rules",
+      "width": 393,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-rules-393.png",
+      "clientWidth": 378,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 250.75,
+            "right": 287.375,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 312.375,
+            "right": 349,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 21,
+            "right": 185,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 193,
+            "right": 357,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "mode": "brawl",
+      "tab": "roster",
+      "width": 393,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-roster-393.png",
+      "clientWidth": 378,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 250.75,
+            "right": 287.375,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 312.375,
+            "right": 349,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 21,
+            "right": 185,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 193,
+            "right": 357,
+            "top": 393,
+            "bottom": 437,
+            "width": 164,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "width": 393,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "mode": "brawl",
+      "tab": "rules",
+      "width": 320,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-rules-320.png",
+      "clientWidth": 305,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 183.75,
+            "right": 220.375,
+            "top": 184,
+            "bottom": 205,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 245.375,
+            "right": 282,
+            "top": 184,
+            "bottom": 205,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 15,
+            "right": 148.5,
+            "top": 384,
+            "bottom": 428,
+            "width": 133.5,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 156.5,
+            "right": 290,
+            "top": 384,
+            "bottom": 428,
+            "width": 133.5,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "mode": "brawl",
+      "tab": "roster",
+      "width": 320,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-roster-320.png",
+      "clientWidth": 305,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 183.75,
+            "right": 220.375,
+            "top": 184,
+            "bottom": 205,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 245.375,
+            "right": 282,
+            "top": 184,
+            "bottom": 205,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 15,
+            "right": 148.5,
+            "top": 384,
+            "bottom": 428,
+            "width": 133.5,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 156.5,
+            "right": 290,
+            "top": 384,
+            "bottom": 428,
+            "width": 133.5,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "width": 320,
+      "errors": [],
+      "unexpected": []
+    },
+    {
+      "mode": "brawl",
+      "tab": "rules",
+      "width": 1280,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-rules-1280.png",
+      "clientWidth": 1265,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 825.25,
+            "right": 861.875,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 886.875,
+            "right": 923.5,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 333.5,
+            "right": 628.5,
+            "top": 344,
+            "bottom": 388,
+            "width": 295,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 636.5,
+            "right": 931.5,
+            "top": 344,
+            "bottom": 388,
+            "width": 295,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "mode": "brawl",
+      "tab": "roster",
+      "width": 1280,
+      "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web/brawl12-roster-1280.png",
+      "clientWidth": 1265,
+      "counts": [
+        {
+          "text": "蓝方 7",
+          "color": "rgb(30, 64, 175)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(30, 64, 175)",
+          "selected": null,
+          "rect": {
+            "left": 825.25,
+            "right": 861.875,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        },
+        {
+          "text": "红方 5",
+          "color": "rgb(153, 27, 27)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "13px",
+          "border": "0px",
+          "borderColor": "rgb(153, 27, 27)",
+          "selected": null,
+          "rect": {
+            "left": 886.875,
+            "right": 923.5,
+            "top": 191,
+            "bottom": 212,
+            "width": 36.625,
+            "height": 21
+          }
+        }
+      ],
+      "tabs": [
+        {
+          "text": "规则设置",
+          "color": "rgb(99, 60, 26)",
+          "background": "rgb(254, 251, 242)",
+          "gradient": "none",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(185, 155, 85)",
+          "selected": "false",
+          "rect": {
+            "left": 333.5,
+            "right": 628.5,
+            "top": 344,
+            "bottom": 388,
+            "width": 295,
+            "height": 44
+          }
+        },
+        {
+          "text": "阵容配置 · 12人",
+          "color": "rgb(255, 251, 235)",
+          "background": "rgba(0, 0, 0, 0)",
+          "gradient": "linear-gradient(rgb(180, 83, 9), rgb(120, 53, 15))",
+          "weight": "700",
+          "size": "14px",
+          "border": "1px",
+          "borderColor": "rgb(247, 223, 157)",
+          "selected": "true",
+          "rect": {
+            "left": 636.5,
+            "right": 931.5,
+            "top": 344,
+            "bottom": 388,
+            "width": 295,
+            "height": 44
+          }
+        }
+      ],
+      "group": "8px",
+      "activeContrast": 4.842409024801452,
+      "blueContrast": 8.298298576254163,
+      "redContrast": 7.905988582397987
+    },
+    {
+      "width": 1280,
+      "errors": [],
+      "unexpected": []
+    }
+  ]
+}

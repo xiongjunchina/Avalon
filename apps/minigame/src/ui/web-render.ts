@@ -257,9 +257,8 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(n.text,cx,cy,n.width-12,n.fontSize??14,'center',sans,'700',n.selected?'#fffbeb':'#5b3619');return;
   }
   if(n.skin==='setup-c-tab'){
-    fill(ctx,n,n.selected?gradient(ctx,n,['#fffdf4','#f6e4b4'],180):'transparent',8,'transparent');
-    if(n.selected){ctx.fillStyle='#9a4a12';ctx.fillRect(n.x,n.y+n.height-3,n.width,3);}
-    write(n.text,cx,cy,n.width-14,n.fontSize??14,'center',sans,'700',n.selected?'#713a12':'#80653e');return;
+    fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fefbf2',10,n.selected?'#fde68a':'#b99b55');
+    write(n.text,cx,cy,n.width-14,n.fontSize??14,'center',sans,'700',n.selected?'#fffbeb':'#633c1a');return;
   }
   if(n.skin==='setup-c-submit'||n.skin==='setup-c-practice'){
     const main=n.skin==='setup-c-submit';fill(ctx,n,main?gradient(ctx,n,['#f2a50f','#be6507'],180):'#fffaf0f5',14,main?'#ffe9a4':'#c9ac65');

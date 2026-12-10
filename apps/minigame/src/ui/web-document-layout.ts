@@ -996,16 +996,20 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           [left,right].forEach(([id,label,selected],i)=>button(id,label,y+4,{skin:'setup-c-select',fontFace:'sans',fontSize:14,weight:'700',selected},x+4+i*(half+gap),half-4,38));y+=52;
         }
         const countD=42,countH=126;panel('setup-count-frame',y,countH,'setup-c-frame');
-        txt('setup-count-label','玩家人数',y+8,13,{weight:'600',lineHeight:20},x+12,w-24);
-        txt('setup-count-summary','蓝方 '+roster.blue.total+' · 红方 '+roster.red.total,y+8,12,{tone:'muted',align:'right',lineHeight:20},x+12,w-24);
+        const summaryParts=[['blue','蓝方 '+roster.blue.total],['muted',' · '],['red','红方 '+roster.red.total]] as const;
+        const summaryWidths=summaryParts.map(([,text])=>measure(text,12,'sans','700')+.5),summaryW=summaryWidths.reduce((sum,value)=>sum+value,0);
+        let summaryX=x+w-12-summaryW;
+        txt('setup-count-label','玩家人数',y+8,13,{weight:'600',lineHeight:20},x+12,summaryX-x-20);
+        summaryParts.forEach(([tone,text],i)=>{txt('setup-count-summary:'+tone,text,y+8,12,{tone,weight:'700',lineHeight:20,lines:[text]},summaryX,summaryWidths[i]);summaryX+=summaryWidths[i];});
         const countCell=(w-24)/4;
         for(let count=5;count<=12;count++)button('count:'+count,String(count),y+33+Math.floor((count-5)/4)*47,{skin:'setup-c-count',selected:settings.playerCount===count,fontFace:'display',fontSize:18},x+12+((count-5)%4+.5)*countCell-countD/2,countD,countD);y+=countH+8;
         const primary=model.rows.find(r=>r.id==='createRoom'),practice=model.rows.find(r=>r.id==='startPractice'),practiceW=primary?Math.min(112,w*.34):w;
         if(primary)button(primary.id,settings.brawlModeEnabled?'开启乱斗房':'开启常规房',y,{primary:true,skin:'setup-c-submit',fontFace:'sans',fontSize:16,weight:'700'},x,w-practiceW-gap,48);
         if(practice)button(practice.id,'单人试玩',y,{skin:'setup-c-practice',fontFace:'sans',fontSize:16,weight:'700'},primary?x+w-practiceW:x,practiceW,48);y+=56;
         panel('setup-tabs:frame',y,44,'setup-c-frame');
-        button('setupTab:rules','规则设置',y+3,{skin:'setup-c-tab',fontFace:'sans',fontSize:14,weight:'700',selected:!isRoster},x+3,(w-6)/2,38);
-        button('setupTab:roster','阵容配置 · '+settings.playerCount+'人',y+3,{skin:'setup-c-tab',fontFace:'sans',fontSize:14,weight:'700',selected:isRoster},x+w/2,(w-6)/2,38);y+=53;
+        const tabW=(w-14)/2;
+        button('setupTab:rules','规则设置',y+3,{skin:'setup-c-tab',fontFace:'sans',fontSize:14,weight:'700',selected:!isRoster},x+3,tabW,38);
+        button('setupTab:roster','阵容配置 · '+settings.playerCount+'人',y+3,{skin:'setup-c-tab',fontFace:'sans',fontSize:14,weight:'700',selected:isRoster},x+3+tabW+8,tabW,38);y+=53;
         if(isRoster){
           for(const group of [roster.blue,roster.red]){
             const inner=w-24,cols=Math.min(group.items.length,Math.max(1,Math.floor((inner+8)/64))),cw=(inner-(cols-1)*8)/cols,cardH=84,rows=Math.ceil(group.items.length/cols),height=42+rows*cardH+(rows-1)*8+12;
