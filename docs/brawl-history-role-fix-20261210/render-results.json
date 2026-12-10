@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-10",
+  "sourceRuntimeCommit": "dc00eff",
+  "data": "synthetic, no database",
+  "web": [
+    {
+      "width": 393,
+      "height": 844,
+      "historyRole": "观音菩萨",
+      "rosterRole": "观音菩萨 · 蓝方",
+      "replayRole": "观音菩萨 · 蓝方 · 7 号位",
+      "overflow": false,
+      "failedImages": [],
+      "fonts": "loaded",
+      "errors": [],
+      "failed": []
+    },
+    {
+      "width": 1280,
+      "height": 844,
+      "historyRole": "观音菩萨",
+      "rosterRole": "观音菩萨 · 蓝方",
+      "replayRole": "观音菩萨 · 蓝方 · 7 号位",
+      "overflow": false,
+      "failedImages": [],
+      "fonts": "loaded",
+      "errors": [],
+      "failed": []
+    }
+  ],
+  "canvas": [
+    {
+      "kind": "history",
+      "width": 393,
+      "fonts": "loaded",
+      "failed": [],
+      "roleNodes": [
+        {
+          "id": "history-role:00000000-0000-4000-8000-000000000001",
+          "text": "观音菩萨 · 蓝方 · 孙悟空躲过了刺杀",
+          "y": 609,
+          "height": 24
+        }
+      ],
+      "scroll": 80.83749999999998
+    },
+    {
+      "kind": "stats",
+      "width": 393,
+      "fonts": "loaded",
+      "failed": [],
+      "roleNodes": [
+        {
+          "id": "brawl-role:guanyin_pusa",
+          "text": "观音菩萨",
+          "image": "roles/brawl-guanyin-160.webp",
+          "y": 218,
+          "height": 154.125
+        }
+      ],
+      "scroll": 754.7125
+    },
+    {
+      "kind": "history",
+      "width": 1280,
+      "fonts": "loaded",
+      "failed": [],
+      "roleNodes": [
+        {
+          "id": "history-role:00000000-0000-4000-8000-000000000001",
+          "text": "观音菩萨 · 蓝方 · 孙悟空躲过了刺杀",
+          "y": 609,
+          "height": 24
+        }
+      ],
+      "scroll": 6.6375000000000455
+    },
+    {
+      "kind": "stats",
+      "width": 1280,
+      "fonts": "loaded",
+      "failed": [],
+      "roleNodes": [
+        {
+          "id": "brawl-role:guanyin_pusa",
+          "text": "观音菩萨",
+          "image": "roles/brawl-guanyin-160.webp",
+          "y": 218,
+          "height": 154.125
+        }
+      ],
+      "scroll": 680.5125
+    }
+  ],
+  "tests": {
+    "newServerProjection": 6,
+    "newWeb": 2,
+    "newMiniGame": 2,
+    "existingWebAccount": 2,
+    "existingMiniAccountAndReplay": 2,
+    "total": 14,
+    "typecheck": "passed",
+    "postgres": "separate isolated PostgreSQL verification executed by root; see release evidence"
+  },
+  "boundaries": [
+    "No WeChat device or developer-tools acceptance",
+    "No real player state or history rewritten",
+    "No production account or game fixture created"
+  ]
+}

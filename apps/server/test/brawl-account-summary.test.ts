@@ -4,6 +4,7 @@ import { defaultBrawlSettings, type Role } from '@avalon/contracts';
 import { BRAWL_ROLE_REGISTRY, type GameState } from '@avalon/game-core';
 import { Accounts, historyQuery } from '../src/accounts.js';
 import { AdminService } from '../src/admin.js';
+import { brawlHistorySelfFields, brawlReplayFields } from '../src/replay-brawl.js';
 import type { PostgresStore } from '../src/store.js';
 
 // In-memory persisted-row fixtures only: no database, account, room or game is created.
@@ -59,6 +60,17 @@ test('classic history keeps its classic contract and ignores unrecorded brawl id
   assert.equal(replay.brawlRoles, undefined);
 });
 
+test('recorded brawl camp is authoritative, unknown role stays explicit and active identities remain private', async () => {
+  const f=fixture(), id='fixture-guanyin_pusa';
+  f.state.roles[id]='minion';
+  assert.equal((await f.accounts.replay(id,f.state.id)).self.team,'blue');
+  f.state.brawlRoles![id]='removed-legacy-role';
+  assert.equal((await f.accounts.replay(id,f.state.id)).self.brawlRoleName,'未知乱斗角色');
+  f.state.phase='proposing';
+  assert.deepEqual(brawlHistorySelfFields(f.state,id),{});
+  assert.deepEqual(brawlReplayFields(f.state),{});
+});
+
 test('admin completed replay uses the same recorded brawl identity as the personal replay', async () => {
   const f = fixture(), id = f.state.players[0].id;
   const admin = await new AdminService(f.store).getGameReplay(f.state.id);
@@ -68,7 +80,7 @@ test('admin completed replay uses the same recorded brawl identity as the person
 
 test('brawl role statistics are separated from classic placeholders while preserving total wins and team counts', async () => {
   const rows: { role: Role; brawl_role_id: string | null; winner: string | null; count: number }[] = [
-    { role: 'loyal', brawl_role_id: 'guanyin_pusa', winner: 'blue', count: 2 },
+    { role: 'minion', brawl_role_id: 'guanyin_pusa', winner: 'blue', count: 2 },
     { role: 'loyal', brawl_role_id: 'guanyin_pusa', winner: 'red', count: 1 },
     { role: 'loyal', brawl_role_id: 'guanyin_pusa', winner: null, count: 1 },
     { role: 'minion', brawl_role_id: 'yutu_jing', winner: 'red', count: 1 },
