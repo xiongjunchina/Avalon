@@ -23,7 +23,7 @@ test('confirmation mismatch and invalid lengths make no credential request; canc
   const form=new PassphraseForm(user,'admin'),values=['short','different99'];let calls=0;
   await form.handle('passphrase:input',async()=>values.shift(),async()=>{calls++;});
   await form.handle('passphrase:confirm',async()=>values.shift(),async()=>{calls++;});
-  await assert.rejects(form.handle('passphrase:submit',async()=>'',async()=>{calls++;}),/8–64/);
+  await assert.rejects(form.handle('passphrase:submit',async()=>'',async()=>{calls++;}),/口令≥8位，须含字母和数字/);
   assert.equal(calls,0);
   assert.equal(await form.handle('passphrase:cancel',async()=>'',async()=>{}),'cancel');
   assert.equal(form.model().web?.document?.passphrase?.hasConfirmation,false);
@@ -41,7 +41,7 @@ test('new phrases require both ASCII letters and digits, use JS length, and reje
   for(const phrase of ['abcdefgh','12345678','纯中文１２３四五六','Abcd!１２３','中文!12345','Abc12!','A1'+ '🙂'.repeat(32),'Abcd1!x\u0000','Abcd1!x\u0085','Abcd1!x\u009f']){
     const form=new PassphraseForm(user),sent:string[]=[];
     await form.handle('passphrase:input',async()=>phrase,async()=>{});await form.handle('passphrase:confirm',async()=>phrase,async()=>{});
-    await assert.rejects(form.handle('passphrase:submit',async()=>'',async p=>{sent.push(p);}),/8–64|英文字母|控制/);
+    await assert.rejects(form.handle('passphrase:submit',async()=>'',async p=>{sent.push(p);}),/口令≥8位|口令过长|控制/);
     assert.deepEqual(sent,[]);
   }
 });

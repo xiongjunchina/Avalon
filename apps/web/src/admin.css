@@ -857,3 +857,5 @@
 @media(max-width:380px){.admin-passphrase-reset{padding:16px}.admin-passphrase-reset h2{font-size:20px}}
 .admin-passphrase-reset { --ink:#241208; --muted:#78350f; --surface:#fefcf5; }
 .admin-passphrase-reset input:not([type="checkbox"]):not([type="radio"]) { background:#fffaf0; color:#241208; border-color:#d4af37; }
+.admin-passphrase-reset :is(.passphrase-policy-hint,.error) { font:400 12px/18px var(--sans,sans-serif); text-align:left; }
+.admin-passphrase-reset .error { padding:8px 10px; }

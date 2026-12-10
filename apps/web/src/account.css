@@ -284,4 +284,6 @@
 .app-shell .forced-passphrase-panel>.hint { background:transparent; padding:0; color:#78350f; }
 .app-shell .account-passphrase-form label { color:#241208; }
 .app-shell .account-passphrase-form input:not([type="checkbox"]):not([type="radio"]) { background:#fffaf0; color:#241208; border-color:#d4af37; }
+.app-shell .account-passphrase-form :is(.passphrase-policy-hint,.error) { font:400 12px/18px var(--sans,sans-serif); text-align:left; }
+.app-shell .account-passphrase-form .error { padding:8px 10px; }
 @media(max-width:380px){.app-shell .forced-passphrase-panel.account.panel{padding:16px}}

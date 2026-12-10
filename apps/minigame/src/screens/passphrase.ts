@@ -26,12 +26,14 @@ export class PassphraseForm {
     if(id==='passphrase:cancel'){if(!this.forced){this.clear();return 'cancel';}return;}
     if(id==='passphrase:logout'){this.clear();return 'logout';}
     if(id==='passphrase:input'||id==='passphrase:confirm'){
-      const value=await input(id==='passphrase:confirm'?'再次输入口令':this.mode==='admin'?'临时口令（8–64位，含英文字母和数字）':'新私密口令（8–64位，含英文字母和数字）',64,{secret:true});
+      const value=await input(id==='passphrase:confirm'?'再次输入口令':this.mode==='admin'?'临时口令（≥8位，含字母和数字）':'新私密口令（≥8位，含字母和数字）',64,{secret:true});
       if(value!==undefined){if(id==='passphrase:input')this.phrase=value;else this.confirmation=value;}
       return;
     }
     if(id!=='passphrase:submit')return;
-    if(this.phrase.length<8||this.phrase.length>64||!/[A-Za-z]/.test(this.phrase)||!/[0-9]/.test(this.phrase)||/[\u0000-\u001f\u007f-\u009f]/.test(this.phrase))throw Error('口令需为8–64位，同时包含英文字母和数字；可使用符号和空格，不能包含控制字符。');
+    if(this.phrase.length>64)throw Error('口令过长，请适当缩短。');
+    if(this.phrase.length<8||!/[A-Za-z]/.test(this.phrase)||!/[0-9]/.test(this.phrase))throw Error('口令≥8位，须含字母和数字，可使用符号。');
+    if(/[\u0000-\u001f\u007f-\u009f]/.test(this.phrase))throw Error('口令不能包含控制字符。');
     if(this.phrase!==this.confirmation)throw Error('两次输入的口令不一致，请重新确认。');
     await submit(this.phrase);this.clear();return 'saved';
   }

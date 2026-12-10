@@ -25,7 +25,7 @@ export function AdminPassphraseReset({user,request,onClose}:{user:AdminUserSumma
           <p>请先线下核实本人身份。本次会退出该账号所有设备的登录，保留玩家 ID、战绩和专用房归属。</p>
           <label htmlFor="admin-temporary-passphrase">临时口令</label><input id="admin-temporary-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} value={passphrase} required disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
           <label htmlFor="admin-confirm-temporary-passphrase">再次输入临时口令</label><input id="admin-confirm-temporary-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} value={confirmation} required disabled={busy} onChange={e=>{setConfirmation(e.target.value);setError('');}}/>
-          <p className="hint">8–64位，须同时包含英文字母和数字，可加入符号。玩家首次登录后必须更改，之后管理员不能查看他的私密口令。</p>
+          <p className="hint passphrase-policy-hint">口令≥8位，须含字母和数字，可使用符号。玩家首次登录后须更改，管理员无法查看新口令。</p>
           {error&&<p className="error" role="alert">{error}</p>}
           <button type="submit" className="btn-primary-cta" disabled={busy}>{busy?'正在重置…':'确认重置临时口令'}</button>
         </form>}

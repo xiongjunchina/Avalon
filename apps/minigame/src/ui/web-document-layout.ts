@@ -173,14 +173,14 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     const p=doc.passphrase;y+=8;
     const title=txt('passphrase-title',p.mode==='admin'?'重置玩家口令':p.forced?'设置自己的私密口令':'账号口令',y,22,{weight:'700',tone:'gold',lineHeight:31});y+=title.height+16;
     const target=txt('passphrase-target',p.nickname+' · 玩家 ID '+p.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;
-    for(const row of feedback){const message=txt(row.id,row.text,y,14,{tone:row.id==='error'?'red':'gold',lineHeight:23});y+=message.height+12;}
+    for(const row of feedback){const message=txt(row.id,row.text,y,row.id==='error'?12:14,{tone:row.id==='error'?'red':'gold',lineHeight:row.id==='error'?18:23,weight:'400'});y+=message.height+12;}
     const help=txt('passphrase-help',p.mode==='admin'?'请先线下核实本人身份。重置会退出该 ID 的所有旧登录；玩家用临时口令登录后，必须更换自己的私密口令。':p.forced?'你正在使用管理员提供的临时口令。请设置不同的新口令，完成后才能继续游戏。':'在自己的设备上保持自动登录；换设备时使用玩家 ID 和口令。保存后其他设备将退出。',y,14,{lineHeight:23});y+=help.height+16;
     txt('passphrase-label',p.mode==='admin'?'临时口令':'新私密口令',y,16,{weight:'700'});y+=30;
-    button('passphrase:input',p.hasInput?'••••••••（已填写）':'8–64位，含英文字母和数字',y,{skin:'input',fontSize:16,muted:!p.hasInput},x,w,48);y+=62;
+    button('passphrase:input',p.hasInput?'••••••••（已填写）':'口令≥8位，含字母和数字',y,{skin:'input',fontSize:16,muted:!p.hasInput},x,w,48);y+=62;
     txt('passphrase-confirm-label','再次输入确认',y,16,{weight:'700'});y+=30;
     button('passphrase:confirm',p.hasConfirmation?'••••••••（已填写）':'再次输入相同口令',y,{skin:'input',fontSize:16,muted:!p.hasConfirmation},x,w,48);y+=58;
-    const policyHint='须同时含英文字母和数字；可附加符号、空格等字符，不能含控制字符。';
-    const note=txt('passphrase-note',policyHint+(p.mode==='admin'?'临时口令请线下单独告诉本人。':'请避免使用容易猜到的内容。'),y,13,{tone:'muted',lineHeight:21});y+=note.height+16;
+    const policyHint='口令≥8位，须含字母和数字，可使用符号。';
+    const note=txt('passphrase-note',policyHint+(p.mode==='admin'?'临时口令请线下单独告诉本人。':'请避免使用容易猜到的内容。'),y,12,{tone:'muted',lineHeight:18,weight:'400'});y+=note.height+16;
     button('passphrase:submit',p.mode==='admin'?'确认重置口令':'保存私密口令',y,{skin:'waiting-primary',fontSize:16,weight:'700',disabled:!p.hasInput||!p.hasConfirmation},x,w,48);y+=58;
     button(p.forced?'passphrase:logout':'passphrase:cancel',p.forced?'退出登录':'取消',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
   }else if(auth){
@@ -785,7 +785,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
       button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,w,40);y+=46;
-      const recoveryNote=txt('account-recovery-help','8–64位且同时含英文字母和数字，可附加符号等字符。忘记或未设置时可联系管理员。',y,12.5,{lineHeight:19});y+=recoveryNote.height+14;
+      const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可使用符号。忘记或未设置时可联系管理员。',y,12,{lineHeight:18,weight:'400'});y+=recoveryNote.height+14;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {

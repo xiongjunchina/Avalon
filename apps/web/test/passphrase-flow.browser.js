@@ -3,7 +3,7 @@
 async (page) => {
   const check=(value,message)=>{if(!value)throw Error(message);};
   const base='http://127.0.0.1:5174';
-  const out='/Users/xjun/Gitrepo/Avalon/docs/passphrase-policy-20261210/web';
+  const out='/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web';
   const user={id:'00000000-0000-4000-8000-000000000001',nickname:'示例玩家',playerCode:'123456',avatar:'leaf',hasPassphrase:false,mustChangePassphrase:false};
   const score={completed:0,wins:0,losses:0,aborted:0,winRate:null};
   const stats={...score,byTeam:{blue:score,red:score},byRole:Object.fromEntries(['merlin','percival','guinevere','loyal','morgana','assassin','mordred','oberon','minion'].map(r=>[r,score]))};
@@ -12,6 +12,13 @@ async (page) => {
     const context=await page.context().browser().newContext({viewport:{width,height:844}});
     const p=await context.newPage();const errors=[],unexpected=[],requests=[];
     let current={...user,mustChangePassphrase:scenario==='forced'},saves=0;
+    const captures=[];
+    const capture=async options=>{
+      await p.evaluate(()=>document.fonts.ready);
+      const copy=await p.locator('.passphrase-policy-hint,.account-passphrase-form .error,.admin-passphrase-reset .error').evaluateAll(els=>els.map(el=>({text:el.textContent,fontSize:getComputedStyle(el).fontSize,lineHeight:getComputedStyle(el).lineHeight,weight:getComputedStyle(el).fontWeight})));
+      for(const item of copy){check(!item.text.includes('64'),'upper limit shown');check(item.fontSize==='12px'&&item.lineHeight==='18px'&&item.weight==='400','policy typography too large');}
+      captures.push({path:options.path,copy});await p.screenshot(options);
+    };
     p.on('pageerror',e=>errors.push(e.message));
     await p.addInitScript(({user,scenario})=>{
       localStorage.clear();sessionStorage.clear();
@@ -50,9 +57,9 @@ async (page) => {
         await p.getByLabel('设置私密口令',{exact:true}).fill('42715839');
         await p.getByLabel('再次输入口令',{exact:true}).fill('42715839');
         await p.getByRole('button',{name:'保存私密口令',exact:true}).click();
-        await p.getByRole('alert').filter({hasText:'同时包含英文字母和数字，可加入符号'}).waitFor();
+        await p.getByRole('alert').filter({hasText:'须含字母和数字，可使用符号'}).waitFor();
         check(requests.filter(path=>path==='/api/me/passphrase').length===0,'digits-only draft was sent to server');
-        await p.screenshot({path:out+'/web-own-error-'+width+'.png'});
+        await capture({path:out+'/web-own-error-'+width+'.png'});
         await p.getByLabel('设置私密口令',{exact:true}).fill('Moon!Garden28');
         await p.getByLabel('再次输入口令',{exact:true}).fill('Moon!Garden29');
         await p.getByRole('button',{name:'保存私密口令',exact:true}).click();
@@ -70,7 +77,7 @@ async (page) => {
         await p.getByLabel('再次输入口令',{exact:true}).fill('Temp!River28');
         await p.getByRole('button',{name:'保存私密口令并继续',exact:true}).click();
         await p.getByRole('alert').filter({hasText:'新口令不能与当前有效口令相同'}).waitFor();
-        await p.screenshot({path:out+'/web-forced-error-'+width+'.png'});
+        await capture({path:out+'/web-forced-error-'+width+'.png'});
         await p.getByLabel('新的私密口令',{exact:true}).fill('Moon!Garden28');
         await p.getByLabel('再次输入口令',{exact:true}).fill('Moon!Garden28');
       }else{
@@ -80,13 +87,13 @@ async (page) => {
         await p.getByLabel('临时口令',{exact:true}).fill('password1');
         await p.getByLabel('再次输入临时口令',{exact:true}).fill('password1');
         await p.getByRole('button',{name:'确认重置临时口令'}).click();
-        await p.getByRole('alert').filter({hasText:'口令需为8–64位'}).waitFor();
-        await p.screenshot({path:out+'/web-admin-reset-error-'+width+'.png'});
+        await p.getByRole('alert').filter({hasText:'口令≥8位'}).waitFor();
+        await capture({path:out+'/web-admin-reset-error-'+width+'.png'});
         await p.getByLabel('临时口令',{exact:true}).fill('Temp!River28');
         await p.getByLabel('再次输入临时口令',{exact:true}).fill('Temp!River28');
       }
       await p.evaluate(()=>document.fonts.ready);
-      await p.screenshot({path:out+'/web-'+scenario+'-'+width+'.png'});
+      await capture({path:out+'/web-'+scenario+'-'+width+'.png'});
       const before=await p.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,fonts:document.fonts.status,failedImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).map(i=>i.getAttribute('src')),inputTypes:[...document.querySelectorAll('input[id*=passphrase]')].map(i=>i.type)}));
       if(scenario==='forced'){
         await p.getByRole('button',{name:'保存私密口令并继续'}).click();
@@ -96,12 +103,12 @@ async (page) => {
         await p.getByRole('button',{name:'确认重置临时口令'}).click();
         await p.getByRole('status').filter({hasText:'临时口令已设置'}).waitFor();
         check(await p.locator('.admin-passphrase-reset input').count()===0,'temporary input retained after success');
-        await p.screenshot({path:out+'/web-admin-reset-success-'+width+'.png'});
+        await capture({path:out+'/web-admin-reset-success-'+width+'.png'});
       }
       const privateStored=await p.evaluate(()=>Object.values(localStorage).some(v=>/Moon!Garden28|Temp!River28/.test(v)));
       check(!privateStored,'private passphrase persisted');check(!before.overflow,'horizontal overflow');check(errors.length===0,'page errors');check(unexpected.length===0,'unexpected API paths');
       if(scenario!=='admin')check(await p.evaluate(()=>!localStorage.getItem('avalon_account_recovery_keys')?.includes('old-synthetic')),'old recovery key retained');
-      report.push({width,scenario,...before,errors,unexpected,privateStored,requests,completed:true});
+      report.push({width,scenario,captures,...before,errors,unexpected,privateStored,requests,completed:true});
     }finally{await context.close();}
   }
   return report;

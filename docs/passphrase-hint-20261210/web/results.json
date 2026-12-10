@@ -1,0 +1,330 @@
+[
+  {
+    "width": 393,
+    "scenario": "own",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-own-error-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。请自行记住口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号；勿使用换行等控制字符。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-own-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。请自行记住口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/me/stats",
+      "/api/me/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 393,
+    "scenario": "forced",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-forced-error-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。新口令须与临时口令不同。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "新口令不能与当前有效口令相同，请换一个。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-forced-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。新口令须与临时口令不同。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/passphrase",
+      "/api/me",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "width": 393,
+    "scenario": "admin",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-reset-error-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。玩家首次登录后须更改，管理员无法查看新口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号；请避开易猜内容或控制字符。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-393.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。玩家首次登录后须更改，管理员无法查看新口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-reset-success-393.png",
+        "copy": []
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/admin/overview",
+      "/api/admin/settings",
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/admin/users",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "own",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-own-error-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。请自行记住口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号；勿使用换行等控制字符。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-own-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。请自行记住口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/me/stats",
+      "/api/me/passphrase"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "forced",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-forced-error-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。新口令须与临时口令不同。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "新口令不能与当前有效口令相同，请换一个。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-forced-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。新口令须与临时口令不同。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/passphrase",
+      "/api/me",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "width": 1280,
+    "scenario": "admin",
+    "captures": [
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-reset-error-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。玩家首次登录后须更改，管理员无法查看新口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          },
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号；请避开易猜内容或控制字符。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-1280.png",
+        "copy": [
+          {
+            "text": "口令≥8位，须含字母和数字，可使用符号。玩家首次登录后须更改，管理员无法查看新口令。",
+            "fontSize": "12px",
+            "lineHeight": "18px",
+            "weight": "400"
+          }
+        ]
+      },
+      {
+        "path": "/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web/web-admin-reset-success-1280.png",
+        "copy": []
+      }
+    ],
+    "overflow": false,
+    "fonts": "loaded",
+    "failedImages": [],
+    "inputTypes": [
+      "password",
+      "password"
+    ],
+    "errors": [],
+    "unexpected": [],
+    "privateStored": false,
+    "requests": [
+      "/api/admin/overview",
+      "/api/admin/settings",
+      "/api/system/announcement",
+      "/api/me",
+      "/api/friends",
+      "/api/admin/users",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase",
+      "/api/admin/users/00000000-0000-4000-8000-000000000001/passphrase"
+    ],
+    "completed": true
+  }
+]
