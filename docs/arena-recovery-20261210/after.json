@@ -1,0 +1,6594 @@
+{
+  "tag": "after",
+  "passed": true,
+  "actualDatabaseResourcesCreated": [],
+  "reports": [
+    {
+      "viewport": {
+        "width": 360,
+        "height": 650
+      },
+      "phase": "mission",
+      "layout": "perspective",
+      "width": 344,
+      "height": 436,
+      "viewportHeight": 650,
+      "arenaTop": 103,
+      "reservedBelow": 171,
+      "rotation": "-10deg",
+      "tableWidth": "201.36847735875708px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 209.0859375,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 202.0859375,
+              "y": 46,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 207.71875,
+              "y": 66,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 215.578125,
+              "y": 84,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 209.3828125,
+              "y": 102,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 269.1171875,
+              "y": 31.09375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 262.1171875,
+              "y": 77.09375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 275.609375,
+              "y": 97.09375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 269.4140625,
+              "y": 115.09375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 289.921875,
+              "y": 134.359375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 282.921875,
+              "y": 180.359375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 296.4140625,
+              "y": 200.359375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 290.21875,
+              "y": 218.359375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 246.7734375,
+              "y": 236.78125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 239.7734375,
+              "y": 282.78125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 253.265625,
+              "y": 302.78125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 247.0703125,
+              "y": 320.78125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 193.21875,
+              "y": 297.6484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 186.21875,
+              "y": 343.6484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 199.7109375,
+              "y": 363.6484375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 193.515625,
+              "y": 381.6484375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 132.796875,
+              "y": 344.4296875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 125.796875,
+              "y": 390.4296875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 133.09375,
+              "y": 410.4296875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 72.3046875,
+              "y": 353.2734375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 65.3046875,
+              "y": 399.2734375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 72.6015625,
+              "y": 419.2734375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 18.453125,
+              "y": 314.390625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 11.453125,
+              "y": 360.390625,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 18.75,
+              "y": 380.390625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 9.8203125,
+              "y": 230.21875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 2.8203125,
+              "y": 276.21875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 10.1171875,
+              "y": 296.21875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 41.109375,
+              "y": 145.9921875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 34.109375,
+              "y": 191.9921875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 41.40625,
+              "y": 211.9921875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 95.0546875,
+              "y": 76.1953125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 88.0546875,
+              "y": 122.1953125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 95.3515625,
+              "y": 142.1953125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 148.515625,
+              "y": 36.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 141.515625,
+              "y": 82.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 148.8125,
+              "y": 102.484375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 650
+      },
+      "phase": "team_vote",
+      "layout": "perspective",
+      "width": 344,
+      "height": 436,
+      "viewportHeight": 650,
+      "arenaTop": 103,
+      "reservedBelow": 98,
+      "rotation": "-10deg",
+      "tableWidth": "201.36847735875708px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 209.0859375,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 202.0859375,
+              "y": 46,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 207.71875,
+              "y": 66,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "已选",
+              "x": 215.578125,
+              "y": 84,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 203.46875,
+              "y": 102,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 269.1171875,
+              "y": 31.09375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 262.1171875,
+              "y": 77.09375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "已选",
+              "x": 275.609375,
+              "y": 97.09375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 263.5,
+              "y": 115.09375,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 289.921875,
+              "y": 134.359375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 282.921875,
+              "y": 180.359375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "已选",
+              "x": 296.4140625,
+              "y": 200.359375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 284.3046875,
+              "y": 218.359375,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 246.7734375,
+              "y": 236.78125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 239.7734375,
+              "y": 282.78125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "已选",
+              "x": 253.265625,
+              "y": 302.78125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 241.15625,
+              "y": 320.78125,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 193.21875,
+              "y": 297.6484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 186.21875,
+              "y": 343.6484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "已选",
+              "x": 199.7109375,
+              "y": 363.6484375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 187.6015625,
+              "y": 381.6484375,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 132.796875,
+              "y": 344.4296875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 125.796875,
+              "y": 390.4296875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 127.1796875,
+              "y": 410.4296875,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 72.3046875,
+              "y": 353.2734375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 65.3046875,
+              "y": 399.2734375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 66.6875,
+              "y": 419.2734375,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 18.453125,
+              "y": 314.390625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 11.453125,
+              "y": 360.390625,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 12.8359375,
+              "y": 380.390625,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 9.8203125,
+              "y": 230.21875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 2.8203125,
+              "y": 276.21875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 4.203125,
+              "y": 296.21875,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 41.109375,
+              "y": 145.9921875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 34.109375,
+              "y": 191.9921875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 35.4921875,
+              "y": 211.9921875,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 95.0546875,
+              "y": 76.1953125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 88.0546875,
+              "y": 122.1953125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 89.4375,
+              "y": 142.1953125,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 148.515625,
+              "y": 36.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 141.515625,
+              "y": 82.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "seat-badge chip-pending",
+              "text": "⏳ 待落印",
+              "x": 142.8984375,
+              "y": 102.484375,
+              "width": 55.2265625,
+              "height": 16,
+              "scrollWidth": 53,
+              "clientWidth": 53
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 650
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 344,
+      "height": 381,
+      "viewportHeight": 650,
+      "arenaTop": 171,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "260.12480486779157px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 223.5,
+              "y": 4.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 216.5,
+              "y": 50.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 216.5,
+              "y": 70.484375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 276.65625,
+              "y": 53.171875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 269.65625,
+              "y": 99.171875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 269.65625,
+              "y": 119.171875,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 290.7890625,
+              "y": 136.2734375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 283.7890625,
+              "y": 182.2734375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 283.7890625,
+              "y": 202.2734375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 259.1953125,
+              "y": 220.1796875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 252.1953125,
+              "y": 266.1796875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 252.1953125,
+              "y": 286.1796875,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 206.140625,
+              "y": 273.8828125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 199.140625,
+              "y": 319.8828125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 199.140625,
+              "y": 339.8828125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 145.796875,
+              "y": 299.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 138.796875,
+              "y": 345.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 138.796875,
+              "y": 365.484375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 85.140625,
+              "y": 296.53125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 78.140625,
+              "y": 342.53125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 78.140625,
+              "y": 362.53125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 32.078125,
+              "y": 258.5078125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 25.078125,
+              "y": 304.5078125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 25.078125,
+              "y": 324.5078125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 8.1875,
+              "y": 174.8203125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 1.1875,
+              "y": 220.8203125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 1.1875,
+              "y": 240.8203125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 32.6171875,
+              "y": 90.9765625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 25.6171875,
+              "y": 136.9765625,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 25.6171875,
+              "y": 156.9765625,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 86,
+              "y": 29.59375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 79,
+              "y": 75.59375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 79,
+              "y": 95.59375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 146.765625,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 139.765625,
+              "y": 46,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 139.765625,
+              "y": 66,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 393,
+        "height": 650
+      },
+      "phase": "mission",
+      "layout": "perspective",
+      "width": 377,
+      "height": 425,
+      "viewportHeight": 650,
+      "arenaTop": 103,
+      "reservedBelow": 171,
+      "rotation": "-10deg",
+      "tableWidth": "281.94948644748854px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 279.4375,
+              "y": 10.5546875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 269.4375,
+              "y": 56.5546875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 278.0703125,
+              "y": 76.5546875,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 285.9296875,
+              "y": 94.5546875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 279.734375,
+              "y": 112.5546875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 322.8203125,
+              "y": 131.90625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 312.8203125,
+              "y": 177.90625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 329.3125,
+              "y": 197.90625,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 323.1171875,
+              "y": 215.90625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 288.640625,
+              "y": 234.96875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 278.640625,
+              "y": 280.96875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 295.1328125,
+              "y": 300.96875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 288.9375,
+              "y": 318.96875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 232.15625,
+              "y": 294.21875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 222.15625,
+              "y": 340.21875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 238.6484375,
+              "y": 360.21875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 232.453125,
+              "y": 378.21875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 165.96875,
+              "y": 324.203125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 155.96875,
+              "y": 370.203125,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 172.4609375,
+              "y": 390.203125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 166.265625,
+              "y": 408.203125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 99.875,
+              "y": 332.2421875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 89.875,
+              "y": 378.2421875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 100.171875,
+              "y": 398.2421875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 40.375,
+              "y": 293.8828125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 30.375,
+              "y": 339.8828125,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 40.671875,
+              "y": 359.8828125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 10.125,
+              "y": 209.53125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 0.125,
+              "y": 255.53125,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 10.421875,
+              "y": 275.53125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 26.6796875,
+              "y": 125.0390625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 16.6796875,
+              "y": 171.0390625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 26.9765625,
+              "y": 191.0390625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 82.859375,
+              "y": 47.140625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 72.859375,
+              "y": 93.140625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 83.15625,
+              "y": 113.140625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 146.59375,
+              "y": 8.7109375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 136.59375,
+              "y": 54.7109375,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 146.890625,
+              "y": 74.7109375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 212.7578125,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 202.7578125,
+              "y": 46,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 213.0546875,
+              "y": 66,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 393,
+        "height": 650
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 377,
+      "height": 397,
+      "viewportHeight": 650,
+      "arenaTop": 171,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "274.00576012311114px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 243.84375,
+              "y": 4.71875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 233.84375,
+              "y": 50.71875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 233.84375,
+              "y": 70.71875,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 300.3671875,
+              "y": 57.0546875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 290.3671875,
+              "y": 103.0546875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 290.3671875,
+              "y": 123.0546875,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 314.9609375,
+              "y": 140.6015625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 304.9609375,
+              "y": 186.6015625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 304.9609375,
+              "y": 206.6015625,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 286.234375,
+              "y": 224.1328125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 276.234375,
+              "y": 270.1328125,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 276.234375,
+              "y": 290.1328125,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 229.1484375,
+              "y": 285.7265625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 219.1484375,
+              "y": 331.7265625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 219.1484375,
+              "y": 351.7265625,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 162.078125,
+              "y": 315.1484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 152.078125,
+              "y": 361.1484375,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 152.078125,
+              "y": 381.1484375,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 95.9375,
+              "y": 311.2734375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 85.9375,
+              "y": 357.2734375,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 85.9375,
+              "y": 377.2734375,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 39.5859375,
+              "y": 268.0390625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 29.5859375,
+              "y": 314.0390625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 29.5859375,
+              "y": 334.0390625,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 17.2734375,
+              "y": 183.9609375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 7.2734375,
+              "y": 229.9609375,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 7.2734375,
+              "y": 249.9609375,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 40.8203125,
+              "y": 99.65625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 30.8203125,
+              "y": 145.65625,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 30.8203125,
+              "y": 165.65625,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 96.8359375,
+              "y": 32.921875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 86.8359375,
+              "y": 78.921875,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 86.8359375,
+              "y": 98.921875,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 163.09375,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 153.09375,
+              "y": 46,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 153.09375,
+              "y": 66,
+              "width": 64,
+              "height": 15,
+              "scrollWidth": 64,
+              "clientWidth": 64
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 393,
+        "height": 650
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 345,
+        "height": 650
+      },
+      "phase": "mission",
+      "layout": "perspective",
+      "width": 337,
+      "height": 430,
+      "viewportHeight": 650,
+      "arenaTop": 103,
+      "reservedBelow": 171,
+      "rotation": "-10deg",
+      "tableWidth": "195.2015709580474px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 204.5546875,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 198.5546875,
+              "y": 46,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 203.1875,
+              "y": 66,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 211.046875,
+              "y": 84,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 204.8515625,
+              "y": 102,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 262.8515625,
+              "y": 30,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 256.8515625,
+              "y": 76,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 269.34375,
+              "y": 96,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 263.1484375,
+              "y": 114,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 283.9765625,
+              "y": 132.171875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 277.9765625,
+              "y": 178.171875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 290.46875,
+              "y": 198.171875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 284.2734375,
+              "y": 216.171875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 239.765625,
+              "y": 235.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 233.765625,
+              "y": 281.484375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 246.2578125,
+              "y": 301.484375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 240.0625,
+              "y": 319.484375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 186.6171875,
+              "y": 294.59375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 180.6171875,
+              "y": 340.59375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 193.109375,
+              "y": 360.59375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 186.9140625,
+              "y": 378.59375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 128.3828125,
+              "y": 339.203125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 122.3828125,
+              "y": 385.203125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 128.6796875,
+              "y": 405.203125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 70.1640625,
+              "y": 347.4140625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 64.1640625,
+              "y": 393.4140625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 70.4609375,
+              "y": 413.4140625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 17.2578125,
+              "y": 309.2109375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 11.2578125,
+              "y": 355.2109375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 17.5546875,
+              "y": 375.2109375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 9.015625,
+              "y": 225.109375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 3.015625,
+              "y": 271.109375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 9.3125,
+              "y": 291.109375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 41.1171875,
+              "y": 140.953125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 35.1171875,
+              "y": 186.953125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 41.4140625,
+              "y": 206.953125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 93.65625,
+              "y": 74.0859375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 87.65625,
+              "y": 120.0859375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 93.953125,
+              "y": 140.0859375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 146.265625,
+              "y": 35.5078125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 140.265625,
+              "y": 81.5078125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 146.5625,
+              "y": 101.5078125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 345,
+        "height": 650
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 337,
+      "height": 384,
+      "viewportHeight": 650,
+      "arenaTop": 171,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "249.80872794292912px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 229.46875,
+              "y": 12.8515625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 223.46875,
+              "y": 58.8515625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 223.46875,
+              "y": 78.8515625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 281.6875,
+              "y": 80.4375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 275.6875,
+              "y": 126.4375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 275.6875,
+              "y": 146.4375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 281.0703125,
+              "y": 163.515625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 275.0703125,
+              "y": 209.515625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 275.0703125,
+              "y": 229.515625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 234.546875,
+              "y": 246.8046875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 228.546875,
+              "y": 292.8046875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 228.546875,
+              "y": 312.8046875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 182.3984375,
+              "y": 286.2265625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 176.3984375,
+              "y": 332.2265625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 176.3984375,
+              "y": 352.2265625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 124.046875,
+              "y": 302.2578125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 118.046875,
+              "y": 348.2578125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 118.046875,
+              "y": 368.2578125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 65.515625,
+              "y": 290.125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 59.515625,
+              "y": 336.125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 59.515625,
+              "y": 356.125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 13.5,
+              "y": 228.390625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 7.5,
+              "y": 274.390625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 7.5,
+              "y": 294.390625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 10.2890625,
+              "y": 144.9921875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 4.2890625,
+              "y": 190.9921875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 4.2890625,
+              "y": 210.9921875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 52.8359375,
+              "y": 61.3671875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 46.8359375,
+              "y": 107.3671875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 46.8359375,
+              "y": 127.3671875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 105.875,
+              "y": 18.140625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 99.875,
+              "y": 64.140625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 99.875,
+              "y": 84.140625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 164.09375,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 158.09375,
+              "y": 46,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 158.09375,
+              "y": 66,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 345,
+        "height": 650
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 337,
+        "height": 650
+      },
+      "phase": "mission",
+      "layout": "flow",
+      "width": 329,
+      "height": 340,
+      "viewportHeight": 650,
+      "arenaTop": 103,
+      "reservedBelow": 171,
+      "rotation": "",
+      "tableWidth": "",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 16.125,
+              "y": 8,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 6.125,
+              "y": 54,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 14.7578125,
+              "y": 74,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 22.6171875,
+              "y": 92,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 16.421875,
+              "y": 110,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 100.375,
+              "y": 8,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 90.375,
+              "y": 54,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 106.8671875,
+              "y": 74,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 100.671875,
+              "y": 92,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 184.625,
+              "y": 8,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 174.625,
+              "y": 54,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 191.1171875,
+              "y": 74,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 184.921875,
+              "y": 92,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 268.875,
+              "y": 8,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 258.875,
+              "y": 54,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 275.3671875,
+              "y": 74,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 269.171875,
+              "y": 92,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 16.125,
+              "y": 138,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 6.125,
+              "y": 184,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 22.6171875,
+              "y": 204,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 16.421875,
+              "y": 222,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 100.375,
+              "y": 138,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 90.375,
+              "y": 184,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 100.671875,
+              "y": 204,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 184.625,
+              "y": 138,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 174.625,
+              "y": 184,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 184.921875,
+              "y": 204,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 268.875,
+              "y": 138,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 258.875,
+              "y": 184,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 269.171875,
+              "y": 204,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 16.125,
+              "y": 250,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 6.125,
+              "y": 296,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 16.421875,
+              "y": 316,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 100.375,
+              "y": 250,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 90.375,
+              "y": 296,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 100.671875,
+              "y": 316,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 184.625,
+              "y": 250,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 174.625,
+              "y": 296,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 184.921875,
+              "y": 316,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 268.875,
+              "y": 250,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 258.875,
+              "y": 296,
+              "width": 64,
+              "height": 18,
+              "scrollWidth": 62,
+              "clientWidth": 62
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 269.171875,
+              "y": 316,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 337,
+        "height": 650
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 329,
+      "height": 373,
+      "viewportHeight": 650,
+      "arenaTop": 171,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "248.22498589161165px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 213.1953125,
+              "y": 7.0546875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 207.1953125,
+              "y": 53.0546875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 207.1953125,
+              "y": 73.0546875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 265.3828125,
+              "y": 55.8984375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 259.3828125,
+              "y": 101.8984375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 259.3828125,
+              "y": 121.8984375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 277.2421875,
+              "y": 138.9375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 271.2421875,
+              "y": 184.9375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 271.2421875,
+              "y": 204.9375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 242.0078125,
+              "y": 222.34375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 236.0078125,
+              "y": 268.34375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 236.0078125,
+              "y": 288.34375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 189.8671875,
+              "y": 270.453125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 183.8671875,
+              "y": 316.453125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 183.8671875,
+              "y": 336.453125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 131.328125,
+              "y": 291.9765625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 125.328125,
+              "y": 337.9765625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 125.328125,
+              "y": 357.9765625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 72.8203125,
+              "y": 285.3359375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 66.8203125,
+              "y": 331.3359375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 66.8203125,
+              "y": 351.3359375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 20.6640625,
+              "y": 238.0859375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 14.6640625,
+              "y": 284.0859375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 14.6640625,
+              "y": 304.0859375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 7.5625,
+              "y": 154.3125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 1.5625,
+              "y": 200.3125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 1.5625,
+              "y": 220.3125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 42.171875,
+              "y": 70.7265625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 36.171875,
+              "y": 116.7265625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 36.171875,
+              "y": 136.7265625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 95.125,
+              "y": 21.515625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 89.125,
+              "y": 67.515625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 89.125,
+              "y": 87.515625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 153.6640625,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 147.6640625,
+              "y": 46,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 147.6640625,
+              "y": 66,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 337,
+        "height": 650
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phase": "mission",
+      "layout": "perspective",
+      "width": 312,
+      "height": 422,
+      "viewportHeight": 568,
+      "arenaTop": 103,
+      "reservedBelow": 171,
+      "rotation": "-20deg",
+      "tableWidth": "239.58464613855642px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 193.4140625,
+              "y": 0,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 183.4140625,
+              "y": 38,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 188.046875,
+              "y": 58,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 195.90625,
+              "y": 76,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 189.7109375,
+              "y": 94,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 251.6953125,
+              "y": 54.4453125,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 241.6953125,
+              "y": 92.4453125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 254.1875,
+              "y": 112.4453125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 247.9921875,
+              "y": 130.4453125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 263.9921875,
+              "y": 149.8828125,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 253.9921875,
+              "y": 187.8828125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 266.484375,
+              "y": 207.8828125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 260.2890625,
+              "y": 225.8828125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 231.375,
+              "y": 243.9609375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 221.375,
+              "y": 281.9609375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 233.8671875,
+              "y": 301.9609375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 227.671875,
+              "y": 319.9609375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 182.5,
+              "y": 304.671875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 172.5,
+              "y": 342.671875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 184.9921875,
+              "y": 362.671875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 178.796875,
+              "y": 380.671875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 124.2734375,
+              "y": 347.140625,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 114.2734375,
+              "y": 385.140625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 120.5703125,
+              "y": 405.140625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 66.1328125,
+              "y": 345.21875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 56.1328125,
+              "y": 383.21875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 62.4296875,
+              "y": 403.21875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 17.984375,
+              "y": 289.5234375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 7.984375,
+              "y": 327.5234375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 14.28125,
+              "y": 347.5234375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 11.453125,
+              "y": 213.421875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 1.453125,
+              "y": 251.421875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 7.75,
+              "y": 271.421875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 33.34375,
+              "y": 136.890625,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 23.34375,
+              "y": 174.890625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 29.640625,
+              "y": 194.890625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 82.1953125,
+              "y": 65.0234375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 72.1953125,
+              "y": 103.0234375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 78.4921875,
+              "y": 123.0234375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 134.9921875,
+              "y": 27.0234375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 124.9921875,
+              "y": 65.0234375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 131.2890625,
+              "y": 85.0234375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 312,
+      "height": 351,
+      "viewportHeight": 568,
+      "arenaTop": 158,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "231.66442160334384px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 207.7734375,
+              "y": 4.40625,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 197.7734375,
+              "y": 42.40625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 197.7734375,
+              "y": 62.40625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 255.8515625,
+              "y": 51.3125,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 245.8515625,
+              "y": 89.3125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 245.8515625,
+              "y": 109.3125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 263.8359375,
+              "y": 126.859375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 253.8359375,
+              "y": 164.859375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 253.8359375,
+              "y": 184.859375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 233.0703125,
+              "y": 201.9609375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 223.0703125,
+              "y": 239.9609375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 223.0703125,
+              "y": 259.9609375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 184.8359375,
+              "y": 251.46875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 174.8359375,
+              "y": 289.46875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 174.8359375,
+              "y": 309.46875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 126.765625,
+              "y": 277.2734375,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 116.765625,
+              "y": 315.2734375,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 116.765625,
+              "y": 335.2734375,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 68.21875,
+              "y": 272.8671875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 58.21875,
+              "y": 310.8671875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 58.21875,
+              "y": 330.8671875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 20.140625,
+              "y": 225.953125,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 10.140625,
+              "y": 263.953125,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 10.140625,
+              "y": 283.953125,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 12.15625,
+              "y": 150.40625,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 2.15625,
+              "y": 188.40625,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 2.15625,
+              "y": 208.40625,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 42.921875,
+              "y": 75.3046875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 32.921875,
+              "y": 113.3046875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 32.921875,
+              "y": 133.3046875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 91.15625,
+              "y": 25.796875,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 81.15625,
+              "y": 63.796875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 81.15625,
+              "y": 83.796875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 149.2265625,
+              "y": -0.0078125,
+              "width": 36,
+              "height": 36,
+              "scrollWidth": 36,
+              "clientWidth": 36
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 139.2265625,
+              "y": 37.9921875,
+              "width": 56,
+              "height": 18,
+              "scrollWidth": 54,
+              "clientWidth": 54
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 139.2265625,
+              "y": 57.9921875,
+              "width": 56,
+              "height": 15,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "phase": "mission",
+      "layout": "perspective",
+      "width": 620,
+      "height": 479,
+      "viewportHeight": 800,
+      "arenaTop": 128.3984375,
+      "reservedBelow": 178.8984375,
+      "rotation": "-10deg",
+      "tableWidth": "317.95439027309055px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 404.8828125,
+              "y": 3.9296875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 394.8828125,
+              "y": 57.9296875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge badge-captain",
+              "text": "👑 队长",
+              "x": 407.515625,
+              "y": 77.9296875,
+              "width": 46.7265625,
+              "height": 16,
+              "scrollWidth": 45,
+              "clientWidth": 45
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 415.375,
+              "y": 95.9296875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 409.1796875,
+              "y": 113.9296875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 461.1328125,
+              "y": 132.4921875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 451.1328125,
+              "y": 186.4921875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 471.625,
+              "y": 206.4921875,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 465.4296875,
+              "y": 224.4921875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 433.3359375,
+              "y": 243.25,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 423.3359375,
+              "y": 297.25,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 443.828125,
+              "y": 317.25,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 437.6328125,
+              "y": 335.25,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 368.4296875,
+              "y": 326.328125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 358.4296875,
+              "y": 380.328125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 378.921875,
+              "y": 400.328125,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 372.7265625,
+              "y": 418.328125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 293.1640625,
+              "y": 370.7109375,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 283.1640625,
+              "y": 424.7109375,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge badge-team",
+              "text": "出征",
+              "x": 303.65625,
+              "y": 444.7109375,
+              "width": 31,
+              "height": 16,
+              "scrollWidth": 29,
+              "clientWidth": 29
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 297.4609375,
+              "y": 462.7109375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 218.9765625,
+              "y": 388.4296875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 208.9765625,
+              "y": 442.4296875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 223.2734375,
+              "y": 462.4296875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 144.34375,
+              "y": 350.8984375,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 134.34375,
+              "y": 404.8984375,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 148.640625,
+              "y": 424.8984375,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 107.1796875,
+              "y": 257.390625,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 97.1796875,
+              "y": 311.390625,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 111.4765625,
+              "y": 331.390625,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 122.2109375,
+              "y": 165.0546875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 112.2109375,
+              "y": 219.0546875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 126.5078125,
+              "y": 239.0546875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 179.9609375,
+              "y": 72.6328125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 169.9609375,
+              "y": 126.6328125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 184.2578125,
+              "y": 146.6328125,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 244.25,
+              "y": 22.8671875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 234.25,
+              "y": 76.8671875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 248.546875,
+              "y": 96.8671875,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 319.4140625,
+              "y": 0,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 309.4140625,
+              "y": 54,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "seat-badge chip-approve",
+              "text": "✓ 准行",
+              "x": 323.7109375,
+              "y": 74,
+              "width": 43.3984375,
+              "height": 16,
+              "scrollWidth": 41,
+              "clientWidth": 41
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "phase": "finished",
+      "layout": "perspective",
+      "width": 620,
+      "height": 446,
+      "viewportHeight": 800,
+      "arenaTop": 218.296875,
+      "reservedBelow": 48,
+      "rotation": "-10deg",
+      "tableWidth": "305.90508350650373px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 413.7421875,
+              "y": 39.2578125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 403.7421875,
+              "y": 93.2578125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "孙悟空",
+              "x": 403.7421875,
+              "y": 113.2578125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 450.2109375,
+              "y": 131.0546875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 440.2109375,
+              "y": 185.0546875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 440.2109375,
+              "y": 205.0546875,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 433.390625,
+              "y": 222.453125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 423.390625,
+              "y": 276.453125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 423.390625,
+              "y": 296.453125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 369.265625,
+              "y": 310.0703125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 359.265625,
+              "y": 364.0703125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "沙悟净",
+              "x": 359.265625,
+              "y": 384.0703125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 305.1640625,
+              "y": 347.71875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 295.1640625,
+              "y": 401.71875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "金刚",
+              "x": 295.1640625,
+              "y": 421.71875,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 230.6328125,
+              "y": 356.5,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 220.6328125,
+              "y": 410.5,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 220.6328125,
+              "y": 430.5,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 156.09375,
+              "y": 319.203125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 146.09375,
+              "y": 373.203125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "白龙",
+              "x": 146.09375,
+              "y": 393.203125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 117.8671875,
+              "y": 226.953125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 107.8671875,
+              "y": 280.953125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 107.8671875,
+              "y": 300.953125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 133.96875,
+              "y": 135.5703125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 123.96875,
+              "y": 189.5703125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 123.96875,
+              "y": 209.5703125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 198.7265625,
+              "y": 46.4296875,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 188.7265625,
+              "y": 100.4296875,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 188.7265625,
+              "y": 120.4296875,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 262.828125,
+              "y": 8.78125,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 252.828125,
+              "y": 62.78125,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "蜘蛛精",
+              "x": 252.828125,
+              "y": 82.78125,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 337.359375,
+              "y": 0,
+              "width": 52,
+              "height": 52,
+              "scrollWidth": 52,
+              "clientWidth": 52
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 327.359375,
+              "y": 54,
+              "width": 72,
+              "height": 18,
+              "scrollWidth": 70,
+              "clientWidth": 70
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "牛魔王",
+              "x": 327.359375,
+              "y": 74,
+              "width": 72,
+              "height": 15,
+              "scrollWidth": 72,
+              "clientWidth": 72
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "errors": []
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 650
+      },
+      "phase": "brawl_finished",
+      "layout": "perspective",
+      "width": 344,
+      "height": 381,
+      "viewportHeight": 650,
+      "arenaTop": 171,
+      "reservedBelow": 43,
+      "rotation": "-10deg",
+      "tableWidth": "260.12480486779157px",
+      "cards": [
+        {
+          "id": "arena-1",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 223.5,
+              "y": 4.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "1号·老熊我",
+              "x": 216.5,
+              "y": 50.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "托塔李天王",
+              "x": 216.5,
+              "y": 70.484375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-2",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 276.65625,
+              "y": 53.171875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "2号·仙友2号",
+              "x": 269.65625,
+              "y": 99.171875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "青毛狮子怪",
+              "x": 269.65625,
+              "y": 119.171875,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-3",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 290.7890625,
+              "y": 136.2734375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "3号·仙友3号",
+              "x": 283.7890625,
+              "y": 182.2734375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "猪八戒",
+              "x": 283.7890625,
+              "y": 202.2734375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-4",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 259.1953125,
+              "y": 220.1796875,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "4号·仙友4号",
+              "x": 252.1953125,
+              "y": 266.1796875,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "唐三藏",
+              "x": 252.1953125,
+              "y": 286.1796875,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-5",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 206.140625,
+              "y": 273.8828125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "5号·仙友5号",
+              "x": 199.140625,
+              "y": 319.8828125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "黄眉老怪",
+              "x": 199.140625,
+              "y": 339.8828125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-6",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 145.796875,
+              "y": 299.484375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "6号·仙友6号",
+              "x": 138.796875,
+              "y": 345.484375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "六耳猕猴",
+              "x": 138.796875,
+              "y": 365.484375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-7",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 85.140625,
+              "y": 296.53125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "7号·仙友7号",
+              "x": 78.140625,
+              "y": 342.53125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "金翅大鹏雕",
+              "x": 78.140625,
+              "y": 362.53125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-8",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 32.078125,
+              "y": 258.5078125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "8号·仙友8号",
+              "x": 25.078125,
+              "y": 304.5078125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "白骨精",
+              "x": 25.078125,
+              "y": 324.5078125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-9",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 8.1875,
+              "y": 174.8203125,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "9号·仙友9号",
+              "x": 1.1875,
+              "y": 220.8203125,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "红孩儿",
+              "x": 1.1875,
+              "y": 240.8203125,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-10",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 32.6171875,
+              "y": 90.9765625,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "10号·仙友10号",
+              "x": 25.6171875,
+              "y": 136.9765625,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "哪吒三太子",
+              "x": 25.6171875,
+              "y": 156.9765625,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-11",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 86,
+              "y": 29.59375,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "11号·仙友11号",
+              "x": 79,
+              "y": 75.59375,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-red",
+              "text": "金翅大鹏雕",
+              "x": 79,
+              "y": 95.59375,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        },
+        {
+          "id": "arena-12",
+          "parts": [
+            {
+              "kind": "flank-avatar-wrap ",
+              "text": "",
+              "x": 146.765625,
+              "y": 0,
+              "width": 44,
+              "height": 44,
+              "scrollWidth": 44,
+              "clientWidth": 44
+            },
+            {
+              "kind": "flank-nameplate",
+              "text": "12号·仙友12号",
+              "x": 139.765625,
+              "y": 46,
+              "width": 58,
+              "height": 18,
+              "scrollWidth": 56,
+              "clientWidth": 56
+            },
+            {
+              "kind": "ended-seat-role-pill team-blue",
+              "text": "观音菩萨",
+              "x": 139.765625,
+              "y": 66,
+              "width": 58,
+              "height": 15,
+              "scrollWidth": 58,
+              "clientWidth": 58
+            }
+          ]
+        }
+      ],
+      "collisions": []
+    }
+  ]
+}

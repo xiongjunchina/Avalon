@@ -39,7 +39,6 @@ import { SeatMicBadge } from './SeatMicBadge';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
-import { roundTableSeatPositions } from './round-table-layout';
 import { fitWebArenaScene, roundTableArtwork, type WebArenaMetrics } from './web-arena-layout';
 import { CORE_ACTION_STYLE } from './core-action-style';
 import { observeElementSizes } from './browser-support';
@@ -451,7 +450,7 @@ export function GamePanel({
   }));
   const fittedArena=arenaGeometry?fitWebArenaScene(g.players.length,{...arenaGeometry,ended,statusRows:arenaPlayers.map(p=>arenaBadges.get(p.id)!.length)}):undefined;
   const arenaScene=fittedArena?.scene;
-  const seats=arenaScene?.positions??roundTableSeatPositions(g.players.length);
+  const seats=arenaScene?.positions;
   const arenaStyle=arenaScene?{
     '--arena-height':`${arenaScene.height}px`,
     '--seat-card-width':`${arenaScene.cardWidth}px`,
@@ -962,7 +961,7 @@ export function GamePanel({
               ended ? 'is-ended-grid' : g.phase === 'assassination' ? 'is-assassin-picker-grid' : ''
             }`}
             data-player-count={g.players.length}
-            data-orbit-layout={arenaScene?'perspective':arenaGeometry?'unfitted':'pending'}
+            data-orbit-layout={arenaScene?'perspective':arenaGeometry?'flow':'pending'}
             data-orbit-orientation={arenaScene?'tilted':'landscape'}
             aria-label="对局座位表"
             ref={arenaRef}
@@ -985,12 +984,12 @@ export function GamePanel({
               </div>
 
               {arenaPlayers.map((p, idx) => {
-                const position = seats[idx]!;
-                return renderSeat(p, position.flank, {
+                const position = seats?.[idx];
+                return renderSeat(p, position?.flank??'left', position?{
                   left: `${position.left}%`,
                   top: `${position.top}%`,
                   '--arena-card-height':arenaScene?`${arenaScene.cardHeights[idx]}px`:undefined,
-                } as React.CSSProperties);
+                } as React.CSSProperties:undefined);
               })}
             </div>
           </div>
