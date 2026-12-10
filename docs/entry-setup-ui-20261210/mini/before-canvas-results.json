@@ -1,0 +1,570 @@
+[
+  {
+    "scene": "auth-create",
+    "count": 8,
+    "width": 393,
+    "maxScroll": 0,
+    "nodes": [
+      {
+        "id": "auth:create",
+        "text": "第一次玩 · 取昵称",
+        "selected": true,
+        "x": 31,
+        "y": 330.925,
+        "width": 161.5,
+        "height": 44,
+        "insidePixel": [
+          239,
+          246,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "auth:switch",
+        "text": "恢复我的账号",
+        "selected": false,
+        "x": 200.5,
+        "y": 330.925,
+        "width": 161.5,
+        "height": 44,
+        "draw": {
+          "text": "恢复我的账号",
+          "x": 281.25,
+          "y": 352.925,
+          "color": "#654d38",
+          "font": "13.5px MiniSans700, \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "baseline": "middle",
+          "ascent": 6.363500595092773,
+          "descent": 6.380500793457031
+        },
+        "insidePixel": [
+          254,
+          252,
+          245,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  },
+  {
+    "scene": "auth-switch",
+    "count": 8,
+    "width": 393,
+    "maxScroll": 0,
+    "nodes": [
+      {
+        "id": "auth:create",
+        "text": "第一次玩 · 取昵称",
+        "selected": false,
+        "x": 31,
+        "y": 330,
+        "width": 161.5,
+        "height": 44,
+        "insidePixel": [
+          254,
+          252,
+          245,
+          255
+        ]
+      },
+      {
+        "id": "auth:switch",
+        "text": "恢复我的账号",
+        "selected": true,
+        "x": 200.5,
+        "y": 330,
+        "width": 161.5,
+        "height": 44,
+        "draw": {
+          "text": "恢复我的账号",
+          "x": 281.25,
+          "y": 352,
+          "color": "#1e40af",
+          "font": "13.5px MiniSans700, \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "baseline": "middle",
+          "ascent": 6.363500595092773,
+          "descent": 6.380500793457031
+        },
+        "insidePixel": [
+          239,
+          246,
+          255,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  },
+  {
+    "scene": "setup",
+    "count": 8,
+    "width": 393,
+    "maxScroll": 439,
+    "nodes": [
+      {
+        "id": "count:5",
+        "text": "5",
+        "selected": false,
+        "x": 90.5,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:6",
+        "text": "6",
+        "selected": false,
+        "x": 146.5,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:7",
+        "text": "7",
+        "selected": false,
+        "x": 202.5,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:8",
+        "text": "8",
+        "selected": true,
+        "x": 258.5,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          225,
+          239,
+          254,
+          255
+        ]
+      },
+      {
+        "id": "count:9",
+        "text": "9",
+        "selected": false,
+        "x": 90.5,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:10",
+        "text": "10",
+        "selected": false,
+        "x": 146.5,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:11",
+        "text": "11",
+        "selected": false,
+        "x": 202.5,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:12",
+        "text": "12",
+        "selected": false,
+        "x": 258.5,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  },
+  {
+    "scene": "auth-create",
+    "count": 8,
+    "width": 1280,
+    "maxScroll": 0,
+    "nodes": [
+      {
+        "id": "auth:create",
+        "text": "第一次玩 · 取昵称",
+        "selected": true,
+        "x": 376,
+        "y": 351.4,
+        "width": 260,
+        "height": 44,
+        "insidePixel": [
+          239,
+          246,
+          255,
+          255
+        ]
+      },
+      {
+        "id": "auth:switch",
+        "text": "恢复我的账号",
+        "selected": false,
+        "x": 644,
+        "y": 351.4,
+        "width": 260,
+        "height": 44,
+        "draw": {
+          "text": "恢复我的账号",
+          "x": 774,
+          "y": 373.4,
+          "color": "#654d38",
+          "font": "13.5px MiniSans700, \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "baseline": "middle",
+          "ascent": 6.363500595092773,
+          "descent": 6.380500793457031
+        },
+        "insidePixel": [
+          254,
+          252,
+          245,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  },
+  {
+    "scene": "auth-switch",
+    "count": 8,
+    "width": 1280,
+    "maxScroll": 0,
+    "nodes": [
+      {
+        "id": "auth:create",
+        "text": "第一次玩 · 取昵称",
+        "selected": false,
+        "x": 376,
+        "y": 330,
+        "width": 260,
+        "height": 44,
+        "insidePixel": [
+          254,
+          252,
+          245,
+          255
+        ]
+      },
+      {
+        "id": "auth:switch",
+        "text": "恢复我的账号",
+        "selected": true,
+        "x": 644,
+        "y": 330,
+        "width": 260,
+        "height": 44,
+        "draw": {
+          "text": "恢复我的账号",
+          "x": 774,
+          "y": 352,
+          "color": "#1e40af",
+          "font": "13.5px MiniSans700, \"Noto Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", system-ui, -apple-system, sans-serif",
+          "baseline": "middle",
+          "ascent": 6.363500595092773,
+          "descent": 6.380500793457031
+        },
+        "insidePixel": [
+          239,
+          246,
+          255,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  },
+  {
+    "scene": "setup",
+    "count": 8,
+    "width": 1280,
+    "maxScroll": 439,
+    "nodes": [
+      {
+        "id": "count:5",
+        "text": "5",
+        "selected": false,
+        "x": 534,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:6",
+        "text": "6",
+        "selected": false,
+        "x": 590,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:7",
+        "text": "7",
+        "selected": false,
+        "x": 646,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:8",
+        "text": "8",
+        "selected": true,
+        "x": 702,
+        "y": 247,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          225,
+          239,
+          253,
+          255
+        ]
+      },
+      {
+        "id": "count:9",
+        "text": "9",
+        "selected": false,
+        "x": 534,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:10",
+        "text": "10",
+        "selected": false,
+        "x": 590,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:11",
+        "text": "11",
+        "selected": false,
+        "x": 646,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      },
+      {
+        "id": "count:12",
+        "text": "12",
+        "selected": false,
+        "x": 702,
+        "y": 299,
+        "width": 44,
+        "height": 44,
+        "insidePixel": [
+          252,
+          246,
+          230,
+          255
+        ]
+      }
+    ],
+    "overflow": [],
+    "failedAssets": [],
+    "fonts": [
+      {
+        "family": "MiniSans",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniSans700",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniDisplay",
+        "status": "loaded"
+      },
+      {
+        "family": "MiniCalligraphy",
+        "status": "loaded"
+      }
+    ]
+  }
+]

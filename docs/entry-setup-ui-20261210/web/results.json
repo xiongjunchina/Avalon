@@ -1,0 +1,150 @@
+[
+  {
+    "scenario": "save",
+    "width": 393,
+    "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/entry-setup-ui-20261210/web/new-player-393.png",
+    "metrics": {
+      "overflow": false,
+      "policySize": "12px",
+      "dialog": {
+        "x": 10,
+        "y": 109.703125,
+        "width": 373,
+        "height": 624.59375,
+        "top": 109.703125,
+        "right": 383,
+        "bottom": 734.296875,
+        "left": 10
+      }
+    }
+  },
+  {
+    "scenario": "save",
+    "width": 393,
+    "creates": 1,
+    "saves": 1,
+    "joins": 0,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/guest",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/dedicated-rooms",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "scenario": "save",
+    "width": 1280,
+    "screenshot": "/Users/xjun/Gitrepo/Avalon/docs/entry-setup-ui-20261210/web/new-player-1280.png",
+    "metrics": {
+      "overflow": false,
+      "policySize": "12px",
+      "dialog": {
+        "x": 380,
+        "y": 118.703125,
+        "width": 520,
+        "height": 606.59375,
+        "top": 118.703125,
+        "right": 900,
+        "bottom": 725.296875,
+        "left": 380
+      }
+    }
+  },
+  {
+    "scenario": "save",
+    "width": 1280,
+    "creates": 1,
+    "saves": 1,
+    "joins": 0,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/guest",
+      "/api/me",
+      "/api/me/passphrase",
+      "/api/me/dedicated-rooms",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "scenario": "skip-invite",
+    "width": 393,
+    "creates": 1,
+    "saves": 0,
+    "joins": 1,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/guest",
+      "/api/me",
+      "/api/rooms/join",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "scenario": "restore",
+    "width": 393,
+    "creates": 0,
+    "saves": 0,
+    "joins": 0,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/switch",
+      "/api/me",
+      "/api/me/dedicated-rooms",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "scenario": "retry",
+    "width": 393,
+    "creates": 1,
+    "saves": 0,
+    "joins": 0,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/guest",
+      "/api/me",
+      "/api/me",
+      "/api/me/dedicated-rooms",
+      "/api/friends"
+    ],
+    "completed": true
+  },
+  {
+    "scenario": "external",
+    "width": 393,
+    "creates": 1,
+    "saves": 1,
+    "joins": 0,
+    "errors": [],
+    "unexpected": [],
+    "requests": [
+      "/api/system/announcement",
+      "/api/me",
+      "/api/sessions/guest",
+      "/api/me",
+      "/api/me/passphrase"
+    ],
+    "completed": true
+  }
+]

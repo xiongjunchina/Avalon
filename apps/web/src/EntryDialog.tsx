@@ -6,6 +6,7 @@ import { NICKNAME_CONTENT_SAFETY_NOTICE } from './content-safety-copy';
 import { Modal } from './Modal';
 import { entryRoomKey, EntrySession } from './entry-session';
 import {announceAccountSessionChange,subscribeAccountSessionChanges} from './account-session-sync';
+import {NewPlayerPassphrase} from './NewPlayerPassphrase';
 
 import { rememberAccount, forgetAccount, type KnownAccount } from './known-accounts';
 export type { KnownAccount } from './known-accounts';
@@ -21,6 +22,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
   const [passphrase,setPassphrase]=useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [newPlayer,setNewPlayer]=useState<{user:User;roomId:string|null;destination:EntryIntent;generation:number}|null>(null);
   const [roomInput,setRoomInput]=useState('');
   const joining=intent.type==='join';
   const invited=joining&&Boolean(intent.inviteKey);
@@ -42,6 +44,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
     const unsubscribe=subscribeAccountSessionChanges(()=>{
       if(announcing.current)return;
       generation.current++;session.current=null;
+      setNewPlayer(null);
       setError('登录已在其他页面改变，本次进入已取消，请重新确认账号。');
     });
     return()=>{mounted.current=false;generation.current++;unsubscribe();};
@@ -61,7 +64,10 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
         nickname, playerCode, passphrase:playerCode&&!account?passphrase:undefined, account, roomKey,
       });
       if(!mounted.current||requestGeneration!==generation.current)return;
-      onAuthenticated(data.user, data.roomId, joining?{...intent,inviteKey:roomKey}:intent);
+      const destination=joining?{...intent,inviteKey:roomKey}:intent;
+      if(!playerCode&&!data.user.hasPassphrase&&!data.user.mustChangePassphrase){
+        setNewPlayer({...data,destination,generation:requestGeneration});
+      }else onAuthenticated(data.user,data.roomId,destination);
     } catch (err) {
       if(!mounted.current||requestGeneration!==generation.current)return;
       if(err instanceof Error&&err.message==='ACCOUNT_RECOVERY_REQUIRED'&&playerCode){setMode('switch');setCode(playerCode);setPassphrase('');}
@@ -72,13 +78,19 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
     }
   }
 
-  return <Modal label={joining?'加入朋友的房间':'设置玩家昵称'} scene="gate" onClose={() => { if (!busy) onClose(); }}>
+  if(newPlayer)return <NewPlayerPassphrase user={newPlayer.user} purpose={purpose} onContinue={updated=>{
+    if(!mounted.current||generation.current!==newPlayer.generation||updated.id!==newPlayer.user.id)return;
+    // Finish the same entry attempt once, preserving its invite and destination.
+    generation.current++;
+    onAuthenticated(updated,newPlayer.roomId,newPlayer.destination);
+  }}/>;
+  return <Modal label={joining?'加入朋友的房间':mode==='switch'?'找回原账号':'设置玩家昵称'} scene="gate" onClose={() => { if (!busy) onClose(); }}>
     <section className="table-modal-sheet guest-login-card entry-sheet" aria-busy={busy}>
       <div className="table-modal-head">
         <strong>{joining?'加入朋友的房间':mode === 'create' ? '取个朋友认识的昵称' : '找回原账号'}</strong>
         <button type="button" className="secondary tool-pill" disabled={busy} onClick={onClose}>关闭</button>
       </div>
-      <p className="entry-purpose">{joining
+      <p className="entry-purpose">{mode==='switch'?`输入玩家 ID 和账号口令，恢复账号后继续${purpose}。`:joining
         ? invited?'邀请已带好房间信息，填好昵称即可加入。':'先填朋友发来的房间号，再填你自己的昵称。'
         : `填好玩家昵称后继续${purpose}。`}</p>
       <form onSubmit={e => { e.preventDefault(); void authenticate(mode === 'switch' ? code : undefined); }}>

@@ -287,3 +287,14 @@
 .app-shell .account-passphrase-form :is(.passphrase-policy-hint,.error) { font:400 12px/18px var(--sans,sans-serif); text-align:left; }
 .app-shell .account-passphrase-form .error { padding:8px 10px; }
 @media(max-width:380px){.app-shell .forced-passphrase-panel.account.panel{padding:16px}}
+
+/* New-ID reminder shares the private form and stays optional before the original destination. */
+.app-shell .new-player-passphrase { box-sizing:border-box; width:min(100%,520px); min-width:0; padding:22px; border:1px solid #d4af37; border-radius:22px; background:linear-gradient(#fefcf5,#f5ebd2); color:#241208; }
+.app-shell .new-player-passphrase h2 { margin:0 0 14px; color:#831843; font:700 22px/1.4 var(--sans,sans-serif); }
+.new-player-passphrase .new-player-id { margin:0 0 10px; font:600 16px/1.5 var(--sans,sans-serif); }
+.new-player-passphrase .new-player-purpose { margin:0 0 18px; font:400 14px/1.6 var(--sans,sans-serif); color:#78350f; }
+.app-shell .new-player-passphrase button { width:100%; min-height:48px; margin:0; padding:10px 14px; border-radius:14px; font:700 16px/1.5 var(--sans,sans-serif); }
+.app-shell .new-player-passphrase .new-player-later { margin-top:8px; background:#fffaf0; color:#78350f; border:1px solid #b89c4e; }
+.new-player-passphrase .new-player-note { margin:12px 0 0; color:#78350f; font:400 12px/18px var(--sans,sans-serif); }
+.new-player-passphrase .account-passphrase-form>.hint:first-child { font:400 12px/18px var(--sans,sans-serif); color:#78350f; }
+@media(max-width:380px){.app-shell .new-player-passphrase{padding:16px}}

@@ -11,7 +11,7 @@ export interface WebDocument {
   settingChoice?:{id:string;key:"captainMode"|"rejectionScope"|"voiceChatEnabled";value:string};
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
-  kind: 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  kind: 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
   passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
   joinDraft?: string;
   joinSubmitting?: boolean;

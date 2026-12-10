@@ -1,21 +1,25 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {User} from '@avalon/contracts';
 import {api,describe} from './api';
 import {clearKnownRecoveryCode,rememberAccount} from './known-accounts';
 import {passphraseDraftError} from './account-passphrase';
 
-export function PassphraseForm({user,onSaved}:{user:User;onSaved:(user:User)=>void}) {
+export function PassphraseForm({user,onSaved,onBusyChange}:{user:User;onSaved:(user:User)=>void;onBusyChange?:(busy:boolean)=>void}) {
   const [passphrase,setPassphrase]=useState(''),[confirmation,setConfirmation]=useState('');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const saving=useRef(false),mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   async function save(){
+    if(saving.current)return;
     const invalid=passphraseDraftError(passphrase,confirmation);if(invalid){setError(invalid);return;}
-    setBusy(true);setError('');setNotice('');
+    saving.current=true;setBusy(true);onBusyChange?.(true);setError('');setNotice('');
     try {
       const result=await api<{user:User}>('/me/passphrase',{expectedUserId:user.id,passphrase},'POST',{expectedUserId:user.id});
+      if(!mounted.current)return;
       if(result.user.id!==user.id)throw Error('SESSION_IDENTITY_CHANGED');
       clearKnownRecoveryCode(user.id);rememberAccount(result.user);
       setPassphrase('');setConfirmation('');setNotice('私密口令已保存，其他设备的旧登录和旧口令已失效。');onSaved(result.user);
-    }catch(cause){setError(describe(cause));}finally{setBusy(false);}
+    }catch(cause){if(mounted.current)setError(describe(cause));}finally{saving.current=false;if(mounted.current){setBusy(false);onBusyChange?.(false);}}
   }
   return <form className="account-passphrase-form" aria-label="设置账号口令" aria-busy={busy} onSubmit={e=>{e.preventDefault();void save();}}>
     <p className="hint">玩家 ID {user.playerCode} 是公开编号。换设备时用“玩家 ID＋账号口令”登录，房间号只用于进房。</p>

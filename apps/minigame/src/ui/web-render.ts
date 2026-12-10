@@ -266,7 +266,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='setup-note'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');return;}
   if(n.skin==='waiting-summary'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');write(n.text,cx,cy,n.width-14,n.fontSize??11,'center',sans,'500',theme.muted);return;}
   if(n.skin==='waiting-secondary'){fill(ctx,n,'#fefcf5ed',12,theme.rule);write(n.text,cx,cy,n.width-20,n.fontSize??14,'center',sans,'600',theme.goldInk);return;}
-  if(n.skin==='auth-tab'){ctx.save();shadow(ctx,n.selected?'#22d3ee33':theme.shadow,12,0);fill(ctx,n,n.selected?theme.blueWash:theme.background,8,n.selected?'#22d3ee':theme.rule);ctx.shadowBlur=0;write(n.text,cx,cy,n.width-16,13.5,'center',sans,'700',n.selected?theme.blue:theme.muted);ctx.restore();return;}
+  if(n.skin==='auth-tab'){ctx.save();shadow(ctx,theme.shadow,12,0);fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fdf8eb',8,n.selected?theme.border:theme.rule);ctx.shadowBlur=0;write(n.text,cx,cy,n.width-16,13.5,'center',sans,'700',n.selected?'#fffbeb':theme.goldInk);ctx.restore();return;}
   if(n.skin==='admin-audit-frame'||n.skin==='admin-audit-player'){fill(ctx,n,'transparent',n.skin==='admin-audit-frame'?8:6,theme.rule);return;}
   if(n.skin==='admin-replay-header'){ctx.save();cornerRect(ctx,n,13,13,0,0);ctx.fillStyle=theme.background;ctx.fill();rule(ctx,{...n,y:n.y+n.height,height:1},theme.rule);ctx.restore();return;}
   if(n.skin==='admin-replay-frame'||n.skin==='admin-replay-result'){fill(ctx,n,n.skin==='admin-replay-frame'?theme.panel:theme.background,n.skin==='admin-replay-frame'?14:10,theme.rule);return;}

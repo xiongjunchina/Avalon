@@ -169,7 +169,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       }
   };
   const game=doc.game;
-  if(doc.kind==='passphrase'&&doc.passphrase){
+  if(doc.kind==='passphrase-reminder'&&doc.user){
+    const title=txt('newAccount:title',model.title,y+8,22,{weight:'700',tone:'gold',lineHeight:31});y=title.y+title.height+16;
+    const target=txt('newAccount:identity',doc.user.nickname+' · 玩家 ID '+doc.user.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;
+    const detail=txt('newAccount:help',model.rows.find(r=>r.id==='newAccount:help')!.text,y,14,{lineHeight:23});y+=detail.height+20;
+    button('newAccount:now','现在设置',y,{skin:'waiting-primary',fontSize:16,weight:'700'},x,w,48);y+=58;
+    button('newAccount:later','稍后设置',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
+  }else if(doc.kind==='passphrase'&&doc.passphrase){
     const p=doc.passphrase;y+=8;
     const title=txt('passphrase-title',p.mode==='admin'?'重置玩家口令':p.forced?'设置自己的私密口令':'账号口令',y,22,{weight:'700',tone:'gold',lineHeight:31});y+=title.height+16;
     const target=txt('passphrase-target',p.nickname+' · 玩家 ID '+p.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;

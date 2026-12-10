@@ -3,6 +3,14 @@ import type {ScreenModel} from '../ui/widgets.js';
 
 export type PrivateInput=(label:string,maxLength?:number,options?:{secret?:boolean})=>Promise<string|undefined>;
 type Target=Pick<User,'id'|'nickname'|'playerCode'>;
+export function newAccountPassphraseReminder(user:User,underlay?:ScreenModel):ScreenModel{
+  return {title:'记住你的玩家 ID',rows:[
+    {id:'newAccount:identity',text:`${user.nickname} · 玩家 ID ${user.playerCode??''}`},
+    {id:'newAccount:help',text:'设置一个账号口令，以后可用玩家 ID 恢复账号，或在其他设备登录。现在也可以跳过，稍后到个人中心设置。'},
+    {id:'newAccount:now',text:'现在设置'},
+    {id:'newAccount:later',text:'稍后设置'},
+  ],web:{page:'sheet',background:'library',backId:'newAccount:later',document:{kind:'passphrase-reminder',modal:true,user},underlay}};
+}
 /** Drafts live only in memory; models and persistent account shortcuts contain no phrase. */
 export class PassphraseForm {
   private phrase='';

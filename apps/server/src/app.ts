@@ -168,11 +168,11 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const {nickname, forceNew,registrationId,roomKey}=z.object({nickname:nicknameSchema, forceNew:z.boolean().optional(),
       registrationId:z.string().uuid().optional(),roomKey:z.string().trim().min(1).max(200).optional()}).strict().parse(req.body);
     if (!forceNew) {
-      try{return {user:await authenticate(req,reply)};}catch(err){if(!(err instanceof DomainError)||err.code!=='UNAUTHENTICATED')throw err;}
+      try{return {user:await authenticate(req,reply),newlyCreated:false};}catch(err){if(!(err instanceof DomainError)||err.code!=='UNAUTHENTICATED')throw err;}
     }
     await safety.text(nickname,'profile');
-    const {user,token,recoveryCode}=await store.createGuest(nickname,{registrationId,roomKey}); setSession(reply,token);
-    return {user,...(recoveryCode?{recoveryCode}:{})};
+    const {user,token,recoveryCode,newlyCreated}=await store.createGuest(nickname,{registrationId,roomKey}); setSession(reply,token);
+    return {user,newlyCreated,...(recoveryCode?{recoveryCode}:{})};
   });
   app.post('/api/sessions/refresh',async(req,reply)=>({user:await authenticate(req,reply,true)}));
   app.post('/api/sessions/switch', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

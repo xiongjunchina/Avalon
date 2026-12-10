@@ -56,9 +56,9 @@ export class MiniGameApi {
     });
   }
 
-  async login(nickname?: string): Promise<{ user: User; token: string }> {
+  async login(nickname?: string): Promise<{ user: User; token: string; newlyCreated?:boolean }> {
     const code = await this.platform.login();
-    const result = await this.request<{ user: User; token: string }>('/sessions/minigame', {
+    const result = await this.request<{ user: User; token: string; newlyCreated?:boolean }>('/sessions/minigame', {
       code, ...(nickname ? { nickname } : {}),
     });
     this.session.set(result.token);

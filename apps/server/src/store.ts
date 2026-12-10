@@ -89,6 +89,7 @@ export class PostgresStore {
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
       let recoveryCode: string | undefined;
+      let newlyCreated = false;
       if(options.registrationId){
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`guest:${options.registrationId}`]);
         const existing=(await c.query<{id:string;nickname:string;avatar:User['avatar'];avatar_url:string|null;wechat_avatar_url:string|null;player_code:string;is_banned:boolean|null;vip_until:Date|null}>(
@@ -114,10 +115,11 @@ export class PostgresStore {
         recoveryCode = newRecoveryCode();
         await c.query('INSERT INTO users(id,nickname,created_at,player_code,guest_registration_id,recovery_hash) VALUES($1,$2,$3,$4,$5,$6)',
           [user.id,nickname,this.date(),user.playerCode,options.registrationId??null,await hashSecret(recoveryCode)]);
+        newlyCreated = true;
       }
       await c.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)', [digest(token),user.id,new Date(this.now()+SESSION_MS)]);
       // A registration retry may restore its session, but never rotates an existing key.
-      return { user, token, ...(recoveryCode ? { recoveryCode } : {}) };
+      return { user, token, newlyCreated, ...(recoveryCode ? { recoveryCode } : {}) };
     });
   }
   async switchAccount(playerCode: string, expectedUserId?: string, sourceToken?: string, recoveryCode?: string, passphrase?: string): Promise<{ user: User; token: string }> {
@@ -238,9 +240,10 @@ export class PostgresStore {
     unionid?: string;
     nickname?: string;
     avatarUrl?: string;
-  }): Promise<{ user: User; token: string }> {
+  }): Promise<{ user: User; token: string; newlyCreated: boolean }> {
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
+      let newlyCreated = false;
       let u = (await c.query<{
         id: string;
         nickname: string;
@@ -269,6 +272,7 @@ export class PostgresStore {
            VALUES($1, $2, $3, $4, $5, $6, $7)`,
           [userId, nickname, this.date(), playerCode, input.openid, input.unionid ?? null, input.avatarUrl ?? null]
         );
+        newlyCreated = true;
         u = {
           id: userId,
           nickname,
@@ -303,7 +307,7 @@ export class PostgresStore {
         isVip,
         ...(u.vip_until ? { vipUntil: u.vip_until.toISOString() } : {}),
       };
-      return { user, token };
+      return { user, token, newlyCreated };
     });
   }
   async authenticate(token?: string, renew = false, allowPending = false): Promise<User> {
