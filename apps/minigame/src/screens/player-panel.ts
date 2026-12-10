@@ -7,6 +7,7 @@ import { guideScreen } from './guide.js';
 import { PlayerExtras } from './player-extras.js';
 import { replayScreen } from './replay.js';
 import { formatRoleName } from '../../../web/src/roles.js';
+import { BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
 
 type Page = 'account' | 'stats' | 'history' | 'replay' | 'presets' | 'friends' | 'direct' | 'roomchat' | 'guide';
 type Input = (label: string, maxLength?: number) => Promise<string | undefined>;
@@ -138,13 +139,14 @@ export class PlayerPanel {
     if (this.page === 'stats') return { title: '战绩统计', rows: [
       { id: 'summary', text: this.stats ? `${this.stats.completed}局 · ${this.stats.wins}胜 ${this.stats.losses}负 · 胜率${this.stats.winRate === null ? '—' : `${Math.round(this.stats.winRate * 100)}%`}` : '读取中' },
       ...Object.entries(this.stats?.byTeam ?? {}).map(([key, value]) => ({ id: `team:${key}`, text: `${key === 'blue' ? '蓝方' : '红方'} ${value.wins}胜 ${value.losses}负` })),
+      ...Object.entries(this.stats?.byBrawlRole ?? {}).map(([key, value]) => ({ id: `brawlRole:${key}`, text: `${BRAWL_ROLE_REGISTRY[key]?.name??'未知乱斗角色'} ${value.wins}胜 ${value.losses}负` })),
       ...Object.entries(this.stats?.byRole ?? {}).map(([key, value]) => ({ id: `role:${key}`, text: `${formatRoleName(key as Parameters<typeof formatRoleName>[0])} ${value.wins}胜 ${value.losses}负` })),
       { id: 'page:account', text: '返回账户' },
     ] };
     if (this.page === 'history') return { title: this.favoritesOnly ? '我的收藏' : '对局历史', rows: [
       { id: 'favorites', text: this.favoritesOnly ? '切换到全部对局' : '只看收藏的对局' },
       ...(!this.games.length ? [{ id: 'empty', text: this.favoritesOnly ? '暂无收藏，可在复盘中收藏对局' : '暂无已完成的对局' }] : []),
-      ...this.games.map(game => ({ id: `game:${game.id}`, text: `${game.playerCount}人 · ${formatRoleName(game.self.role)} · ${game.result.winner === game.self.team ? '获胜' : game.result.winner === null ? '中止' : '失败'} ${game.favorite ? '★' : ''}` })),
+      ...this.games.map(game => ({ id: `game:${game.id}`, text: `${game.playerCount}人 · ${game.self.brawlRoleName??BRAWL_ROLE_REGISTRY[game.self.brawlRoleId??'']?.name??formatRoleName(game.self.role)} · ${game.result.winner === game.self.team ? '获胜' : game.result.winner === null ? '中止' : '失败'} ${game.favorite ? '★' : ''}` })),
       ...(this.cursor ? [{ id: 'more', text: '加载更多' }] : []), { id: 'page:account', text: '返回账户' },
     ] };
     if (this.page === 'replay' && this.replay) return replayScreen(this.replay, 'page:history', true);

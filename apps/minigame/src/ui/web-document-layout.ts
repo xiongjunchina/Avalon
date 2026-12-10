@@ -803,7 +803,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const statHint=txt('statistics-aborted','另有 '+s.aborted+' 局中断，不计入胜负与胜率。统计以最终获胜阵营为准，包含提前刺杀。',y+12,14,{lineHeight:25.2},x+14,w-28);const statFrame=panel('statistics-aborted:panel',y,statHint.height+24,'hint');nodes.splice(nodes.indexOf(statFrame),1);nodes.splice(nodes.indexOf(statHint),0,statFrame);y+=statHint.height+24+14;
         heading('faction-heading','阵营战绩');y-=2;
         for(const [i,team] of ['blue','red'].entries()){const score=s.byTeam[team as 'blue'|'red'];scoreCard('team:'+team,team==='blue'?'蓝方阵营':'红方阵营',score,x+i*(w+8)/2,y,(w-8)/2,team==='blue'?'emblems/blue-faction.png':'emblems/red-faction.png',team as 'blue'|'red');}y+=205.875;
-        heading('role-heading','角色战绩');
+        const brawlScores=Object.entries(s.byBrawlRole??{});
+        if(brawlScores.length){heading('brawl-role-heading','乱斗角色战绩');brawlScores.forEach(([id,score],i)=>{const role=BRAWL_ROLE_REGISTRY[id];scoreCard('brawl-role:'+id,role?.name??'未知乱斗角色',score,x+(i%2)*(w+8)/2,y+Math.floor(i/2)*161.125,(w-8)/2,role?'roles/'+role.artPrefix+'-160.webp':undefined,role?.camp);});y+=Math.ceil(brawlScores.length/2)*161.125;}
+        heading('role-heading',s.byBrawlRole?'经典角色战绩':'角色战绩');
         Object.entries(roleNames).forEach(([role,name],i)=>{scoreCard('role:'+role,name,s.byRole[role as Role],x+(i%2)*(w+8)/2,y+Math.floor(i/2)*161.125,(w-8)/2,'roles/'+defaultRoleArtPrefix(role as Role)+'-160.webp',teamOf(role as Role));});y+=Math.ceil(Object.keys(roleNames).length/2)*161.125;
       }
       if(model.rows.some(r=>r.id==='admin')){button('admin','管理员入口',y,{skin:'pill'});y+=52;}
@@ -1165,7 +1167,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(settings.treasuresEnabled && settings.playerCount >= 8)para('settings-treasure-rule','8–12人局开启法宝模式时，双方按角色保留专属法宝。',12);
     y+=8;
   }
-  function scoreCard(id:string,name:string,score:Score|undefined,px:number,py:number,pw:number,image:string,team:'blue'|'red') {
-    add('label',id,name,px,py,pw,id.startsWith('role:')?154.125:181.875,{skin:'score-card',image,team,detail:(score?.winRate==null?'—':Math.round(score.winRate*100)+'%')+'|'+(score?.wins??0)+' 胜 · '+(score?.losses??0)+' 负|'+(score?.completed??0)+' 局完成 · '+(score?.aborted??0)+' 局中断'});
+  function scoreCard(id:string,name:string,score:Score|undefined,px:number,py:number,pw:number,image?:string,team?:'blue'|'red') {
+    add('label',id,name,px,py,pw,id.startsWith('role:')||id.startsWith('brawl-role:')?154.125:181.875,{skin:'score-card',image,team,detail:(score?.winRate==null?'—':Math.round(score.winRate*100)+'%')+'|'+(score?.wins??0)+' 胜 · '+(score?.losses??0)+' 负|'+(score?.completed??0)+' 局完成 · '+(score?.aborted??0)+' 局中断'});
   }
 }

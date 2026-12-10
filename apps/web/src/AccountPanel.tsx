@@ -119,8 +119,17 @@ export function StatisticsView({stats}:{stats:Statistics}) {
         <p className="card-foot">{s.completed} 局完成 · {s.aborted} 局中断</p>
       </article>;})}</div>
     </section>
+    {Object.keys(stats.byBrawlRole??{}).length>0&&<section className="stats-section" aria-labelledby="brawl-role-stats-title">
+      <div className="ornament-heading"><div><h2 id="brawl-role-stats-title">乱斗角色战绩</h2></div></div>
+      <div className="role-grid">{Object.entries(stats.byBrawlRole!).map(([id,s])=>{const role=BRAWL_ROLE_REGISTRY[id],label=role?.name??'未知乱斗角色',team=role?.camp;return <article key={id} className={`role-card${team?' allegiance-'+team:''}`} aria-label={`${label}战绩`}>
+        {team&&<span className="role-team">{team==='blue'?'蓝方':'红方'}</span>}
+        {role&&<span className={`role-portrait portrait-tile allegiance-${team}`}><img src={assetUrl(`/art/roles/${role.artPrefix}-160.webp?v=brawl-art-v3`)} width="160" height="160" alt={label} loading="lazy" decoding="async"/></span>}
+        <h3>{label}</h3><p className="role-rate"><strong>{rate(s)}</strong><span>胜率</span></p>
+        <p className="role-record"><span>{s.wins} 胜</span><span>{s.losses} 负</span></p><p className="card-foot">{s.completed} 局完成 · {s.aborted} 局中断</p>
+      </article>;})}</div>
+    </section>}
     <section className="stats-section" aria-labelledby="role-stats-title">
-      <div className="ornament-heading"><div><h2 id="role-stats-title">角色战绩</h2></div></div>
+      <div className="ornament-heading"><div><h2 id="role-stats-title">{stats.byBrawlRole?'经典角色战绩':'角色战绩'}</h2></div></div>
       <div className="role-grid">{Object.entries(roleNames).map(([key,label])=>{const role=key as keyof typeof roleNames,s=stats.byRole[role],team=roleTeam(role);return <article key={role} className={`role-card allegiance-${team}`} aria-label={`${label}战绩`}>
         <span className="role-team">{team==='blue'?'蓝方':'红方'}</span><RolePortrait role={role}/><h3>{label}</h3>
         <p className="role-rate"><strong>{rate(s)}</strong><span>胜率</span></p>

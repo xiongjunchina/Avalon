@@ -10,7 +10,7 @@ import type {
   SystemAnnouncement,
 } from '@avalon/contracts';
 import { teamOf } from '@avalon/game-core';
-import { brawlReplayFields } from './replay-brawl.js';
+import { brawlHistorySelfFields, brawlReplayFields } from './replay-brawl.js';
 import { DomainError, PostgresStore } from './store.js';
 
 export class AdminService {
@@ -421,7 +421,7 @@ export class AdminService {
       const g = r.state;
       const firstPlayer = g.players?.[0];
       const self = firstPlayer
-        ? { nickname: firstPlayer.nickname, seat: firstPlayer.seat, role: g.roles[firstPlayer.id], team: teamOf(g.roles[firstPlayer.id]) }
+        ? { nickname: firstPlayer.nickname, seat: firstPlayer.seat, role: g.roles[firstPlayer.id], team: teamOf(g.roles[firstPlayer.id]), ...brawlHistorySelfFields(g,firstPlayer.id) }
         : { nickname: '管理员', seat: 0, role: 'merlin' as const, team: 'blue' as const };
 
       return {

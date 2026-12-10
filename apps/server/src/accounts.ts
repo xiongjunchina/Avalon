@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { teamOf, type GameState } from '@avalon/game-core';
-import { brawlReplayFields } from './replay-brawl.js';
+import { BRAWL_ROLE_REGISTRY, teamOf, type GameState } from '@avalon/game-core';
+import { brawlHistorySelfFields, brawlReplayFields } from './replay-brawl.js';
 import { type GameSummary, type HistoryPage, type Replay, type Statistics, type Score, type Role, type Team,
   type User, type SettingPreset, profileSchema, presetSchema } from '@avalon/contracts';
 import { DomainError, type PostgresStore } from './store.js';
@@ -18,7 +18,7 @@ type GameRow={id:string;state:GameState;created_at:Date;ended_at:Date;cursor_at:
 const summary=(r:GameRow,userId:string):GameSummary=>{
   const g=r.state,p=g.players.find(p=>p.id===userId)!;
   return {id:r.id,startedAt:r.created_at.toISOString(),endedAt:r.ended_at.toISOString(),rulesetVersion:g.rulesetVersion,
-    playerCount:g.players.length,self:{nickname:p.nickname,seat:p.seat,role:g.roles[userId],team:teamOf(g.roles[userId])},
+    playerCount:g.players.length,self:{nickname:p.nickname,seat:p.seat,role:g.roles[userId],team:teamOf(g.roles[userId]),...brawlHistorySelfFields(g,userId)},
     result:{winner:g.result!.winner,reason:g.result!.reason,...(g.result!.targetId?{targetId:g.result!.targetId}:{})},favorite:r.favorite};
 };
 const gameSelect=`SELECT g.*,to_char(g.ended_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
@@ -78,15 +78,20 @@ export class Accounts {
     const roles:Role[]=['merlin','percival','guinevere','loyal','morgana','assassin','mordred','oberon','minion'];
     const stats:Statistics={...empty(),byRole:Object.fromEntries(roles.map(r=>[r,empty()])) as Record<Role,Score>,byTeam:{blue:empty(),red:empty()}};
     return this.store.tx(async c=>{
-      const rows=(await c.query<{role:Role;winner:Team|null;count:number}>(`SELECT g.state->'roles'->>($1::text) AS role,
+      const rows=(await c.query<{role:Role;brawl_role_id:string|null;winner:Team|null;count:number}>(`SELECT g.state->'roles'->>($1::text) AS role,
+        g.state->'brawlRoles'->>($1::text) AS brawl_role_id,
         g.state->'result'->>'winner' AS winner,count(*)::int AS count
         FROM games g JOIN game_participants p ON p.game_id=g.id AND p.user_id=$1::uuid
         WHERE g.ended_at IS NOT NULL AND g.state->>'phase' IN ('finished','aborted')
-        GROUP BY 1,2`,[userId])).rows;
-      for(const r of rows)for(const s of [stats,stats.byRole[r.role],stats.byTeam[teamOf(r.role)]]) {
+        GROUP BY 1,2,3`,[userId])).rows;
+      for(const r of rows) {
+        const team=(r.brawl_role_id ? BRAWL_ROLE_REGISTRY[r.brawl_role_id]?.camp : undefined) ?? teamOf(r.role);
+        const roleScore=r.brawl_role_id ? ((stats.byBrawlRole??={})[r.brawl_role_id]??=empty()) : stats.byRole[r.role];
+        for(const s of [stats,roleScore,stats.byTeam[team]]) {
         if(r.winner===null)s.aborted+=r.count;
-        else {s.completed+=r.count;if(r.winner===teamOf(r.role))s.wins+=r.count;else s.losses+=r.count;}
+        else {s.completed+=r.count;if(r.winner===team)s.wins+=r.count;else s.losses+=r.count;}
         s.winRate=s.completed?s.wins/s.completed:null;
+        }
       }
       return stats;
     });
