@@ -15,6 +15,7 @@ import { AdminService } from './admin.js';
 import { loginWithWechatCode } from './wechat-auth.js';
 import { issueWechatVoiceTicket } from './wechat-voice.js';
 import { MiniGameTickets, bearerToken, requestOriginAllowed } from './minigame-session.js';
+import { LoginAttempts } from './passphrases.js';
 import { WebHandoffs } from './web-handoff.js';
 import { ContentSafety } from './content-safety.js';
 import { createContentSafety } from './content-safety-config.js';
@@ -38,6 +39,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   const connections=new Map<string,Connection>();
   const miniGameTickets=new MiniGameTickets(store.now);
   const webHandoffs=new WebHandoffs(store.now);
+  const loginAttempts=new LoginAttempts(store.now);
   const wechatVoiceEnabled=process.env.WECHAT_MINIGAME_VOICE_ENABLED==='true';
   const tasks=new Set<Promise<unknown>>();
   const queues=new Map<string,Promise<unknown>>();
@@ -69,7 +71,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       } catch(err) {
         const error=err instanceof DomainError?err.code:'SERVICE_UNAVAILABLE';
         send(c.socket,{type:'error',error});
-        if(error==='UNAUTHENTICATED'||error==='USER_BANNED')c.socket.close(4003,'Session expired');
+        if(error==='UNAUTHENTICATED'||error==='USER_BANNED'||error==='PASSPHRASE_CHANGE_REQUIRED')c.socket.close(4003,'Session expired');
       }
     }
   });
@@ -103,10 +105,10 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   await app.register(rateLimit,{max:240,timeWindow:'1 minute'});
   await app.register(websocket,{options:{maxPayload:8192}});
   const setSession=(reply:FastifyReply,token:string)=>reply.setCookie('avalon_session',token,{httpOnly:true,sameSite:'strict',secure:options.secure??false,path:'/',maxAge:30*86400});
-  const authenticate=async(req:FastifyRequest,reply?:FastifyReply)=>{
+  const authenticate=async(req:FastifyRequest,reply?:FastifyReply,allowPending=false)=>{
     const bearer=bearerToken(req.headers.authorization);
     const token=bearer??req.cookies.avalon_session;
-    const user=await store.authenticate(token,!!reply);
+    const user=await store.authenticate(token,!!reply,allowPending);
     const expectedUserId=req.headers['x-avalon-user'];
     if(expectedUserId!==undefined&&expectedUserId!==user.id)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
     if(reply&&!bearer)setSession(reply,token!); return user;
@@ -129,6 +131,13 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       if (!isAvalonRequest && !isAdminRequest && !bearerToken(req.headers.authorization) && !miniGameLogin)
         throw new DomainError('CSRF_REJECTED', 403);
     }
+    // These entry routes do not normally need an existing session. When a
+    // pending session is supplied, they must not sidestep the change screen.
+    if (['/api/sessions/guest','/api/sessions/minigame','/api/sessions/web-handoff/exchange'].includes(req.url)) {
+      const token=bearerToken(req.headers.authorization)??req.cookies.avalon_session;
+      if(token)try { await store.authenticate(token); }
+      catch(error) { if(!(error instanceof DomainError)||error.code!=='UNAUTHENTICATED')throw error; }
+    }
   });
   app.addHook('onSend',async(_req,reply)=>{reply.header('Cache-Control','no-store');reply.header('X-Content-Type-Options','nosniff');});
   app.addHook('preSerialization',async(req,_reply,payload)=>{
@@ -136,7 +145,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const filtered=safety.sanitize(payload);
     // Only the authenticated owner sees original drafts. Do not seed profile editing
     // with a legacy moderation placeholder that could overwrite their saved data.
-    if((req.url==='/api/me'||req.url.startsWith('/api/sessions/'))&&payload&&typeof payload==='object'&&'user' in payload)
+    if((req.url==='/api/me'||req.url==='/api/me/passphrase'||req.url.startsWith('/api/sessions/'))&&payload&&typeof payload==='object'&&'user' in payload)
       return {...filtered as object,user:(payload as {user:unknown}).user};
     return filtered;
   });
@@ -165,14 +174,25 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const {user,token,recoveryCode}=await store.createGuest(nickname,{registrationId,roomKey}); setSession(reply,token);
     return {user,...(recoveryCode?{recoveryCode}:{})};
   });
-  app.post('/api/sessions/refresh',async(req,reply)=>({user:await authenticate(req,reply)}));
+  app.post('/api/sessions/refresh',async(req,reply)=>({user:await authenticate(req,reply,true)}));
   app.post('/api/sessions/switch', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const miniGameToken = bearerToken(req.headers.authorization);
     if(miniGameToken)await authenticate(req,reply);
-    const { playerCode, expectedUserId, recoveryCode } = z.object({
-      playerCode: specialCodeSchema, recoveryCode: z.string().min(1).max(128).optional(), expectedUserId: z.string().uuid().optional(),
-    }).strict().parse(req.body);
-    const { user, token } = await store.switchAccount(playerCode, expectedUserId, miniGameToken??req.cookies.avalon_session, recoveryCode);
+    const { playerCode, expectedUserId, recoveryCode, passphrase } = z.object({
+      playerCode: specialCodeSchema, recoveryCode: z.string().min(1).max(128).optional(), passphrase:z.string().min(1).max(128).optional(), expectedUserId: z.string().uuid().optional(),
+    }).strict().refine(v=>!(v.recoveryCode&&v.passphrase)).parse(req.body);
+    const sourceToken=miniGameToken??req.cookies.avalon_session;
+    let trustedSameAccount=false;
+    if(sourceToken) {
+      try { const source=await store.authenticate(sourceToken); trustedSameAccount=source.playerCode===playerCode; }
+      catch(error) { if(!(error instanceof DomainError)||error.code!=='UNAUTHENTICATED')throw error; }
+    }
+    if(!trustedSameAccount)loginAttempts.begin(playerCode,req.ip);
+    let result:Awaited<ReturnType<typeof store.switchAccount>>;
+    try { result=await store.switchAccount(playerCode, expectedUserId, sourceToken, recoveryCode,passphrase); }
+    catch(error) { if(!trustedSameAccount&&error instanceof DomainError&&['PASSPHRASE_INVALID','ACCOUNT_RECOVERY_INVALID','ACCOUNT_RECOVERY_REQUIRED','USER_NOT_FOUND'].includes(error.code))loginAttempts.failure(playerCode,req.ip); throw error; }
+    const {user,token}=result;
+    loginAttempts.success(playerCode,req.ip);
     setSession(reply, token);
     return miniGameToken ? { user, token } : { user };
   });
@@ -210,13 +230,24 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   });
   app.delete('/api/sessions',async(req,reply)=>{
     // A stale page must not revoke the account selected in another tab.
-    if(req.headers['x-avalon-user']!==undefined)await authenticate(req);
+    if(req.headers['x-avalon-user']!==undefined)await authenticate(req,undefined,true);
     const token=bearerToken(req.headers.authorization)??req.cookies.avalon_session;
     if(token)await store.revokeSession(token);
     reply.clearCookie('avalon_session', { path: '/' });
     return { ok: true };
   });
-  app.get('/api/me',async(req,reply)=>{const user=await authenticate(req,reply);return {user,roomId:await store.currentRoom(user.id)};});
+  app.get('/api/me',async(req,reply)=>{const user=await authenticate(req,reply,true);return {user,roomId:user.mustChangePassphrase?null:await store.currentRoom(user.id)};});
+  app.post('/api/me/passphrase',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
+    const current=await authenticate(req,reply,true);
+    const {expectedUserId,passphrase}=z.object({expectedUserId:z.string().uuid(),passphrase:z.string()}).strict().parse(req.body);
+    if(current.id!==expectedUserId)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
+    const token=bearerToken(req.headers.authorization)??req.cookies.avalon_session!;
+    const user=await store.setPassphrase(current.id,token,passphrase);
+    loginAttempts.clearAccount(user.playerCode!);
+    const old=connections.get(current.id);
+    if(old&&old.token!==token){send(old.socket,{type:'error',error:'UNAUTHENTICATED'});old.socket.close(4003,'Session expired');}
+    return {user};
+  });
   app.post('/api/me/recovery',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
     const current=await authenticate(req,reply);
     const {expectedUserId}=z.object({expectedUserId:z.string().uuid()}).strict().parse(req.body);
@@ -511,6 +542,17 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return adminService.searchUsers(query, limit ? Number(limit) : 50, offset ? Number(offset) : 0);
   });
 
+  app.post<{Params:{id:string}}>('/api/admin/users/:id/passphrase',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
+    requireAdmin(req,reply);
+    const id=z.string().uuid().parse(req.params.id);
+    const {expectedPlayerCode,temporaryPassphrase}=z.object({expectedPlayerCode:specialCodeSchema,temporaryPassphrase:z.string()}).strict().parse(req.body);
+    const result=await store.setTemporaryPassphrase(id,expectedPlayerCode,temporaryPassphrase);
+    loginAttempts.clearAccount(result.playerCode);
+    const old=connections.get(id);
+    if(old){send(old.socket,{type:'error',error:'UNAUTHENTICATED'});old.socket.close(4003,'Session expired');}
+    return result;
+  });
+
   app.post<{ Params: { id: string } }>('/api/admin/users/:id/ban', async (req, reply) => {
     requireAdmin(req, reply);
     const userId = z.string().uuid().parse(req.params.id);
@@ -695,7 +737,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
         }catch(err){
           const error=err instanceof DomainError?err.code:'INVALID_INPUT';
           send(socket,{type:'commandResult',commandId,ok:false,error});
-          if(error==='UNAUTHENTICATED'){send(socket,{type:'error',error});socket.close(4003,'Session expired');}
+          if(error==='UNAUTHENTICATED'||error==='PASSPHRASE_CHANGE_REQUIRED'){send(socket,{type:'error',error});socket.close(4003,'Session expired');}
           else if(error!=='SERVICE_UNAVAILABLE')publish(c.roomId);
         }
       }).catch(()=>{send(socket,{type:'error',error:'SERVICE_UNAVAILABLE'});});
@@ -720,7 +762,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       for(const c of connections.values()) {
         if(!c.alive){c.socket.terminate();continue;}
         try{await store.authenticate(c.token);}catch(err){
-          if(err instanceof DomainError && err.code==='UNAUTHENTICATED'){send(c.socket,{type:'error',error:err.code});c.socket.close(4003,'Session expired');continue;}throw err;
+          if(err instanceof DomainError && (err.code==='UNAUTHENTICATED'||err.code==='PASSPHRASE_CHANGE_REQUIRED')){send(c.socket,{type:'error',error:err.code});c.socket.close(4003,'Session expired');continue;}throw err;
         }
         ids.push(c.id);c.alive=false;c.socket.ping();
       }

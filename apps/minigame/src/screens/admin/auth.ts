@@ -51,6 +51,7 @@ export class AdminApi {
   banUser(id: string, isBanned: boolean, reason = '') { this.guard(); return this.request<{ ok: boolean }>(`/users/${encodeURIComponent(id)}/ban`, { isBanned, reason }); }
   grantVip(id: string, days: number) { this.guard(); return this.request<{ ok: boolean; vipUntil: string }>(`/users/${encodeURIComponent(id)}/vip`, { days }); }
   resetProfile(id: string, resetNickname: boolean, resetAvatar: boolean) { this.guard(); return this.request<{ ok: boolean }>(`/users/${encodeURIComponent(id)}/reset-profile`, { resetNickname, resetAvatar }); }
+  resetPassphrase(id:string,expectedPlayerCode:string,temporaryPassphrase:string){this.guard();return this.request<{ok:true;userId:string;playerCode:string;mustChangePassphrase:true}>(`/users/${encodeURIComponent(id)}/passphrase`,{expectedPlayerCode,temporaryPassphrase});}
   userFriends(id: string) { this.guard(); return this.request(`/users/${encodeURIComponent(id)}/friends`); }
   killRoom(id: string, confirmed: boolean) { this.guard(); if (!confirmed) throw new Error('CONFIRM_REQUIRED'); return this.request<{ ok: boolean }>(`/rooms/${encodeURIComponent(id)}/kill`, {}); }
   deleteUser(id: string, confirmed: boolean) { this.guard(); if (!confirmed) throw new Error('CONFIRM_REQUIRED'); return this.request<{ ok: boolean }>(`/users/${encodeURIComponent(id)}`, undefined, 'DELETE'); }

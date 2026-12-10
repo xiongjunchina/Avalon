@@ -2,7 +2,7 @@ import type { WxRuntime } from '../platform/wechat.js';
 
 let cancelPending: (() => void) | undefined;
 export function cancelTextInput() { cancelPending?.(); }
-export function askText(runtime: WxRuntime, defaultValue = '', maxLength = 64, options: { retainOnComplete?: boolean } = {}): Promise<string | undefined> {
+export function askText(runtime: WxRuntime, defaultValue = '', maxLength = 64, options: { retainOnComplete?: boolean; secret?:boolean } = {}): Promise<string | undefined> {
   cancelPending?.();
   return new Promise(resolve => {
     if (!runtime.showKeyboard || !runtime.onKeyboardConfirm) { resolve(undefined); return; }
@@ -18,8 +18,9 @@ export function askText(runtime: WxRuntime, defaultValue = '', maxLength = 64, o
       resolve(value);
     };
     const onInput = (event: { value: string }) => { draft = event.value; };
-    const onConfirm = (event: { value: string }) => finish(event.value.trim());
-    const onComplete = (event?: { value?: string }) => finish(options.retainOnComplete ? (event?.value ?? draft).trim() : undefined);
+    const normalize=(value:string)=>options.secret?value:value.trim();
+    const onConfirm = (event: { value: string }) => finish(normalize(event.value));
+    const onComplete = (event?: { value?: string }) => finish(options.retainOnComplete ? normalize(event?.value ?? draft) : undefined);
     const cancel = () => finish();
     cancelPending = cancel;
     runtime.onKeyboardConfirm(onConfirm);

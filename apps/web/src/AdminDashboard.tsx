@@ -15,6 +15,7 @@ import { AdminContentSafety } from './AdminContentSafety';
 import './admin.css';
 import { SpecialAdmin, PlayerCodeEditor } from './SpecialAdmin';
 import { adminRoomPhaseLabel } from './admin-room-state';
+import {AdminPassphraseReset} from './AdminPassphraseReset';
 
 interface AdminDashboardProps {
   onBackToGame: () => void;
@@ -45,6 +46,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
 
   const [codeUser,setCodeUser]=useState<AdminUserSummary|null>(null);
+  const [passphraseUser,setPassphraseUser]=useState<AdminUserSummary|null>(null);
 
   // Users Data
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
@@ -507,6 +509,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         {activeTab==='special'&&<SpecialAdmin request={adminApi} refreshToken={specialRefresh} onRoomsChanged={async()=>{await Promise.all([loadRooms(),loadOverview()]);}}/>}
         {activeTab==='content'&&<AdminContentSafety request={adminApi} refreshToken={contentRefresh}/>}
         {codeUser&&<PlayerCodeEditor user={codeUser} request={adminApi} onClose={()=>setCodeUser(null)} onSaved={()=>void loadUsers(userSearchQuery)}/>}
+        {passphraseUser&&<AdminPassphraseReset key={passphraseUser.id} user={passphraseUser} request={adminApi} onClose={()=>setPassphraseUser(null)}/>}
         {/* ================= Tab 1: Overview ================= */}
         {activeTab === 'overview' && (
           <div>
@@ -776,6 +779,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         </td>
                         <td>
                           <button type="button" className="admin-action-btn" onClick={()=>setCodeUser(u)}>改仙友码</button>
+                          <button type="button" className="admin-action-btn" onClick={()=>setPassphraseUser(u)}>重置口令</button>
                           <button type="button" className="admin-action-btn" onClick={() => handleGrantVip(u)} title="赠送VIP">
                             🎁 赠会员
                           </button>
@@ -853,6 +857,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
 
                     <div className="admin-user-card-actions">
                       <button type="button" className="admin-action-btn" onClick={()=>setCodeUser(u)}>改仙友码</button>
+                      <button type="button" className="admin-action-btn" onClick={()=>setPassphraseUser(u)}>重置口令</button>
                           <button type="button" className="admin-action-btn" onClick={() => handleGrantVip(u)} title="赠送VIP">
                         🎁 赠VIP
                       </button>

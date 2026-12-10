@@ -52,6 +52,7 @@ import { AccountIdentityCheck, announceAccountSessionChange, subscribeAccountSes
 import { GameErrorBoundary } from './GameErrorBoundary';
 import './account-session-sync.css';
 import { AccountPanel, ProfileEditor } from './AccountPanel';
+import { ForcedPassphraseScreen } from './AccountRecovery';
 import { PresetsPanel, SettingsFields, settingsText } from './PresetsPanel';
 import { Emblem, PlayerAvatar, WECHAT_SAMPLE_AVATARS, roleTeam } from './Heraldry';
 import { GuidePanel } from './GuidePanel';
@@ -254,7 +255,7 @@ function App() {
 
   // Check incoming friend requests
   useEffect(() => {
-    if (!user) return;
+    if (!user||user.mustChangePassphrase) return;
     let active = true;
     const checkFriends = async () => {
       try {
@@ -272,7 +273,7 @@ function App() {
       active = false;
       clearInterval(interval);
     };
-  }, [user?.id, friendsModalOpen]);
+  }, [user?.id,user?.mustChangePassphrase, friendsModalOpen]);
 
   // Clean up voice when leaving room or when room settings disable voice
   useEffect(() => {
@@ -359,7 +360,13 @@ function App() {
     currentUserRef.current = authenticatedUser;
     setExpectedAccountUserId(authenticatedUser.id);
     setAccountConflict(''); setCheckingIdentity(false); checkingIdentityRef.current = false;
-    setUser(authenticatedUser); saveKnownAccount(authenticatedUser); setRoomId(existingRoomId);
+    setUser(authenticatedUser); saveKnownAccount(authenticatedUser); setRoomId(authenticatedUser.mustChangePassphrase?null:existingRoomId);
+    if(authenticatedUser.mustChangePassphrase){
+      transportRef.current?.stop();transportRef.current=null;void voiceSessionRef.current?.leave();
+      setRoom(null);setPracticeGame(null);setReplayId(null);setPage('table');
+      setSetupOpen(false);setJoinOpen(false);setProfileEditorOpen(false);setSettingsModalOpen(false);
+      setFriendsModalOpen(false);setChatDrawerOpen(false);setPendingInvitation(null);setPendingDirectChat(null);
+    }
     setIdentityEpoch(value => value + 1);
   }
 
@@ -383,6 +390,7 @@ function App() {
     try {
       const data = await identityCheck.current.check(expected);
       if (!data || generation !== identityGeneration.current || currentUserRef.current?.id !== expected) return;
+      if(data.user.mustChangePassphrase){acceptIdentity(data.user,null);return;}
       setUser(data.user); saveKnownAccount(data.user);
       if (data.roomId !== roomId) setRoomId(data.roomId);
       else if (manualReconnect) transportRef.current?.reconnect();
@@ -472,7 +480,7 @@ function App() {
   }, [user?.id,roomId]);
 
   useEffect(() => {
-    if (!roomId || !user) return;
+    if (!roomId || !user||user.mustChangePassphrase) return;
     setRoom(current=>current?.id===roomId&&current.viewerId===user.id?current:null);
     const transport = new RoomConnection({
       userId:user.id,
@@ -544,7 +552,7 @@ function App() {
       transport.stop();
       if (transportRef.current === transport) transportRef.current = null;
     };
-  }, [roomId,user?.id,identityEpoch]);
+  }, [roomId,user?.id,user?.mustChangePassphrase,identityEpoch]);
 
   // Apply pre-room setup settings once connected as host
   useEffect(() => {
@@ -611,6 +619,7 @@ function App() {
 
   function resumeEntry(intent: EntryIntent, authenticatedUser = user) {
     setPage('table');
+    if(authenticatedUser?.mustChangePassphrase)return;
     if (intent.type === 'create') {
       setCreationAccess({});
       setSetupSettings(s => ({
@@ -854,6 +863,8 @@ function App() {
   const activeMode = setupOpen ? (setupSettings.brawlModeEnabled ? 'brawl' : 'classic')
     : activeGame ? (activeGame.brawl ? 'brawl' : 'classic')
     : room ? (room.settings.brawlModeEnabled ? 'brawl' : 'classic') : selectedMode;
+
+  if(user?.mustChangePassphrase)return <ForcedPassphraseScreen user={user} error={error} busy={busy} onLogout={()=>void handleLogout()} onSaved={updated=>{acceptIdentity(updated,null);void verifyCurrentAccount();}}/>;
 
   return (
     <main data-scene={scene} data-game-mode={activeMode} data-view={setupOpen ? 'setup' : page} data-sound="tap" className={`app-shell ${inTableViewport ? 'is-table-viewport is-live-table' : ''} ${inHomeViewport ? 'is-home-viewport' : ''}`}>
@@ -2001,6 +2012,7 @@ function App() {
         onAuthenticated={(authenticatedUser, existingRoomId, destination) => {
           acceptIdentity(authenticatedUser,existingRoomId);
           setEntryIntent(null);
+          if(authenticatedUser.mustChangePassphrase)return;
           if (existingRoomId) {
             setPage('table');
             setNotice('已返回当前账号所在的房间。');

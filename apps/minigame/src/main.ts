@@ -34,6 +34,7 @@ import { AdminApi } from './screens/admin/auth.js';
 import { AdminPanel } from './screens/admin/panel.js';
 import { PlayerExtras } from './screens/player-extras.js';
 import { PlayerPanel, playerPanelScroll } from './screens/player-panel.js';
+import {PassphraseForm} from './screens/passphrase.js';
 import { PracticeSession } from './screens/practice.js';
 import { guideGalleryRoleIds, guideScreen } from './screens/guide.js';
 import { InviteInbox } from './screens/invites.js';
@@ -111,10 +112,11 @@ let setupDetailsExpanded=false;
 let nickname = '';
 let switchCode = '';
 let recoveryCode = '';
+let passphraseForm:PassphraseForm|undefined;
 let guestHomeVisible=true;let authIntent:'create'|'join'|undefined;
 let authMode: 'create' | 'switch' = 'create';
 let waitingMissionsExpanded=false;
-let auxiliary: 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'join' | 'webHandoff' | undefined;
+let auxiliary: 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'passphrase' | 'join' | 'webHandoff' | undefined;
 let joinKey = '';
 let joinSubmitting = false;
 let dedicatedRooms: DedicatedRoom[] = [];
@@ -153,7 +155,18 @@ function feedback(result: ScreenModel): ScreenModel {
 
 const settingsChoice = new SettingsChoice();
 const roomBubbles = new RoomBubbles();
+function requirePassphraseChange():boolean {
+  if(!user?.mustChangePassphrase)return false;
+  if(passphraseForm?.forced&&passphraseForm.target.id===user.id&&view==='entry'&&!auxiliary&&!pendingConfirm&&!room&&!connection&&!practice)return true;
+  connection?.stop();connection=undefined;room=undefined;lobby=undefined;playerPanel=undefined;
+  nativeVoice.syncRoom(undefined,0);void nativeVoice.leave();practice=undefined;pendingConfirm=undefined;auxiliary=undefined;view='entry';
+  if(!passphraseForm?.forced||passphraseForm.target.id!==user.id)passphraseForm=new PassphraseForm(user,'self',true);
+  return true;
+}
+function accountShortcuts(){return knownAccounts.list().map(({id,nickname,playerCode})=>({id,nickname,playerCode}));}
 function model(): ScreenModel {
+  if(user?.mustChangePassphrase){requirePassphraseChange();return feedback(passphraseForm!.model());}
+  if(auxiliary==='passphrase'&&passphraseForm)return feedback(passphraseForm.model(view==='player'&&playerPanel?playerPanel.model():entryScreen(user)));
   if(pendingConfirm?.screen)return feedback(pendingConfirm.screen);
   if (pendingConfirm) return feedback({ title: '确认操作',
     rows: [{ id: 'notice', text: pendingConfirm.label }, { id: 'confirm:yes', text: '确认执行' }, { id: 'confirm:no', text: '取消' }], web: { page: 'sheet', background:'sword',backId:'confirm:no',document:{kind:'confirm',modal:true},underlay:pendingConfirm.underlay } });
@@ -164,7 +177,7 @@ function model(): ScreenModel {
   });
   if (auxiliary === 'join') return feedback(joinScreen(user, joinKey, joinSubmitting));
   if(auxiliary==='dedicated')return feedback({title:'选择开桌方式',rows:[{id:'dedicated:normal',text:'普通房 · 随机房号'},...dedicatedRooms.map(r=>({id:'dedicated:'+r.id,text:r.code+' · '+r.name+(r.activeRoomId?'（已开桌）':''),disabled:!!r.activeRoomId}))],web:{page:'sheet',background:'library',backId:'auxiliaryClose',document:{kind:'tools',modal:true}}});
-  if (auxiliary === 'switchAccount') return feedback({ ...entryScreen(undefined,undefined,true), web: {...entryScreen(undefined,undefined,true).web!, authMode, nickname, switchCode, recoveryCode, knownAccounts: knownAccounts.list(), backId: 'auxiliaryClose' } });
+  if (auxiliary === 'switchAccount') return feedback({ ...entryScreen(undefined,undefined,true), web: {...entryScreen(undefined,undefined,true).web!, authMode, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', knownAccounts:accountShortcuts(), backId: 'auxiliaryClose' } });
   if (auxiliary === 'webHandoff' && room && user) return feedback(webHandoffScreen(room, user));
   if (auxiliary === 'sound') return feedback({ title: '声音设置', rows: [
     { id: 'sound:music', text: '背景音乐：' + (sound.preferences.music ? '开' : '关') },
@@ -194,7 +207,7 @@ function model(): ScreenModel {
   else if (room?.game && view === 'game' && user) result = gameScreen(room, user, gameUi,serverClock.now());
   else if (room && user && view === 'lobby') result = lobbyScreen(room, user, connectionStatus);
   else {result = entryScreen(user, error,!guestHomeVisible);if(!user&&guestHomeVisible)result.web={page:'home',guestHome:true};}
-  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, recoveryCode, authMode, authIntent, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts: knownAccounts.list() });
+  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', authMode, authIntent, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts:accountShortcuts() });
   result.web ??= { page: 'sheet', background: view === 'player' ? 'dawn' : 'library' };
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
@@ -251,7 +264,7 @@ function render(scrollOnly=false) {
 
   if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) countdownTimer = setTimeout(render, 1_000);
 }
-function refreshHomeFriends(){const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
+function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
 function navigate(next: typeof view) { settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
 
 function clearBrawlTargets() {
@@ -384,7 +397,7 @@ async function run(action: () => Promise<void>, silent = false) {
   status = silent ? '' : '请稍候…';
   render();
   try { await action(); }
-  catch (cause) { if (!(cause instanceof Error && cause.message === 'AVATAR_CANCELLED')) error = describeMiniGameError(cause); }
+  catch (cause) { if(cause instanceof Error&&cause.message==='PASSPHRASE_CHANGE_REQUIRED'&&user){user={...user,mustChangePassphrase:true};requirePassphraseChange();} if (!(cause instanceof Error && cause.message === 'AVATAR_CANCELLED')) error = describeMiniGameError(cause); }
   finally { busy = false; status = ''; render(); }
 }
 
@@ -393,6 +406,22 @@ async function select(id: string) {
   if(id==='profile:wechat'){if(!wx.createUserInfoButton){error='当前微信版本不支持资料授权，请使用上传头像';render();}return;}
   if(id==='voice:leave'&&nativeVoice.connecting){void nativeVoice.leave();return;}
   if (busy || commandBusy) return;
+  if(user?.mustChangePassphrase||auxiliary==='passphrase')return run(async()=>{
+    if(!user)return;
+    if(user.mustChangePassphrase)requirePassphraseChange();
+    const form=passphraseForm;if(!form)return;
+    const outcome=await form.handle(id,async(label,max,options)=>{status=label;render();return askText(wx,'',max??64,options);},async phrase=>{
+      const owner=user!,result=await extras.setPassphrase(owner.id,phrase);
+      if(result.user.id!==owner.id||user?.id!==owner.id)throw Error('SESSION_IDENTITY_CHANGED');
+      user=result.user;knownAccounts.clearRecovery(user);if(playerPanel)playerPanel.user=user;
+    });
+    if(outcome==='logout'){passphraseForm=undefined;await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined;auxiliary=undefined;await api.logout();navigate('entry');}
+    else if(outcome==='cancel'){passphraseForm=undefined;auxiliary=undefined;scroll=0;}
+    else if(outcome==='saved'){
+      passphraseForm=undefined;auxiliary=undefined;scroll=0;notice='私密口令已保存，其他设备已退出。';
+      if(form.forced&&user){lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();const existing=await lobby.resume();if(existing)connect(existing);else navigate('entry');}
+    }
+  });
   if (id === 'web:open' && room && user) { auxiliary = 'webHandoff'; scroll = 0; render(); return; }
   if ((id === 'web:copyPersonal' || id === 'web:copyInvite') && room && user) return run(async () => {
     await copyWebEntry(id === 'web:copyPersonal' ? 'personal' : 'invite', api, wx, baseUrl, room!);
@@ -411,7 +440,7 @@ async function select(id: string) {
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;auxiliary='dedicated';scroll=0;});
   if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=undefined;render();return;}
   if(id==='creationPassword')return run(async()=>{status='输入入房密码（4–8位字符），留空则不设置';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
-  if(id==='copyRecovery'&&user)return run(async()=>{const owner=user!;let key=knownAccounts.list().find(a=>a.id===owner.id)?.recoveryCode;if(!key){const result=await api.request<{userId:string;recoveryCode:string}>('/me/recovery',{expectedUserId:owner.id});if(result.userId!==owner.id||user?.id!==owner.id)throw Error('SESSION_IDENTITY_CHANGED');key=result.recoveryCode;knownAccounts.remember(owner,key);}await copyText(key);copiedNotice.show('私密找回密钥已复制，请仅本人保存');});
+  if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；恢复账号还需私密密钥'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else{notice=`请告知好友房间号 ${room.code}`;render();}return;}
@@ -427,7 +456,11 @@ async function select(id: string) {
   if(id==='waiting:missions'){waitingMissionsExpanded=!waitingMissionsExpanded;render();return;}
   if (id === 'sound') { auxiliary = 'sound'; scroll = 0; render(); return; }
   if (id.startsWith('sound:')) { const key = id.slice(6) as 'music' | 'effects'; sound.configure(key, !sound.preferences[key]); render(); return; }
-  if (id.startsWith('known:')) return run(async () => { await nativeVoice.leave(); const account=knownAccounts.list().find(a=>a.playerCode===id.slice(6)); connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined;navigate('entry'); if (!api.session.get()) await api.login(); user = await api.switchAccount(id.slice(6),account?.id,account?.recoveryCode); knownAccounts.remember(user); lobby = new LobbyController(api, user); playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends(); const existing = await lobby.resume(); if (existing) connect(existing); else navigate('entry'); });
+  if (id.startsWith('known:')) {
+    const account=knownAccounts.list().find(a=>a.playerCode===id.slice(6));if(!account)return;
+    if(!account.recoveryCode&&account.id!==user?.id){authMode='switch';switchCode=account.playerCode;recoveryCode='';auxiliary='switchAccount';view='entry';scroll=0;render();return;}
+    return run(async()=>{await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined;navigate('entry');if(!api.session.get())await api.login();user=await api.switchAccount(account.playerCode,account.id,account.recoveryCode);knownAccounts.remember(user);if(requirePassphraseChange())return;lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();const existing=await lobby.resume();if(existing)connect(existing);else navigate('entry');});
+  }
   if (id === 'notice' || id === 'error') { notice = ''; error = ''; render(); return; }
   if (id === 'announcement') { announcement = ''; render(); return; }
   if (id === 'auxiliaryClose') { auxiliary = undefined; scroll = 0; render(); return; }
@@ -498,7 +531,7 @@ async function select(id: string) {
   if (view === 'admin') return run(async () => {
     try {
       const title = adminPanel.model().title;
-      const outcome = await adminPanel.handle(id, async (label, maxLength) => { status = label; render(); return askText(wx, adminPanel.inputValue(id), maxLength ?? 200); });
+      const outcome = await adminPanel.handle(id, async (label, maxLength, options) => { status = label; render(); return askText(wx, options?.secret?'':adminPanel.inputValue(id), maxLength ?? 200,options); });
       if (title !== adminPanel.model().title) scroll = 0;
       if (outcome === 'back') { adminPanel.onHide(); navigate('entry'); }
     } catch (cause) {
@@ -523,10 +556,10 @@ async function select(id: string) {
     if(!lobby&&['create','join','loginOpen'].includes(id)){authMode='create';guestHomeVisible=false;authIntent=id==='create'?'create':id==='join'?'join':undefined;render();return;}
     if (id === 'guide') { guideReturn = 'entry'; navigate('guide'); return; }
     if (id.startsWith('auth:')) { authMode = id === 'auth:switch' ? 'switch' : 'create'; render(); return; }
-    if(id==='input:recovery')return run(async()=>{const value=await askText(wx,'',128);if(value!==undefined)recoveryCode=value.trim();});
+    if(id==='input:recovery')return run(async()=>{const value=await askText(wx,'',128,{secret:true});if(value!==undefined)recoveryCode=value;});
     if (id === 'input:nickname' || id === 'input:switch') return run(async () => { const text = await askText(wx, id === 'input:nickname' ? nickname : switchCode, id === 'input:nickname' ? 20 : 6); if (text !== undefined) { if (id === 'input:nickname') nickname = text; else switchCode = text.replace(/\D/g, '').slice(0, 6); } });
     if (id === 'practice') { startPractice(entrySettings); return; }
-    if (id === 'login') return run(async () => { if (authMode === 'switch' && !/^\d{6}$/.test(switchCode)) throw new Error('INVALID_PLAYER_CODE'); if(authMode==='switch'&&recoveryCode.length<24)throw Error('ACCOUNT_RECOVERY_REQUIRED'); await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined; if(authMode==='switch'){if(!api.session.get())await api.login();user=await api.switchAccount(switchCode,undefined,recoveryCode);}else user=(await api.login(nickname||undefined)).user; knownAccounts.remember(user,authMode==='switch'?recoveryCode:undefined);recoveryCode=''; auxiliary = undefined; lobby = new LobbyController(api, user); playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends(); const existing = await lobby.resume(); if (existing) connect(existing); else if (invites.code) { connect(await joinWithPassword(invites.code)); invites.take(); } else if(authIntent==='create'){authIntent=undefined;openRoomSetup();}else if(authIntent==='join'){authIntent=undefined;joinKey='';auxiliary='join';render();}else render(); });
+    if (id === 'login') return run(async () => { if (authMode === 'switch' && !/^\d{6}$/.test(switchCode)) throw new Error('INVALID_PLAYER_CODE'); if(authMode==='switch'&&(!recoveryCode||recoveryCode.length>128))throw Error('PASSPHRASE_INVALID'); await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined; if(authMode==='switch'){if(!api.session.get())await api.login();user=await api.loginWithPassphrase(switchCode,recoveryCode);}else user=(await api.login(nickname||undefined)).user; knownAccounts.clearRecovery(user);recoveryCode=''; auxiliary = undefined;if(requirePassphraseChange())return; lobby = new LobbyController(api, user); playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends(); const existing = await lobby.resume(); if (existing) connect(existing); else if (invites.code) { connect(await joinWithPassword(invites.code)); invites.take(); } else if(authIntent==='create'){authIntent=undefined;openRoomSetup();}else if(authIntent==='join'){authIntent=undefined;joinKey='';auxiliary='join';render();}else render(); });
     if (id === 'create' && lobby) { openRoomSetup(); return; }
     if (id === 'join' && lobby) { joinKey = ''; error = ''; notice = ''; auxiliary = 'join'; scroll = 0; render(); return; }
     if (id === 'switch') { authMode = 'switch'; switchCode = ''; recoveryCode = ''; auxiliary = 'switchAccount'; scroll = 0; render(); return; }
@@ -619,7 +652,7 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   scrollHorizontal(delta){const max=rows.find(r=>r.scrollMaxX!==undefined)?.scrollMaxX??0;horizontalScroll=Math.max(0,Math.min(max,horizontalScroll+delta));scheduleRender(false);},
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id); },
 });
-platform.onHide(() => { cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats') auxiliary = undefined; pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
+platform.onHide(() => { passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats') auxiliary = undefined; pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView(); invites.receive(options?.query?.invite); connection?.resume(); render(); });
 render();
 sound.activate();
@@ -632,6 +665,7 @@ if(typeof wx.login==='function'&&typeof wx.request==='function')void run(async (
   if(api.session.get()){try{user=await api.refresh();}catch(cause){if(!(cause instanceof Error)||!['UNAUTHENTICATED','SESSION_EXPIRED','HTTP_401'].includes(cause.message))throw cause;api.clearSession();}}
   if(!user)user=(await api.login()).user;
   knownAccounts.remember(user);
+  if(requirePassphraseChange())return;
   lobby = new LobbyController(api, user);
   playerPanel = new PlayerPanel(extras, user, () => chooseAvatar(wx), () => chooseWechatProfile(wx));refreshHomeFriends();
   const existing = await lobby.resume();

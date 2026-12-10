@@ -9,6 +9,21 @@ const user: User = { id: 'account-id', nickname: '陈欣', playerCode: '123456',
 const account: KnownAccount = { id: user.id, nickname: user.nickname, playerCode: user.playerCode!, lastSeen: 1 };
 const requestUsing = (handler: (path: string, body?: unknown) => Promise<unknown>) => handler as typeof api;
 
+test('self-selected passphrase is submitted exactly and never passed to local credential storage',async()=>{
+  const calls:Array<{path:string;body?:unknown}>=[],saved:Array<string|undefined>=[];
+  const session=new EntrySession({request:requestUsing(async(path,body)=>{calls.push({path,body});return path==='/me'?{user:{...user,hasPassphrase:true},roomId:null}:{user:{...user,hasPassphrase:true}};}),knownAccounts:()=>[account],remember:(_u,key)=>saved.push(key),registrationId:()=> 'unused'});
+  await session.authenticate({nickname:'',playerCode:user.playerCode,passphrase:'CloudMoon28'});
+  assert.deepEqual(calls[0],{path:'/sessions/switch',body:{playerCode:user.playerCode,passphrase:'CloudMoon28',expectedUserId:user.id}});
+  assert.ok(saved.every(key=>key===undefined));
+});
+
+test('an explicit passphrase cannot silently fall back to a saved old key or trim user input',async()=>{
+  const calls:unknown[]=[];
+  const session=new EntrySession({request:requestUsing(async(_path,body)=>{calls.push(body);throw Error('PASSPHRASE_INVALID');}),knownAccounts:()=>[{...account,recoveryCode:'old-private-recovery-key-with-entropy'}],remember:()=>{throw Error('must not save');},registrationId:()=> 'unused'});
+  await assert.rejects(session.authenticate({nickname:'',playerCode:user.playerCode,passphrase:' CloudMoon28 '}),/PASSPHRASE_INVALID/);
+  assert.deepEqual(calls,[{playerCode:user.playerCode,passphrase:' CloudMoon28 ',expectedUserId:user.id}]);
+});
+
 test('simultaneous identity submissions share one registration and retain the invitation context', async () => {
   const calls: Array<{ path: string; body?: unknown }> = [];
   let finish!: (value: unknown) => void;

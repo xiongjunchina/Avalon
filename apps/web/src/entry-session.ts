@@ -6,6 +6,7 @@ export interface EntrySessionInput {
   nickname: string;
   playerCode?: string;
   recoveryCode?: string;
+  passphrase?: string;
   account?: KnownAccount;
   roomKey?: string;
 }
@@ -52,14 +53,15 @@ export class EntrySession {
     const account = input.account ?? (input.playerCode ? accounts.find(account => account.playerCode === input.playerCode) : undefined);
     const playerCode = input.playerCode ?? account?.playerCode;
     const expectedUserId = previous?.id ?? account?.id;
-    const recoveryCode = input.recoveryCode?.trim() || account?.recoveryCode;
+    const passphrase=input.passphrase;
+    const recoveryCode = passphrase===undefined?(input.recoveryCode?.trim() || account?.recoveryCode):undefined;
     let user: User;
     if(previous){
       user=previous;
     }else if (playerCode) {
       // A saved public number is not proof of ownership. It can only continue
       // the very same active session, or be accompanied by a private key.
-      if(!recoveryCode){
+      if(!passphrase&&!recoveryCode){
         try{
           const current=await this.options.request<EntryIdentity>('/me');
           if(current.user.playerCode===playerCode&&(!expectedUserId||current.user.id===expectedUserId)){
@@ -72,7 +74,7 @@ export class EntrySession {
       }
       try {
         ({ user } = await this.options.request<{ user: User }>('/sessions/switch', {
-          playerCode, recoveryCode, ...(expectedUserId ? { expectedUserId } : {}),
+          playerCode, ...(passphrase!==undefined?{passphrase}:{recoveryCode}), ...(expectedUserId ? { expectedUserId } : {}),
         }));
       } catch (err) {
         if (err instanceof Error && err.message === 'ACCOUNT_CODE_CHANGED' && (input.account || account)) {
@@ -91,7 +93,7 @@ export class EntrySession {
     }
     // A successful POST already created/restored the identity even if the next network request fails.
     this.savedUser = user;
-    if(playerCode||previous)this.options.remember(user,recoveryCode);
+    if(playerCode||previous)this.options.remember(user,passphrase===undefined?recoveryCode:undefined);
     if(!previous)this.options.changed?.();
     const identity = await this.options.request<EntryIdentity>('/me');
     if(identity.user.id!==user.id)throw Error('SESSION_IDENTITY_CHANGED');

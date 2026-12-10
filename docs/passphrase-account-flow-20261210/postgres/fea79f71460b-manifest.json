@@ -1,0 +1,240 @@
+{
+  "runId": "fea79f71460b",
+  "database": "avalon_test_fea79f71460b",
+  "postgres": "avalon-passphrase-pg-fea79f71460b",
+  "network": "avalon-passphrase-net-fea79f71460b",
+  "createdResources": [
+    {
+      "kind": "games",
+      "run_id": "fea79f71460b",
+      "resource_id": "24a2e0cc-33da-4981-9888-a64df5286cfd",
+      "fixture_schema": "avalon_test_42a8350af4ee8434"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "0dd3b8c5-def3-490b-817b-c6feb5e71abc",
+      "fixture_schema": "avalon_test_42a8350af4ee8434"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "6c00f0c2-9b7c-4572-a203-6d29b0928163",
+      "fixture_schema": "avalon_test_70e358bd3e45dd68"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "a6490447-6215-4afd-90d8-17c73632e36a",
+      "fixture_schema": "avalon_test_22dfa4f0c9354b2c"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "df83fd10-a813-45ec-ab84-a3a05e0b0bf6",
+      "fixture_schema": "avalon_test_bcbc5a271d983db4"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "eccce7de-28b9-4400-8b65-483db356ac1c",
+      "fixture_schema": "avalon_test_184127a3c1e2e14e"
+    },
+    {
+      "kind": "rooms",
+      "run_id": "fea79f71460b",
+      "resource_id": "fd080296-5fc0-4427-bfc7-1b52f4aac6f8",
+      "fixture_schema": "avalon_test_f31963ebbbfe0d91"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "05b090db-c51e-4ff7-997f-4a17267ed553",
+      "fixture_schema": "avalon_test_7fdb7b652d5efbe1"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "06009b8e-b3bc-4413-bac9-d7db9f8e944f",
+      "fixture_schema": "avalon_test_22dfa4f0c9354b2c"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "135a4ffc-7e9d-499d-94a1-957b57951025",
+      "fixture_schema": "avalon_test_b36760e51cc28a86"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "22c0f4e7-224b-4c11-9308-4b52e7d7c6c5",
+      "fixture_schema": "avalon_test_9e6c6efa42f98db7"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "255d26b7-4b90-4951-a86c-1f4d8ec861f4",
+      "fixture_schema": "avalon_test_70e358bd3e45dd68"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "29628798-27b8-444a-a0d9-fb22831000a8",
+      "fixture_schema": "avalon_test_184127a3c1e2e14e"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "2e024b9c-5443-4dd7-bba2-c8e34b97eaab",
+      "fixture_schema": "avalon_test_bff7872e2e1a54f1"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "37691284-9e4e-418a-b4f9-2ecd8092b6e4",
+      "fixture_schema": "avalon_test_f31963ebbbfe0d91"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "3b6ecda0-f429-410c-8c1a-688da36d342c",
+      "fixture_schema": "avalon_test_184127a3c1e2e14e"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "4e08cbbb-a757-4e2a-9334-587327d991ce",
+      "fixture_schema": "avalon_test_70e358bd3e45dd68"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "5f09c72d-da3e-448d-badc-54cd8fdf5e04",
+      "fixture_schema": "avalon_test_989cc700bdc7539f"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "678c98ef-c377-42b4-b800-9c4ed6636b92",
+      "fixture_schema": "avalon_test_f31963ebbbfe0d91"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "75555a2f-6dc7-44dc-8814-db38df7bcd57",
+      "fixture_schema": "avalon_test_f743c15d2276482d"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "85904c67-7722-4663-b223-29e062bbd0c1",
+      "fixture_schema": "avalon_test_974b6210384de69f"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "9002c70a-9c92-449b-a02a-91a40690be8a",
+      "fixture_schema": "avalon_test_f743c15d2276482d"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "9457fb52-b37f-47a8-8044-beacce77795a",
+      "fixture_schema": "avalon_test_42a8350af4ee8434"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "9e0dd350-2a1f-43be-9075-685023f65f81",
+      "fixture_schema": "avalon_test_f743c15d2276482d"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "a13b9f28-ec4b-49c1-afe8-c73538cfd57f",
+      "fixture_schema": "avalon_test_184127a3c1e2e14e"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "a407556e-72af-4a45-b65d-1faf55159fe7",
+      "fixture_schema": "avalon_test_22dfa4f0c9354b2c"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "a7953819-1c0e-4a89-9613-a0ef3f40351e",
+      "fixture_schema": "avalon_test_cf4d53ba11497534"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "aafe68f4-0311-4110-beb1-73f97c2b04c4",
+      "fixture_schema": "avalon_test_22dfa4f0c9354b2c"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "ab2bd37c-fd8a-4fd7-b28e-3930bc1bcc0a",
+      "fixture_schema": "avalon_test_0bed9a6ce2e3a7c5"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "b5cd331d-6937-44f1-8d51-b080b9cfa6ed",
+      "fixture_schema": "avalon_test_bff7872e2e1a54f1"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "b67f55a5-1e05-4460-ac72-42151b864927",
+      "fixture_schema": "avalon_test_f743c15d2276482d"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "b7e78454-b7af-42e6-9fed-2aa8cf493a4f",
+      "fixture_schema": "avalon_test_42a8350af4ee8434"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "ba5597ba-f639-4158-a590-f4b5bdb0595d",
+      "fixture_schema": "avalon_test_7fdb7b652d5efbe1"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "d09cbd17-e7db-4823-842c-be0a71e692d9",
+      "fixture_schema": "avalon_test_b36760e51cc28a86"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "dae53fa4-065c-4f9a-ac6a-dabce93dfa36",
+      "fixture_schema": "avalon_test_0bed9a6ce2e3a7c5"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "ea2e26e0-d41d-4961-bb33-bfb81a14f1f3",
+      "fixture_schema": "avalon_test_989cc700bdc7539f"
+    },
+    {
+      "kind": "users",
+      "run_id": "fea79f71460b",
+      "resource_id": "f80dd4c4-e6e2-4c72-b89f-30466d891ed0",
+      "fixture_schema": "avalon_test_bcbc5a271d983db4"
+    }
+  ],
+  "cleaned": true,
+  "afterApplicationExit": {
+    "businessTables": 1,
+    "fixtureSchemas": 0
+  },
+  "afterManifestExport": {
+    "businessTables": 0,
+    "fixtureSchemas": 0
+  },
+  "exitCode": 0
+}

@@ -50,3 +50,10 @@ test('explicit cancellation and keyboard failure never accept a join draft', asy
   const failed = askText({ ...runtime, showKeyboard(options: any) { options.fail(new Error('unavailable')); } }, '654321', 200, { retainOnComplete: true });
   assert.equal(await failed, undefined);
 });
+test('private account phrases are not silently trimmed or prefilled from saved credentials',async()=>{
+  let confirm:((event:{value:string})=>void)|undefined,options:any;
+  const runtime={showKeyboard:(o:any)=>{options=o;},onKeyboardConfirm:(fn:typeof confirm)=>{confirm=fn;}} as any;
+  const pending=askText(runtime,'',64,{secret:true});
+  assert.equal(options.defaultValue,'');confirm!({value:' ASecret9 '});
+  assert.equal(await pending,' ASecret9 ');
+});

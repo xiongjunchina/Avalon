@@ -8,7 +8,7 @@ import {ContentSafety} from '../src/content-safety.js';
 import {PostgresStore} from '../src/store.js';
 
 type AccountRow={id:string;nickname:string;avatar:string;player_code:string;guest_registration_id:string|null;
-  recovery_hash:string|null;avatar_url:null;wechat_avatar_url:null;is_banned:boolean;vip_until:null};
+  recovery_hash:string|null;avatar_url:null;wechat_avatar_url:null;is_banned:boolean;vip_until:null;has_passphrase:boolean;must_change_passphrase:boolean};
 type SessionRow={user_id:string;expires_at:Date;wechat_actor_openid?:string;wechat_actor_verified_at?:Date};
 export const credentialHeaders={origin:'http://localhost:5173','x-avalon-request':'1'};
 
@@ -27,12 +27,12 @@ export async function credentialFixture(t:TestContext){
     if(sql.includes('pg_advisory'))return result();
     if(sql.includes('WHERE u.player_code = $1'))return result([...users.values()].filter(u=>u.player_code===v[0]));
     if(sql.includes('WHERE u.guest_registration_id=$1'))return result([...users.values()].filter(u=>u.guest_registration_id===v[0]));
-    if(sql.includes('WHERE u.id=$1')||sql.startsWith('SELECT id FROM users WHERE id=$1'))return result(users.has(v[0])?[users.get(v[0])!]:[]);
+    if(sql.includes('WHERE u.id=$1')||/^SELECT id(?:,\w+)* FROM users WHERE id=\$1/.test(sql))return result(users.has(v[0])?[users.get(v[0])!]:[]);
     if(sql.startsWith('SELECT 1 FROM users WHERE player_code'))return result([...users.values()].filter(u=>u.player_code===v[0]));
     if(sql.startsWith('INSERT INTO users')){
       const columns=sql.slice(sql.indexOf('(')+1,sql.indexOf(')')).split(',').map(s=>s.trim());
       const inserted=Object.fromEntries(columns.map((column,i)=>[column,v[i]]));
-      const u={avatar:'leaf',avatar_url:null,wechat_avatar_url:null,is_banned:false,vip_until:null,recovery_hash:null,...inserted} as AccountRow;
+      const u={avatar:'leaf',avatar_url:null,wechat_avatar_url:null,is_banned:false,vip_until:null,recovery_hash:null,has_passphrase:false,must_change_passphrase:false,...inserted} as AccountRow;
       users.set(u.id,u);return result();
     }
     if(sql.startsWith('SELECT user_id FROM sessions')||sql.startsWith('UPDATE sessions SET expires_at')){
@@ -50,7 +50,15 @@ export async function credentialFixture(t:TestContext){
       }
       return result();
     }
-    if(sql.startsWith('UPDATE users SET recovery_hash=')){const user=users.get(v[0])!;user.recovery_hash=v[1];if(sql.includes('guest_registration_id=NULL'))user.guest_registration_id=null;return result();}
+    if(sql.startsWith('UPDATE users SET recovery_hash=')){
+      const user=users.get(v[0])!;user.recovery_hash=v[1];if(sql.includes('guest_registration_id=NULL'))user.guest_registration_id=null;
+      if(sql.includes('has_passphrase=true'))user.has_passphrase=true;
+      if(sql.includes('has_passphrase=false'))user.has_passphrase=false;
+      if(sql.includes('must_change_passphrase=true'))user.must_change_passphrase=true;
+      if(sql.includes('must_change_passphrase=false'))user.must_change_passphrase=false;
+      return result();
+    }
+    if(sql.startsWith('INSERT INTO account_security_audit'))return result();
     if(sql.startsWith('DELETE FROM sessions WHERE user_id=')){
       for(const [key,row] of sessions)if(row.user_id===v[0]&&key!==v[1])sessions.delete(key);
       return result();

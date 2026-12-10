@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, randomInt } from 'node:crypto';
 import { hashSecret, verifySecret, newRecoveryCode } from './access-secrets.js';
+import { validatePassphrase } from './passphrases.js';
 import { allocatePlayerCode } from './player-codes.js';
 import { secureRandomBelow } from './secure-random.js';
 import { createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, BRAWL_ROLE_REGISTRY, type GameState } from '@avalon/game-core';
@@ -18,7 +19,8 @@ const LEASE_MS = 45_000;
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 type RoomRow = { dedicated_room_id?: string | null; password_hash?: string | null; id: string; code: string; invite: string; host_id: string; settings: RoomView['settings'];
   version: number; accepting_new_members: boolean; phase: RoomView['phase'] | 'closed'; offline_since: Date | null; current_game_id: string | null };
-type MemberRow = { user_id: string; nickname: string; avatar: User['avatar']; avatar_url?: string | null; wechat_avatar_url?: string | null; player_code?: string | null; seat: number; ready: boolean;
+type MemberRow = { user_id: string; nickname: string; avatar: User['avatar']; avatar_url?: string | null; wechat_avatar_url?: string | null; player_code?: string | null;
+seat: number; ready: boolean;
   connection_id: string | null; last_seen_at: Date; disconnected_at: Date | null; joined_at: Date; join_order: string; role_preferences?: string[] };
 export class PostgresStore {
   private restartGraceUntil = 0;
@@ -83,7 +85,7 @@ export class PostgresStore {
   }
   async health() { return this.tx(async c => { await c.query('SELECT 1'); }); }
   async createGuest(nickname: string, options: {registrationId?:string;roomKey?:string} = {}) {
-    let user: User = { id: randomUUID(), nickname, avatar:'leaf' };
+    let user: User = { id: randomUUID(), nickname, avatar:'leaf', hasPassphrase:false, mustChangePassphrase:false };
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
       let recoveryCode: string | undefined;
@@ -118,7 +120,7 @@ export class PostgresStore {
       return { user, token, ...(recoveryCode ? { recoveryCode } : {}) };
     });
   }
-  async switchAccount(playerCode: string, expectedUserId?: string, sourceToken?: string, recoveryCode?: string): Promise<{ user: User; token: string }> {
+  async switchAccount(playerCode: string, expectedUserId?: string, sourceToken?: string, recoveryCode?: string, passphrase?: string): Promise<{ user: User; token: string }> {
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
       const u = (await c.query<{
@@ -129,10 +131,11 @@ export class PostgresStore {
         wechat_avatar_url?: string | null;
         player_code: string;
         recovery_hash: string | null;
+        has_passphrase?: boolean; must_change_passphrase?: boolean;
         is_banned?: boolean | null;
         vip_until?: Date | null;
       }>(
-        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code, u.recovery_hash,
+        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code, u.recovery_hash, u.has_passphrase, u.must_change_passphrase,
                 m.is_banned, m.vip_until
          FROM users u
          LEFT JOIN user_memberships m ON m.user_id = u.id
@@ -148,8 +151,13 @@ export class PostgresStore {
         'SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR SHARE', [digest(sourceToken),this.date()])).rows[0] : undefined;
       // If the user supplies a key, it must really be verified before a client
       // can save it. A same-account cookie only substitutes for an absent key.
-      if (recoveryCode) {
-        if (!await verifySecret(recoveryCode,u.recovery_hash)) throw new DomainError('ACCOUNT_RECOVERY_INVALID',403);
+      if (passphrase !== undefined) {
+        // New clients can enter a surviving legacy key manually without storing it.
+        if (!await verifySecret(passphrase,u.recovery_hash)) throw new DomainError('PASSPHRASE_INVALID',403);
+      } else if (recoveryCode) {
+        // Old clients persist recoveryCode in their remembered-account cache;
+        // never let them treat a user's chosen passphrase as a cacheable key.
+        if (u.has_passphrase || !await verifySecret(recoveryCode,u.recovery_hash)) throw new DomainError('ACCOUNT_RECOVERY_INVALID',403);
       }else if(source?.user_id!==u.id)throw new DomainError('ACCOUNT_RECOVERY_REQUIRED',403);
 
       await c.query('INSERT INTO sessions(token_hash, user_id, expires_at) VALUES($1, $2, $3)', [
@@ -170,6 +178,7 @@ export class PostgresStore {
         ...(u.avatar_url ? { avatarUrl: u.avatar_url } : {}),
         ...(u.wechat_avatar_url ? { wechatAvatarUrl: u.wechat_avatar_url } : {}),
         playerCode: u.player_code,
+        hasPassphrase:Boolean(u.has_passphrase), mustChangePassphrase:Boolean(u.must_change_passphrase),
         isVip,
         ...(u.vip_until ? { vipUntil: u.vip_until.toISOString() } : {}),
       };
@@ -180,7 +189,8 @@ export class PostgresStore {
     return this.tx(async c => {
       // Every credential-based session mint takes this user's SHARE lock first;
       // serialize replacement before taking a fresh snapshot of all sessions.
-      await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId]);
+      const account=(await c.query<{must_change_passphrase:boolean}>('SELECT id,must_change_passphrase FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId])).rows[0];
+      if(account?.must_change_passphrase)throw new DomainError('PASSPHRASE_CHANGE_REQUIRED',403);
       const session=(await c.query<{user_id:string}>(
         'SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR UPDATE',[digest(currentToken),this.date()])).rows[0];
       if (!session) throw new DomainError('UNAUTHENTICATED',401);
@@ -188,9 +198,39 @@ export class PostgresStore {
       const recoveryCode=newRecoveryCode();
       // A registration retry nonce also restores a session: retire it together
       // with the old key so a captured pre-rotation request cannot sign back in.
-      await c.query('UPDATE users SET recovery_hash=$2,guest_registration_id=NULL WHERE id=$1',[userId,await hashSecret(recoveryCode)]);
+      await c.query('UPDATE users SET recovery_hash=$2,guest_registration_id=NULL,has_passphrase=false WHERE id=$1',[userId,await hashSecret(recoveryCode)]);
       await c.query('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2',[userId,digest(currentToken)]);
       return {userId,recoveryCode};
+    });
+  }
+
+  async setPassphrase(userId:string,currentToken:string,passphrase:string):Promise<User> {
+    return this.tx(async c=>{
+      const u=(await c.query<{id:string;player_code:string;recovery_hash:string|null;must_change_passphrase:boolean}>(
+        'SELECT id,player_code,recovery_hash,must_change_passphrase FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId])).rows[0];
+      if(!u)throw new DomainError('UNAUTHENTICATED',401);
+      const source=(await c.query<{user_id:string}>('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2 FOR UPDATE',[digest(currentToken),this.date()])).rows[0];
+      if(!source)throw new DomainError('UNAUTHENTICATED',401);
+      if(source.user_id!==userId)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
+      validatePassphrase(passphrase,u.player_code);
+      if(u.must_change_passphrase&&await verifySecret(passphrase,u.recovery_hash))throw new DomainError('PASSPHRASE_REUSE',400);
+      await c.query('UPDATE users SET recovery_hash=$2,guest_registration_id=NULL,has_passphrase=true,must_change_passphrase=false WHERE id=$1',[userId,await hashSecret(passphrase)]);
+      await c.query('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2',[userId,digest(currentToken)]);
+      await c.query("INSERT INTO account_security_audit(id,user_id,action,actor) VALUES($1,$2,'self_passphrase','self')",[randomUUID(),userId]);
+      return this.sessionUser(c,userId);
+    });
+  }
+  async setTemporaryPassphrase(userId:string,expectedPlayerCode:string,passphrase:string) {
+    return this.tx(async c=>{
+      const u=(await c.query<{id:string;player_code:string;recovery_hash:string|null}>('SELECT id,player_code,recovery_hash FROM users WHERE id=$1 FOR NO KEY UPDATE',[userId])).rows[0];
+      if(!u)throw new DomainError('USER_NOT_FOUND',404);
+      if(u.player_code!==expectedPlayerCode)throw new DomainError('ACCOUNT_CODE_CHANGED',409);
+      validatePassphrase(passphrase,u.player_code);
+      if(await verifySecret(passphrase,u.recovery_hash))throw new DomainError('PASSPHRASE_REUSE',400);
+      await c.query('UPDATE users SET recovery_hash=$2,guest_registration_id=NULL,has_passphrase=true,must_change_passphrase=true WHERE id=$1',[userId,await hashSecret(passphrase)]);
+      await c.query('DELETE FROM sessions WHERE user_id=$1',[userId]);
+      await c.query("INSERT INTO account_security_audit(id,user_id,action,actor) VALUES($1,$2,'admin_temporary_passphrase','admin')",[randomUUID(),userId]);
+      return {ok:true as const,userId,playerCode:u.player_code,mustChangePassphrase:true as const};
     });
   }
   async loginWechat(input: {
@@ -208,14 +248,15 @@ export class PostgresStore {
         avatar_url?: string | null;
         wechat_avatar_url?: string | null;
         player_code: string;
+        has_passphrase?: boolean; must_change_passphrase?: boolean;
         is_banned?: boolean | null;
         vip_until?: Date | null;
       }>(
-        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code,
+        `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code, u.has_passphrase, u.must_change_passphrase,
                 m.is_banned, m.vip_until
          FROM users u
          LEFT JOIN user_memberships m ON m.user_id = u.id
-         WHERE u.wechat_openid = $1`,
+         WHERE u.wechat_openid = $1 FOR SHARE OF u`,
         [input.openid]
       )).rows[0];
 
@@ -258,23 +299,24 @@ export class PostgresStore {
         ...(u.avatar_url ? { avatarUrl: u.avatar_url } : {}),
         ...(u.wechat_avatar_url ? { wechatAvatarUrl: u.wechat_avatar_url } : {}),
         playerCode: u.player_code,
+        hasPassphrase:Boolean(u.has_passphrase), mustChangePassphrase:Boolean(u.must_change_passphrase),
         isVip,
         ...(u.vip_until ? { vipUntil: u.vip_until.toISOString() } : {}),
       };
       return { user, token };
     });
   }
-  async authenticate(token?: string, renew = false): Promise<User> {
+  async authenticate(token?: string, renew = false, allowPending = false): Promise<User> {
     if (!token) throw new DomainError('UNAUTHENTICATED', 401);
     return this.tx(async c => {
       const result = renew
         ? await c.query(`UPDATE sessions SET expires_at=$2 WHERE token_hash=$1 AND expires_at>$3 RETURNING user_id`, [digest(token),new Date(this.now()+SESSION_MS),this.date()])
         : await c.query('SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>$2', [digest(token),this.date()]);
       if (!result.rows[0]) throw new DomainError('UNAUTHENTICATED', 401);
-      return this.sessionUser(c,result.rows[0].user_id);
+      return this.sessionUser(c,result.rows[0].user_id,allowPending);
     });
   }
-  private async sessionUser(c: PoolClient, userId: string): Promise<User> {
+  private async sessionUser(c: PoolClient, userId: string, allowPending = false): Promise<User> {
     const u = (await c.query<{
       id: string;
       nickname: string;
@@ -282,10 +324,11 @@ export class PostgresStore {
       avatar_url?: string | null;
       wechat_avatar_url?: string | null;
       player_code?: string | null;
+      has_passphrase?: boolean; must_change_passphrase?: boolean;
       is_banned?: boolean | null;
       vip_until?: Date | null;
     }>(
-      `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code,
+      `SELECT u.id, u.nickname, u.avatar, u.avatar_url, u.wechat_avatar_url, u.player_code, u.has_passphrase, u.must_change_passphrase,
               m.is_banned, m.vip_until
        FROM users u
        LEFT JOIN user_memberships m ON m.user_id = u.id
@@ -294,6 +337,7 @@ export class PostgresStore {
     )).rows[0];
     if (!u) throw new DomainError('UNAUTHENTICATED', 401);
     if (u.is_banned) throw new DomainError('USER_BANNED', 403);
+    if (u.must_change_passphrase && !allowPending) throw new DomainError('PASSPHRASE_CHANGE_REQUIRED',403);
     const isVip = Boolean(u.vip_until && u.vip_until.getTime() > this.now());
     return {
       id: u.id,
@@ -302,6 +346,7 @@ export class PostgresStore {
       ...(u.avatar_url ? { avatarUrl: u.avatar_url } : {}),
       ...(u.wechat_avatar_url ? { wechatAvatarUrl: u.wechat_avatar_url } : {}),
       ...(u.player_code ? { playerCode: u.player_code } : {}),
+      hasPassphrase:Boolean(u.has_passphrase), mustChangePassphrase:Boolean(u.must_change_passphrase),
       isVip,
       ...(u.vip_until ? { vipUntil: u.vip_until.toISOString() } : {}),
     };

@@ -154,6 +154,9 @@ export interface User {
   avatarUrl?: string | null;
   wechatAvatarUrl?: string | null;
   playerCode?: string;
+  /** Public security status only; private passphrases never appear in User. */
+  hasPassphrase?: boolean;
+  mustChangePassphrase?: boolean;
   isVip?: boolean;
   vipUntil?: string | null;
 }
@@ -232,6 +235,7 @@ export interface AdminUserSummary {
   gamesCount: number;
   friendsCount: number;
   createdAt: string;
+  mustChangePassphrase?: boolean;
 }
 
 export interface AdminRoomSummary {

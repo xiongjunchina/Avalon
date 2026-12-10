@@ -1,0 +1,13 @@
+{
+  "runId": "667de35ce0be",
+  "database": "avalon_test_667de35ce0be",
+  "postgres": "avalon-passphrase-pg-667de35ce0be",
+  "network": "avalon-passphrase-net-667de35ce0be",
+  "createdResources": [],
+  "cleaned": true,
+  "afterApplicationExit": {
+    "businessTables": 0,
+    "fixtureSchemas": 0
+  },
+  "exitCode": 0
+}

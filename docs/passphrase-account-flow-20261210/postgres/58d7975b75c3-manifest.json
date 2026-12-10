@@ -1,0 +1,14 @@
+{
+  "runId": "58d7975b75c3",
+  "database": "avalon_test_58d7975b75c3",
+  "postgres": "avalon-passphrase-pg-58d7975b75c3",
+  "network": "avalon-passphrase-net-58d7975b75c3",
+  "createdResources": [],
+  "cleaned": true,
+  "exitCode": 1,
+  "failure": "startup readiness reached temporary initialization socket before final TCP server; no tests or fixtures created",
+  "afterApplicationExit": {
+    "businessTables": 0,
+    "fixtureSchemas": 0
+  }
+}

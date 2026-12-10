@@ -41,6 +41,7 @@ export function adminUserScreen(user: AdminUserSummary): ScreenModel {
     { id: `vip:${user.id}`, text: '赠送 VIP 天数' },
     { id: `friends:${user.id}`, text: `查看仙友（${user.friendsCount}）` },
     { id: `reset:${user.id}`, text: '重置昵称及头像' },
+    { id: `passphrase:${user.id}`, text: '重置账号口令' },
     { id: `delete:${user.id}`, text: '删除此用户' },
     { id: 'page:users', text: '返回用户列表' },
   ] };

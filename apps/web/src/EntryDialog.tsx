@@ -18,7 +18,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
   const [mode, setMode] = useState<'create' | 'switch'>('create');
   const [nickname, setNickname] = useState('');
   const [code, setCode] = useState('');
-  const [recoveryCode,setRecoveryCode]=useState('');
+  const [passphrase,setPassphrase]=useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [roomInput,setRoomInput]=useState('');
@@ -58,13 +58,13 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
     try {
       const roomKey=joining?(intent.inviteKey||entryRoomKey(roomInput)):undefined;
       const data = await session.current!.authenticate({
-        nickname, playerCode, recoveryCode:playerCode&&!account?recoveryCode:undefined, account, roomKey,
+        nickname, playerCode, passphrase:playerCode&&!account?passphrase:undefined, account, roomKey,
       });
       if(!mounted.current||requestGeneration!==generation.current)return;
       onAuthenticated(data.user, data.roomId, joining?{...intent,inviteKey:roomKey}:intent);
     } catch (err) {
       if(!mounted.current||requestGeneration!==generation.current)return;
-      if(err instanceof Error&&err.message==='ACCOUNT_RECOVERY_REQUIRED'&&playerCode){setMode('switch');setCode(playerCode);setRecoveryCode('');}
+      if(err instanceof Error&&err.message==='ACCOUNT_RECOVERY_REQUIRED'&&playerCode){setMode('switch');setCode(playerCode);setPassphrase('');}
       setError(describe(err));
     } finally {
       submitting.current = false;
@@ -135,15 +135,15 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
             onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} />}
         <p className="hint" id="entry-identity-hint">{mode === 'create'
           ? '填朋友认识的称呼，别填房间号；仙友码由系统自动分配。'
-          : '玩家 ID 是公开编号；必须同时填写该账号的私密找回密钥。房间邀请不会授予账号权限。'}</p>
+          : '玩家 ID 是公开编号，需要同时填写自己的账号口令。房间邀请不会授予账号权限。'}</p>
         {mode==='switch'&&<>
-          <Label.Root htmlFor="entry-recovery">私密找回密钥</Label.Root>
-          <input id="entry-recovery" type="password" autoComplete="off" maxLength={128} value={recoveryCode} placeholder="从原设备的账号设置获取" disabled={busy} onChange={e=>{setRecoveryCode(e.target.value);setError('');}}/>
-          <p className="hint">没有密钥时，请回到仍登录的设备获取；第一次玩请选择“新玩家”。</p>
+          <Label.Root htmlFor="entry-recovery">账号口令</Label.Root>
+          <input id="entry-recovery" type="password" autoComplete="current-password" maxLength={128} value={passphrase} placeholder="自己的口令或管理员给你的临时口令" disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
+          <p className="hint">忘记或从未设置过口令时，请联系管理员核实身份后重置；临时口令登录后需先更改。原有长密钥仍可登录。第一次玩请选择“新玩家”。</p>
         </>}
         {mode === 'create' && <p className="hint">{NICKNAME_CONTENT_SAFETY_NOTICE}</p>}
         {error && <p className="error entry-error" role="alert">{error}</p>}
-        <button className="entry-submit-btn btn-primary-cta" disabled={busy || (mode === 'create' ? !nickname.trim() : code.length !== 6||recoveryCode.trim().length<24)} type="submit">
+        <button className="entry-submit-btn btn-primary-cta" disabled={busy || (mode === 'create' ? !nickname.trim() : code.length !== 6||passphrase.length<8)} type="submit">
           {busy ? '正在进入…' : mode==='create'?joining?'使用此昵称加入房间':`取好昵称，${purpose}`:joining?'找回账号并加入房间':`找回账号，${purpose}`}
         </button>
       </form>

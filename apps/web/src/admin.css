@@ -840,3 +840,20 @@
 .admin-review-error, .admin-review-notice { font-size: 13px; line-height: 1.6; }
 .admin-review-error { color: #fca5a5; }
 .admin-review-notice { color: #86efac; }
+
+.admin-passphrase-reset { box-sizing:border-box; width:min(100%,520px); margin:auto 0; padding:22px; border:1px solid #d4af37; border-radius:20px; background:linear-gradient(#fefcf5,#f5ebd2); color:#241208; font-family:var(--sans,sans-serif); }
+.admin-passphrase-reset header { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+.admin-passphrase-reset h2 { min-width:0; margin:0; color:#831843; font-size:22px; line-height:1.4; }
+.admin-passphrase-reset header button { flex:none; }
+.admin-passphrase-target { display:grid; gap:6px; padding:12px 0; border-bottom:1px solid #d4af3760; overflow-wrap:anywhere; }
+.admin-passphrase-target span { color:#78350f; font-weight:700; }
+.admin-passphrase-reset form { display:grid; gap:8px; min-width:0; }
+.admin-passphrase-reset p { line-height:1.65; }
+.admin-passphrase-reset label { font-weight:700; }
+.admin-passphrase-reset input { box-sizing:border-box; width:100%; min-width:0; min-height:48px; padding:10px 12px; border:1px solid #d4af37; border-radius:12px; background:#fffaf0; color:#241208; font:16px var(--sans,sans-serif); }
+.admin-passphrase-reset .hint { color:#78350f; font-size:14px; }
+.admin-passphrase-reset button { min-height:48px; padding:10px 14px; border-radius:14px; font:700 16px var(--sans,sans-serif); }
+.admin-passphrase-reset .error { margin:0; padding:10px; background:#fff1f2; color:#9f1239; border-radius:10px; overflow-wrap:anywhere; }
+@media(max-width:380px){.admin-passphrase-reset{padding:16px}.admin-passphrase-reset h2{font-size:20px}}
+.admin-passphrase-reset { --ink:#241208; --muted:#78350f; --surface:#fefcf5; }
+.admin-passphrase-reset input:not([type="checkbox"]):not([type="radio"]) { background:#fffaf0; color:#241208; border-color:#d4af37; }

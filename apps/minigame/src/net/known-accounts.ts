@@ -16,4 +16,9 @@ export class KnownAccounts {
     const old=this.list(),proof=recoveryCode??old.find(item=>item.id===user.id)?.recoveryCode;
     this.storage.set(this.key, JSON.stringify([{ id: user.id, nickname: user.nickname, playerCode: user.playerCode,...(proof?{recoveryCode:proof}:{}) }, ...old.filter(item => item.id !== user.id && item.playerCode !== user.playerCode)].slice(0, 5)));
   }
+  clearRecovery(user:User){
+    const old=this.list().map(item=>item.id===user.id?{id:item.id,nickname:user.nickname,playerCode:user.playerCode??item.playerCode}:item);
+    this.storage.set(this.key,JSON.stringify(old));
+    if(!old.some(item=>item.id===user.id))this.remember(user);
+  }
 }

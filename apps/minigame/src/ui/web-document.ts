@@ -11,7 +11,8 @@ export interface WebDocument {
   settingChoice?:{id:string;key:"captainMode"|"rejectionScope"|"voiceChatEnabled";value:string};
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
-  kind: 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  kind: 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
   joinDraft?: string;
   joinSubmitting?: boolean;
   playerCodeEditor?:{user:AdminUserSummary;code:string;currentCode:string;check?:PlayerCodeAvailability;history:PlayerCodeAllocation[];expanded:boolean;notice:string};

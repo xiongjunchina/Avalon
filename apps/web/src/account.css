@@ -262,3 +262,26 @@
   .history-roster > li { padding: 5px; gap: 4px; }
   .roster-role > span { display: none; }
 }
+
+/* Account credentials: readable private forms, shared 48px action rhythm. */
+.account-passphrase-form { display:grid; gap:8px; min-width:0; }
+.account-passphrase-form label { color:var(--ink,#241208); font:700 15px var(--sans,sans-serif); }
+.account-passphrase-form input { box-sizing:border-box; width:100%; min-width:0; min-height:48px; margin:0; padding:10px 12px; color:#241208; background:#fffaf0; border:1px solid #d4af37; border-radius:12px; font:16px var(--sans,sans-serif); }
+.account-passphrase-form .hint { margin:3px 0 8px; }
+.account-passphrase-form button, .passphrase-logout { min-height:48px; padding:10px 14px; border-radius:14px; font:700 16px var(--sans,sans-serif); }
+.account-passphrase-form .error { margin:2px 0; overflow-wrap:anywhere; }
+.passphrase-success { color:#166534!important; font-weight:600; }
+.app-shell.passphrase-gate { min-height:100dvh; box-sizing:border-box; padding: max(20px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom)); display:flex; align-items:flex-start; justify-content:center; }
+.forced-passphrase-panel { box-sizing:border-box; width:min(100%,540px); min-width:0; margin:20px auto; padding:22px; border:1px solid #d4af37; border-radius:22px; background:linear-gradient(#fefcf5,#f5ebd2); color:#241208; }
+.forced-passphrase-panel h1 { margin:0 0 12px; color:#831843; font-size:24px; line-height:1.35; }
+.forced-passphrase-panel>.hint { color:#78350f; line-height:1.6; }
+.passphrase-logout { width:100%; margin-top:10px; }
+@media(max-width:380px){.forced-passphrase-panel{padding:16px}.forced-passphrase-panel h1{font-size:22px}}
+.account.account-flow .account-recovery .account-passphrase-form input { margin:0; font:16px var(--sans,sans-serif); }
+/* Override the legacy account/panel and dark input selectors only for this form. */
+.app-shell.passphrase-gate { --ink:#241208; --muted:#78350f; --surface:#fefcf5; }
+.app-shell .forced-passphrase-panel.account.panel { margin:20px auto; padding:22px; border:1px solid #d4af37; background:linear-gradient(#fefcf5,#f5ebd2); box-shadow:0 12px 32px #24120826; color:#241208; }
+.app-shell .forced-passphrase-panel>.hint { background:transparent; padding:0; color:#78350f; }
+.app-shell .account-passphrase-form label { color:#241208; }
+.app-shell .account-passphrase-form input:not([type="checkbox"]):not([type="radio"]) { background:#fffaf0; color:#241208; border-color:#d4af37; }
+@media(max-width:380px){.app-shell .forced-passphrase-panel.account.panel{padding:16px}}

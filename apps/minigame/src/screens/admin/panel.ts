@@ -2,10 +2,11 @@ import {SpecialPanel} from './special.js';
 import type { AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay, SystemAnnouncement } from '@avalon/contracts';
 import type { ScreenModel } from '../../ui/widgets.js';
 import { AdminApi } from './auth.js';
+import {PassphraseForm,type PrivateInput} from '../passphrase.js';
 import { adminCodesScreen, adminGamesScreen, adminOverviewScreen, adminReplayScreen, adminRoomsScreen, adminSettingsScreen, adminUserScreen, adminUsersScreen } from './views.js';
 
 type Page = 'special' | 'overview' | 'users' | 'rooms' | 'games' | 'codes' | 'settings' | 'user' | 'replay' | 'friends';
-type Input = (label: string, maxLength?: number) => Promise<string | undefined>;
+type Input = PrivateInput;
 type Settings = { freeAccessMode: boolean; adRewardHours: number; announcement: SystemAnnouncement };
 
 export class AdminPanel {
@@ -30,6 +31,7 @@ export class AdminPanel {
   private loadEpoch = 0;
   private codeDraft={count:'5',days:'30',note:''};
   private special:SpecialPanel;
+  private passphraseForm?:PassphraseForm;
   constructor(readonly api: AdminApi, private readonly copy?: (text: string) => Promise<void>) {this.special=new SpecialPanel(api,(label,action)=>{this.pending={label,action};});}
 
   async open(key: string) {
@@ -37,6 +39,7 @@ export class AdminPanel {
     catch (error) { this.onHide(); throw error; }
   }
   onHide() {
+    this.passphraseForm?.clear();this.passphraseForm=undefined;
     this.special.clear();
     this.loadEpoch++;
     this.api.onHide(); this.pending = undefined; this.page = 'overview'; this.overviewData = undefined;
@@ -47,6 +50,7 @@ export class AdminPanel {
 
   inputValue(id:string):string {if(id.startsWith('special:')||id.startsWith('codeEditor:'))return this.special.inputValue(id);if(id==='broadcast:input')return this.announcementDraft.text;if(id==='reward:input')return String(this.rewardDraft);if(id==='search:input')return this.query;if(id.startsWith('codeDraft:'))return this.codeDraft[id.slice(10) as keyof typeof this.codeDraft]??'';return '';}
   model(includePending=true): ScreenModel {
+    if(this.passphraseForm)return this.passphraseForm.model({...adminUsersScreen(this.usersData),web:{page:'sheet',activeTab:'page:users',document:{kind:'admin',adminUsers:this.usersData,adminUserTotal:this.userTotal}}});
     const pending=includePending&&this.pending;
     const result = this.pageModel(includePending);
     result.web ??= { page:'sheet',background:'library',activeTab:'page:'+this.page,backId:pending?'confirm:no':'back',document:{kind:pending?'confirm':'admin',modal:!!pending} };
@@ -63,7 +67,7 @@ export class AdminPanel {
     if (this.page === 'replay' && this.replayData){const result=adminReplayScreen(this.replayData);result.web={page:'sheet',backId:'page:games',document:{kind:'replay',adminReplay:true,modal:true,replay:this.replayData,expanded:[...this.replayExpanded]},underlay:{...adminGamesScreen(this.gamesData),web:{page:'sheet',activeTab:'page:games',document:{kind:'admin',adminRooms:this.roomsData,adminGames:this.gamesData}}}};return result;}
     if (this.page === 'friends') return {title:'用户仙友',web:{page:'sheet',backId:'page:users',document:{kind:'admin-friends',modal:true,adminFriendOwner:this.user?.nickname,adminFriends:this.friendDetails},underlay:{...adminUsersScreen(this.usersData),web:{page:'sheet',activeTab:'page:users',document:{kind:'admin',adminUsers:this.usersData,adminUserTotal:this.userTotal}}}}, rows: [...this.friendNames.map((name, index) => ({ id: `friend:${index}`, text: name })), { id: 'page:users', text: '返回用户列表' }] };
     if (this.page === 'overview' && this.overviewData) return adminOverviewScreen(this.overviewData);
-    if (this.page === 'users') return adminUsersScreen(this.usersData, this.query, this.usersData.length < this.userTotal);
+    if (this.page === 'users') {const result=adminUsersScreen(this.usersData, this.query, this.usersData.length < this.userTotal);if(this.feedback)result.rows.unshift({id:'notice',text:this.feedback});return result;}
     if (this.page === 'rooms') return adminRoomsScreen(this.roomsData);
     if (this.page === 'games') return adminGamesScreen(this.gamesData, this.moreGames);
     if (this.page === 'codes') { const result = adminCodesScreen(this.codesData); if (this.feedback) { result.subtitle = this.feedback; result.rows.unshift({ id: 'guide:feedback', text: this.feedback }); } return result; }
@@ -84,6 +88,7 @@ export class AdminPanel {
   }
 
   async handle(id: string, input: Input): Promise<'back' | void> {
+    if(this.passphraseForm){const form=this.passphraseForm;const outcome=await form.handle(id,input,async phrase=>{await this.api.resetPassphrase(form.target.id,form.target.playerCode!,phrase);});if(outcome==='cancel'){this.passphraseForm=undefined;return;}if(outcome==='saved'){this.passphraseForm=undefined;await this.load('users');this.feedback='临时口令已重置，旧登录已退出；请线下告知本人，登录后须设置自己的私密口令。';}return;}
     if(this.page==='replay'&&id.startsWith('details:')){const key=id.slice(8);if(this.replayExpanded.has(key))this.replayExpanded.delete(key);else this.replayExpanded.add(key);return;}
     if (id === 'back'||id==='admin:logout') {if(id==='admin:logout')this.onHide();return 'back';}
     if(id==='admin:refresh'){await this.load(this.page);return;}
@@ -130,6 +135,7 @@ export class AdminPanel {
       return;
     }
     if (id.startsWith('reset:') && this.user) { const target = this.user; this.pending = { label: `重置 ${target.nickname} 的资料？`, action: () => this.api.resetProfile(target.id, true, true) }; return; }
+    if(id.startsWith('passphrase:')&&this.user){this.passphraseForm=new PassphraseForm(this.user,'admin');return;}
     if (id.startsWith('delete:') && this.user) { const target = this.user; this.pending = { label: `确定永久删除【${target.nickname}】（仙友码 #${target.playerCode}）吗？该账号及仙友码将被彻底注销，不可恢复。`, action: () => this.api.deleteUser(target.id, true) }; return; }
     if (id.startsWith('room:')) {
       const target = this.roomsData.find(room => room.id === id.slice(5));

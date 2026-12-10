@@ -25,12 +25,17 @@ export function rememberAccount(user: User,recoveryCode?:string): KnownAccount[]
   const next=[{id:user.id,nickname:user.nickname,playerCode:user.playerCode,lastSeen:Date.now()},...list.filter(a=>a.id!==user.id && a.playerCode!==user.playerCode)].slice(0,5);
   try {
     const saved=credentials();
-    if(recoveryCode&&recoveryCode.length>=24&&recoveryCode.length<=128)saved[user.id]=recoveryCode;
+    if(user.hasPassphrase)delete saved[user.id];
+    else if(recoveryCode&&recoveryCode.length>=24&&recoveryCode.length<=128)saved[user.id]=recoveryCode;
     const retained=Object.fromEntries(next.filter(a=>saved[a.id]).map(a=>[a.id,saved[a.id]]));
     localStorage.setItem(credentialKey,JSON.stringify(retained));
     localStorage.setItem(key,JSON.stringify(next));
   } catch { /* The current authenticated session remains usable. */ }
   return knownAccountsList();
+}
+/** A self-selected passphrase stays out of persistent browser storage. */
+export function clearKnownRecoveryCode(userId:string):void {
+  try {const saved=credentials();delete saved[userId];localStorage.setItem(credentialKey,JSON.stringify(saved));}catch { /* Cookie login remains usable. */ }
 }
 export function forgetAccount(playerCode: string): KnownAccount[] {
   const list = knownAccountsList();

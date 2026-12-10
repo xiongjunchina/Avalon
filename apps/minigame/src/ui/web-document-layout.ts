@@ -169,17 +169,30 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       }
   };
   const game=doc.game;
-  if(auth){
+  if(doc.kind==='passphrase'&&doc.passphrase){
+    const p=doc.passphrase;y+=8;
+    const title=txt('passphrase-title',p.mode==='admin'?'重置玩家口令':p.forced?'设置自己的私密口令':'账号口令',y,22,{weight:'700',tone:'gold',lineHeight:31});y+=title.height+16;
+    const target=txt('passphrase-target',p.nickname+' · 玩家 ID '+p.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;
+    for(const row of feedback){const message=txt(row.id,row.text,y,14,{tone:row.id==='error'?'red':'gold',lineHeight:23});y+=message.height+12;}
+    const help=txt('passphrase-help',p.mode==='admin'?'请先线下核实本人身份。重置会退出该 ID 的所有旧登录；玩家用临时口令登录后，必须更换自己的私密口令。':p.forced?'你正在使用管理员提供的临时口令。请设置不同的新口令，完成后才能继续游戏。':'在自己的设备上保持自动登录；换设备时使用玩家 ID 和口令。保存后其他设备将退出。',y,14,{lineHeight:23});y+=help.height+16;
+    txt('passphrase-label',p.mode==='admin'?'临时口令':'新私密口令',y,16,{weight:'700'});y+=30;
+    button('passphrase:input',p.hasInput?'••••••••（已填写）':'8–64位字母或数字',y,{skin:'input',fontSize:16,muted:!p.hasInput},x,w,48);y+=62;
+    txt('passphrase-confirm-label','再次输入确认',y,16,{weight:'700'});y+=30;
+    button('passphrase:confirm',p.hasConfirmation?'••••••••（已填写）':'再次输入相同口令',y,{skin:'input',fontSize:16,muted:!p.hasConfirmation},x,w,48);y+=58;
+    const note=txt('passphrase-note',p.mode==='admin'?'不要把临时口令写入备注或群聊；请线下单独告诉本人。':'无需特殊符号。请勿使用玩家 ID、连续数字或重复字符。',y,13,{tone:'muted',lineHeight:21});y+=note.height+16;
+    button('passphrase:submit',p.mode==='admin'?'确认重置口令':'保存私密口令',y,{skin:'waiting-primary',fontSize:16,weight:'700',disabled:!p.hasInput||!p.hasConfirmation},x,w,48);y+=58;
+    button(p.forced?'passphrase:logout':'passphrase:cancel',p.forced?'退出登录':'取消',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
+  }else if(auth){
     const switching=model.web!.authMode==='switch';const authTitle=txt('auth-title',switching?'恢复我的账号':'取个朋友认识的昵称',y,22,{fontFace:'sans',weight:'700',tone:'gold',align:'left',fixed:true,lineHeight:33},x,w-56);button(model.web!.backId??'authClose','关闭',y+Math.max(0,(authTitle.height-32)/2),{skin:'pill',fontSize:12,fixed:true},x+w-42,42,32);y+=Math.max(42,authTitle.height+9);add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true});y+=11.5;bodyStart=y;
-    const intro=txt('auth-intro',switching?'恢复本人账号，需要玩家 ID 和私密找回密钥。':'新玩家取个昵称即可；房间号只用于进入房间。',y,14.5,{lineHeight:21.75});y+=intro.height+12;
+    const intro=txt('auth-intro',switching?'恢复本人账号，需要玩家 ID 和本人设置的账号口令。':'新玩家取个昵称即可；房间号只用于进入房间。',y,14.5,{lineHeight:21.75});y+=intro.height+12;
     for(const account of model.web!.knownAccounts??[]){button('known:'+account.playerCode,account.nickname+'  #'+account.playerCode+' · 继续',y,{skin:'pill'});y+=48;}
     button('auth:create','第一次玩 · 取昵称',y,{skin:'auth-tab',selected:!switching,fontSize:14},x,(w-8)/2,44);button('auth:switch','恢复我的账号',y,{skin:'auth-tab',selected:switching,fontSize:14},x+(w+8)/2,(w-8)/2,44);y+=56;
     txt('auth-label',switching?'我的玩家 ID（不是房间号）':'玩家昵称（大家怎么称呼你）',y,16);y+=32;
     button(switching?'input:switch':'input:nickname',switching?model.web!.switchCode||'例如：123456':model.web!.nickname||'例如：小陈、阿辉',y,{skin:'input',fontSize:16,muted:switching?!model.web!.switchCode:!model.web!.nickname},x,w,50);y+=60;
-    if(switching){txt('auth-key-label','私密找回密钥',y,16);y+=32;button('input:recovery',model.web!.recoveryCode?'••••••••（已填写）':'从原设备账号设置获取',y,{skin:'input',fontSize:16,muted:!model.web!.recoveryCode},x,w,50);y+=60;}
-    const hint=txt('auth-note',switching?'公开玩家 ID 不能单独登录。请勿把房间号填入玩家 ID，也不要分享私密密钥。':'填朋友认识的称呼，别填房间号；玩家 ID 由系统自动分配。',y,14.5,{lineHeight:21.75});y+=hint.height+14;
+    if(switching){txt('auth-key-label','账号口令',y,16);y+=32;button('input:recovery',model.web!.recoveryCode?'••••••••（已填写）':'输入账号口令或管理员临时口令',y,{skin:'input',fontSize:16,muted:!model.web!.recoveryCode},x,w,50);y+=60;}
+    const hint=txt('auth-note',switching?'忘记或未设置口令，可联系管理员核实身份后重置。房间号不能代替玩家 ID。':'填朋友认识的称呼，别填房间号；玩家 ID 由系统自动分配。',y,14.5,{lineHeight:21.75});y+=hint.height+14;
     if(!switching)para('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
-    button('login',switching?'验证密钥，恢复账号':model.web!.authIntent==='create'?'取好昵称，创建房间':model.web!.authIntent==='join'?'取好昵称，加入房间':'取好昵称，继续游戏',y,{skin:'waiting-primary',fontSize:18,disabled:switching?!/^\d{6}$/.test(model.web!.switchCode??'')||(model.web!.recoveryCode?.trim().length??0)<24:!model.web!.nickname?.trim()},x,w,50);y+=57.5;bodyEnd=y;
+    button('login',switching?'验证口令，恢复账号':model.web!.authIntent==='create'?'取好昵称，创建房间':model.web!.authIntent==='join'?'取好昵称，加入房间':'取好昵称，继续游戏',y,{skin:'waiting-primary',fontSize:18,disabled:switching?!/^\d{6}$/.test(model.web!.switchCode??'')||!(model.web!.recoveryCode?.length):!model.web!.nickname?.trim()},x,w,50);y+=57.5;bodyEnd=y;
   }else if(adminFriends){
     const title=txt('admin-friends-title','【'+(doc.adminFriendOwner??'')+'】的仙友圈子',y+3.5,21,{fontFace:'display',tone:'gold',fixed:true,lineHeight:21},x,w-60);button('page:users','关闭',y,{skin:'admin-tool',fontSize:12,fixed:true},x+w-49,49,28);y+=Math.max(42,title.height+21);bodyStart=y;
     if(!doc.adminFriends?.length){txt('admin-friends-empty','暂无好友记录',y+12,14,{fontFace:'system',tone:'muted'});y+=48;}
@@ -314,7 +327,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         add('label','admin-user-status:'+u.id,u.isBanned?'🚫 封禁':'● 正常',badgeX+membershipWidth+5,badgeY,statusWidth,20,{skin:u.isBanned?'admin-ban-badge':'text',fontSize:11,tone:u.isBanned?'red':'green',weight:'600',align:'left'});
         const metaY=y+41+(wrapped?28:0);add('label','admin-user-meta-rule:'+u.id,'',px,metaY,cw,1,{skin:'admin-rule'});
         txt('admin-user-meta:'+u.id,'⚔️ '+u.gamesCount+' 局   👥 '+u.friendsCount+' 位好友   📅 '+new Date(u.createdAt).toLocaleDateString('zh-CN'),metaY+7,11.5,{tone:'muted',lineHeight:16},px,cw);add('label','admin-user-meta-end:'+u.id,'',px,metaY+29,cw,1,{skin:'admin-rule'});y=metaY+38;
-        const actions=[['playerCode','改仙友码'],['vip','🎁 赠VIP'],['ban',u.isBanned?'✅ 解封':'🚫 封禁'],['friends','👥 社交'],['reset','🔄 重置'],['delete','🗑️ 删除']];
+        const actions=[['playerCode','改仙友码'],['vip','🎁 赠VIP'],['ban',u.isBanned?'✅ 解封':'🚫 封禁'],['friends','👥 社交'],['reset','🔄 资料'],['passphrase','重置口令'],['delete','🗑️ 删除']];
         const minWidths=Array.from({length:4},(_,column)=>Math.max(...actions.filter((_,i)=>i%4===column).map(([,label])=>measure(label!,11.5,'system','700')+6)));let fr=(cw-18)/4;for(let i=0;i<4;i++){const fixed=minWidths.filter(m=>m>fr);fr=(cw-18-fixed.reduce((a,b)=>a+b,0))/Math.max(1,4-fixed.length);}const columns=minWidths.map(m=>Math.max(m,fr));
         actions.forEach(([action,label],i)=>button('userAction:'+action+':'+u.id,label!,y+Math.floor(i/4)*35,{skin:'admin-tool',fontSize:11.5,disabled:action==='delete'&&u.gamesCount>0,tone:action==='delete'||action==='ban'&&!u.isBanned?'red':undefined},px+columns.slice(0,i%4).reduce((a,b)=>a+b+6,0),columns[i%4]!,29));y+=77;uc.height=y-uy;y+=10;
       }
@@ -767,11 +780,11 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
       add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'display',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
-      txt('account-help','玩家 ID 为公开编号；恢复账号需微信登录或私密找回密钥。',y+74+profileExtra,11.5,{},x+78,w-90);
+      txt('account-help','玩家 ID 为公开编号；换设备可用玩家 ID 与账号口令登录。',y+74+profileExtra,11.5,{},x+78,w-90);
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
-      button('copyRecovery','获取并复制私密找回密钥',y,{skin:'pill',fontSize:13},x,w,40);y+=46;
-      const recoveryNote=txt('account-recovery-help','首次获取会生成密钥并退出其他设备；已有密钥仅复制。请仅本人保存。',y,12.5,{lineHeight:19});y+=recoveryNote.height+14;
+      button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,w,40);y+=46;
+      const recoveryNote=txt('account-recovery-help','至少8位字母或数字，无需记住长密钥。忘记或未设置时可联系管理员。',y,12.5,{lineHeight:19});y+=recoveryNote.height+14;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {
@@ -1090,9 +1103,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('identityArt','本尊法相',footerY+7,{skin:'pill',fontSize:14,fixed:true},x+(cast?actionW+8:0),actionW,44);
       txt('brawl-footer-private','仅你可见 · 离页自动收起',footerY+55,10.5,{align:'center',fixed:true,tone:'muted',lines:['仅你可见 · 离页自动收起'],lineHeight:15});
     }else if(identity){const footerY=fy+h-footerH-11;add('label','identity-footer-rule','',x,footerY,w,1,{skin:'rule',fixed:true});txt('identity-permission','出牌权限：'+(doc.self?.team==='blue'?'仅能护经（成功）':'可护经（成功）/ 作祟（失败）')+' · 离页自动收起',footerY+8,10,{align:'center',fixed:true,tone:'muted',letterSpacing:2,fontFace:'display',lineHeight:14});button(model.web!.backId??'overlayClose','返回对局页面',footerY+27,{skin:'identity-return',fontSize:14,weight:'700',fixed:true,primary:true},x,w,38);}
-    if(doc.kind!=='join')feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
+    if(!['join','passphrase'].includes(doc.kind))feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
     // Block taps within the sheet; only its outer backdrop dismisses it.
-    add('hitbox','noop','',ox,fy,width,h,{skin:'hitbox',fixed:true});add('hitbox',model.web!.backId??'back','',0,top,v.width,available,{skin:'hitbox',fixed:true});
+    add('hitbox','noop','',ox,fy,width,h,{skin:'hitbox',fixed:true});add('hitbox',doc.kind==='passphrase'&&doc.passphrase?.forced?'noop':model.web!.backId??'back','',0,top,v.width,available,{skin:'hitbox',fixed:true});
     appendSettingChoices();
     return {nodes,maxScroll,contentTop:clipTop,contentBottom:clipBottom};
   }
@@ -1103,7 +1116,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(nav){const originalY=nav.y,stuckY=Math.max(72,originalY-scroll);nav.fixed=true;nav.y=stuckY;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.fixed=true;n.y=stuckY+n.y-originalY;}}
   }
   for(const node of nodes){node.y+=top-(node.fixed?(['guide','guide-role'].includes(doc.kind)?Math.min(scroll,14):0):scroll);node.clipTop=doc.kind==='admin'&&!node.fixed?top+80.59375:doc.kind==='replay'&&!node.fixed&&node.id!=='replay-frame'?top+Math.max(0,39-scroll)+71:top;node.clipBottom=bottom;}
-  feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,18,top+58,v.width-36,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
+  if(doc.kind!=='passphrase')feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,18,top+58,v.width-36,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
   appendSettingChoices();
   return {nodes,maxScroll,contentTop:top,contentBottom:bottom};
 

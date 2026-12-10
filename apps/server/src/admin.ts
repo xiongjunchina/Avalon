@@ -115,7 +115,7 @@ export class AdminService {
       const offsetIdx = params.length + 2;
 
       const dataSql = `
-        SELECT u.id, u.nickname, u.player_code, u.avatar, u.avatar_url, u.created_at,
+        SELECT u.id, u.nickname, u.player_code, u.avatar, u.avatar_url, u.created_at, u.must_change_passphrase,
                COALESCE(m.is_banned, false) as is_banned,
                m.banned_reason,
                m.vip_until,
@@ -147,6 +147,7 @@ export class AdminService {
           gamesCount: Number(r.games_count || 0),
           friendsCount: Number(r.friends_count || 0),
           createdAt: new Date(r.created_at).toISOString(),
+          mustChangePassphrase:Boolean(r.must_change_passphrase),
         };
       });
 
