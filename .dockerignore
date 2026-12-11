@@ -17,3 +17,14 @@ prototype
 artwork
 **/*.test.ts
 **/test
+output
+备案素材
+design
+.github
+.githooks
+coverage
+playwright-report
+test-results
+# Asset provenance stays in Git, but is not public runtime content.
+apps/web/public/art/home/fonts/source.json
+apps/web/public/art/home/fonts/home-interface-source.json

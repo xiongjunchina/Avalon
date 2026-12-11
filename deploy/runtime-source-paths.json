@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "description": "ECS build and release source allowlist; generated evidence, tests and original artwork stay outside this checkout.",
+  "files": [
+    ".gitignore",
+    ".dockerignore",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "tsconfig.server.json",
+    "apps/server/package.json",
+    "apps/web/package.json",
+    "apps/web/index.html",
+    "apps/web/vite.config.ts",
+    "packages/contracts/package.json",
+    "packages/game-core/package.json",
+    "scripts/build-server.mjs",
+    "scripts/migrate.ts",
+    "scripts/update-ecs.sh",
+    "scripts/ecs-launcher.sh",
+    "scripts/install-ecs-auto-update.sh",
+    "scripts/configure-ecs-source.py",
+    "deploy/runtime-source-paths.json",
+    "deploy/Dockerfile",
+    "deploy/Caddyfile",
+    "deploy/gateway-entrypoint.sh",
+    "deploy/compose.yaml",
+    "deploy/compose.portal.yaml",
+    "deploy/compose.public.example.yaml",
+    "deploy/compose.ip.example.yaml",
+    "deploy/portal/runtime.py",
+    "deploy/portal/generate.mjs",
+    "deploy/portal/games.json"
+  ],
+  "directories": [
+    "apps/server/src",
+    "apps/server/migrations",
+    "apps/web/src",
+    "apps/web/public",
+    "packages/contracts/src",
+    "packages/game-core/src",
+    "deploy/portal/assets",
+    "deploy/systemd"
+  ],
+  "excludePatterns": [
+    "**/test/**",
+    "**/tests/**",
+    "**/*.test.*"
+  ],
+  "protectedLocalPaths": [
+    "deploy/.env.ecs",
+    "deploy/runtime",
+    "deploy/backups",
+    "deploy/certs"
+  ]
+}

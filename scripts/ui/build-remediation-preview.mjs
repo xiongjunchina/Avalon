@@ -4,7 +4,8 @@ import {resolve} from 'node:path';
 import {createGame,projectGame} from '@avalon/game-core';
 import {defaultSettings,defaultBrawlSettings} from '@avalon/contracts';
 import {parityPlayerData} from '../../apps/minigame/scripts/parity-fixture.ts';
-const root=resolve(import.meta.dirname,'../..'),out=resolve(root,'dist/ui-remediation');
+import {artifactDirectory} from '../lib/artifact-output.mjs';
+const root=resolve(import.meta.dirname,'../..'),out=await artifactDirectory('previews/ui-remediation');
 await mkdir(out,{recursive:true});
 const bundle=await build({stdin:{resolveDir:root,contents:`
 export {createGame,projectGame,BRAWL_ROLE_REGISTRY} from './packages/game-core/src/index.ts';
@@ -42,4 +43,5 @@ function fixture(scene,mode,count=12){
 }
 const fixtures={};for(const mode of ['classic','brawl'])for(const scene of ['home','setup','waiting','game','vote','mission','warning','result','identity','treasures','guide','roles','friends','direct','profile','replay','sound','report'])fixtures[mode+':'+scene]=fixture(scene,mode);
 await writeFile(resolve(out,'fixtures.json'),JSON.stringify(fixtures));
-console.log(out);
+await writeFile(resolve(out,'preview-info.json'),JSON.stringify({sourcePackage:resolve(root,'dist/minigame')})+'\n');
+console.log(JSON.stringify({out,page:'/@fs'+resolve(out,'fixtures.json')}));

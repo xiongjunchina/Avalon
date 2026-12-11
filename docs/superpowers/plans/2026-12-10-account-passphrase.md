@@ -1,5 +1,7 @@
 # Account Passphrase Implementation Plan
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** 玩家自设8位起口令，管理员可按精确ID设临时口令，临时登录强制改私密口令。

@@ -39,7 +39,7 @@ esac
 cd "${AVALON_DIR:-/opt/avalon}"
 env_file=deploy/.env.ecs
 [[ -f "$env_file" ]] || fail "缺少 $PWD/$env_file"
-for tool in git docker flock; do
+for tool in git docker flock python3; do
   command -v "$tool" >/dev/null || fail "未安装 $tool"
 done
 
@@ -53,12 +53,17 @@ fi
 worktree_status="$(git status --porcelain)"
 [[ -z "$worktree_status" ]] || fail '仓库存在未提交改动，请先处理，脚本不会覆盖。'
 
+# Configure the checkout before any fetch: deployment must not download evidence
+# images or materialize development-only paths from new commits.
+[[ -f scripts/configure-ecs-source.py ]] || fail '缺少 ECS 源码隔离工具，请先安装源码隔离引导包。'
+python3 scripts/configure-ecs-source.py --repo "$PWD"
+
 state_file=deploy/runtime/last-successful-deploy
 if "$automatic"; then
   [[ "$(git symbolic-ref --short HEAD)" == main ]] || fail '自动发布只允许在 main 分支运行。'
   export GIT_TERMINAL_PROMPT=0
   printf '检查 origin/main 是否有新版本……\n'
-  git fetch --ipv4 --no-tags origin main
+  git fetch --ipv4 --no-tags --filter=blob:none origin main
   target_revision="$(git rev-parse FETCH_HEAD)"
   current_revision="$(git rev-parse HEAD)"
   git merge-base --is-ancestor "$current_revision" "$target_revision" || fail '本地 main 与远端不满足快进条件，请人工检查。'
@@ -75,7 +80,8 @@ else
 fi
 revision="$(git rev-parse HEAD)"
 if "$automatic" && [[ -n "$deployed_revision" ]]; then
-  changed_files="$(git diff --name-only "$deployed_revision" "$revision")"
+  # Rename detection can lazily download removed media blobs in a partial clone.
+  changed_files="$(git diff --no-renames --name-only "$deployed_revision" "$revision")"
   portal_only=true
   [[ -n "$changed_files" ]] || portal_only=false
   while IFS= read -r changed; do

@@ -1,18 +1,22 @@
-async (page) => {
+async (page, artifacts = {}) => {
+  // Open the builder's /@fs preview URL, or use run-browser-check.mjs for AVALON_ARTIFACTS_DIR.
+  const previewUrl = new URL(page.url().startsWith('http:') ? page.url() : 'http://127.0.0.1:6099/');
+  const previewDir = artifacts.previewDirectory || (previewUrl.pathname.startsWith('/@fs/') ? decodeURIComponent(previewUrl.pathname.slice(4)).replace(/\/[^/]*$/, '') : '/tmp/avalon-artifacts/previews/ui-remediation');
+  const artifactOut = artifacts.directory ? await artifacts.directory('ui/verify-web-remediation') : '/tmp/avalon-artifacts/ui/verify-web-remediation-' + Date.now();
   // Browser MCP input: this file is a function expression, not a Node program.
   // Set the supplied page URL query to ?batch=core|short|secondary-mobile|secondary-desktop|all.
   const origin = 'http://127.0.0.1:6099';
-  const output = '/Users/xjun/Gitrepo/Avalon/dist/ui-remediation';
+  const output = artifactOut;
   const initialUrl = new URL(page.url().startsWith(origin) ? page.url() : origin);
   const batch = initialUrl.searchParams.get('batch') || 'core';
   const onlyScenes = initialUrl.searchParams.get('scenes')?.split(',');
   const onlyWidths = initialUrl.searchParams.get('widths')?.split(',').map(Number);
-  await page.goto(origin + '/@fs/Users/xjun/Gitrepo/Avalon/dist/ui-remediation/fixtures.json', { waitUntil: 'domcontentloaded' });
-  const fixtures = await page.evaluate(async () => {
-    const response = await fetch('/@fs/Users/xjun/Gitrepo/Avalon/dist/ui-remediation/fixtures.json');
+  await page.goto(origin + '/@fs' + previewDir + '/fixtures.json', { waitUntil: 'domcontentloaded' });
+  const fixtures = await page.evaluate(async previewDir => {
+    const response = await fetch('/@fs' + previewDir + '/fixtures.json');
     if (!response.ok) throw Error('Local fixture HTTP ' + response.status);
     return response.json();
-  });
+  }, previewDir);
   let current;
   const errors = [];
   const onError = error => errors.push(String(error.message || error));

@@ -1,6 +1,9 @@
 // Real GamePanel, CSS and projected states; all API/socket traffic stays synthetic.
-async(page)=>{
-  const tag='interaction',out='/Users/xjun/Gitrepo/Avalon/docs/arena-ellipse-20261211',reports=[];
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/arena-viewport-interactions") : "/tmp/avalon-artifacts/web/arena-viewport-interactions-" + Date.now();
+  const tag='interaction',out=artifactOut,reports=[];
   for(const viewport of [{width:393,height:650,count:12},{width:320,height:568,count:12}]){
     const context=await page.context().browser().newContext({viewport}),p=await context.newPage(),errors=[],sockets=[],commands=[];let fixture;
     p.setDefaultTimeout(7000);p.on('pageerror',e=>errors.push(e.message));
@@ -9,7 +12,7 @@ async(page)=>{
     try{
       await p.goto('http://127.0.0.1:5176/');
       fixture=await p.evaluate(async(count)=>{
-        const {createGame,projectGame}=await import('/@id/@avalon/game-core'),{defaultSettings}=await import('/@id/@avalon/contracts'),{PRACTICE_AVATARS}=await import('/@fs/Users/xjun/Gitrepo/Avalon/apps/web/src/avatar-catalog.ts');
+        const {createGame,projectGame}=await import('/@id/@avalon/game-core'),{defaultSettings}=await import('/@id/@avalon/contracts'),{PRACTICE_AVATARS}=await import('/src/avatar-catalog.ts');
         const players=Array.from({length:count},(_,i)=>({id:'arena-'+(i+1),seat:i+1,nickname:i===0?'老熊':i===8?'十六字昵称甲乙丙丁戊己庚辛壬癸':'仙友'+(i+1)+'号',avatarUrl:PRACTICE_AVATARS[i].src})),settings={...defaultSettings,playerCount:count,anonymousTeamVote:false,autoRevealRoleEnabled:false};
         const state=createGame('arena-density',players,settings,a=>a,{randomBelow:()=>0n});state.phase='mission';state.confirmed=players.map(p=>p.id);state.mission=3;state.captainId=players[5].id;
         state.rounds=[{number:1,mission:3,captainId:state.captainId,team:players.slice(0,5).map(p=>p.id),direction:'clockwise',vote:{approvals:count,rejections:0,passed:true,ballots:Object.fromEntries(players.map(p=>[p.id,true]))}}];

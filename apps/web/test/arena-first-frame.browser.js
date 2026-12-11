@@ -1,7 +1,10 @@
 // Run with browser_run_code_unsafe against the current Vite app. All API/socket
 // traffic is mocked in an isolated context; no real room or account is changed.
-async (page) => {
-  const evidence = '/Users/xjun/Gitrepo/Avalon/output/profile-arena-20261207';
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/arena-first-frame") : "/tmp/avalon-artifacts/web/arena-first-frame-" + Date.now();
+  const evidence = artifactOut;
   const results = [];
   for (const viewport of [{ width: 393, height: 844 }, { width: 1280, height: 800 }]) {
     const context = await page.context().browser().newContext({ viewport });
@@ -40,7 +43,7 @@ async (page) => {
       fixture = await p.evaluate(async () => {
         const { createGame, projectGame } = await import('/@id/@avalon/game-core');
         const { defaultSettings } = await import('/@id/@avalon/contracts');
-        const { PRACTICE_AVATARS } = await import('/@fs/Users/xjun/Gitrepo/Avalon/apps/web/src/avatar-catalog.ts');
+        const { PRACTICE_AVATARS } = await import('/src/avatar-catalog.ts');
         const players = Array.from({ length: 12 }, (_, i) => ({ id: `first-frame-${i + 1}`, seat: i + 1, nickname: `仙友${i + 1}`, avatarUrl: PRACTICE_AVATARS[i].src }));
         const settings = { ...defaultSettings, playerCount: 12, autoRevealRoleEnabled: false, voiceChatEnabled: false };
         const state = createGame('arena-first-frame', players, settings, a => a, { randomBelow: () => 0n });

@@ -1,6 +1,9 @@
 // Focused final rendering after CSS feedback; synthetic API responses only.
-async(page)=>{
-  const folder='/Users/xjun/Gitrepo/Avalon/docs/setup-c-20261210/web',check=(ok,message)=>{if(!ok)throw Error(message);},reports=[];
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/setup-c-render") : "/tmp/avalon-artifacts/web/setup-c-render-" + Date.now();
+  const folder=artifactOut,check=(ok,message)=>{if(!ok)throw Error(message);},reports=[];
   const fixtureSettings={playerCount:11,captainMode:'random_order',anonymousTeamVote:false,rejectionScope:'game',earlyAssassinationEnabled:true,guardianPerksEnabled:false,voiceChatEnabled:false,autoRevealRoleEnabled:false,treasuresEnabled:false,rolePreferenceEnabled:false,brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false};
   for(const width of [393,320,1280]){
     const context=await page.context().browser().newContext({viewport:{width,height:width===320?568:844}}),p=await context.newPage();p.setDefaultTimeout(7000);const errors=[];p.on('pageerror',e=>errors.push(e.message));

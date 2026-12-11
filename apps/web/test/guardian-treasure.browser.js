@@ -1,6 +1,9 @@
 // Run via browser_run_code_unsafe(filename=...) against `npm run dev:web`.
 // Isolated browser context with mocked APIs and sockets; never writes to ECS.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/guardian-treasure") : "/tmp/avalon-artifacts/web/guardian-treasure-" + Date.now();
   const context = await page.context().browser().newContext({ viewport: { width: 393, height: 750 } });
   const check = (ok, message) => { if (!ok) throw new Error(message); };
   try {
@@ -59,7 +62,7 @@ async (page) => {
         return lines.every(line => line.left >= box.left && line.right <= box.right && line.top >= box.top && line.bottom <= box.bottom);
       });
       check(textFits, `Private treasure text is clipped: ${fixture.name}`);
-      if (fixture.disabled) await p.screenshot({ path: '/private/tmp/avalon-guardian-blue-393.png' });
+      if (fixture.disabled) await p.screenshot({ path: artifactOut + "/avalon-guardian-blue-393.png" });
       await identity.getByRole('button', { name: '返回对局', exact: true }).click();
       if (!fixture.disabled) {
         await entry.click();

@@ -1,5 +1,8 @@
 // Run against `npm run dev:web`. APIs and room sockets are isolated fixtures.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/practice-chronicle") : "/tmp/avalon-artifacts/web/practice-chronicle-" + Date.now();
   const context = await page.context().browser().newContext();
   const check = (ok, message) => { if (!ok) throw Error(message); };
   const results = [];
@@ -26,14 +29,14 @@ async (page) => {
       await p.goto('http://127.0.0.1:5173/');
       await p.getByRole('button', { name: '开常规房', exact: true }).waitFor();
       check(await p.locator('.practice-entry').count() === 0, 'Home still contains the practice entry');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-chronicle-home-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-chronicle-home-393.png" });
       await p.getByRole('button', { name: '开常规房', exact: true }).click();
       await p.getByRole('radio', { name: '10', exact: true }).click();
       const practice = p.getByRole('button', { name: '单人试玩 · 熟悉玩法', exact: false });
       check(await practice.isVisible(), 'Practice is missing from room creation');
       const order = await practice.evaluate(el => !!(document.querySelector('.mp-setup-footer .mp-cyan-pill').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
       check(order, 'Practice does not follow the primary create-room action');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-chronicle-setup-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-chronicle-setup-393.png" });
       await p.locator('.room-creation-options summary').click();
       await p.getByRole('radio', { name: '设置新密码', exact: true }).check();
       await p.getByLabel('新密码（4–8位字符）', { exact: true }).fill('x');
@@ -82,7 +85,7 @@ async (page) => {
           scrollable: el.querySelector('.chronicle-scroll-body').scrollHeight > el.querySelector('.chronicle-scroll-body').clientHeight };
       });
       check(layout.fits && layout.scrollable && layout.cardHeight < 400, `Live log is clipped or too tall: ${JSON.stringify(layout)}`);
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-chronicle-log-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-chronicle-log-393.png" });
       await log.locator('.chronicle-ballots summary').first().click();
       check(await log.locator('.battle-voters').first().locator(':scope > div').count() === 12, 'Public vote details omit players');
       await log.getByRole('button', { name: '最近一轮', exact: true }).click();

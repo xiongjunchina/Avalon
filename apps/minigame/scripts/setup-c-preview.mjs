@@ -1,10 +1,11 @@
 // Offline Canvas evidence for setup C only. No API/DB is contacted.
 import {build} from 'esbuild';
-import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join,resolve,relative} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const root=process.cwd(),out=join(root,'docs/setup-c-20261210/mini');await mkdir(out,{recursive:true});
+import {artifactRunDirectory} from '../../../scripts/lib/artifact-output.mjs';
+const root=resolve(import.meta.dirname,'../../..'),out=await artifactRunDirectory('setup-c-mini');
 const modulePath=process.env.MINIGAME_PLAYWRIGHT_PATH;if(!modulePath)throw Error('Set MINIGAME_PLAYWRIGHT_PATH to an available Playwright index.mjs; do not install dependencies.');
 const {chromium}=await import(pathToFileURL(modulePath).href);
 const entry=`export {setWebFonts,configureDocumentMetrics} from './apps/minigame/src/ui/web-render.ts';export {renderScreen} from './apps/minigame/src/ui/widgets.ts';export {layoutWebScreen} from './apps/minigame/src/ui/web-layout.ts';export {settingsScreen} from './apps/minigame/src/screens/settings.ts';export {defaultSettings,defaultBrawlSettings} from './packages/contracts/src/index.ts';`;

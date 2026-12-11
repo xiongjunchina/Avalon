@@ -1,5 +1,7 @@
 # Account isolation and recovery implementation plan
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 > For agentic workers: use the existing debugging evidence, implement independent tasks in parallel, and retain tests that reproduce each defect.
 
 **Goal:** Stop public player IDs granting account access, keep browser identity and private game projections consistent, and repair confirmed causes of stale actions and blank pages.

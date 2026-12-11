@@ -1,7 +1,10 @@
 // Real entry/setup components, static Vite resources, fresh contexts, synthetic APIs only.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/setup-c") : "/tmp/avalon-artifacts/web/setup-c-" + Date.now();
   const check=(value,message)=>{if(!value)throw Error(message);};
-  const folder='/Users/xjun/Gitrepo/Avalon/docs/setup-c-20261210/web',reports=[];
+  const folder=artifactOut,reports=[];
   const runId='setup-c-web-'+Date.now();
   const user={id:'00000000-0000-4000-8000-000000000061',nickname:'布局示例',playerCode:'246813',avatar:'leaf',hasPassphrase:true};
   const roomId='00000000-0000-4000-8000-000000000062';

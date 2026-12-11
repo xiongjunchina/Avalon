@@ -1,6 +1,9 @@
 // Run with browser_run_code_unsafe against APP_BASE_PATH=/avalon/ npm run dev:web -- --port 5175.
 // Every API/socket is isolated in a fresh browser context; no ECS or real account is used.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/web-handoff") : "/tmp/avalon-artifacts/web/web-handoff-" + Date.now();
   const context = await page.context().browser().newContext({ viewport: { width: 393, height: 800 } });
   const check = (value, message) => { if (!value) throw Error(message); };
   const origin = 'http://127.0.0.1:5175';
@@ -42,7 +45,7 @@ async (page) => {
       check(calls.length === before, 'game API ran before confirmation');
       check(!(await p.locator('body').textContent()).includes(ticket), 'ticket is rendered');
       check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-web-handoff-393.png', fullPage: true });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-web-handoff-393.png", fullPage: true });
       results.push({ width, consentBeforeApi: true, fits: true });
     }
     await p.getByRole('button', { name: '取消，继续使用当前网页身份', exact: true }).click();

@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { buildMiniGame } from '../../apps/minigame/scripts/build.mjs';
+import { artifactDirectory, assertExternalArtifactPath } from '../lib/artifact-output.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
-const out = join(root, 'dist/real-practice-ui');
+const out = await artifactDirectory('previews/real-practice-ui');
 const packageArg = process.argv.find(value => value.startsWith('--package-dir='))?.slice('--package-dir='.length);
 const selectedPackage = packageArg || process.env.REAL_PRACTICE_PACKAGE_DIR;
-const packageDir = selectedPackage ? resolve(selectedPackage) : await mkdtemp(join(tmpdir(), 'avalon-real-practice-'));
+const packageDir = selectedPackage ? await assertExternalArtifactPath(selectedPackage) : await mkdtemp(join(tmpdir(), 'avalon-real-practice-'));
 if (packageDir === join(root, 'dist/minigame')) throw Error('Use the isolated new package, not the active DevTools preview project.');
 if (!selectedPackage) await buildMiniGame({outDir:packageDir});
 await mkdir(out, { recursive: true });

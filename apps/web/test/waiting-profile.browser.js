@@ -1,5 +1,8 @@
 // Run against Vite using browser_run_code_unsafe. HTTP/WS are isolated fixtures.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/waiting-profile") : "/tmp/avalon-artifacts/web/waiting-profile-" + Date.now();
   const context = await page.context().browser().newContext();
   const check = (ok, message) => { if (!ok) throw Error(message); };
   const results = [];
@@ -74,7 +77,7 @@ async (page) => {
       check(!geometry.overflow && geometry.x >= 0 && geometry.right <= width, `Edit control overflows: ${JSON.stringify(geometry)}`);
       check(geometry.width === geometry.height && geometry.width >= 28 && geometry.micOverlap === 0, `Edit button collides with microphone: ${JSON.stringify(geometry)}`);
       check(errors.length === 0, errors.join('\n'));
-      await p.screenshot({ path: `/Users/xjun/Gitrepo/Avalon/output/profile-startup-20261207/waiting-${brawlModeEnabled ? 'brawl' : 'classic'}-${width}.png`, fullPage: true });
+      await p.screenshot({ path: `${artifactOut}/waiting-${brawlModeEnabled ? 'brawl' : 'classic'}-${width}.png`, fullPage: true });
       results.push({ width, brawlModeEnabled, patches: patches.length, commands: commands.length, geometry, errors });
       await p.close();
     }

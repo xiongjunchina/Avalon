@@ -1,7 +1,10 @@
 // Local static Vite only. Fresh contexts and synthetic API responses; no game service/database.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/new-player-passphrase") : "/tmp/avalon-artifacts/web/new-player-passphrase-" + Date.now();
   const check=(value,message)=>{if(!value)throw Error(message);};
-  const base='http://127.0.0.1:5174',out='/Users/xjun/Gitrepo/Avalon/docs/entry-setup-ui-20261210/web';
+  const base='http://127.0.0.1:5174',out=artifactOut;
   const user={id:'00000000-0000-4000-8000-000000000101',nickname:'新仙友',playerCode:'284639',avatar:'leaf',hasPassphrase:false,mustChangePassphrase:false};
   const reports=[];
   for(const [scenario,width] of [['save',393],['save',1280],['skip-invite',393],['restore',393],['retry',393],['external',393]]){

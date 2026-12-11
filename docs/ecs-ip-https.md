@@ -58,10 +58,24 @@ docker compose --env-file deploy/.env.ecs -f deploy/compose.yaml up -d --wait --
 
 ## 一键更新 GitHub 代码
 
-仓库提供 [ECS 更新脚本](../scripts/update-ecs.sh)。在 ECS 终端执行一次安装；这里只拉取代码和安装文件，不启动发布：
+### 2026-12-11 起：仅检出 ECS 构建及运行源码
+
+现有服务器应先运行一次仓库外的源码隔离引导包，再使用下方的一键入口。不要为了安装引导工具先执行全量 `git pull`。引导包只包含 `bootstrap-ecs-source.sh`、`configure-ecs-source.py` 和 `runtime-source-paths.json` 三份文本源码；上传到 `/tmp` 解压后执行：
+
+```sh
+bash /tmp/avalon-source-bootstrap/bootstrap-ecs-source.sh
+```
+
+引导工具保留原 `/root/update-avalon.sh`，暂停后续定时检查、等待已有检查自然结束，在同一发布锁内核对干净的 `main` 后配置 `blob:none` 和非 cone 源码白名单，再调用原一键入口；结束时仅恢复原来处于活动状态的定时器。不停止游戏或数据库服务，不删除环境文件、备份、证书、运行状态或历史数据。发布本身仍会按原流程替换应用容器，可能触发短暂重连。
+
+白名单由 `deploy/runtime-source-paths.json` 维护，覆盖网页、服务器、共享规则、数据库迁移及必要部署文件；不检出截图、原画、测试、文档、规范附件和微信打包素材。配置 `merge.stat=false`、`diff.renames=false`、`status.renames=false`，避免旧脚本的统计/重命名检测触发图片对象补下载；这些均为 ECS 仓库本地 Git 配置，不改变远端地址或提交历史。之后继续执行 `bash /root/update-avalon.sh`。
+
+当前版本删除过程产物不会缩小既有 Git 对象库；本方案防止后续无关文件下载和检出。历史对象清理或改写须另行确定范围，不能使用强制重置、清库或删除卷代替。
+
+仓库提供 [ECS 更新脚本](../scripts/update-ecs.sh)。已完成上述隔离配置后，如需重新安装一键入口，在 ECS 终端执行；这里只安装启动器，不启动发布：
 
 ```bash
-cd /opt/avalon && git pull --ipv4 --ff-only && install -m 700 scripts/ecs-launcher.sh /root/update-avalon.sh
+install -m 700 /opt/avalon/scripts/ecs-launcher.sh /root/update-avalon.sh
 ```
 
 后续需要发布时执行：

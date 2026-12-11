@@ -1,5 +1,7 @@
 # 角色插画与身份牌
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 日期：2026-09-30。
 
 ## 实现
@@ -27,12 +29,12 @@
 
 ## 素材与加载
 
-- 原图保存在 [`artwork/roles/`](../artwork/roles/)，八个同名 PNG 均由内置 `image_gen` 工具逐张生成并检查。
-- 完整最终提示词保存在 [`artwork/roles/prompts.json`](../artwork/roles/prompts.json)。没有复制用户参考截图中的人物原画。
+- 八张角色原图原路径为 `artwork/roles/`，均由内置 `image_gen` 工具逐张生成并检查；现已从当前版本删除，外部备份位于 `/Users/xjun/.codex/visualizations/2026/09/30/01a0efde-a18e-7bd3-8feb-db92d6bb389b/avalon-source-archive-20261211-c28ea09f/git-head/artwork/roles/`。
+- 完整最终提示词原路径为 `artwork/roles/prompts.json`，外部备份为上述目录的 `prompts.json`；9 项原图和提示词的路径映射与校验记录见 `/Users/xjun/.codex/visualizations/2026/09/30/01a0efde-a18e-7bd3-8feb-db92d6bb389b/avalon-source-archive-20261211-c28ea09f/archive-manifest.json`。没有复制用户参考截图中的人物原画。
 - 网页素材位于 [`apps/web/public/art/roles/`](../apps/web/public/art/roles/)，每个角色提供 160px 和 640px WebP，通过 `srcset` 按显示尺寸和像素密度选用。
 - 16个网页文件合计 612,210 字节，约598 KiB；单张大图约49–98 KiB。私密身份图即时加载，列表图延迟加载，固定比例预留空间。
 - 图片加载失败时保留原有角色线条纹章，角色名称仍显示；读屏可读取角色图案名称。
-- 原始 PNG 与提示词仅供后续维护，`artwork` 已从 Docker 构建上下文排除。运行时无第三方图片服务、新增依赖或字体请求。
+- 原始 PNG 与提示词仅供后续维护，已从当前 Git 工作树外移并继续排除在 Docker 构建上下文之外。运行时无第三方图片服务、新增依赖或字体请求。
 - 本次没有修改规则、服务端接口或数据库结构。
 
 ## 验证
@@ -45,4 +47,4 @@
 - 本机容器版重新构建并更新；测试数据与现有开发／容器试玩数据隔离。
 - 本次验证范围为角色素材与前端呈现，没有重复执行数据库故障和完整规则测试。iPhone／Android 微信真机仍待单独验收。
 
-截图：[手机身份牌](ui-role-identity.png) · [八角色战绩图鉴](ui-role-gallery.png)。
+截图：手机身份牌（原路径：`docs/ui-role-identity.png`） · 八角色战绩图鉴（原路径：`docs/ui-role-gallery.png`）。

@@ -1,9 +1,12 @@
 // Run via browser_run_code_unsafe with the local Vite resource service on 5174.
 // Every API response is synthetic in a fresh browser context; no database is used.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/passphrase-flow") : "/tmp/avalon-artifacts/web/passphrase-flow-" + Date.now();
   const check=(value,message)=>{if(!value)throw Error(message);};
   const base='http://127.0.0.1:5174';
-  const out='/Users/xjun/Gitrepo/Avalon/docs/passphrase-hint-20261210/web';
+  const out=artifactOut;
   const user={id:'00000000-0000-4000-8000-000000000001',nickname:'示例玩家',playerCode:'123456',avatar:'leaf',hasPassphrase:false,mustChangePassphrase:false};
   const score={completed:0,wins:0,losses:0,aborted:0,winRate:null};
   const stats={...score,byTeam:{blue:score,red:score},byRole:Object.fromEntries(['merlin','percival','guinevere','loyal','morgana','assassin','mordred','oberon','minion'].map(r=>[r,score]))};

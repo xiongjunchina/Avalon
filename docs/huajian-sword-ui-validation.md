@@ -1,5 +1,7 @@
 # 《话剑》剑景界面接管与验证
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 验证日期：2026-10-16。运行地址：http://localhost:5173/。
 
 ## 接管依据
@@ -41,13 +43,13 @@
 
 五人对局：
 
-![五人对局](huajian-sword-ui/playing-5-390.jpg)
+五人对局（原路径：`docs/huajian-sword-ui/playing-5-390.jpg`）
 
 十二人对局：
 
-![十二人对局](huajian-sword-ui/playing-12-390.jpg)
+十二人对局（原路径：`docs/huajian-sword-ui/playing-12-390.jpg`）
 
-[十二人等待房](huajian-sword-ui/waiting-12-390.jpg) · [320 像素窄屏](huajian-sword-ui/playing-12-320.jpg)
+十二人等待房（原路径：`docs/huajian-sword-ui/waiting-12-390.jpg`） · 320 像素窄屏（原路径：`docs/huajian-sword-ui/playing-12-320.jpg`）
 
 ## 交付边界
 
@@ -64,6 +66,6 @@
 - 公网浏览器实际加载本次 JS／CSS、剑景背景与头像均为 HTTP 200。六人试玩页面在 390 × 844 下内容宽度 390、高度 844，无横向溢出；所见头像均已加载。首次未登录 `/api/me` 的 401 为身份探测，随后访客创建接口返回 200；未见其他控制台错误。
 - CUA 浏览器工具连接超时后，使用可用的 Playwright 浏览器工具完成视觉复核。此处截图为公网桌面浏览器模拟手机视口，尚不代表手机微信验收。
 
-![公网六人试玩页面，390 × 844](huajian-sword-ui/public-deployment-390.jpg)
+公网六人试玩页面，390 × 844（原路径：`docs/huajian-sword-ui/public-deployment-390.jpg`）
 
 部署、备份与接口验证证据保存在本机私密目录 `deploy/evidence/upgrade-20261016t152755/`；数据库备份位于 `deploy/backups/`，不对外分享。测试期间保持 Mac 联网、不睡眠，Docker 与现有 ngrok 进程持续运行。手机微信、移动网络、真实朋友完整对局仍需单独验收。

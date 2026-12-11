@@ -27,7 +27,7 @@
 
 当前仓库已统一为《论剑》与六场景国风背景，保留大号队长头像和独立出征阵容。对局及身份页按人数和可用高度分配空间；战况区分公开与匿名投票。最新实拍与检查见 [均衡单屏布局验证](docs/lunjian-balanced-ui-validation.md)，场景分配与战况说明见 [六场景界面记录](docs/huajian-scenes-ui-validation.md)。本轮仓库更新不同时更新 Docker/ngrok，手机多人实局继续单独验收。
 
-[部署与备份指南](docs/deployment.md) · [阶段7验证](docs/stage-7-validation.md) · [详细设计](docs/design.md) · [开发计划](docs/delivery.md) · [新版界面](docs/ui-fantasy-refresh.md) · [阶段6验证](docs/stage-6-validation.md) · [阶段5验证](docs/stage-5-validation.md) · [阶段4验证](docs/stage-4-validation.md) · [阶段3验证](docs/stage-3-validation.md) · [原始交互线框](prototype/index.html)
+[部署与备份指南](docs/deployment.md) · [阶段7验证](docs/stage-7-validation.md) · [详细设计](docs/design.md) · [开发计划](docs/delivery.md) · [新版界面](docs/ui-fantasy-refresh.md) · [阶段6验证](docs/stage-6-validation.md) · [阶段5验证](docs/stage-5-validation.md) · [阶段4验证](docs/stage-4-validation.md) · [阶段3验证](docs/stage-3-validation.md)
 
 ## 首次启动（本机）
 

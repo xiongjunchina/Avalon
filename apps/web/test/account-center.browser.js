@@ -1,6 +1,9 @@
 // Run via browser_run_code_unsafe against `npm run dev:web`.
 // All API responses are fixtures in an isolated context; no real accounts or ECS writes.
-async (page) => {
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/account-center") : "/tmp/avalon-artifacts/web/account-center-" + Date.now();
   const context = await page.context().browser().newContext();
   const check = (value, message) => { if (!value) throw Error(message); };
   const results = [];
@@ -81,7 +84,7 @@ async (page) => {
       await p.getByRole('button', { name: '个人中心', exact: true }).click();
       await p.locator('.stat-grid strong').first().waitFor();
       await contrastAudit(p, '.account-flow');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-stats-393.png', fullPage: true });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-stats-393.png", fullPage: true });
       await p.getByRole('button', { name: '历史对局', exact: true }).click();
       await p.locator('.history-card').first().waitFor();
       check(calls.every(c => !c.path.startsWith('/games/')), 'Fetched replay data before expanding a roster');
@@ -94,7 +97,7 @@ async (page) => {
           defeat: getComputedStyle(document.querySelector('.result-defeat .history-outcome')).color,
           overflow: document.documentElement.scrollWidth > innerWidth };
       });
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-history-393.png', fullPage: true });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-history-393.png", fullPage: true });
       check(!layout.overflow && Math.max(...layout.heights) <= 165, `History is too tall or overflows horizontally: ${JSON.stringify(layout)}`);
       check(width !== 393 || layout.visible >= 3, `Fewer than three complete records fit on the mobile first screen: ${JSON.stringify(layout)}`);
       check(layout.victory !== layout.defeat, 'Win and loss colors are identical');
@@ -113,16 +116,16 @@ async (page) => {
       const requests = calls.filter(c => c.path === '/games/history-0/replay').length;
       await first.locator('summary').click(); await first.locator('summary').click();
       check(calls.filter(c => c.path === '/games/history-0/replay').length === requests, 'Reopening refetched an already loaded roster');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-roster-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-roster-393.png" });
       await first.getByRole('button', { name: /查看.*的对局复盘/ }).click();
       await p.getByRole('heading', { name: '对局复盘', exact: true }).waitFor();
       await p.locator('.chronicle-round').first().waitFor();
       await contrastAudit(p, '.account-replay');
       const recordLayout = await p.locator('.chronicle-round').first().evaluate(el => ({ height: el.getBoundingClientRect().height, overflow: document.documentElement.scrollWidth > innerWidth }));
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-chronicle-replay-393.png', fullPage: true });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-chronicle-replay-393.png", fullPage: true });
       check(recordLayout.height < 380 && !recordLayout.overflow, `Replay card is too tall or clipped: ${JSON.stringify(recordLayout)}`);
       check(await p.locator('.chronicle-round .role-portrait').count() === 0, 'Round records mount private role images');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-chronicle-replay-393.png', fullPage: true });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-chronicle-replay-393.png", fullPage: true });
       await p.locator('.chronicle-ballots summary').first().click();
       check(await p.locator('.chronicle-ballots').first().locator('.battle-voters > div').count() === 10, 'Public votes omit players');
       await contrastAudit(p, '.account-replay');
@@ -136,7 +139,7 @@ async (page) => {
       await p.getByRole('button', { name: '我的收藏', exact: true }).click();
       await p.locator('.history-card').waitFor();
       check(await p.locator('.history-card').count() === 1, 'Favorites filtering failed');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-favorites-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-favorites-393.png" });
       await contrastAudit(p, '.account-flow');
       await p.locator('.history-replay-button').click();
       await p.getByRole('button', { name: '取消收藏', exact: true }).click();
@@ -147,11 +150,11 @@ async (page) => {
       await p.getByRole('button', { name: '常用设置', exact: true }).click();
       await p.locator('.preset-list li').waitFor();
       await contrastAudit(p, '.account-flow');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-presets-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-presets-393.png" });
       await p.getByRole('button', { name: '编辑 十人好友取经局' }).click();
       const editor = p.getByRole('dialog', { name: '编辑常用设置', exact: true });
       await contrastAudit(p, '.account-editor');
-      if (width === 393) await p.screenshot({ path: '/private/tmp/avalon-account-editor-393.png' });
+      if (width === 393) await p.screenshot({ path: artifactOut + "/avalon-account-editor-393.png" });
       await editor.getByRole('textbox', { name: '预设名称' }).fill('十人取经·已修改');
       await editor.getByRole('button', { name: '保存预设', exact: true }).click();
       await editor.waitFor({ state: 'hidden' });

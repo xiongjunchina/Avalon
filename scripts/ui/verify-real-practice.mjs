@@ -1,5 +1,9 @@
-async (page) => {
-  const root='/Users/xjun/Gitrepo/Avalon',out=root+'/dist/real-practice-ui';
+async (page, artifacts = {}) => {
+  // Open the builder's /@fs preview URL, or use run-browser-check.mjs for AVALON_ARTIFACTS_DIR.
+  const previewUrl = new URL(page.url().startsWith('http:') ? page.url() : 'http://127.0.0.1:6099/');
+  const previewDir = artifacts.previewDirectory || (previewUrl.pathname.startsWith('/@fs/') ? decodeURIComponent(previewUrl.pathname.slice(4)).replace(/\/[^/]*$/, '') : '/tmp/avalon-artifacts/previews/real-practice-ui');
+  const artifactOut = artifacts.directory ? await artifacts.directory('ui/verify-real-practice') : '/tmp/avalon-artifacts/ui/verify-real-practice-' + Date.now();
+  const out=artifactOut;
   const initial=new URL(/^http:\/\/127\.0\.0\.1:\d+\//.test(page.url())?page.url():'http://127.0.0.1:6099/');
   const origin=initial.origin,params=initial.searchParams,batch=params.get('batch')||'minimal';
   const phases=['proposing','discussion','team_vote','mission','finished'];
@@ -61,7 +65,7 @@ async (page) => {
       const{mode,count,width,height}=config,configKey=mode+'-'+count+'p-'+width+'x'+height,boot={case:configKey};
       try{
         await page.setViewportSize({width,height});
-        await page.goto(origin+'/@fs'+out+'/index.html?width='+width+'&height='+height+'&seed=2401',{waitUntil:'domcontentloaded'});
+        await page.goto(origin+'/@fs'+previewDir+'/index.html?width='+width+'&height='+height+'&seed=2401',{waitUntil:'domcontentloaded'});
         await page.waitForFunction(()=>window.RealPracticeQa||window.RealPracticeBootError,{},{timeout:12000});
         const bootError=await page.evaluate(()=>window.RealPracticeBootError);if(bootError)throw Error(bootError);
         await page.evaluate(async mode=>{window.RealPracticeQa.prepare('测试长昵称仙友');await window.RealPracticeQa.action('gameMode:'+mode);},mode);

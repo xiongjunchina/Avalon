@@ -1,17 +1,19 @@
 # 《话剑》十二张最终 UI 与六场景背景落地
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 日期：2026-10-17。用户已授权按最终 10 个核心页面、2 种战况详情及 6 张背景实施。本次已完成本地代码、生产构建和浏览器检查；未更新 Docker、ngrok 或公网实例，未提交 Git。
 
 ## 场景与页面
 
 | 背景 | 页面 | 浏览器实拍 |
 | --- | --- | --- |
-| A 云海山门 | 昵称入口、游戏大厅 | [入口](huajian-scenes-ui/entry.webp)、[大厅](huajian-scenes-ui/lobby.webp) |
-| B 月峡剑阵 | 对局主界面、对局中的战况详情 | [十二人对局](huajian-scenes-ui/game.webp) |
-| C 松亭会盟 | 房间等待 | [等待房](huajian-scenes-ui/waiting.webp) |
-| D 竹院藏卷 | 房间设置、游戏规则、角色介绍 | [设置](huajian-scenes-ui/settings.webp)、[规则](huajian-scenes-ui/rules.webp)、[角色](huajian-scenes-ui/roles.webp) |
-| E 寒潭观心 | 私密身份牌 | [身份](huajian-scenes-ui/identity.webp) |
-| F 五岳破晓 | 个人中心与战绩、终局与历史复盘 | [战绩](huajian-scenes-ui/account.webp)、[终局](huajian-scenes-ui/result.webp) |
+| A 云海山门 | 昵称入口、游戏大厅 | 入口（原路径：`docs/huajian-scenes-ui/entry.webp`）、大厅（原路径：`docs/huajian-scenes-ui/lobby.webp`） |
+| B 月峡剑阵 | 对局主界面、对局中的战况详情 | 十二人对局（原路径：`docs/huajian-scenes-ui/game.webp`） |
+| C 松亭会盟 | 房间等待 | 等待房（原路径：`docs/huajian-scenes-ui/waiting.webp`） |
+| D 竹院藏卷 | 房间设置、游戏规则、角色介绍 | 设置（原路径：`docs/huajian-scenes-ui/settings.webp`）、规则（原路径：`docs/huajian-scenes-ui/rules.webp`）、角色（原路径：`docs/huajian-scenes-ui/roles.webp`） |
+| E 寒潭观心 | 私密身份牌 | 身份（原路径：`docs/huajian-scenes-ui/identity.webp`） |
+| F 五岳破晓 | 个人中心与战绩、终局与历史复盘 | 战绩（原路径：`docs/huajian-scenes-ui/account.webp`）、终局（原路径：`docs/huajian-scenes-ui/result.webp`） |
 
 源图保持在 design/huajian-scenes-battle-review-20261017；网页使用六个独立 WebP，每张约 240–330 KB，合计约 1.58 MB。按当前场景加载，文字、人物、按钮和游戏状态均为真实组件，未将整张设计图作为 UI 截图使用。
 
@@ -26,7 +28,7 @@
 - 尚未公布的投票不显示个人选择；公开记录缺少某张票时不将其当成反对。任务牌在两种模式下始终只显示总数，不对应任何玩家。
 - 所有公开头像来自账号信息；历史数据缺少头像、或头像加载失败时回退到中性徽章，不用秘密角色图案补位。既有角色画像继续用于私密身份、通用角色说明和终局公开身份。
 
-[公开票型实拍](huajian-scenes-ui/battle-public.webp) · [匿名战况实拍](huajian-scenes-ui/battle-anonymous.webp) · [六人出征槽，320 像素](huajian-scenes-ui/party-six-narrow.webp)
+公开票型实拍（原路径：`docs/huajian-scenes-ui/battle-public.webp`） · 匿名战况实拍（原路径：`docs/huajian-scenes-ui/battle-anonymous.webp`） · 六人出征槽，320 像素（原路径：`docs/huajian-scenes-ui/party-six-narrow.webp`）
 
 ## 其他核心页面
 

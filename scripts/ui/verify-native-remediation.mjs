@@ -1,18 +1,23 @@
-async (page) => {
-  const origin='http://127.0.0.1:6099',root='/Users/xjun/Gitrepo/Avalon',out=root+'/dist/ui-remediation';
+async (page, artifacts = {}) => {
+  // Open the builder's /@fs preview URL, or use run-browser-check.mjs for AVALON_ARTIFACTS_DIR.
+  const previewUrl = new URL(page.url().startsWith('http:') ? page.url() : 'http://127.0.0.1:6099/');
+  const previewDir = artifacts.previewDirectory || (previewUrl.pathname.startsWith('/@fs/') ? decodeURIComponent(previewUrl.pathname.slice(4)).replace(/\/[^/]*$/, '') : '/tmp/avalon-artifacts/previews/ui-remediation');
+  const artifactOut = artifacts.directory ? await artifacts.directory('ui/verify-native-remediation') : '/tmp/avalon-artifacts/ui/verify-native-remediation-' + Date.now();
+  const origin='http://127.0.0.1:6099',out=artifactOut;
   const params=new URL(page.url().startsWith(origin)?page.url():origin).searchParams;
   const batch=params.get('batch')||'core',onlyScenes=params.get('scenes')?.split(','),seven=params.has('seven');
   await page.route('**/qa-native',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#fefcf5}canvas{display:block}</style><canvas id="c"></canvas>'}));
   await page.goto(origin+'/qa-native');
-  const fixtures=await page.evaluate(async root=>await (await fetch('/@fs'+root+'/dist/ui-remediation/fixtures.json')).json(),root);
-  await page.addScriptTag({url:origin+'/@fs'+root+'/dist/ui-remediation/canvas.js'});
-  await page.evaluate(async ({origin,root})=>{
+  const fixtures=await page.evaluate(async previewDir=>await (await fetch('/@fs'+previewDir+'/fixtures.json')).json(),previewDir);
+  const {sourcePackage}=await page.evaluate(async previewDir=>await (await fetch('/@fs'+previewDir+'/preview-info.json')).json(),previewDir);
+  await page.addScriptTag({url:origin+'/@fs'+previewDir+'/canvas.js'});
+  await page.evaluate(async ({origin,sourcePackage})=>{
     const A=window.UiPreview,families={};
-    for(const name of ['calligraphy','sans']){const font=new FontFace('Packaged-'+name,`url(${origin}/@fs${root}/dist/minigame/art/fonts/${name}.ttf)`);document.fonts.add(await font.load());families['art/fonts/'+name+'.ttf']='Packaged-'+name;}
+    for(const name of ['calligraphy','sans']){const font=new FontFace('Packaged-'+name,`url(${origin}/@fs${sourcePackage}/art/fonts/${name}.ttf)`);document.fonts.add(await font.load());families['art/fonts/'+name+'.ttf']='Packaged-'+name;}
     A.installWebFonts({loadFont:path=>families[path]});
     let pending=0,queued=false;window.failedAssets=[];
     const setter=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src').set;
-    window.qaArtwork=A.createArtwork({createImage:()=>{const i=new Image();pending++;i.addEventListener('load',()=>{pending--;window.pendingImages=pending;});i.addEventListener('error',()=>{pending--;window.pendingImages=pending;window.failedAssets.push(i.dataset.assetPath);});Object.defineProperty(i,'src',{set(path){i.dataset.assetPath=path;setter.call(i,path.startsWith('art/')?origin+'/@fs'+root+'/dist/minigame/'+path:path);}});return i;}},()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;window.paintNative?.();});}});
+    window.qaArtwork=A.createArtwork({createImage:()=>{const i=new Image();pending++;i.addEventListener('load',()=>{pending--;window.pendingImages=pending;});i.addEventListener('error',()=>{pending--;window.pendingImages=pending;window.failedAssets.push(i.dataset.assetPath);});Object.defineProperty(i,'src',{set(path){i.dataset.assetPath=path;setter.call(i,path.startsWith('art/')?origin+'/@fs'+sourcePackage+'/'+path:path);}});return i;}},()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;window.paintNative?.();});}});
     window.paintNative=()=>{if(!window.nativeModel)return;window.nativeHits=A.renderScreen(window.nativeModel,document.querySelector('canvas'),window.nativeViewport,window.qaArtwork);window.nativeLayout=A.layoutWebScreen(window.nativeModel,window.nativeViewport);window.pendingImages=pending;};
     window.setNativeCase=async(f,scene,width,height)=>{
       const v={width,height,top:width<700?88:24,bottom:width<700?34:24},canvas=document.querySelector('canvas');canvas.width=width;canvas.height=height;window.nativeViewport=v;
@@ -45,7 +50,7 @@ async (page) => {
       else {A.handleGameOverlay(window.nativeUi,window.nativeFixture.room,id,window.nativeFixture.user.id);window.nativeModel=A.gameScreen(window.nativeFixture.room,window.nativeFixture.user,window.nativeUi);}
       window.paintNative();
     };
-  },{origin,root});
+  },{origin,sourcePackage});
   const coreScenes=['home','setup','waiting','game','vote','mission','warning','result'];
   const secondaryScenes=['identity','treasures','guide','roles','friends','direct','profile','replay','sound','report'];
   const sizes=batch==='short'?[[393,650],[393,700]]:batch==='secondary'?[[393,844],[1280,800]]:[[320,568],[393,844],[430,932],[1280,800],[1440,900]];

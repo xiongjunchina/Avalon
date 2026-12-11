@@ -1,5 +1,7 @@
 # 《话剑》手机单屏布局修正
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 > 历史记录：用户后续指出区域分配与身份页仍不合格。本轮结论已由 [《论剑》均衡单屏布局验证](lunjian-balanced-ui-validation.md) 替代，当前行为与截图以新记录为准。
 
 日期：2026-10-17。范围：本地 H5 等待房与进行中的对局；没有部署到 Docker/ngrok，没有修改服务端、数据库和游戏规则。
@@ -29,18 +31,18 @@
 
 断言不仅检查页面宽度，还检查主容器 `scrollHeight <= clientHeight + 1`、页面高度、主要按钮/全部座位/已选头像边界、点击区域大小，以及公共座位不出现秘密角色图片。
 
-- [200 条视口记录](huajian-single-screen/viewport-audit.json)
-- [六人出征 24 条记录](huajian-single-screen/six-slot-audit.json)
-- [回归浏览器脚本](huajian-single-screen/viewport-audit.playwright.js)：在已进入大厅、未加入房间的测试访客页面，通过 Playwright 的 `page` 执行；只进入试玩。
+- 200 条视口记录（原路径：`docs/huajian-single-screen/viewport-audit.json`）
+- 六人出征 24 条记录（原路径：`docs/huajian-single-screen/six-slot-audit.json`）
+- 回归浏览器脚本（原路径：`docs/huajian-single-screen/viewport-audit.playwright.js`）：在已进入大厅、未加入房间的测试访客页面，通过 Playwright 的 `page` 执行；只进入试玩。
 
 ## 最新实拍
 
-- [390×844：六人对局](huajian-single-screen/game-six-390-844.png)
-- [390×844：十二人、六人出征](huajian-single-screen/party-six-390-844.png)
-- [320×568：六人出征](huajian-single-screen/party-six-320-568.png)
-- [375×553：任务出牌](huajian-single-screen/mission-short.png)
-- [390×844：组队表决](huajian-single-screen/team-vote.png)
-- [375×553：等待房](huajian-single-screen/waiting-short.png)
+- 390×844：六人对局（原路径：`docs/huajian-single-screen/game-six-390-844.png`）
+- 390×844：十二人、六人出征（原路径：`docs/huajian-single-screen/party-six-390-844.png`）
+- 320×568：六人出征（原路径：`docs/huajian-single-screen/party-six-320-568.png`）
+- 375×553：任务出牌（原路径：`docs/huajian-single-screen/mission-short.png`）
+- 390×844：组队表决（原路径：`docs/huajian-single-screen/team-vote.png`）
+- 375×553：等待房（原路径：`docs/huajian-single-screen/waiting-short.png`）
 
 以上均为视口截图，没有拼接长图。
 

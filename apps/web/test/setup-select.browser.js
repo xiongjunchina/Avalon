@@ -1,6 +1,9 @@
 // Focused browser rendering and interaction check. Synthetic API responses; no backend or DB.
-async(page)=>{
-  const reports=[],out='/Users/xjun/Gitrepo/Avalon/docs/setup-select-20261210/web';
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/setup-select") : "/tmp/avalon-artifacts/web/setup-select-" + Date.now();
+  const reports=[],out=artifactOut;
   const check=(ok,message)=>{if(!ok)throw Error(message);};
   for(const width of [393,320,1280]){
     const context=await page.context().browser().newContext({viewport:{width,height:width===320?568:844}}),p=await context.newPage(),errors=[],unexpected=[];p.setDefaultTimeout(7000);p.on('pageerror',e=>errors.push(e.message));

@@ -1,5 +1,13 @@
 # 已确认的视觉基准
 
+## 基准附件与外部档案（2026-12-11）
+
+本页直接引用的三张批准基准图继续保留在 `skills/avalon-ui/assets`，是规范附件，不属于本轮A–D取证产物清理范围；不得把此例外扩大为新增验收截图目录。它们的外部快照已经逐项校验，可从真实[归档 manifest](/Users/xjun/.codex/visualizations/2026/09/30/01a0efde-a18e-7bd3-8feb-db92d6bb389b/avalon-source-archive-20261211-c28ea09f/archive-manifest.json)中的 `CONFIRMED_VISUAL_BASELINE` 条目取得，使用 `sourcePath`、`archivePath` 和 SHA-256 对照原件。[清理回执](/Users/xjun/.codex/visualizations/2026/09/30/01a0efde-a18e-7bd3-8feb-db92d6bb389b/avalon-source-archive-20261211-c28ea09f/cleanup-receipt.json)说明本次实际处理范围。此为本机档案位置，不代表已上传远端。
+
+其他历史取证图按 manifest 所注明的物理副本或Git恢复方式取得；不能把失效的 `docs` 图片链接当作仍存在的附件。新取证遵守[外置证据规范](verification.md)，不再把原始载荷加入Git。
+
+下列历史图主要用于材质、构图和层级参照；当前几何、同局固定坐标及首屏要求以 [SKILL正文](../SKILL.md) 和 [R13等最新要求](requirements.md) 为准，不以历史截图重新定义实现参数。
+
 ## 对局：A布局、B透视桌与柔光融合、C独立按钮（更新至2026-12-03）
 
 当前几何基准为用户选择的A布局及后续纠正：玩家外圈35°，原B透视桌微调-10°呼应，头像、昵称、身份与阵营文字保持水平，席号1至12连续顺时针。玩家区保持原上沿，直接缩为原玩家区高度约4/5；紧邻的上下文动作及真身/法宝等主菜单真实上移，不把缩短空间改成玩家区上下的大padding或保留同高空容器。核心按钮仍在首屏，禁止旋转90°、拉伸或左右直列。

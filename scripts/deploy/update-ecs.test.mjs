@@ -49,11 +49,21 @@ if (tool === 'docker') {
 const oldRevision = '1'.repeat(40);
 const newRevision = '2'.repeat(40);
 
+// The configurator has its own real-Git integration suite. Here the stub makes
+// update ordering and its fail-closed behavior observable without networking.
+const sourceConfigurator = `import json, os, sys
+with open(os.environ['MOCK_LOG'], 'a') as log:
+    log.write(json.dumps({'tool': 'source-config', 'args': sys.argv[1:]}) + '\\n')
+sys.exit(1 if os.environ.get('MOCK_FAIL') == 'source-config' else 0)
+`;
+
 function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'avalon-ecs-update-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'deploy'));
   mkdirSync(join(dir, 'bin'));
+  mkdirSync(join(dir, 'scripts'));
+  writeFileSync(join(dir, 'scripts/configure-ecs-source.py'), sourceConfigurator);
   for (const tool of ['git', 'docker', 'flock', 'sha256sum', 'curl']) {
     writeFileSync(join(dir, 'bin', tool), fakeTool, { mode: 0o700 });
   }
@@ -126,7 +136,9 @@ test('scheduled check fast-forwards and records a newly deployed commit', (t) =>
   assert.equal(readFileSync(headFile, 'utf8'), newRevision);
   assert.equal(readFileSync(stateFile, 'utf8').trim(), newRevision);
   assert.equal(statSync(stateFile).mode & 0o777, 0o600);
-  assert.deepEqual(commands.filter(c => c.args[0] === 'fetch').map(c => c.args), [['fetch', '--ipv4', '--no-tags', 'origin', 'main']]);
+  assert.deepEqual(commands.filter(c => c.args[0] === 'fetch').map(c => c.args), [['fetch', '--ipv4', '--no-tags', '--filter=blob:none', 'origin', 'main']]);
+  assert.ok(commands.findIndex(c => c.tool === 'source-config') < commands.findIndex(c => c.args[0] === 'fetch'));
+  assert.deepEqual(commands.find(c => c.tool === 'git' && c.args[0] === 'diff').args, ['diff', '--no-renames', '--name-only', oldRevision, newRevision]);
   assert.ok(commands.some(c => c.args[0] === 'merge' && c.args[1] === '--ff-only' && c.args[2] === newRevision));
   assert.ok(!commands.some(c => c.args[0] === 'pull'));
 });
@@ -172,7 +184,7 @@ test('scheduled check skips a busy deployment lock without reporting failure', (
   assert.ok(!commands.some(c => c.tool === 'git' || c.tool === 'docker'));
 });
 
-for (const failure of ['lock', 'dirty', 'status', 'pull', 'rev-parse', 'config', 'build']) {
+for (const failure of ['lock', 'dirty', 'status', 'source-config', 'pull', 'rev-parse', 'config', 'build']) {
   test(`ECS update stops before publication and preserves configuration on ${failure} failure`, (t) => {
     const { envFile, original, result, commands } = run(t, { failure });
     assert.notEqual(result.status, 0);
@@ -180,6 +192,7 @@ for (const failure of ['lock', 'dirty', 'status', 'pull', 'rev-parse', 'config',
     assert.ok(!commands.some(c => c.tool === 'docker' && c.args.includes('up')));
     if (failure !== 'build') assert.ok(!commands.some(c => c.tool === 'docker' && c.args.includes('build')));
     if (['config', 'build'].includes(failure)) assert.equal(result.stderr.match(/发布未完成/g)?.length, 1);
+    if (failure === 'source-config') assert.ok(!commands.some(c => c.tool === 'git' && ['fetch', 'pull'].includes(c.args[0])));
   });
 }
 
@@ -232,6 +245,7 @@ test('scheduled updates with a real Git remote retry failed releases and reject 
   mkdirSync(join(source,'scripts'));
   writeFileSync(join(source,'.gitignore'),'deploy/.env.ecs\ndeploy/runtime/\n');
   copyFileSync(script,join(source,'scripts/update-ecs.sh'));
+  writeFileSync(join(source,'scripts/configure-ecs-source.py'),sourceConfigurator);
   const first = commit(source,'initial');
   git(dir,'clone','--bare',source,remote);
   git(dir,'clone',remote,checkout);

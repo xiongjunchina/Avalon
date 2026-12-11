@@ -1,10 +1,14 @@
-async page=>{
-  const out='/Users/xjun/Gitrepo/Avalon/dist/real-practice-ui',results=[],errors=[];
+async (page, artifacts = {}) => {
+  // Open the builder's /@fs preview URL, or use run-browser-check.mjs for AVALON_ARTIFACTS_DIR.
+  const previewUrl = new URL(page.url().startsWith('http:') ? page.url() : 'http://127.0.0.1:6099/');
+  const previewDir = artifacts.previewDirectory || (previewUrl.pathname.startsWith('/@fs/') ? decodeURIComponent(previewUrl.pathname.slice(4)).replace(/\/[^/]*$/, '') : '/tmp/avalon-artifacts/previews/real-practice-ui');
+  const artifactOut = artifacts.directory ? await artifacts.directory('ui/verify-setup-density') : '/tmp/avalon-artifacts/ui/verify-setup-density-' + Date.now();
+  const out=artifactOut,results=[],errors=[];
   const listen=error=>errors.push(String(error));page.on('pageerror',listen);
   const settle=async()=>{await page.waitForFunction(()=>window.RealPracticeRuntime.pending.size===0);await page.evaluate(async()=>{await document.fonts.ready;RealPracticeQa.render();await new Promise(requestAnimationFrame);});};
   try{
     for(const[width,height]of[[320,568],[393,844],[430,932],[1280,800]])for(const mode of['classic','brawl']){
-      await page.setViewportSize({width,height});await page.goto('http://127.0.0.1:6099/@fs'+out+'/index.html?width='+width+'&height='+height,{waitUntil:'domcontentloaded'});
+      await page.setViewportSize({width,height});await page.goto('http://127.0.0.1:6099/@fs'+previewDir+'/index.html?width='+width+'&height='+height,{waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.RealPracticeQa||window.RealPracticeBootError);
       await page.evaluate(async mode=>{RealPracticeQa.prepare('微信仙友超长昵称');await RealPracticeQa.action('gameMode:'+mode);await RealPracticeQa.action('create');await RealPracticeQa.action('count:12');},mode);await settle();
       const record={mode,width,height};

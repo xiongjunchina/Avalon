@@ -1,5 +1,7 @@
 # 《论剑》均衡单屏布局验证
 
+> 2026-12-11 资料清理说明：本文引用的取证产物已按确认清单从当前版本删除；历史验证结论保留，不代表本轮重新验收。原路径仅用于识别历史记录；后续应使用保留脚本在仓库外生成新证据。
+
 日期：2026-10-17。本记录替代上一轮“仅检查不溢出”的单屏布局结论。范围为本地 H5 页面；没有更新 Docker/ngrok。
 
 ## 本轮修改
@@ -31,18 +33,18 @@
 
 除容器/页面溢出之外，本轮还检查姓名行高、相邻区域间距、队伍头像是否越过阵容边界、身份内容是否重叠或压住底部按钮、身份图片是否泄漏至公共席位。截图已逐张检查主体比例与文字排布。没有用整体缩放或隐藏溢出区域伪造单屏结果。
 
-数据：[289 条浏览器检查记录](lunjian-balanced-ui/browser-audit.json)。可复用脚本：[对局](lunjian-balanced-ui/viewport-audit.playwright.js)、[身份](lunjian-balanced-ui/identity-audit.playwright.js)、[六人出征](lunjian-balanced-ui/six-party-audit.playwright.js)。前两项从已登录、未入房的大堂执行；六人出征脚本从十二人新演练且明镜关闭的状态执行。脚本依赖当前测试沙盒的 p1–p12 席位标识。
+数据：289 条浏览器检查记录（原路径：`docs/lunjian-balanced-ui/browser-audit.json`）。可复用脚本：对局（原路径：`docs/lunjian-balanced-ui/viewport-audit.playwright.js`）、身份（原路径：`docs/lunjian-balanced-ui/identity-audit.playwright.js`）、六人出征（原路径：`docs/lunjian-balanced-ui/six-party-audit.playwright.js`）。前两项从已登录、未入房的大堂执行；六人出征脚本从十二人新演练且明镜关闭的状态执行。脚本依赖当前测试沙盒的 p1–p12 席位标识。
 
 ## 最新实际页面截图
 
-- [首页：论剑与居中副标题](lunjian-balanced-ui/home-390.png)
-- [六人点将](lunjian-balanced-ui/game-6-empty-party-390.png)
-- [十二人点将](lunjian-balanced-ui/game-12-empty-party-390.png)
-- [十二人、六人出征及出牌](lunjian-balanced-ui/12-six-party-390.png)
-- [375×553 下的六人出征](lunjian-balanced-ui/12-six-party-375.png)
-- [风清扬身份页](lunjian-balanced-ui/identity-风清扬.png)
-- [明镜私密确认](lunjian-balanced-ui/identity-inspection-375.png)
-- [320×568：明镜查验与提前刺杀同时出现](lunjian-balanced-ui/identity-combined-320.png)
+- 首页：论剑与居中副标题（原路径：`docs/lunjian-balanced-ui/home-390.png`）
+- 六人点将（原路径：`docs/lunjian-balanced-ui/game-6-empty-party-390.png`）
+- 十二人点将（原路径：`docs/lunjian-balanced-ui/game-12-empty-party-390.png`）
+- 十二人、六人出征及出牌（原路径：`docs/lunjian-balanced-ui/12-six-party-390.png`）
+- 375×553 下的六人出征（原路径：`docs/lunjian-balanced-ui/12-six-party-375.png`）
+- 风清扬身份页（原路径：`docs/lunjian-balanced-ui/identity-风清扬.png`）
+- 明镜私密确认（原路径：`docs/lunjian-balanced-ui/identity-inspection-375.png`）
+- 320×568：明镜查验与提前刺杀同时出现（原路径：`docs/lunjian-balanced-ui/identity-combined-320.png`）
 
 ## 代码验证与交付范围
 

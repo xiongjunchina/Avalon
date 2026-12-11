@@ -1,6 +1,9 @@
 // Focused styling verification in the actual app. API responses are synthetic; no backend or DB.
-async(page)=>{
-  const out='/Users/xjun/Gitrepo/Avalon/docs/setup-emphasis-20261210/web',reports=[];
+async (page, artifacts = {}) => {
+  // MCP supplies only page; Playwright creates the external screenshot parent directories.
+  // The Node runner resolves AVALON_ARTIFACTS_DIR and checks every output against Git worktrees.
+  const artifactOut = artifacts.directory ? await artifacts.directory("web/setup-emphasis") : "/tmp/avalon-artifacts/web/setup-emphasis-" + Date.now();
+  const out=artifactOut,reports=[];
   const check=(ok,message)=>{if(!ok)throw Error(message);};
   const lum=color=>{const v=color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>{n/=255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;});return .2126*v[0]+.7152*v[1]+.0722*v[2];};
   const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
