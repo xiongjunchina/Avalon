@@ -24,7 +24,7 @@ const viewport={width:393,height:852,top:47,bottom:34,menuButton:{left:295,right
 function visibleParts(seat:WebNode){
  const regions=seat.collisionRegions!;assert.ok(regions?.length>=2,'collision data must include the real portrait and name');
  for(const r of regions)assert.ok(r.width>0&&r.height>0&&r.x>=0&&r.y>=0&&r.x+r.width<=seat.width+.001&&r.y+r.height<=seat.height+.001,'visible blocks remain inside their card host');
- const avatar=seat.avatarSize!,required=[{x:(seat.width-avatar)/2,y:0,width:avatar,height:avatar},{x:(seat.width-avatar)/2,y:avatar-12,width:22,height:12},{x:0,y:avatar+2,width:seat.width,height:18},{x:0,y:avatar+22,width:seat.width,height:52}];
+ const avatar=seat.avatarSize!,required=[{x:(seat.width-avatar)/2,y:0,width:avatar,height:avatar},{x:(seat.width-avatar)/2,y:avatar-12,width:22,height:12},{x:0,y:avatar+2,width:seat.width,height:18},{x:0,y:avatar+22,width:seat.width,height:18}];
  for(const part of required)assert.ok(regions.some(r=>r.x<=part.x+.001&&r.y<=part.y+.001&&r.x+r.width>=part.x+part.width-.001&&r.y+r.height>=part.y+part.height-.001),'portrait, seat number, full nameplate and terminal identity cannot be omitted from collisions');
  assert.equal(seat.statusHeight,0,'status changes cannot push the avatar');
  return regions.map(r=>({...r,x:seat.x+r.x,y:seat.y+r.y}));
@@ -40,13 +40,13 @@ test('one stable player arena keeps the same table and card coordinates across l
   const arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),menus=nodes.filter(n=>n.badge==='utility');
   const geometry=JSON.parse(arena.detail!),heading=nodes.find(n=>n.id==='current-round')!;
   assert.equal(geometry.stable,true);
-  assert.equal(arena.y,heading.y+28+62,'the fixed phase/result slot keeps the same upper anchor');
+  assert.equal(arena.y,heading.y+28+48,'the fixed phase/result slot keeps the same upper anchor');
   const footprint={arena:[arena.x,arena.y,arena.width,arena.height],table:[table.x,table.y,table.width,table.height,table.rotation],seats:seats.map(s=>[s.count,s.x,s.y,s.width,s.height,s.avatarSize,s.collisionRegions])};
   if(baseline)assert.deepEqual(footprint,baseline,'phase, captain and statuses cannot refit the scene');else baseline=footprint;
   assert.ok(Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y))>=arena.height-1);
   assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001,'actions follow the fixed arena without another retained host');
   assert.ok(menus.every(n=>n.y+n.height<=viewport.height-viewport.bottom+layout.maxScroll+1),'all menus remain reachable by scrolling');
-  assert.ok([35,25,15,0].includes(geometry.ellipse.rotation));assert.equal(table.rotation,geometry.ellipse.rotation-45);
+  assert.equal(geometry.orbitShape,'rounded-perimeter');assert.equal(table.rotation,-10);
   assert.ok(Math.abs(table.width/table.height-TABLE_ART_ASPECT_RATIO)<1e-6);
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
   for(const [i,s]of seats.entries()){
@@ -60,14 +60,15 @@ test('one stable player arena keeps the same table and card coordinates across l
  }
 });
 
-test('mission uses two moderate parallel choices and a matching separate submit row',()=>{
- const f=fixture('mission'),nodes=layoutWebScreen(f.model(),viewport).nodes;
- const a=nodes.find(n=>n.id==='mission-choice:success')!,b=nodes.find(n=>n.id==='mission-choice:fail')!,submit=nodes.find(n=>n.id==='submitMission')!;
- assert.equal(a.y,b.y);assert.ok(a.x+a.width<b.x);
- assert.equal(a.height,48);assert.equal(b.height,48);assert.equal(submit.height,48);
- for(const n of [a,b,submit]){assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
+test('mobile mission uses one entry and keeps moderate choices and submission in its actual mission modal',()=>{
+ const f=fixture('mission'),nodes=layoutWebScreen(f.model(),viewport).nodes,entry=nodes.find(n=>n.id==='openMission')!;
+ assert.ok(entry);assert.equal(entry.height,48);assert.ok(!nodes.find(n=>n.id==='mission-choice:success'));
+ assert.equal(handleGameOverlay(f.ui,f.room,'openMission',f.practice.user.id),true);
+ const modal=f.model();assert.equal(modal.web!.document!.kind,'mission');const choices=layoutWebScreen(modal,viewport).nodes;
+ const a=choices.find(n=>n.id==='mission-choice:success')!,b=choices.find(n=>n.id==='mission-choice:fail')!,submit=choices.find(n=>n.id==='submitMission')!;
+ assert.equal(a.y,b.y);assert.ok(a.x+a.width<b.x);for(const n of [a,b,submit]){assert.equal(n.height,48);assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
  assert.ok(submit.y>=a.y+a.height+6);assert.ok(submit.width>a.width*1.9);assert.equal(submit.skin,'compact-mission-submit');
- const layout=layoutWebScreen(f.model(),viewport);assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.y+n.height<=viewport.height-viewport.bottom+layout.maxScroll+1));
+ assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
 });
 
 test('terminal records default to collapsed, expand without deleting rows, and reset for a new game',()=>{
@@ -91,8 +92,8 @@ test('short native screens keep complete readable cards and clip scrolling below
  const model=f.model(),v={...viewport,width:320,height:568,menuButton:{left:222,right:310,top:44,bottom:76,width:88,height:32}};
  const first=layoutWebScreen(model,v),seats=first.nodes.filter(n=>n.skin==='orbit-seat');
  const arena=first.nodes.find(n=>n.id==='arena-frame')!,table=first.nodes.find(n=>n.id==='pantao-table')!,geometry=JSON.parse(arena.detail!),polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
- assert.equal(table.rotation,geometry.ellipse.rotation-45,'narrow responsive straightening keeps the table aligned');
- assert.ok([35,25,15,0].includes(geometry.ellipse.rotation));
+ assert.equal(table.rotation,-10,'the compact rounded perimeter keeps the approved table artwork orientation');
+ assert.equal(geometry.orbitShape,'rounded-perimeter');
  assert.equal(seats.find(n=>n.selfPlayer)?.detail,'已投');
  assert.ok(seats.every(n=>n.avatarSize!>=40&&n.fontSize!>=12));
  assert.ok(seats.every(n=>n.x>=0&&n.x+n.width<=v.width&&n.y>=arena.y-.001&&n.y+n.height<=arena.y+arena.height+.001),'readable cards stay within the scrollable arena without horizontal scrolling');
@@ -105,16 +106,12 @@ test('short native screens keep complete readable cards and clip scrolling below
  assert.ok(scrolled.nodes.filter(n=>!n.fixed).every(n=>n.clipTop!>=toolbarBottom));
 });
 
-test('mission progress directly follows the five menus without a viewport-sized blank',()=>{
+test('fixed main menus remain in the first screen while progress follows the natural action flow',()=>{
  for(const phase of ['role_reveal','proposing','discussion','mission','finished'] as const){
-  const f=fixture(phase),model=f.model(),nodes=layoutWebScreen(model,viewport).nodes;
-  const menuBottom=Math.max(...nodes.filter(n=>n.badge==='utility').map(n=>n.y+n.height));
-  const heading=nodes.find(n=>n.id==='mission-overview-heading')!;
-  assert.equal(heading.y-menuBottom,8,'progress is contiguous with the menus, including after scroll');
-  const firstQuest=nodes.find(n=>n.kind==='quest')!;assert.ok(firstQuest.y<=heading.y+heading.height+4);
-  model.scroll=100;
-  const scrolled=layoutWebScreen(model,viewport).nodes,h=scrolled.find(n=>n.id==='mission-overview-heading')!;
-  assert.equal(h.y-Math.max(...scrolled.filter(n=>n.badge==='utility').map(n=>n.y+n.height)),8);
+  const f=fixture(phase),model=f.model(),nodes=layoutWebScreen(model,viewport).nodes,menus=nodes.filter(n=>n.badge==='utility');
+  assert.ok(menus.every(n=>n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
+  const heading=nodes.find(n=>n.id==='mission-overview-heading')!,dock=nodes.find(n=>n.id==='action-dock')!;assert.equal(heading.y,dock.y+dock.height+8);
+  model.scroll=100;const scrolled=layoutWebScreen(model,viewport).nodes;assert.deepEqual(scrolled.filter(n=>n.badge==='utility'),menus);
  }
 });
 

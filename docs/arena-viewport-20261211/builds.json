@@ -1,0 +1,18 @@
+{
+  "web": "npm run build: passed (typecheck + Vite); existing >500kB chunk warning",
+  "minigame": "npm run build:minigame: passed; no upload or release",
+  "artifacts": {
+    "apps/web/dist/assets/index-C1DIBmgE.js": {
+      "bytes": 910734,
+      "sha256": "1ce19929c095c3708cc262abd293db69b0e00755060906099a290bea124d7c70"
+    },
+    "apps/web/dist/assets/index-Dejs-0Mm.css": {
+      "bytes": 496080,
+      "sha256": "4949fa72b551d5c4c5b52c6474981619863e23926de4e3235f58e160bb081d01"
+    },
+    "dist/minigame/game.js": {
+      "bytes": 24,
+      "sha256": "37230ee0893cc1f72867608da367f96e34b0ed18ea530ad350939a7cddf06b58"
+    }
+  }
+}

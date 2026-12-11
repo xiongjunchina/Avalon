@@ -8,7 +8,7 @@ import {blurBackdrop} from './backdrop.js';
 import {setDocumentTextMeasurer,measureWebText} from './web-document-layout.js';
 import type { Artwork } from './assets.js';
 import { hitTest, wrapText, textGraphemes, type HitRegion, type SafeViewport } from './layout.js';
-import { resultHeroGeometry, layoutWebScreen, type WebNode, type WebLayout } from './web-layout.js';
+import { resultHeroGeometry, layoutWebScreen, orbitMetadataLabels, type WebNode, type WebLayout } from './web-layout.js';
 import type { ScreenModel } from './widgets.js';
 
 // Matches apps/web/src/scenes.css (Scheme A-2).
@@ -244,6 +244,15 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(setupSurface&&n.id==='setup-brawl-blind')fill(ctx,n,'#fefcf5ed',8,'transparent');
   if(setupSurface&&n.id==='setup-role-preview'){const width=Math.min(n.width,measureWebText(n.text,n.fontSize??14,n.fontFace??'sans')+16);fill(ctx,{...n,width},'#fefcf5ed',8,'#d6bd7e99');}
   if(n.skin==='reading-sheet'){fill(ctx,n,'#fefcf5f5',14,'#d8bc70');return;}
+  if(n.skin==='table-compact-room'){
+    fill(ctx,n,'#fefcf5f5',5,theme.border);write(n.text.replace(/^房号\s*/,'' )==='幻境演练'?'试玩':n.text.replace(/^房号\s*/,''),cx,n.y+9,n.width,10,'center',sans,'600',theme.text);
+    write(String(model.web?.room?.settings.playerCount??'')+'人',cx,n.y+22,n.width,8,'center',sans,'400',theme.muted);return;
+  }
+  if(n.skin==='orbit-metadata-hitbox')return;
+  if(n.skin==='phase-summary'){
+    fill(ctx,n,'#fefcf5ed',8,'#d8bc70');const lines=n.lines??[n.text],lh=n.lineHeight??18;
+    lines.forEach((line,i)=>write(line,cx,cy+(i-(lines.length-1)/2)*lh,n.width-8,12,'center',sans,'600',theme.text));return;
+  }
   if(n.skin==='tool-action'){
     ctx.save();if(n.disabled)ctx.globalAlpha=.55;
     const status=n.detail==='status';
@@ -373,15 +382,17 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
       const voteColor:Record<string,string>={'赞成':'#166534','反对':'#991b1b','弃权':'#674c18','已投':'#166534','待投':'#475569'};
       if(voteColor[n.detail])badges.push({label:n.detail,surface:voteColor[n.detail]!,edge:'#352f27',ink:theme.field});
     }
-    const chipW=28,chipH=16;
+    const chipH=16;
     const d=n.avatarSize??44,py=n.y,nameH=18,nameSize=n.fontSize??12,roleSize=n.roleFontSize??11,wellY=py+d+22;
-    for(let i=0;i<badges.length;i++){
-      const x=cx-chipW/2,y=wellY+(n.roleText?17:0)+i*18;
-      const badge=badges[i]!;
-      fill(ctx,{...n,selected:false,x,y,width:chipW,height:chipH},badge.surface,4,badge.edge);
-      write(badge.label,x+chipW/2,y+chipH/2,chipW-2,12,'center',sans,'700',badge.ink);
-    }
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
+    ctx.save();ctx.beginPath();ctx.rect(n.x,wellY,n.width,18);ctx.clip();let metaX=n.x-(n.metadataOffset??0);
+    for(const item of orbitMetadataLabels(n)){
+      const width=measureWebText(item.text,item.role?roleSize:12,'sans',item.role?'600':'700')+(item.role?0:8);
+      if(item.role){fill(ctx,{...n,x:metaX,y:wellY,width,height:18},'#fefcf5ed',4,'transparent');write(item.text,metaX+width/2,wellY+9,width,roleSize,'center',sans,'600',ink);}
+      else {const badge=badges.find(b=>b.label===item.text)!;fill(ctx,{...n,selected:false,x:metaX,y:wellY+1,width,height:chipH},badge.surface,4,badge.edge);write(item.text,metaX+width/2,wellY+9,width-8,12,'center',sans,'700',badge.ink);}
+      metaX+=width+2;
+    }
+    ctx.restore();
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#0284c7':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
     const numberX=cx-d/2+10;
@@ -390,7 +401,6 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     if(n.micState)drawSeatMicBadge(ctx,Math.min(n.x+n.width-18,cx+d/2-9),py+d-16,n.micState);
     fill(ctx,{...n,y:py+d+2,height:nameH},'#fefcf5ed',5,'transparent');
     write(n.text,cx,py+d+2+nameH/2,n.width-4,nameSize,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
-    if(n.roleText){fill(ctx,{...n,y:wellY,height:15},'#fefcf5ed',4,'transparent');write(n.roleText,cx,wellY+7.5,n.width,roleSize,'center',sans,'600',ink);}
     return;
   }
   if(n.skin==='compact-captain'){fill(ctx,n,gradient(ctx,n,blueCard),12,theme.border);const d=Math.min(34,n.height-8);image(n.image,n.x+8,cy-d/2,d,d,true);write(n.text,n.x+d+18,cy,n.width-d-26,n.fontSize??13,'left',calligraphy,'700',theme.goldInk);return;}

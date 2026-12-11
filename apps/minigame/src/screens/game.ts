@@ -352,13 +352,13 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     if (!rows.length) rows.push({ id: 'empty', text: '这一难尚无组队记录' });
     if (ui.overlay === 'result') rows.unshift(...base.rows.filter(row => row.id === 'result' || row.id.startsWith('revealed:') || row.id === 'rematch'));
   }
-  const kind = ui.overlay === 'more' ? 'tools' : ui.overlay === 'mission' ? 'history' : ui.overlay === 'result' ? 'history' : ui.overlay!;
+  const kind = ui.overlay === 'more' ? 'tools' : ui.overlay === 'result' ? 'history' : ui.overlay!;
   const underlay = gameUnderlay(base.web!.room!,user,now);
   return { title, rows, portrait, web: { page:'sheet',sheet:ui.overlay,targetId:ui.privateRoleVisible ? ui.targetId : undefined,background:ui.overlay==='guanyin-window'?'mirror':ui.overlay==='private-notice'?(ui.noticeKind==='jingu'?'dawn':'mirror'):ui.overlay==='identity'?'mirror':game.phase==='finished'?'dawn':'sword',backId:'overlayClose',underlay,
     document: {kind,remainingSeconds:game.guanyinEndsAt?Math.max(0,Math.ceil((Date.parse(game.guanyinEndsAt)-now)/1000)):GUANYIN_WINDOW_MS/1000,noticeKind:ui.noticeKind,modal:true,treasureTargetsExpanded:ui.treasureTargetsExpanded,game:{...base.web!.room!.game!,players:game.players.map(p=>({...room.members.find(m=>m.id===p.id),...p}))},...(brawlItems?{brawlItems,brawlIdentity:game.selfBrawl}:{}),...(ui.privateRoleVisible && ['identity','treasures','art','private-notice','guanyin-window'].includes(ui.overlay??'')?{self}:{}),user,
       ...(ui.overlay==='art'&&ui.privateRoleVisible&&game.selfBrawl?{brawlMode:true,brawlRoleId:game.selfBrawl.roleId}:{}),
       roleItem:ui.overlay==='art'&&ui.privateRoleVisible&&self&&!game.brawl?.enabled?getRoleGalleryItem(self.role,self.loyalGuardian,self.femaleDemon):undefined,
-      voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
+      missionChoice:ui.overlay==='mission'?ui.missionChoice:undefined,voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='mission'?self?.missionVoted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
 
 }
 

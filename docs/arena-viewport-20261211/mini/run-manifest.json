@@ -1,0 +1,167 @@
+{
+  "runId": "viewport-mini-58b74f5c-6480-44ee-ae53-612477929857",
+  "baselineCommit": "856c39d88da5a91c1e6c721b38790bb8444132c4",
+  "sourceSha256": {
+    "apps/minigame/src/ui/web-document.ts": "7923cfc901e77a327b1b717d4bd2807b237430771ef4c5e52289456763141867",
+    "apps/minigame/src/ui/web-document-layout.ts": "eb54dc3320fcdaabab2b143cbc71d8be14f676b70a20824964286b0feb165848",
+    "apps/minigame/src/ui/touch.ts": "97a08962fa0125031a60d2dfa66822b71e6b3233f454edd3f57bdb611e03ae70",
+    "apps/web/src/stable-table-layout.ts": "55201be8d2693766259e6b16d742f766df9e9391f8326919afb196b66891f2de",
+    "apps/web/src/tilted-table-layout.ts": "d384bb9fe35cf1737ca3802c2a9b98f480930901992cd5b3ff827593f7f788db",
+    "apps/web/src/round-table-layout.ts": "c30f4b05f03a6687b8d953549577c9f3da7ba334f9f0ad27ebb5eb0069da1f4e",
+    "apps/minigame/src/ui/web-layout.ts": "ce0efc03ae8365426367e9b15adec1439c96ad2aa40760b5f61dbf6639f8fe2b",
+    "apps/minigame/src/ui/web-render.ts": "9e6af6a84822281357a0e524a7f1a4cfef2d7e708fd6e4638480f3019e793756",
+    "apps/minigame/src/screens/practice.ts": "42ad0f52251216e3a7117c9b484ea4159b4731bba92acccf6bb93a7efefed768",
+    "apps/minigame/src/screens/game.ts": "bbcc4891a423c51ad39f566f568614dd67cce1e8477986a19b904c31068cca1e"
+  },
+  "bundleSha256": "0e5605d538cee060544b0fbd9893f74b9d6267e23741e32808835a875860f3dc",
+  "fontSha256": {
+    "art/fonts/calligraphy.ttf": "f64fe1743872512a11e753b98cd012dd3c9eed4ba31e1d72be6a4a99c0f29a26",
+    "art/fonts/sans.ttf": "8ae779db865713e7d0e57056e5ab0d8b5ae57ced8d9d60dd40b11d000c163f76",
+    "web-fonts/display.ttf": "b587309074367ddd254aec936eef923769ffe9cf563b974d2659599547c4915a",
+    "web-fonts/sans700.ttf": "fe38853eba603d73ca314dd538130be697055d3e33ffc058e21725e2d5b2385d",
+    "web-fonts/homeInterface.ttf": "6924c17a179b1461b4dc536005427c59b5b557331d122d719bda73480b3938e5"
+  },
+  "resources": {
+    "accounts": [],
+    "rooms": [],
+    "games": [],
+    "databases": [],
+    "services": []
+  },
+  "browserClosed": true,
+  "flows": [
+    {
+      "count": 9,
+      "gameId": "practice-1796998000131",
+      "localPracticeIds": [
+        "practice-1796998000125",
+        "practice-1796998000127",
+        "practice-1796998000128",
+        "practice-1796998000129",
+        "practice-1796998000129",
+        "practice-1796998000129",
+        "practice-1796998000130",
+        "practice-1796998000130",
+        "practice-1796998000131",
+        "practice-1796998000131"
+      ],
+      "actorId": "practice-self",
+      "actorNickname": "红孩儿执行者昵称Alpha123",
+      "missionSelectionPreserved": true,
+      "trace": [
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "proposing"
+        },
+        {
+          "before": "proposing",
+          "after": "discussion"
+        },
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "mission"
+        },
+        {
+          "before": "mission",
+          "after": "assassination"
+        }
+      ]
+    },
+    {
+      "count": 11,
+      "gameId": "practice-1796998000138",
+      "localPracticeIds": [
+        "practice-1796998000135",
+        "practice-1796998000136",
+        "practice-1796998000138"
+      ],
+      "actorId": "practice-self",
+      "actorNickname": "红孩儿执行者昵称Alpha123",
+      "missionSelectionPreserved": true,
+      "trace": [
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "proposing"
+        },
+        {
+          "before": "proposing",
+          "after": "discussion"
+        },
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "mission"
+        },
+        {
+          "before": "mission",
+          "after": "assassination"
+        }
+      ]
+    },
+    {
+      "count": 12,
+      "gameId": "practice-1796998000149",
+      "localPracticeIds": [
+        "practice-1796998000142",
+        "practice-1796998000143",
+        "practice-1796998000145",
+        "practice-1796998000146",
+        "practice-1796998000148",
+        "practice-1796998000149"
+      ],
+      "actorId": "practice-self",
+      "actorNickname": "红孩儿执行者昵称Alpha123",
+      "missionSelectionPreserved": true,
+      "trace": [
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "mission"
+        },
+        {
+          "before": "mission",
+          "after": "discussion"
+        },
+        {
+          "before": "discussion",
+          "after": "team_vote"
+        },
+        {
+          "before": "team_vote",
+          "after": "mission"
+        },
+        {
+          "before": "mission",
+          "after": "assassination"
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "externalRequests": [],
+  "acceptance": {
+    "status": "passed",
+    "sourceUnchangedAfterCapture": true,
+    "renderCases": 12,
+    "actorCheck": "complete real-font wrapped text and line-height fit; visually inspected actual Canvas",
+    "note": "The first final predicate incorrectly assumed a middle-dot line was one fillText call; accepted from existing pixels and real-font geometry after correcting this recorder predicate. No production source changed and no full render rerun was needed."
+  }
+}

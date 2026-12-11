@@ -537,6 +537,16 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(row.id.startsWith('inspection:')){const n=txt(row.id,row.text,y,11,{},bx,bw);y+=n.height+6;}else{button(row.id,row.text,y,{primary:true},bx,bw,36);y+=42;}
     }
     bodyEnd=y;footerH=81;
+  } else if(doc.kind==='mission'&&game){
+    y=12;modalHeader('出任务牌','第 '+game.mission+' 难 · '+(game.rounds.at(-1)?.team.length??0)+' 人出征');
+    const team=model.rows.find(r=>r.id==='team'),rule=model.rows.find(r=>r.id==='guide:mission-rule');
+    for(const row of [team,rule])if(row){const n=txt(row.id,row.text,y,12,{lineHeight:18,tone:row===rule?'muted':undefined});y+=n.height+10;}
+    if(!doc.submitted){
+      const choiceW=(w-actionStyle.gap)/2,core={fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
+      for(const [i,success,label] of [[0,true,'任务成功'],[1,false,'任务失败']] as const)add('choice','mission-choice:'+(success?'success':'fail'),label,x+i*(choiceW+actionStyle.gap),y,choiceW,actionStyle.height,{...core,skin:'mission-card',tone:success?'green':'red',selected:doc.missionChoice===success});
+      y+=actionStyle.height+actionStyle.gap;button('submitMission','确认提交任务牌',y,{...core,skin:'compact-mission-submit',primary:true,disabled:doc.missionChoice===undefined},x,w,actionStyle.height);y+=actionStyle.height+actionStyle.gap;
+    }else {const n=txt('mission-submitted','任务牌已提交，等待其余队员。',y,14,{lineHeight:22,tone:'green'});y+=n.height+10;}
+    const error=model.rows.find(r=>r.id==='error');if(error){const n=txt('mission-warning',error.text,y,12,{lineHeight:18,tone:'red'});y+=n.height+8;}bodyEnd=y;
   } else if(doc.kind==='vote'&&game) {
     y=12;modalHeader('出征组队表决','第 '+game.mission+' 难 · '+(game.rounds.at(-1)?.team.length??0)+' 人出征');
     const ruleText='准行多于封驳方可出征，平票记流局',ruleHeight=26;

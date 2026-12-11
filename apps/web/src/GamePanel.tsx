@@ -134,6 +134,10 @@ export function GamePanel({
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
+  const [seatDetailsId, setSeatDetailsId] = useState<string>();
+  const [missionSheetOpen,setMissionSheetOpen]=useState(false);
+  const [compactActions]=useState(()=>typeof window!=='undefined'&&(window.visualViewport?.height??window.innerHeight)<600);
+  useEffect(()=>setMissionSheetOpen(false),[g.id,g.phase,g.mission,userId]);
   const treasureEntry = treasureAccess(g, room.settings.treasuresEnabled);
   const guanyinNotice = useGuanyinNotice(g, userId, connected);
   const guanyinResult = self?.role === 'guinevere' ? self.treasures?.guanyinMirror?.result : undefined;
@@ -501,6 +505,70 @@ export function GamePanel({
     ? assignFemaleDemons(g.id, g.players, g.revealedRoles)
     : {};
 
+  const missionBallot = (
+    <form
+      className="mission-vote-form"
+      onSubmit={e => {
+        e.preventDefault();
+        if (choice !== null) {send({ type: 'missionVote', payload: { success: choice } });setMissionSheetOpen(false);}
+      }}
+    >
+      <fieldset disabled={disabled} className="ballot-controls mission-vote-fieldset">
+        <legend className="sr-only">私下选择任务牌，提交后不可更改</legend>
+
+        <div className="mission-cards-pair">
+          {/* Card 1: 任务成功 */}
+          <button
+            type="button"
+            className={`mission-card core-action core-action-success card-success ${choice === true ? 'is-selected' : ''}`}
+            onClick={() => {
+              setChoice(true);
+              setBlueFailWarning(false);
+            }}
+            aria-pressed={choice === true}
+          >
+            <div className="mission-card-inner">
+              <strong className="mission-card-title">任务成功</strong>
+            </div>
+          </button>
+
+          {/* Card 2: 任务失败 */}
+          <button
+            type="button"
+            className={`mission-card core-action core-action-fail card-fail ${choice === false ? 'is-selected' : ''}`}
+            onClick={() => {
+              if (self?.team === 'blue') {
+                setBlueFailWarning(true);
+                setChoice(null);
+              } else {
+                setBlueFailWarning(false);
+                setChoice(false);
+              }
+            }}
+            aria-pressed={choice === false}
+          >
+            <div className="mission-card-inner">
+              <strong className="mission-card-title">任务失败</strong>
+            </div>
+          </button>
+        </div>
+
+        <button
+          type="submit"
+          disabled={choice === null}
+          aria-label="确认提交任务牌"
+          className={`btn-primary-cta btn-dragon-cta core-action core-action-primary mission-submit-btn ${
+            choice === false ? 'is-fail-btn' : ''
+          }`}
+        >
+          <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
+          <span className="btn-cta-text">确认提交</span>
+          <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
+        </button>
+      </fieldset>
+    </form>
+  );
+
   return (
     <div className="game table-game-screen game-play-priority" style={coreActionVariables} data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
       <div className="game-current-summary" aria-label="本轮任务摘要">
@@ -514,7 +582,7 @@ export function GamePanel({
       </div>
 
       {/* 2. Hybrid Scheme A: Scheme 3 Ink Ribbon + Scheme 6 Captain & Team Formation Spotlight Banner */}
-      <div className="arena-phase-slot">
+      <div className={`arena-phase-slot ${blueFailWarning&&g.phase==='mission'&&!compactActions?'has-warning':''}`}>
       {ended && g.result ? (
         (() => {
           const myRevealedRole = g.revealedRoles?.[userId] ?? self?.role;
@@ -608,77 +676,14 @@ export function GamePanel({
             </section>
           );
         })()
-      ) : g.phase === 'assassination' && self?.role !== 'assassin' ? (
-        <section className="assassination-waiting-stage" aria-live="polite">
-          <div className="assassination-stage-glow" aria-hidden="true" />
-          <div className="assassination-stage-emblem" aria-hidden="true">
-            🗡️
-          </div>
-          <div className="assassination-stage-kicker">
-            {g.assassinationMode === 'early'
-              ? 'EARLY ASSASSINATION · 提前刺杀阶段'
-              : 'FINAL ASSASSINATION · 终局刺杀孙悟空'}
-          </div>
-          <h2 className="assassination-stage-title">
-            {g.assassinationMode === 'early'
-              ? '红孩儿已发起提前刺杀！'
-              : '蓝方已赢三场取经 · 进入刺杀阶段！'}
-          </h2>
-          {assassinPlayer && (
-            <div className="assassination-identity-reveal">
-              <div className="assassin-reveal-avatar">
-                <RolePortrait role="assassin" size="mini" />
-              </div>
-              <div className="assassin-reveal-info">
-                <span className="assassin-reveal-tag">🗡️ 本局刺客（红孩儿）身份已公开</span>
-                <strong className="assassin-reveal-name">
-                  {assassinPlayer.seat}号 {assassinPlayer.nickname}
-                </strong>
-                <small>正在催动三昧真火，锁定怀疑是「孙悟空」的目标…</small>
-              </div>
-            </div>
-          )}
-          <p className="assassination-stage-desc">
-            {assassinPlayer
-              ? `红孩儿（${assassinPlayer.seat}号 ${assassinPlayer.nickname}）正在选择怀疑是`
-              : '红孩儿正在暗中锁定怀疑是'}
-            <strong>「孙悟空」</strong>的玩家，一旦确认目标，全员将立即揭晓本局最终胜负！
-          </p>
-          <div className="assassination-stakes-grid">
-            <div className="stake-card stake-blue">
-              <strong>🛡️ 若孙悟空躲过刺杀</strong>
-              <span>蓝方（取经正果）全员获胜</span>
-            </div>
-            <div className="stake-card stake-red">
-              <strong>🗡️ 若红孩儿刺中孙悟空</strong>
-              <span>红方（群妖乱道）绝地翻盘</span>
-            </div>
-          </div>
-          <div className="assassination-waiting-pill" role="status">
-            <span className="waiting-dot" aria-hidden="true" />
-            {assassinPlayer
-              ? `正在等待红孩儿（${assassinPlayer.seat}号 ${assassinPlayer.nickname}）做出最终刺杀决定…`
-              : '正在等待红孩儿做出最终刺杀决定…'}
-          </div>
-        </section>
-      ) : g.phase === 'assassination' && self?.role === 'assassin' ? (
-        <section className="assassination-assassin-banner" aria-live="polite">
-          <div className="assassin-banner-top">
-            <span className="assassin-banner-icon" aria-hidden="true">
-              🎯
-            </span>
-            <div>
-              <div className="assassin-banner-kicker">
-                {g.assassinationMode === 'early'
-                  ? 'ASSASSIN TURN · 提前刺杀已启动'
-                  : 'ASSASSIN TURN · 蓝方已完成三场取经'}
-              </div>
-              <h2 className="assassin-banner-title">你是红孩儿 · 请选择要刺杀的孙悟空目标</h2>
-            </div>
-          </div>
-          <p className="assassin-banner-sub">
-            点击下方玩家卡片锁定目标，再点底部<strong>「确认刺杀」</strong>：刺中孙悟空则红方全员胜利，刺错则蓝方全员胜利。
-          </p>
+      ) : g.phase === 'assassination' ? (
+        <section className="assassination-compact-banner" aria-live="polite">
+          <strong className="assassination-actor">
+            🗡️ 红孩儿：{assassinPlayer ? `${assassinPlayer.seat}号 ${assassinPlayer.nickname}` : '身份同步中'}
+          </strong>
+          <span>{g.assassinationMode === 'early' ? '提前刺杀' : '终局刺杀'} · {self?.role === 'assassin'
+            ? '点击玩家选择目标，再确认刺杀孙悟空'
+            : '正在选择孙悟空目标，请等待刺杀结果'}</span>
         </section>
       ) : (
         (() => {
@@ -770,6 +775,7 @@ export function GamePanel({
           <span>🌪️ {g.bananaFanNotice}</span>
         </div>
       )}
+      {blueFailWarning && g.phase==='mission' && !compactActions && <div className="mission-blue-warning" role="alert">蓝方只能出成功牌，不可出失败牌</div>}
       </div>
 
       {/* 3. The same public seating plan remains mounted through every stage. */}
@@ -906,7 +912,7 @@ export function GamePanel({
                 </span>
                 {p.id === userId && <span className="flank-me-pill">我</span>}
               </div>
-              <div className="arena-seat-meta" tabIndex={arenaBadges.get(p.id)!.length+(ended?1:0)>3?0:undefined} aria-label={`${p.seat}号身份与状态`} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+              <div className={`arena-seat-meta ${arenaBadges.get(p.id)!.length+(ended?1:0)>1?'has-more':''}`} tabIndex={arenaBadges.get(p.id)!.length+(ended?1:0)>1?0:undefined} aria-label={`${p.seat}号身份与状态`} role={arenaBadges.get(p.id)!.length+(ended?1:0)>1?'button':undefined} title="点击查看完整身份与状态" onClick={e=>{e.stopPropagation();setSeatDetailsId(p.id);}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'||e.key===' '){e.preventDefault();setSeatDetailsId(p.id);}}}>
               {ended && revealedRoleName && (
                 <span className={`ended-seat-role-pill team-${revealedTeam ?? 'blue'}`} title={revealedRoleName}>
                   {revealedRoleShortName}
@@ -1193,73 +1199,18 @@ export function GamePanel({
                 <p className="submitted-desc">你已完成本轮出牌，全员出牌完毕后将揭晓任务吉凶。</p>
               </div>
             ) : (
-              <form
-                className="mission-vote-form"
-                onSubmit={e => {
-                  e.preventDefault();
-                  if (choice !== null) send({ type: 'missionVote', payload: { success: choice } });
-                }}
-              >
-                <fieldset disabled={disabled} className="ballot-controls mission-vote-fieldset">
-                  <legend className="sr-only">私下选择任务牌，提交后不可更改</legend>
-
-                  <div className="mission-cards-pair">
-                    {/* Card 1: 任务成功 */}
-                    <button
-                      type="button"
-                      className={`mission-card core-action core-action-success card-success ${choice === true ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setChoice(true);
-                        setBlueFailWarning(false);
-                      }}
-                      aria-pressed={choice === true}
-                    >
-                      <div className="mission-card-inner">
-                        <strong className="mission-card-title">任务成功</strong>
-                      </div>
-                    </button>
-
-                    {/* Card 2: 任务失败 */}
-                    <button
-                      type="button"
-                      className={`mission-card core-action core-action-fail card-fail ${choice === false ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        if (self?.team === 'blue') {
-                          setBlueFailWarning(true);
-                          setChoice(null);
-                        } else {
-                          setBlueFailWarning(false);
-                          setChoice(false);
-                        }
-                      }}
-                      aria-pressed={choice === false}
-                    >
-                      <div className="mission-card-inner">
-                        <strong className="mission-card-title">任务失败</strong>
-                      </div>
-                    </button>
-                  </div>
-
-                  {blueFailWarning && (
-                    <div className="mission-blue-warning" role="alert">
-                      ⚠️ 蓝方（好人）阵营只能出成功牌，不可出失败牌
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={choice === null}
-                    aria-label="确认提交任务牌"
-                    className={`btn-primary-cta btn-dragon-cta core-action core-action-primary mission-submit-btn ${
-                      choice === false ? 'is-fail-btn' : ''
-                    }`}
-                  >
-                    <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
-                    <span className="btn-cta-text">确认提交</span>
-                    <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
-                  </button>
-                </fieldset>
-              </form>
+              <>
+                {compactActions && <button type="button" className="core-action core-action-primary btn-dragon-cta" onClick={()=>setMissionSheetOpen(true)}>选择任务牌</button>}
+                {compactActions ? missionSheetOpen && (
+                  <Modal label="选择任务牌" onClose={()=>setMissionSheetOpen(false)}>
+                    <section className="mission-task-sheet">
+                      <header><h2>选择任务牌</h2><button type="button" onClick={()=>setMissionSheetOpen(false)}>关闭</button></header>
+                      {missionBallot}
+                      {blueFailWarning && <p className="mission-blue-warning" role="alert">蓝方只能出成功牌，不可出失败牌</p>}
+                    </section>
+                  </Modal>
+                ) : missionBallot}
+              </>
             )}
           </div>
         )}
@@ -1399,6 +1350,20 @@ export function GamePanel({
         <DragonPlinthDecor side="left" />
         <DragonPlinthDecor side="right" />
       </div>}
+
+      {seatDetailsId && (() => {
+        const player=g.players.find(p=>p.id===seatDetailsId);
+        if(!player)return null;
+        const role=g.revealedBrawlRoles?.[player.id];
+        const revealed=g.revealedRoles?.[player.id];
+        return <Modal label="玩家身份与状态" onClose={()=>setSeatDetailsId(undefined)}>
+          <section className="seat-details-sheet">
+            <header><h2>{player.seat}号 {player.nickname}</h2><button type="button" onClick={()=>setSeatDetailsId(undefined)}>关闭</button></header>
+            {ended && <p>{role?BRAWL_ROLE_REGISTRY[role]?.name:revealed?getRoleGalleryItem(revealed,revealedLoyalGuardians[player.id],revealedFemaleDemons[player.id]).name:''}</p>}
+            <div className="seat-details-badges">{arenaBadges.get(player.id)?.map((badge,i)=><p key={i} title={badge.title}>{badge.text}{badge.title && badge.title!==badge.text?` · ${badge.title}`:''}</p>)}</div>
+          </section>
+        </Modal>;
+      })()}
 
       {/* 八十一难 · 本难奇劫法则说明 + 公法不公人天机播报 */}
       {isBrawl && !ended && (activeOrdeal || livePublicEvents.length > 0 || g.brawl?.ordeals?.shituoRevealedDemonName) && (

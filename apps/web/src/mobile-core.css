@@ -467,21 +467,21 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 }
 
 .is-live-table .game-play-priority .arena-phase-slot {
-  height: 96px !important;
-  min-height: 96px !important;
-  max-height: 96px !important;
-  flex: 0 0 96px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  max-height: 48px !important;
+  flex: 0 0 48px !important;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .is-live-table .game-play-priority .arena-phase-slot > * { margin-block:0 !important; }
 .is-live-table .game-play-priority [data-orbit-layout="pending"] { visibility:hidden; }
 .is-live-table .game-play-priority .arena-seat-meta {
-  flex: 0 0 52px;
+  flex: 0 0 18px;
   width: var(--seat-card-width);
-  height: 52px;
-  min-height: 52px;
-  max-height: 52px;
+  height: 18px;
+  min-height: 18px;
+  max-height: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -752,4 +752,94 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   background: linear-gradient(#fff8df, #f5cc5e) !important;
   border: 1px solid #b58b19 !important;
   box-shadow: 0 2px 5px #78350f33 !important;
+}
+
+/* R11/R13: compact identity/status strip, with every full status accessible.
+ * This footprint never changes with the current phase or number of badges. */
+.is-live-table .game-play-priority .arena-seat-meta {
+  position: relative; flex-direction: row; justify-content: flex-start;
+  overflow-x: auto; overflow-y: hidden; align-items: center;
+}
+.is-live-table .game-play-priority .arena-seat-meta > * { flex-shrink: 0; }
+.is-live-table .game-play-priority .arena-seat-meta .arena-status-badges {
+  position: static !important; display: flex !important; flex-direction: row !important;
+  flex-wrap: nowrap !important; width: max-content !important; max-width: none !important;
+  justify-content: flex-start !important; gap: 3px !important;
+}
+.is-live-table .game-play-priority .arena-seat-meta.has-more { cursor: pointer; border-bottom: 1px dashed #927128; }
+.seat-details-sheet { width: min(90vw,430px); padding: 16px; box-sizing: border-box; border: 1px solid #d4af37; border-radius: 16px; background: #fefcf5; color: #241208; }
+.seat-details-sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.seat-details-sheet h2 { font: 700 18px/1.4 var(--sans); margin: 0; }
+.seat-details-sheet button { min-height: 44px; padding: 8px 12px; color: #78350f; background: #fff7df; border: 1px solid #927128; border-radius: 12px; }
+.seat-details-badges p { font: 14px/1.5 var(--sans); margin: 10px 0; }
+.is-live-table .game-play-priority .assassination-compact-banner {
+  height: 100%; box-sizing: border-box; padding: 6px 10px;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  border: 1px solid #bb4d57; border-radius: 12px; background: #fff8ee; color: #831843;
+  font: 12px/17px var(--sans); overflow-wrap: anywhere;
+}
+.is-live-table .game-play-priority .assassination-actor { font: 700 15px/20px var(--sans); }
+.is-live-table .game-play-priority .arena-phase-slot .ended-hero-banner { height: 100%; box-sizing: border-box; padding: 3px 7px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-hero-top { grid-template-columns: minmax(0,1fr) 88px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-emblem { display: none !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-kicker { display: none !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-strip { margin-top: 1px !important; padding: 1px 4px !important; }
+
+.is-live-table .game-play-priority .arena-phase-slot .mission-blue-warning { margin: 0 !important; padding: 0 4px !important; font: 12px/18px var(--sans) !important; }
+.is-live-table .game-play-priority .mission-vote-dock > .dock-rule-hint { display:none !important; }
+/* The mission summary already states whether two failures are required. */
+.is-live-table .game-play-priority .arena-phase-slot .ended-hero-banner { padding: 1px 5px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-headline { font:700 18px/22px var(--sans) !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-reason { line-height:15px !important; }
+.mission-task-sheet { width:min(94vw,430px); padding:16px; box-sizing:border-box; border-radius:16px; border:1px solid #d4af37; background:#fefcf5; color:#241208; }
+.mission-task-sheet header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
+.mission-task-sheet h2 { margin:0; font:700 18px/24px var(--sans); }
+.mission-task-sheet .mission-cards-pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.mission-task-sheet .mission-vote-fieldset { border:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.mission-task-sheet button { min-height:48px; border-radius:14px; font:700 16px/20px var(--sans); }
+.mission-task-sheet .mission-card-inner { display:block; }
+.mission-task-sheet .card-success { color:#166534; background:#e6f3e8; }
+.mission-task-sheet .card-fail { color:#991b1b; background:#fce9e7; }
+.mission-task-sheet .card-success.is-selected { color:#fff; background:#166534; }
+.mission-task-sheet .card-fail.is-selected { color:#fff; background:#991b1b; }
+@media (max-width:359px) {
+  .is-live-table .game-play-priority .arena-phase-slot { height:40px !important; min-height:40px !important; max-height:40px !important; flex-basis:40px !important; }
+  .is-live-table .game-play-priority .assassination-compact-banner { padding:2px 7px; gap:0; }
+  .is-live-table .game-play-priority .assassination-actor { font-size:14px; line-height:18px; }
+  .is-live-table .game-play-priority .assassination-compact-banner > span { display:none; }
+}
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .ended-seat-role-pill {
+  flex: 0 0 var(--seat-card-width) !important;
+}
+@media (max-width:359px) {
+  /* The phase ribbon already gives the team-selection instruction. Preserve
+     the legend for assistive technology without another visible hint row. */
+  .is-live-table .game-play-priority .dock-propose-fieldset > .dock-rule-hint {
+    position:absolute !important; width:1px !important; height:1px !important;
+    padding:0 !important; margin:-1px !important; overflow:hidden !important;
+    clip-path:inset(50%); white-space:nowrap !important;
+  }
+}
+/* Keep the terminal verdict inside the same fixed phase slot, too. */
+.is-live-table .game-play-priority .arena-phase-slot .ended-hero-top {
+  grid-template-columns: minmax(0,1fr) 144px !important;
+  gap: 4px !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-my-role-pill {
+  flex-direction:row !important; align-items:center !important; justify-content:center !important;
+  width:144px !important; max-width:144px !important; padding:1px 2px !important; gap:3px !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-my-role-pill :is(span,strong) {
+  line-height:14px !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-my-role-pill strong { font-size:11px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-strip {
+  min-height:0 !important; border:0 !important; padding:0 !important; margin:0 !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-winner-tag { line-height:14px !important; padding:0 3px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-reason { line-height:14px !important; }
+.is-live-table .game-play-priority .arena-phase-slot.has-warning .scheme3-middle-zone { display:none !important; }
+.is-live-table .game-play-priority .arena-phase-slot .mission-blue-warning {
+  box-sizing:border-box !important; height:32px !important; min-height:0 !important;
+  display:flex; align-items:center; justify-content:center; line-height:18px !important;
 }
