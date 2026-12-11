@@ -9,6 +9,18 @@ import {fileURLToPath} from 'node:url';
 const checker=fileURLToPath(new URL('./check-repo-hygiene.mjs',import.meta.url));
 const hookSetup=fileURLToPath(new URL('./setup-repo-hooks.mjs',import.meta.url));
 const hookRoot=fileURLToPath(new URL('../.githooks/',import.meta.url));
+
+test('Docker exclude patterns remain printable ASCII for ECS BuildKit metadata',()=>{
+  // Some BuildKit versions send these patterns as non-binary gRPC metadata.
+  // Comments are not transmitted, so this restriction applies only to rules.
+  const contents=readFileSync(new URL('../.dockerignore',import.meta.url),'utf8').replace(/^\uFEFF/,'');
+  const invalid=contents.split(/\r?\n/).flatMap((line,index)=>{
+    const rule=line.trim();
+    return !line.startsWith('#')&&rule&&/[^\x20-\x7e]/.test(rule)?[{line:index+1,rule}]:[];
+  });
+  assert.deepEqual(invalid,[],'Docker exclude-patterns metadata must use printable ASCII; keep non-runtime directories out via the source allowlist');
+});
+
 function repository(t){
   const cwd=mkdtempSync(join(tmpdir(),'avalon-hygiene-'));
   t.after(()=>rmSync(cwd,{recursive:true,force:true}));
