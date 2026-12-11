@@ -1169,43 +1169,72 @@ main.app-shell.is-live-table {
 .practice-view-name { max-width: 44px !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; color: #241208 !important; font-weight: 600 !important; }
 .practice-view-brawl-tag { color: #78350f !important; font-size: 11px !important; font-weight: 700 !important; flex-shrink: 0 !important; }
 .practice-view-arrow { margin-left: 2px !important; color: #78350f !important; font-size: 11px !important; }
-.practice-view-sheet {
-  max-width: 440px !important;
+.table-modal-sheet.practice-view-sheet {
+  width: min(100%, 620px) !important;
+  max-width: 620px !important;
+  max-height: calc(100dvh - 32px) !important;
+  display: flex !important;
+  flex-direction: column;
+  overflow: hidden !important;
+  box-sizing: border-box;
+  padding: 14px !important;
+  gap: 10px;
   background: linear-gradient(180deg, #fefcf5 0%, #fbf4e2 50%, #f5ebd2 100%) !important;
   border: 1.5px solid #d4af37 !important;
   border-radius: 20px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4), 0 0 24px rgba(212, 175, 55, 0.25) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3) !important;
   color: #241208 !important;
 }
-.practice-view-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.practice-view-options button {
+.practice-view-sheet .table-modal-head { flex: 0 0 auto; margin: 0; padding-bottom: 8px; }
+.practice-view-sheet .table-modal-head > .practice-view-return {
+  width: auto; min-width: 56px; min-height: 44px; margin: 0; padding: 6px 10px;
+  background: #fefcf5 !important; color: #78350f !important;
+  border: 1px solid #a8873d !important; border-radius: 10px !important;
+  box-shadow: none !important; text-shadow: none !important; transform: none !important;
+  font: 700 14px/20px var(--sans) !important;
+}
+.practice-view-options {
+  display: flex; flex-direction: column; gap: 4px; min-height: 0;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.practice-view-options .practice-view-option {
+  display: flex; width: 100%; flex: 0 0 auto; box-sizing: border-box;
+  align-items: center; gap: 6px;
   margin: 0;
-  padding: 9px 4px;
-  border-radius: 12px;
+  padding: 7px 8px;
+  border-radius: 10px;
   min-width: 0;
-  min-height: 58px;
-  font-size: 12px;
-  background: #ffffff !important;
-  border: 1.5px solid rgba(212, 175, 55, 0.45) !important;
+  height: 44px; min-height: 44px;
+  font: 600 14px/20px var(--sans); text-align: left;
+  overflow: hidden;
+  background: #fffcf5 !important;
+  border: 1px solid #d2bd84 !important;
   color: #241208 !important;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
-  transition: all 0.15s ease !important;
+  box-shadow: none !important; transform: none !important;
 }
-.practice-view-options button:hover {
-  background: #fffcf0 !important;
-  border-color: #d4af37 !important;
-  transform: translateY(-1px);
+.practice-view-options .practice-view-option:hover {
+  background: #fff1c9 !important; border-color: #a8873d !important;
 }
-.practice-view-options button > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: #241208; }
-.practice-view-options small { display: block; font-weight: normal; margin-top: 5px; color: #78350f; }
-.practice-view-options [aria-pressed="true"] {
-  border-color: #fde68a !important;
-  background: linear-gradient(180deg, #f59e0b 0%, #d97706 50%, #b45309 100%) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.35) !important;
+.practice-view-options .practice-view-scroll {
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin;
 }
-.practice-view-options [aria-pressed="true"] > span { color: #ffffff !important; }
-.practice-view-options [aria-pressed="true"] small { color: #fef3c7 !important; font-weight: 600; }
+.practice-view-options .practice-view-row {
+  display: grid; grid-template-columns: 32px minmax(7em, 1fr) 68px;
+  align-items: center; column-gap: 6px; width: 100%; min-width: max-content;
+  white-space: nowrap; letter-spacing: 0; color: inherit;
+}
+.practice-view-number { color: #78350f; font-weight: 700; }
+.practice-view-player-name { white-space: nowrap; color: #241208; }
+.practice-view-role { white-space: nowrap; color: #78350f; font: 600 13px/20px var(--sans); }
+.practice-view-current { flex: 0 0 18px; color: #78350f; font: 800 16px/20px var(--sans); text-align: center; }
+.practice-view-sheet .practice-view-options .practice-view-option[aria-pressed="true"] {
+  border-color: #a76120 !important; background: #78350f !important;
+  color: #fff8e8 !important; box-shadow: none !important;
+}
+.practice-view-options [aria-pressed="true"] :is(.practice-view-row > span,.practice-view-current) { color: #fff8e8 !important; }
+.practice-view-option:focus-visible,.practice-view-return:focus-visible { outline: 2px solid #075985; outline-offset: 1px; }
 
 /* Abort Game Confirmation Modal (Scheme A) */
 .abort-confirm-sheet {

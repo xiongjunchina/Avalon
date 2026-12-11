@@ -948,7 +948,7 @@ function App() {
                   <path d="M5 10h11a4 4 0 1 1 0 8h-1" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles}
+              <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles} brawlRoles={practiceGame.brawlRoles}
                 value={practiceUserId} onChange={setPracticeUserId} />
             </div>
             <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>

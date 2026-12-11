@@ -774,6 +774,7 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box;
 }
 .is-live-table .game-play-priority .arena-meta-page .seat-badge { letter-spacing: 0 !important; }
+.is-live-table .game-play-priority .arena-seat-meta.is-critical .arena-meta-page .seat-badge { padding-inline: 1px !important; }
 .is-live-table .game-play-priority .arena-seat-meta.has-more { cursor: pointer; }
 .arena-meta-pages {
   position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
@@ -783,9 +784,10 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 .arena-meta-pages > span { flex: 0 0 2px; height: 2px; border-radius: 50%; background: #bca36b; }
 .arena-meta-pages > .is-current { background: #78350f; }
 .seat-details-sheet { width: min(90vw,430px); padding: 16px; box-sizing: border-box; border: 1px solid #d4af37; border-radius: 16px; background: #fefcf5; color: #241208; }
-.seat-details-sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.seat-details-sheet header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; }
 .seat-details-sheet h2 { font: 700 18px/1.4 var(--sans); margin: 0; }
 .seat-details-sheet button { min-height: 44px; padding: 8px 12px; color: #78350f; background: #fff7df; border: 1px solid #927128; border-radius: 12px; }
+.seat-details-sheet header button { width:auto !important; min-width:64px !important; }
 .seat-details-badges p { font: 14px/1.5 var(--sans); margin: 10px 0; }
 .is-live-table .game-play-priority .assassination-compact-banner {
   height: 100%; box-sizing: border-box; padding: 6px 10px;
@@ -794,18 +796,10 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   font: 12px/17px var(--sans); overflow-wrap: anywhere;
 }
 .is-live-table .game-play-priority .assassination-actor { font: 700 15px/20px var(--sans); }
-.is-live-table .game-play-priority .arena-phase-slot .ended-hero-banner { height: 100%; box-sizing: border-box; padding: 3px 7px !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-hero-top { grid-template-columns: minmax(0,1fr) 88px !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-emblem { display: none !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-kicker { display: none !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-strip { margin-top: 1px !important; padding: 1px 4px !important; }
 
 .is-live-table .game-play-priority .arena-phase-slot .mission-blue-warning { margin: 0 !important; padding: 0 4px !important; font: 12px/18px var(--sans) !important; }
 .is-live-table .game-play-priority .mission-vote-dock > .dock-rule-hint { display:none !important; }
 /* The mission summary already states whether two failures are required. */
-.is-live-table .game-play-priority .arena-phase-slot .ended-hero-banner { padding: 1px 5px !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-headline { font:700 18px/22px var(--sans) !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-reason { line-height:15px !important; }
 .mission-task-sheet { width:min(94vw,430px); padding:16px; box-sizing:border-box; border-radius:16px; border:1px solid #d4af37; background:#fefcf5; color:#241208; }
 .mission-task-sheet header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
 .mission-task-sheet h2 { margin:0; font:700 18px/24px var(--sans); }
@@ -835,10 +829,24 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
     clip-path:inset(50%); white-space:nowrap !important;
   }
 }
-/* Keep the terminal verdict inside the same fixed phase slot, too. */
+/* R08/R13/R31: two complete rows, including at the 601–899px breakpoint.
+ * 22px + 16px + 2px border fits the existing 40px slot. Do not inherit the
+ * old large hero's 10px gap, flex wrapping or automatic paragraph sizing. */
+.is-live-table .game-play-priority .arena-phase-slot .ended-hero-banner {
+  display:grid !important; grid-template-rows:22px 16px; align-content:center;
+  height:100%; min-height:0 !important; box-sizing:border-box;
+  gap:0 !important; padding:0 5px !important; border-width:1px !important;
+}
 .is-live-table .game-play-priority .arena-phase-slot .ended-hero-top {
+  display:grid !important; height:22px; min-height:0 !important; min-width:0;
   grid-template-columns: minmax(0,1fr) 144px !important;
-  gap: 4px !important;
+  gap:4px !important; align-items:center;
+}
+.is-live-table .game-play-priority .arena-phase-slot :is(.ended-outcome-emblem,.ended-outcome-kicker) { display:none !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-titles { min-width:0; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-outcome-headline {
+  margin:0 !important; font:700 18px/22px var(--sans) !important;
+  letter-spacing:0; white-space:nowrap;
 }
 .is-live-table .game-play-priority .arena-phase-slot .ended-my-role-pill {
   flex-direction:row !important; align-items:center !important; justify-content:center !important;
@@ -849,10 +857,27 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 }
 .is-live-table .game-play-priority .arena-phase-slot .ended-my-role-pill strong { font-size:11px !important; }
 .is-live-table .game-play-priority .arena-phase-slot .ended-verdict-strip {
+  display:flex; flex-wrap:nowrap; align-items:center; height:16px; min-width:0; gap:4px !important;
   min-height:0 !important; border:0 !important; padding:0 !important; margin:0 !important;
+  box-shadow:none;
 }
-.is-live-table .game-play-priority .arena-phase-slot .ended-winner-tag { line-height:14px !important; padding:0 3px !important; }
-.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-reason { line-height:14px !important; }
+.is-live-table .game-play-priority .arena-phase-slot .ended-winner-tag {
+  flex:0 0 auto; box-sizing:border-box; height:16px;
+  font:700 12px/14px var(--sans) !important; padding:0 3px !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-verdict-reason {
+  flex:1 1 auto; min-width:0; margin:0 !important; white-space:nowrap;
+  font:700 12px/16px var(--sans) !important;
+}
+.is-live-table .game-play-priority .arena-phase-slot .ended-result-details-trigger {
+  flex:0 0 auto; width:auto !important; height:16px !important; min-height:0 !important; min-width:0 !important;
+  padding:0 2px !important; margin:0 !important; border:0 !important; border-radius:0;
+  color:#78350f; background:transparent !important; box-shadow:none !important;
+  font:700 12px/16px var(--sans) !important; white-space:nowrap; text-decoration:underline;
+}
+.ended-result-details { max-height:80dvh; overflow:auto; }
+.ended-result-details header h2 { white-space:nowrap; }
+.ended-result-details p { font:14px/1.6 var(--sans); overflow-wrap:anywhere; }
 .is-live-table .game-play-priority .arena-phase-slot.has-warning .scheme3-middle-zone { display:none !important; }
 .is-live-table .game-play-priority .arena-phase-slot .mission-blue-warning {
   box-sizing:border-box !important; height:32px !important; min-height:0 !important;

@@ -1,3 +1,4 @@
+import {orbitCriticalCaption} from './orbit-metadata.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { treasureAccess } from '../../../web/src/treasure-access.js';
 import { TABLE_ENTITY_FOOTPRINT,type TableRect } from '../../../web/src/round-table-layout.js';
@@ -7,7 +8,7 @@ import { reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
 import type { RoomView, Settings, User } from '@avalon/contracts';
-import { missionSizesFor, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
+import { missionSizesFor,getActiveOrdealId, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
 import { canSelectGamePlayer, gameTeamSize } from '../screens/game.js';
 import { teamDraftLocked } from '../screens/brawl.js';
 import { defaultRoleArtPrefix, roleNames, roleMottos, WUYUE_MISSIONS, getRoleGalleryItem, formatRoleName } from '../../../web/src/roles.js';
@@ -53,21 +54,24 @@ export interface WebSurface {
   knownAccounts?: { nickname: string; playerCode: string }[];
 }
 export interface WebNode extends HitRegion {
+  practiceSeat? :import('./practice-seats.js').PracticeSeatChoice&{nicknameWidth:number;roleX:number;roleWidth:number;markX:number};
   kind: 'label' | 'button' | 'input' | 'portrait' | 'quest' | 'seat' | 'altar' | 'panel' | 'choice' | 'tab' | 'metric' | 'hitbox';
   fixed?: boolean; primary?: boolean; selected?: boolean; disabled?: boolean; muted?: boolean;
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
+  criticalStatuses?:string[];metadataPinned?:string;
   avatarSize?:number; roleFontSize?:number; statusHeight?:number; metadataOffset?:number; metadataWidth?:number; metadataPage?:number; metadataKey?:string; rotation?:number; collisionRegions?:TableRect[];
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
 export interface WebLayout { nodes: WebNode[]; maxScroll: number; contentTop: number; contentBottom: number }
-export function orbitMetadataLabels(n:Pick<WebNode,'roleText'|'badge'|'teamStatus'|'selected'|'detail'>){
+export function orbitMetadataLabels(n:Pick<WebNode,'roleText'|'badge'|'teamStatus'|'selected'|'detail'|'criticalStatuses'>){
  const labels:{text:string;role:boolean}[]=[];
  if(n.roleText)labels.push({text:n.roleText,role:true});
  if(n.badge?.includes('队长'))labels.push({text:'队长',role:false});
  if(n.badge?.includes('胜'))labels.push({text:'胜利',role:false});
+ for(const text of n.criticalStatuses??[])labels.push({text,role:false});
  if(n.teamStatus)labels.push({text:n.teamStatus,role:false});else if(n.selected&&!n.roleText)labels.push({text:'锁定',role:false});
  if(n.detail&&['赞成','反对','弃权','已投','待投'].includes(n.detail))labels.push({text:n.detail,role:false});
  return labels;
@@ -290,16 +294,18 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('panel','pantao-table','',12+orbit.table.x,arenaTop+orbit.table.y,orbit.table.width,orbit.table.height,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png',rotation:orbit.table.rotation,detail:JSON.stringify({entityPolygon:orbit.table.entityPolygon,coordinateSpace:'arena',...tableEntity})});
     members.forEach((member,index)=>{const nodeH=orbit.cardHeights[index]!,position=positions[index]!,cx=12+position.left/100*arenaW,py=arenaTop+position.top/100*arenaH-nodeH/2,roomMember=room.members.find(p=>p.id===member.id),m=member.id===web.user?.id?{...roomMember,...web.user}:roomMember;
       const revealed=game.revealedRoles?.[member.id],b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[member.id]??''],team=b?.camp??(revealed?teamOf(revealed):undefined);
-      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',count:member.seat,avatarSize:stable.avatarSize,statusHeight:0,collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+      const criticalStatuses=!ended?([[getActiveOrdealId(game.brawl?.ordeals,game.mission)==='selfless_captain'&&member.id===game.captainId&&proposing,'避嫌'],[game.brawl?.imprisonedTargetId===member.id,'镇压'],[game.humanBagBannedPlayerId===member.id,'禁选'],[game.brawl?.zhizhuBannedTargetId===member.id,'结茧'],[game.brawl?.qingshiTuntianTargetId===member.id,'吞天'],[game.brawl?.ordeals?.quicksandBannedPlayerId===member.id,'流沙'],[game.brawl?.wager?.bannedMission===game.mission&&game.brawl.wager.bannedPlayerId===member.id,'罚禁']] as const).filter(([active])=>active).map(([,text])=>text):[];
+      add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',criticalStatuses,count:member.seat,avatarSize:stable.avatarSize,statusHeight:0,collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:selected.includes(member.id)||web.targetId===member.id,selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
         badge:!ended&&stage!=='assassination'&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});
     });
     for(const seat of nodes.filter(n=>n.skin==='orbit-seat')){
       const labels=orbitMetadataLabels(seat),key=game.id+'|'+JSON.stringify(labels.map(label=>label.text)),stored=web.metadataPages?.[seat.id];
-      const page=stored?.key===key?Math.max(0,Math.min(labels.length-1,stored.page)):0;
+      seat.metadataPinned=orbitCriticalCaption(seat);
+      const page=!seat.metadataPinned&&stored?.key===key?Math.max(0,Math.min(labels.length-1,stored.page)):0;
       seat.metadataKey=key;seat.metadataPage=page;seat.metadataWidth=labels.length*seat.width;seat.metadataOffset=page*seat.width;
-      if(labels.length)add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,metadataKey:key,metadataPage:page,metadataWidth:labels.length*seat.width,...(labels.length>1?{scrollMaxX:(labels.length-1)*seat.width}:{})});
+      if(labels.length)add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,metadataKey:key,metadataPage:page,metadataWidth:labels.length*seat.width,...(!seat.metadataPinned&&labels.length>1?{scrollMaxX:(labels.length-1)*seat.width}:{})});
     }
     const dockY=arenaTop+arenaH+4;
     add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});

@@ -248,6 +248,18 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     fill(ctx,n,'#fefcf5f5',5,theme.border);write(n.text.replace(/^房号\s*/,'' )==='幻境演练'?'试玩':n.text.replace(/^房号\s*/,''),cx,n.y+9,n.width,10,'center',sans,'600',theme.text);
     write(String(model.web?.room?.settings.playerCount??'')+'人',cx,n.y+22,n.width,8,'center',sans,'400',theme.muted);return;
   }
+  if(n.skin==='practice-seats-header'){fill(ctx,n,'#fefcf5',12,'transparent');return;}
+  if(n.skin==='practice-seat-row'){
+    const p=n.practiceSeat!,ink=n.selected?'#fffaf0':'#382713';
+    fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fffaf0',8,n.selected?'#d4af37':'#d7c18a');
+    write(p.seat+'号',n.x+8,cy,28,11,'left',sans,'600',ink);
+    write(p.nickname,n.x+44,cy,p.nicknameWidth,13,'left',sans,'600',ink);
+    if(!p.bonusRoleName)write(p.roleName,n.x+p.roleX,cy,p.roleWidth,13,'left',sans,'600',ink);
+    if(n.selected)write('当前',n.x+p.markX,cy,30,11,'left',sans,'700',ink);return;
+  }
+  if(n.skin==='practice-seat-info'){
+    const ink=n.selected?'#fffaf0':'#78350f';write(n.text,n.x,cy,n.width-12,13,'left',sans,'600',ink);write('◇',n.x+n.width-10,cy,10,11,'left',sans,'700',ink);return;
+  }
   if(n.skin==='orbit-metadata-hitbox')return;
   if(n.skin==='phase-summary'){
     fill(ctx,n,'#fefcf5ed',8,'#d8bc70');const lines=n.lines??[n.text],lh=n.lineHeight??18;
@@ -387,7 +399,9 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
     const labels=orbitMetadataLabels(n),page=Math.max(0,Math.min(labels.length-1,n.metadataPage??0)),item=labels[page];
     ctx.save();ctx.beginPath();ctx.rect(n.x,wellY,n.width,18);ctx.clip();
-    if(item){
+    if(n.metadataPinned){
+      fill(ctx,{...n,selected:false,x:n.x,y:wellY,width:n.width,height:18},'#991b1b',4,'#630d26');write(n.metadataPinned,cx,wellY+9,n.width-2,12,'center',sans,'700','#fffaf0');
+    }else if(item){
       const width=measureWebText(item.text,item.role?roleSize:12,'sans',item.role?'600':'700')+(item.role?0:8),metaX=cx-width/2;
       if(item.role){fill(ctx,{...n,x:metaX,y:wellY,width,height:16},'#fefcf5ed',4,'transparent');write(item.text,cx,wellY+8,width,roleSize,'center',sans,'600',ink);}
       else {const badge=badges.find(b=>b.label===item.text)!;fill(ctx,{...n,selected:false,x:metaX,y:wellY,width,height:chipH},badge.surface,4,badge.edge);write(item.text,cx,wellY+8,width-8,12,'center',sans,'700',badge.ink);}

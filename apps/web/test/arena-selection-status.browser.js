@@ -1,9 +1,11 @@
 // Real GamePanel and assets; mocked API/socket only, no accounts or games persisted.
 async (page, artifacts) => {
   const out = await artifacts.directory('arena-selection-status'), reports = [];
-  const practiceOnly=new URL(page.url()).searchParams.get('scenario')==='practice';
-  for (const viewport of practiceOnly?[]:[{width:320,height:568},{width:393,height:650},{width:393,height:650,count:12},{width:1280,height:800}]) {
-    const context = await page.context().browser().newContext({viewport}), p = await context.newPage();
+  const scenario=new URL(page.url()).searchParams.get('scenario'),practiceOnly=['practice','terminal-practice'].includes(scenario),criticalOnly=scenario==='critical';
+  const widthOnly=Number(new URL(page.url()).searchParams.get('width')||0);
+  for (const viewport of practiceOnly?[]:criticalOnly?[{width:320,height:568},{width:393,height:650,count:12},{width:626,height:721,count:11,dpr:2}]:[{width:320,height:568},{width:393,height:650},{width:393,height:650,count:12},{width:1280,height:800}]) {
+    if(widthOnly&&viewport.width!==widthOnly)continue;
+    const context = await page.context().browser().newContext({viewport:{width:viewport.width,height:viewport.height},deviceScaleFactor:viewport.dpr??1}), p = await context.newPage();
     const errors = [], sockets = [], commands = []; let fixture;
     p.on('pageerror', e => errors.push(e.message));
     await p.route('**/api/**', r => {
@@ -29,15 +31,18 @@ async (page, artifacts) => {
         state.brawl.ordeals=undefined;
         state.phase='discussion';state.rounds=[{number:1,mission:1,captainId:players[2].id,team:players.slice(0,4).map(x=>x.id),direction:'clockwise'}];
         const discussion=projectGame(state,user.id);
-        state.phase='finished';state.result={winner:'red',reason:'assassination_hit',targetId:players[2].id};
+        state.phase='finished';state.result={winner:'red',reason:'merlin_found',targetId:players[2].id};
         state.brawlRoles[players[2].id]='qingmao_shizi';state.brawl.playerStates[players[2].id].roleId='qingmao_shizi';
-        return {user,proposing,discussion,finished:projectGame(state,user.id),room:{id:'status-room',viewerId:user.id,code:'123456',hostId:user.id,version:1,phase:'playing',settings,acceptingNewMembers:false,members:players.map(x=>({...x,ready:true,online:true})),game:proposing}};
+        const critical_multi=structuredClone(proposing);critical_multi.humanBagBannedPlayerId=players[2].id;critical_multi.brawl.imprisonedTargetId=players[2].id;
+        const critical_discussion=structuredClone(proposing);critical_discussion.phase='discussion';critical_discussion.rounds=[{number:1,mission:1,captainId:players[2].id,team:players.slice(0,2).map(p=>p.id),direction:'clockwise'}];
+        return {user,proposing,critical_multi,critical_discussion,discussion,finished:projectGame(state,user.id),room:{id:'status-room',viewerId:user.id,code:'123456',hostId:user.id,version:1,phase:'playing',settings,acceptingNewMembers:false,members:players.map(x=>({...x,ready:true,online:true})),game:proposing}};
       },viewport.count??10);
       await p.reload(); let initial;
-      for (const phase of ['proposing','discussion','finished']) {
+      for (const phase of criticalOnly?['proposing','critical_multi','critical_discussion','discussion']:['proposing','discussion','finished']) {
         fixture.room.game=fixture[phase];fixture.room.phase=phase==='finished'?'finished':'playing';fixture.room.version++;
         for(const ws of sockets)ws.send(JSON.stringify({type:'snapshot',room:fixture.room}));
-        await p.locator('.game-play-priority[data-phase="'+phase+'"]').waitFor();
+        await p.locator('.game-play-priority[data-phase="'+fixture[phase].phase+'"]').waitFor();
+        if(phase==='critical_multi')await p.locator('[data-player-id="status-3"] .arena-seat-meta').filter({hasText:'避嫌 +2'}).waitFor();
         await p.evaluate(()=>document.fonts.ready);
         await p.evaluate(()=>Promise.all([...document.images].filter(i=>i.getClientRects().length).map(i=>i.decode().catch(()=>{}))));
         await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
@@ -48,11 +53,13 @@ async (page, artifacts) => {
           const selected=cards.filter(c=>c.classList.contains('is-on-team')).map(c=>{const e=c.querySelector('.seat-card-avatar'),s=getComputedStyle(e);return {id:c.dataset.playerId,color:s.borderColor,shadow:s.boxShadow};});
           const meta=arena.querySelector('[data-player-id="status-3"] .arena-seat-meta'),m=meta.getBoundingClientRect();
           const partial=[...meta.querySelectorAll('.seat-badge,.ended-seat-role-pill')].map(e=>{const r=e.getBoundingClientRect(),visible=Math.max(0,Math.min(m.right,r.right)-Math.max(m.left,r.left));return {text:e.textContent,width:r.width,visible};}).filter(x=>x.visible>.5&&x.visible<x.width-.5);
-          return {signature,selected,partial,menuBottom:game.querySelector('.dock-utility-row')?.getBoundingClientRect().bottom,wellHeight:m.height};
+          return {signature,selected,partial,visibleStatus:meta.textContent,internallyClipped:[...meta.querySelectorAll('.seat-badge')].some(e=>e.scrollWidth>e.clientWidth),menuBottom:game.querySelector('.dock-utility-row')?.getBoundingClientRect().bottom,wellHeight:m.height};
         });
         const failures=[];
-        if(phase!=='finished'&&(!sample.selected.length||sample.selected.some(x=>x.color!=='rgb(109, 40, 217)'||!x.shadow.includes('rgb(254, 252, 245)'))))failures.push('Selected avatar ring lacks deep violet / ivory separator');
+        if(!criticalOnly&&phase!=='finished'&&(!sample.selected.length||sample.selected.some(x=>x.color!=='rgb(109, 40, 217)'||!x.shadow.includes('rgb(254, 252, 245)'))))failures.push('Selected avatar ring lacks deep violet / ivory separator');
         if(sample.partial.length)failures.push('Partial status label: '+JSON.stringify(sample.partial));
+        if(sample.internallyClipped)failures.push('Status label is internally clipped');
+        if(criticalOnly&&phase!=='discussion'&&!sample.visibleStatus.includes('避嫌'))failures.push('Avoidance is hidden behind an ordinary status');
         if(sample.wellHeight!==18)failures.push('Status well changed height');
         if(initial&&JSON.stringify(initial)!==JSON.stringify(sample.signature))failures.push('Phase moved table/avatar/name geometry');
         initial??=sample.signature;
@@ -72,7 +79,8 @@ async (page, artifacts) => {
         await p.screenshot({path:out+'/'+viewport.width+'-'+(viewport.count??10)+'p-'+phase+'.png'});
         if(await rail.count()){await meta.focus();await meta.press('End');}
         await meta.click(); const dialog=p.getByRole('dialog',{name:'玩家身份与状态'});
-        for(const word of phase==='proposing'?['队长','避嫌']:phase==='finished'?['青毛狮子怪','被刺']:['队长','已选'])if(!(await dialog.innerText()).includes(word))failures.push('Missing public status '+word);
+        if(!await dialog.locator('header').evaluate(e=>{const h=e.querySelector('h2').getBoundingClientRect(),b=e.querySelector('button').getBoundingClientRect();return h.right<=b.left&&h.width>64;}))failures.push('Status detail heading is squeezed by its close button');
+        for(const word of phase==='proposing'||phase==='critical_discussion'?['队长','避嫌']:phase==='critical_multi'?['队长','避嫌','镇压','禁选']:phase==='finished'?['青毛狮子怪','被刺']:['队长','已选'])if(!(await dialog.innerText()).includes(word))failures.push('Missing public status '+word);
         await dialog.getByRole('button',{name:'关闭',exact:true}).click();
         if(commands.length)failures.push('Status details sent gameplay command');
         reports.push({viewport,phase,...sample,failures,errors});
@@ -81,6 +89,7 @@ async (page, artifacts) => {
     finally { await context.close(); }
   }
   // Exercise the real local practice flow as well as the deterministic public-state fixtures.
+  if(criticalOnly)return {passed:reports.every(x=>!x.error&&!x.errors.length&&!x.failures.length),resourcesCreated:[],reports};
   const context=await page.context().browser().newContext({viewport:{width:393,height:650}}), p=await context.newPage(), writes=[];
   try {
     await p.route('**/api/**',r=>{
@@ -102,6 +111,22 @@ async (page, artifacts) => {
       await p.getByRole('button',{name:'⚡ 电脑代操下一步',exact:true}).click();
     }
     await p.locator('.game-play-priority[data-phase="discussion"]').waitFor();
+    if(scenario==='terminal-practice'){
+      const geometry=()=>p.locator('[data-orbit-layout]').evaluate(a=>{const r=a.getBoundingClientRect();return {top:r.top+scrollY,height:r.height,players:[...a.querySelectorAll('.flank-avatar-wrap,.flank-nameplate')].map(e=>{const b=e.getBoundingClientRect();return[b.x-r.x,b.y-r.y,b.width,b.height];})};});
+      const before=await geometry();
+      for(let i=0;i<60&&!await p.locator('.game-play-priority[data-phase="finished"]').count();i++){
+        await p.keyboard.press('Escape');await p.getByRole('button',{name:'⚡ 电脑代操下一步',exact:true}).click();
+      }
+      await p.locator('.game-play-priority[data-phase="finished"]').waitFor();
+      const failures=[];
+      if(JSON.stringify(before)!==JSON.stringify(await geometry()))failures.push('Actual practice moved table or players at the end');
+      const banner=await p.locator('.arena-phase-slot').evaluate(e=>({height:e.clientHeight,content:e.scrollHeight,text:e.innerText}));
+      if(banner.content>banner.height)failures.push('Actual practice result overflowed fixed slot');
+      if(writes.length)failures.push('Practice issued server write');
+      await p.screenshot({path:out+'/actual-web-practice-result-393.png'});
+      reports.push({actualPractice:true,phase:'finished',banner,writes,failures,errors:[]});
+      return {passed:reports.every(x=>!x.error&&!x.errors.length&&!x.failures.length),resourcesCreated:[],reports};
+    }
     await p.waitForFunction(()=>[...document.querySelectorAll('.is-on-team .seat-card-avatar')].length>0&&[...document.querySelectorAll('.is-on-team .seat-card-avatar')].every(e=>getComputedStyle(e).borderColor==='rgb(109, 40, 217)'));
     const selected=await p.locator('.is-on-team .seat-card-avatar').evaluateAll(es=>es.map(e=>getComputedStyle(e).borderColor));
     const failures=[];

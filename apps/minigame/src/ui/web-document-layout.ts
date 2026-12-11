@@ -1,3 +1,4 @@
+import {layoutPracticeSeats} from './practice-seats.js';
 import { theme } from './theme.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { layoutBrawlGuide } from './web-brawl-guide.js';
@@ -33,6 +34,7 @@ const measure=measureWebText;
 export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(v.width>760){const width=720,offset=(v.width-width)/2,layout=layoutDocument(model,{...v,width});for(const node of layout.nodes){node.x+=offset;if(node.clipLeft!==undefined)node.clipLeft+=offset;if(node.clipRight!==undefined)node.clipRight+=offset;}return layout;}
   const doc=model.web!.document!, nodes:WebNode[]=[];
+  if(doc.kind==='practice-seats')return layoutPracticeSeats(model,v,measureWebText);
   if(doc.brawlMode && ['guide','guide-role','art'].includes(doc.kind))return layoutBrawlGuide(model,v,measureWebText);
   const drawer=doc.kind==='chat'&&doc.activeTab!=='direct';
   const adminFriends=doc.kind==='admin-friends',auth=doc.kind==='auth',sound=doc.kind==='sound';

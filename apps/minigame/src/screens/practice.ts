@@ -1,7 +1,8 @@
+import {getRoleGalleryItem} from '../../../web/src/roles.js';
 import {PRACTICE_AVATARS} from '../../../web/src/avatar-catalog.js';
 import type { Command, Player, RoomView, Settings, User } from '@avalon/contracts';
 import {
-  BRAWL_ROLE_REGISTRY, canCaptainStakeWager, captain, collectMissionBannedPlayerIds, computeSkillControl,
+  assignLoyalGuardians,assignFemaleDemons,BRAWL_ROLE_REGISTRY, canCaptainStakeWager, captain, collectMissionBannedPlayerIds, computeSkillControl,
   createGame, getEffectiveSkillRole, isEnded, missionSizesFor, projectGame, roleHistoryAfterDeal,
   randomBigIntBelow, teamOf, transition, type GameState,
 } from '@avalon/game-core';
@@ -76,12 +77,13 @@ export class PracticeSession {
     this.user.id = player.id; this.user.nickname = player.nickname;Object.assign(this.user,this.profiles.get(player.id));
   }
   perspectives() {
+    const guardians=assignLoyalGuardians(this.game.id,this.game.players,this.game.roles,this.game.rulesetVersion),demons=assignFemaleDemons(this.game.id,this.game.players,this.game.roles);
     return this.game.players.map(player => {
       const state = this.game.brawl?.playerStates?.[player.id];
       const role = state && BRAWL_ROLE_REGISTRY[state.roleId];
       const bonus = state?.bonusRoleId && BRAWL_ROLE_REGISTRY[state.bonusRoleId];
       return {
-        ...player, role: this.game.roles[player.id]!,
+        ...player, role: this.game.roles[player.id]!,roleName:getRoleGalleryItem(this.game.roles[player.id]!,guardians[player.id],demons[player.id]).name,
         ...(role ? { roleName: role.name, artPrefix: role.artPrefix, bonusRoleName: bonus ? bonus.name : undefined } : {}),
       };
     });

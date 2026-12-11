@@ -2,6 +2,8 @@ import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, Playe
 import type { RoleGalleryItem } from '../../../web/src/roles.js';
 
 export interface WebDocument {
+  practiceSeats?:import('./practice-seats.js').PracticeSeatChoice[];
+  practiceSeatOffsets?:Record<string,number>;
   brawlMode?: boolean;
   brawlRoleId?: string;
   brawlItems?: import('../screens/brawl.js').BrawlItem[];
@@ -12,7 +14,7 @@ export interface WebDocument {
   setupTab?:'rules'|'roster';
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
-  kind: 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  kind: 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
   missionChoice?:boolean;
   passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
   joinDraft?: string;

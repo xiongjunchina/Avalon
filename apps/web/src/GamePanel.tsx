@@ -136,6 +136,7 @@ export function GamePanel({
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [seatDetailsId, setSeatDetailsId] = useState<string>();
+  const [resultDetails, setResultDetails] = useState<string>();
   const [missionSheetOpen,setMissionSheetOpen]=useState(false);
   const [compactActions]=useState(()=>typeof window!=='undefined'&&(window.visualViewport?.height??window.innerHeight)<600);
   useEffect(()=>setMissionSheetOpen(false),[g.id,g.phase,g.mission,userId]);
@@ -249,6 +250,7 @@ export function GamePanel({
     setChoice(null);
     setBlueFailWarning(false);
     setTarget('');
+    setResultDetails(undefined);
 
     const justFinishedDealing = prevPhaseRef.current === 'dealing' && g.phase !== 'dealing';
     const isInitialReveal = g.phase === 'role_reveal' && autoRevealedGameIdRef.current !== g.id;
@@ -420,8 +422,8 @@ export function GamePanel({
   // Count precisely the rows that are actually rendered. Status text belongs
   // to the complete horizontal card footprint, never over a neighbour's face.
   const arenaBadges=new Map(arenaPlayers.map(p=>{
-    const badges:{className:string;text:string;title?:string}[]=[];
-    const add=(condition:unknown,className:string,text:string,title?:string)=>{if(condition)badges.push({className,text,title});};
+    const badges:{className:string;text:string;title?:string;critical?:boolean}[]=[];
+    const add=(condition:unknown,className:string,text:string,title?:string)=>{if(condition)badges.push({className,text,title,critical:!ended&&className==='badge-banned'});};
     const isCaptain=!ended&&g.phase!=='assassination'&&p.id===g.captainId;
     const isProposed=!ended&&(effectivePhase==='proposing'?selected.includes(p.id):['discussion','team_vote','guanyin_window','mission'].includes(effectivePhase)&&Boolean(round?.team.includes(p.id)));
     const nextCaptain=isCaptain&&effectivePhase==='early_window';
@@ -598,6 +600,12 @@ export function GamePanel({
           const targetRole =
             g.result.targetId && g.revealedRoles ? g.revealedRoles[g.result.targetId] : undefined;
           const targetLoyalGuardian = g.result.targetId ? revealedLoyalGuardians[g.result.targetId] : undefined;
+          const targetBrawlId = g.result.targetId ? g.revealedBrawlRoles?.[g.result.targetId] : undefined;
+          const targetRoleName = targetBrawlId ? BRAWL_ROLE_REGISTRY[targetBrawlId]?.name
+            : targetRole ? formatRoleName(targetRole, targetLoyalGuardian,
+                g.result.targetId ? revealedFemaleDemons[g.result.targetId] : undefined) : undefined;
+          const fullReason = `${reasons[g.result.reason]}${g.result.targetId
+            ? `，刺杀目标为 ${name(g.result.targetId)}${targetRoleName ? `（${targetRoleName}）` : ''}` : ''}。`;
           return (
             <section
               className={[
@@ -640,7 +648,7 @@ export function GamePanel({
                 {myRevealedRole && (
                   <div className={`ended-my-role-pill team-${myTeam}`}>
                     <span>我的{myTeam === 'blue' ? '蓝方' : '红方'}底牌</span>
-                    <strong title={myBrawlRole?.fullName ?? formatRoleName(myRevealedRole, myLoyalGuardian)}>
+                    <strong title={myBrawlRole?.fullName ?? formatRoleName(myRevealedRole, myLoyalGuardian, revealedFemaleDemons[userId] ?? self?.femaleDemon)}>
                       {myRoleShortName}
                     </strong>
                   </div>
@@ -664,14 +672,10 @@ export function GamePanel({
                     : '⚖️ 未分胜负'}
                 </span>
                 <p className="ended-verdict-reason">
-                  {reasons[g.result.reason]}
-                  {g.result.targetId
-                    ? `，刺杀目标为 ${name(g.result.targetId)}${
-                        targetRole ? `（${formatRoleName(targetRole, targetLoyalGuardian)}）` : ''
-                      }`
-                    : ''}
-                  。
+                  {reasons[g.result.reason]}。
                 </p>
+                {g.result.targetId && <button type="button" className="ended-result-details-trigger"
+                  aria-label="查看结局详情" onClick={()=>setResultDetails(fullReason)}>详情 ›</button>}
               </div>
 
             </section>
@@ -1345,6 +1349,13 @@ export function GamePanel({
         <DragonPlinthDecor side="left" />
         <DragonPlinthDecor side="right" />
       </div>}
+
+      {ended && resultDetails && <Modal label="结局详情" onClose={()=>setResultDetails(undefined)}>
+        <section className="seat-details-sheet ended-result-details">
+          <header><h2>结局详情</h2><button type="button" onClick={()=>setResultDetails(undefined)}>关闭</button></header>
+          <p>{resultDetails}</p>
+        </section>
+      </Modal>}
 
       {seatDetailsId && (() => {
         const player=g.players.find(p=>p.id===seatDetailsId);
