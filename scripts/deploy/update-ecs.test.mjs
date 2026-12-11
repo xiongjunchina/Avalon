@@ -32,6 +32,16 @@ if (tool === 'sha256sum') {
 }
 if (tool === 'curl') { if (process.env.MOCK_FAIL === 'health') process.exit(1); console.log('{\"status\":\"ok\"}'); }
 if (tool === 'flock' && process.env.MOCK_FAIL === 'lock') process.exit(1);
+if (tool === 'docker' && args.includes('exec') && args.includes('psql')) {
+  const countFile = process.env.MOCK_LOG + '.active-count';
+  const index = fs.existsSync(countFile) ? Number(fs.readFileSync(countFile, 'utf8')) : 0;
+  fs.writeFileSync(countFile, String(index + 1));
+  const counts = JSON.parse(process.env.MOCK_ACTIVE_COUNTS || '["0"]');
+  const value = counts[Math.min(index, counts.length - 1)];
+  if (value === 'ERROR') process.exit(1);
+  console.log(value);
+  process.exit(0);
+}
 if (tool === 'docker') {
   if (args.includes('--environment')) {
     console.error('unknown flag: --environment');
@@ -57,7 +67,7 @@ with open(os.environ['MOCK_LOG'], 'a') as log:
 sys.exit(1 if os.environ.get('MOCK_FAIL') == 'source-config' else 0)
 `;
 
-function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '' } = {}) {
+function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '', activeGames = ['0'] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'avalon-ecs-update-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'deploy'));
@@ -86,9 +96,10 @@ function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', aut
   const log = join(dir, 'commands.jsonl');
   function execute(overrides = {}) {
     writeFileSync(log, '');
+    writeFileSync(log + '.active-count', '0');
     const result = spawnSync('bash', [script, ...(automatic ? ['--if-changed'] : [])], {
       encoding: 'utf8',
-      env: { ...process.env, AVALON_DIR: dir, MOCK_LOG: log, MOCK_FAIL: failure, MOCK_QUOTE: quote, MOCK_BRANCH: branch, MOCK_HEAD_FILE: headFile, MOCK_REMOTE: remote, MOCK_CHANGED: changed, PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...overrides },
+      env: { ...process.env, AVALON_DIR: dir, MOCK_LOG: log, MOCK_FAIL: failure, MOCK_QUOTE: quote, MOCK_BRANCH: branch, MOCK_HEAD_FILE: headFile, MOCK_REMOTE: remote, MOCK_CHANGED: changed, MOCK_ACTIVE_COUNTS: JSON.stringify(activeGames), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...overrides },
     });
     const commands = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
     assert.ok(!`${result.stdout}${result.stderr}`.includes('private-test-value'), 'private config must not appear in output');
@@ -342,4 +353,43 @@ test('portal mode restores the previous private configuration after failed publi
   assert.equal(up.length,2);
   assert.ok(up[1].args.includes('--no-build'));
   assert.deepEqual(up[1].args.slice(-2),['server','gateway']);
+});
+
+
+test('scheduled release defers active games before build without changing config or success record',t=>{
+  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['2']});
+  assert.equal(f.result.status,0,f.result.stderr);assert.match(f.result.stdout,/延后/);
+  assert.ok(!f.commands.some(c=>c.tool==='docker'&&(c.args.includes('build')||c.args.includes('up'))));
+  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+  assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,1);
+  assert.doesNotMatch(f.result.stdout,/容器更新及健康等待已完成/);
+});
+test('scheduled release rechecks games started during build and defers before replacing apps',t=>{
+  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['0','1']});
+  assert.equal(f.result.status,0,f.result.stderr);assert.match(f.result.stdout,/延后/);
+  assert.ok(f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
+  assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
+  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+  assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,2);
+});
+for(const counts of [['ERROR'],['0','ERROR'],['not-a-count']])test('scheduled release fails closed for invalid active-game verification '+counts.join('/'),t=>{
+  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:counts});
+  assert.notEqual(f.result.status,0);assert.match(f.result.stderr,/进行中对局/);
+  assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
+  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+  if(counts[0]!=='0')assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
+});
+test('scheduled release uses short read-only game checks before and after build when idle',t=>{
+  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['0','0']});
+  assert.equal(f.result.status,0,f.result.stderr);
+  const checks=f.commands.map((c,i)=>({c,i})).filter(({c})=>c.tool==='docker'&&c.args.includes('psql'));
+  assert.equal(checks.length,2);
+  const build=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('build')),up=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('up'));
+  assert.ok(checks[0].i<build&&build<checks[1].i&&checks[1].i<up);
+  for(const {c}of checks){
+    assert.ok(c.args.includes('PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000'));
+    assert.ok(c.args.includes("SELECT count(*) FROM rooms WHERE phase='playing';"));
+    assert.ok(c.args.includes('ON_ERROR_STOP=1'));
+  }
+  assert.equal(readFileSync(f.stateFile,'utf8').trim(),newRevision);
 });

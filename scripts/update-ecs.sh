@@ -155,9 +155,26 @@ dc() {
   fi
 }
 
+automatic_release_is_idle() {
+  if ! "$automatic"; then return 0; fi
+  local active_games
+  # PostgreSQL applies these options before the SELECT's implicit transaction.
+  # Only the aggregate count is returned; no player or game details are read.
+  if ! active_games="$(dc exec -T -e 'PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000' postgres psql -U avalon -d avalon -X -A -t -w -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM rooms WHERE phase='playing';")"; then
+    fail '无法核对进行中对局，停止自动发布。'
+  fi
+  [[ "$active_games" =~ ^(0|[1-9][0-9]*)$ ]] || fail '进行中对局核验结果无效，停止自动发布。'
+  if [[ "$active_games" != 0 ]]; then
+    printf '当前有 %s 局进行中，自动发布延后至下次检查。\n' "$active_games"
+    return 1
+  fi
+}
+
 dc config --quiet
+if ! automatic_release_is_idle; then exit 0; fi
 printf '发布版本：%s；入口：%s（%s）\n' "$IMAGE_TAG" "$app_origin" "$mode"
 dc build server gateway
+if ! automatic_release_is_idle; then exit 0; fi
 
 # Persist the new tag only after both images have built successfully.
 # Keep the previous private configuration and replace the env file atomically.
