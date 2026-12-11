@@ -5,6 +5,7 @@ import {PracticeSession} from '../src/screens/practice.js';
 import {gameScreen,handleGameOverlay,type GameUiState} from '../src/screens/game.js';
 import {layoutWebScreen,orbitMetadataLabels} from '../src/ui/web-layout.js';
 import {attachTouchNavigation} from '../src/ui/touch.js';
+import {metadataPageAfterDrag,type OrbitMetadataPages} from '../src/ui/orbit-metadata.js';
 const viewport={width:393,height:650,top:44,bottom:34,menuButton:{left:293,right:381,top:44,bottom:76,width:88,height:32}};
 function fixture(count:number,phase:'team_vote'|'mission'|'assassination'='team_vote'){
  const practice=new PracticeSession({...defaultSettings,playerCount:count},'执行者完整昵称Alpha123'),room=practice.view(),game=room.game!;
@@ -32,12 +33,12 @@ test('metadata horizontal gesture reveals full states without scrolling the page
  const f=fixture(12),model=f.model(),first=layoutWebScreen(model,viewport),hit=first.nodes.find(n=>n.scrollMaxX)!;
  assert.ok(hit);const seat=first.nodes.find(n=>n.id===hit.id.slice('metadata:'.length))!;assert.deepEqual(orbitMetadataLabels(seat).map(v=>v.text),['队长','已选','待投']);
  const callbacks:Record<string,(event:any)=>void>={},runtime:any={onTouchStart:(f:any)=>callbacks.start=f,onTouchMove:(f:any)=>callbacks.move=f,onTouchEnd:(f:any)=>callbacks.end=f,onTouchCancel:(f:any)=>callbacks.cancel=f};
- let pageScroll=0,taps=0,horizontal=0;
- const stop=attachTouchNavigation(runtime,{scrollBy:()=>{pageScroll++;},tap:()=>{taps++;},canScrollHorizontal:(x,y)=>first.nodes.some(n=>n.scrollMaxX!==undefined&&x>=(n.clipLeft??0)&&x<=(n.clipRight??393)&&y>=n.y&&y<=n.y+n.height),scrollHorizontal:delta=>{horizontal=Math.max(0,Math.min(hit.scrollMaxX!,horizontal+delta));}});
+ let pageScroll=0,taps=0,horizontal=0;const pages:OrbitMetadataPages={};
+ const stop=attachTouchNavigation(runtime,{scrollBy:()=>{pageScroll++;},tap:()=>{taps++;},canScrollHorizontal:(x,y)=>first.nodes.some(n=>n.scrollMaxX!==undefined&&x>=(n.clipLeft??0)&&x<=(n.clipRight??393)&&y>=n.y&&y<=n.y+n.height),scrollHorizontal:delta=>{horizontal+=delta;pages[seat.id]={key:seat.metadataKey!,page:metadataPageAfterDrag(0,horizontal,seat.width,orbitMetadataLabels(seat).length)};}});
  const x=hit.x+hit.width/2,y=hit.y+9;
  callbacks.start({touches:[{clientX:x,clientY:y}]});callbacks.move({touches:[{clientX:x-70,clientY:y}]});callbacks.end({changedTouches:[{clientX:x-70,clientY:y}]});
  assert.ok(horizontal>0);assert.equal(pageScroll,0);assert.equal(taps,0);
- const moved=layoutWebScreen({...model,horizontalScroll:horizontal},viewport).nodes.find(n=>n.id===seat.id)!;assert.equal(moved.metadataOffset,hit.scrollMaxX);assert.deepEqual([moved.x,moved.y,moved.width,moved.height],[seat.x,seat.y,seat.width,seat.height]);
+ const moved=layoutWebScreen({...model,web:{...model.web!,metadataPages:pages}},viewport).nodes.find(n=>n.id===seat.id)!;assert.equal(moved.metadataPage,1);assert.equal(moved.metadataOffset,seat.width);assert.deepEqual([moved.x,moved.y,moved.width,moved.height],[seat.x,seat.y,seat.width,seat.height]);
  callbacks.start({touches:[{clientX:x,clientY:y}]});callbacks.move({touches:[{clientX:x+1,clientY:y-40}]});callbacks.end({changedTouches:[{clientX:x+1,clientY:y-40}]});assert.ok(pageScroll>0);assert.equal(taps,0);stop();
 });
 test('mission entry opens a real mission dialog and keeps selection when closed and reopened',()=>{

@@ -36,6 +36,7 @@ import { PartyBanner } from './PlayerToken';
 import { Modal } from './Modal';
 import { IdentityDetails } from './IdentityDetails';
 import { SeatMicBadge } from './SeatMicBadge';
+import { SeatMetadataStrip } from './SeatMetadataStrip';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
@@ -912,17 +913,11 @@ export function GamePanel({
                 </span>
                 {p.id === userId && <span className="flank-me-pill">我</span>}
               </div>
-              <div className={`arena-seat-meta ${arenaBadges.get(p.id)!.length+(ended?1:0)>1?'has-more':''}`} tabIndex={arenaBadges.get(p.id)!.length+(ended?1:0)>1?0:undefined} aria-label={`${p.seat}号身份与状态`} role={arenaBadges.get(p.id)!.length+(ended?1:0)>1?'button':undefined} title="点击查看完整身份与状态" onClick={e=>{e.stopPropagation();setSeatDetailsId(p.id);}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Enter'||e.key===' '){e.preventDefault();setSeatDetailsId(p.id);}}}>
-              {ended && revealedRoleName && (
-                <span className={`ended-seat-role-pill team-${revealedTeam ?? 'blue'}`} title={revealedRoleName}>
-                  {revealedRoleShortName}
-                </span>
-              )}
-
-              {arenaBadges.get(p.id)!.length>0 && <div className="seat-status-badges arena-status-badges">
-                {arenaBadges.get(p.id)!.map((badge,index)=><span key={`${badge.className}-${index}`} className={`seat-badge ${badge.className}`} title={badge.title}>{badge.text}</span>)}
-              </div>}
-              </div>
+              <SeatMetadataStrip key={`${g.id}:${p.id}`} label={`${p.seat}号身份与状态`}
+                items={[
+                  ...(ended&&revealedRoleName?[{key:'role',className:`ended-seat-role-pill team-${revealedTeam??'blue'}`,text:revealedRoleShortName??revealedRoleName,title:revealedRoleName}]:[]),
+                  ...arenaBadges.get(p.id)!.map((badge,index)=>({...badge,key:`${badge.className}-${index}`,className:`seat-badge ${badge.className}`})),
+                ]} onDetails={()=>setSeatDetailsId(p.id)}/>
 
               {/* Hidden interactive prompt for screen-readers & test assertions */}
               <div className="seat-card-bottom sr-only">

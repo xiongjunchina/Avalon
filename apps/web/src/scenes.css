@@ -2113,16 +2113,16 @@ main.app-shell.is-live-table {
 }
 .is-live-table .seat-aura-ring { display: none; }
 .is-live-table .table-seat-card.is-on-team .seat-card-avatar {
-  border: 3px solid #00f2fe !important;
-  box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.5), 0 0 22px rgba(0, 242, 254, 0.95), inset 0 0 10px rgba(0, 242, 254, 0.5) !important;
+  border: 3px solid #6d28d9 !important;
+  box-shadow: 0 0 0 1px #fefcf5, 0 0 0 3px #6d28d9, 0 0 12px rgba(109, 40, 217, 0.42) !important;
 }
 .is-live-table .table-seat-card.is-captain .seat-card-avatar {
   border: 3px solid #ffd875 !important;
   box-shadow: 0 0 0 3px rgba(255, 216, 117, 0.5), 0 0 22px rgba(255, 216, 117, 0.95) !important;
 }
 .is-live-table .table-seat-card.is-captain.is-on-team .seat-card-avatar {
-  border: 3px solid #00f2fe !important;
-  box-shadow: 0 0 0 3px #ffd875, 0 0 24px rgba(0, 242, 254, 0.95) !important;
+  border: 3px solid #6d28d9 !important;
+  box-shadow: 0 0 0 1px #fefcf5, 0 0 0 3px #ffd875, 0 0 12px rgba(109, 40, 217, 0.42) !important;
 }
 .is-live-table .seat-online-dot.is-online { display: none; }
 .is-live-table .seat-num-badge { display: none; }

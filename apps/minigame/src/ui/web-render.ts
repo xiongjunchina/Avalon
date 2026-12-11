@@ -385,16 +385,21 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     const chipH=16;
     const d=n.avatarSize??44,py=n.y,nameH=18,nameSize=n.fontSize??12,roleSize=n.roleFontSize??11,wellY=py+d+22;
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
-    ctx.save();ctx.beginPath();ctx.rect(n.x,wellY,n.width,18);ctx.clip();let metaX=n.x-(n.metadataOffset??0);
-    for(const item of orbitMetadataLabels(n)){
-      const width=measureWebText(item.text,item.role?roleSize:12,'sans',item.role?'600':'700')+(item.role?0:8);
-      if(item.role){fill(ctx,{...n,x:metaX,y:wellY,width,height:18},'#fefcf5ed',4,'transparent');write(item.text,metaX+width/2,wellY+9,width,roleSize,'center',sans,'600',ink);}
-      else {const badge=badges.find(b=>b.label===item.text)!;fill(ctx,{...n,selected:false,x:metaX,y:wellY+1,width,height:chipH},badge.surface,4,badge.edge);write(item.text,metaX+width/2,wellY+9,width-8,12,'center',sans,'700',badge.ink);}
-      metaX+=width+2;
+    const labels=orbitMetadataLabels(n),page=Math.max(0,Math.min(labels.length-1,n.metadataPage??0)),item=labels[page];
+    ctx.save();ctx.beginPath();ctx.rect(n.x,wellY,n.width,18);ctx.clip();
+    if(item){
+      const width=measureWebText(item.text,item.role?roleSize:12,'sans',item.role?'600':'700')+(item.role?0:8),metaX=cx-width/2;
+      if(item.role){fill(ctx,{...n,x:metaX,y:wellY,width,height:16},'#fefcf5ed',4,'transparent');write(item.text,cx,wellY+8,width,roleSize,'center',sans,'600',ink);}
+      else {const badge=badges.find(b=>b.label===item.text)!;fill(ctx,{...n,selected:false,x:metaX,y:wellY,width,height:chipH},badge.surface,4,badge.edge);write(item.text,cx,wellY+8,width-8,12,'center',sans,'700',badge.ink);}
+      if(labels.length>1){const start=cx-(labels.length*4-1)/2;labels.forEach((_label,index)=>{ctx.fillStyle=index===page?'#78350f':'#b5a379';ctx.fillRect(start+index*4,wellY+17,index===page?3:1.5,1);});}
     }
     ctx.restore();
-    circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#0284c7':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
+    circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#6d28d9':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
+    if(n.selected){
+      ctx.save();ctx.beginPath();ctx.arc(cx,py+d/2,d/2-2.5,0,Math.PI*2);ctx.strokeStyle='#fefcf5';ctx.lineWidth=2;strokeFrame(ctx);
+      ctx.beginPath();ctx.arc(cx,py+d/2,d/2-1,0,Math.PI*2);ctx.strokeStyle='#6d28d9';ctx.lineWidth=3;strokeFrame(ctx);ctx.restore();
+    }
     const numberX=cx-d/2+10;
     fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},theme.background,3,theme.rule);
     write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',theme.goldInk);
@@ -1058,7 +1063,7 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.
   // Reverse paint order so a toast or fixed dock owns the tap instead of a covered seat.
   if(model.web!.document)return [...layout.nodes.filter(n=>!n.disabled&&['button','choice','tab'].includes(n.kind)&&n.y+n.height>(n.clipTop??v.top)&&n.y<(n.clipBottom??v.height-v.bottom)).reverse().sort((a,b)=>Number(Boolean(b.fixed))-Number(Boolean(a.fixed))),...layout.nodes.filter(n=>n.kind==='hitbox')].map(n=>navigationHitArea(n,v));
-  return [...layout.nodes].sort((a, b) => Number(Boolean(b.fixed)) - Number(Boolean(a.fixed)))
+  return [...layout.nodes].sort((a, b) => Number(Boolean(b.fixed)) - Number(Boolean(a.fixed)) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
     .filter(node => !node.disabled && !['label', 'panel', 'altar', 'metric'].includes(node.kind)
       && node.y + node.height > (node.clipTop ?? v.top) && node.y < (node.clipBottom ?? v.height - v.bottom)).map(n=>navigationHitArea(n,v));
 }

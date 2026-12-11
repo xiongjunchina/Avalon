@@ -755,6 +755,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     button('joinSubmit',doc.joinSubmitting?'正在加入…':'确认加入房间',y,{skin:'gold-button',fontSize:16,weight:'700',primary:true,disabled:doc.joinSubmitting||!draft.trim()},x,w,48);y+=62;
     button(model.web!.backId??'auxiliaryClose','返回首页',y,{skin:'pill',fontSize:14},x,w,44);y+=44;
     bodyEnd=y;
+  } else if(doc.kind==='public-status'){
+    modalHeader(model.title);
+    for(const [index,row] of model.rows.entries()){const line=txt(row.id,row.text,y,index===2?12:14,{fontFace:'sans',weight:index===0?'600':'400',tone:index===2?'muted':undefined,lineHeight:21});y+=line.height+12;}
+    bodyEnd=y;
   } else if(['confirm','tools'].includes(doc.kind)) {
     modalHeader(model.title);
     const ignored=new Set(['back','overlayClose',model.web!.backId??'back','result','rematch','report-result']);

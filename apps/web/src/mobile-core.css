@@ -757,16 +757,31 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 /* R11/R13: compact identity/status strip, with every full status accessible.
  * This footprint never changes with the current phase or number of badges. */
 .is-live-table .game-play-priority .arena-seat-meta {
-  position: relative; flex-direction: row; justify-content: flex-start;
-  overflow-x: auto; overflow-y: hidden; align-items: center;
+  position: relative; display: block; box-sizing: border-box;
+  overflow: hidden; border: 0;
 }
-.is-live-table .game-play-priority .arena-seat-meta > * { flex-shrink: 0; }
-.is-live-table .game-play-priority .arena-seat-meta .arena-status-badges {
+.is-live-table .game-play-priority .arena-seat-meta .arena-meta-rail {
   position: static !important; display: flex !important; flex-direction: row !important;
-  flex-wrap: nowrap !important; width: max-content !important; max-width: none !important;
-  justify-content: flex-start !important; gap: 3px !important;
+  flex-wrap: nowrap !important; width: 100% !important; max-width: 100% !important;
+  height: 16px; justify-content: flex-start !important; gap: 0 !important;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  scroll-snap-type: x mandatory; scroll-behavior: auto; overscroll-behavior-x: contain;
 }
-.is-live-table .game-play-priority .arena-seat-meta.has-more { cursor: pointer; border-bottom: 1px dashed #927128; }
+.arena-meta-rail::-webkit-scrollbar { width: 0; height: 0; }
+.is-live-table .game-play-priority .arena-meta-page {
+  flex: 0 0 100%; min-width: 100%; width: 100%; height: 16px;
+  display: flex; align-items: center; justify-content: center;
+  scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box;
+}
+.is-live-table .game-play-priority .arena-meta-page .seat-badge { letter-spacing: 0 !important; }
+.is-live-table .game-play-priority .arena-seat-meta.has-more { cursor: pointer; }
+.arena-meta-pages {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  display: flex; justify-content: center; align-items: center; gap: 1px;
+  pointer-events: none;
+}
+.arena-meta-pages > span { flex: 0 0 2px; height: 2px; border-radius: 50%; background: #bca36b; }
+.arena-meta-pages > .is-current { background: #78350f; }
 .seat-details-sheet { width: min(90vw,430px); padding: 16px; box-sizing: border-box; border: 1px solid #d4af37; border-radius: 16px; background: #fefcf5; color: #241208; }
 .seat-details-sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .seat-details-sheet h2 { font: 700 18px/1.4 var(--sans); margin: 0; }

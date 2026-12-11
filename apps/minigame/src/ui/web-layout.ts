@@ -27,6 +27,7 @@ export function resultHeroGeometry(width:number,self:string,reason:string){
 }
 
 export interface WebSurface {
+  metadataPages?:import('./orbit-metadata.js').OrbitMetadataPages;
   animationTime?:number;
   soundPreferences?:{music:boolean;effects:boolean};
   voice?:{players?:Record<string,'live'|'speaking'>;message?:string;joined:boolean;connecting:boolean;muted:boolean;deafened:boolean;members:number;speakers:number};
@@ -57,7 +58,7 @@ export interface WebNode extends HitRegion {
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
-  avatarSize?:number; roleFontSize?:number; statusHeight?:number; metadataOffset?:number; metadataWidth?:number; rotation?:number; collisionRegions?:TableRect[];
+  avatarSize?:number; roleFontSize?:number; statusHeight?:number; metadataOffset?:number; metadataWidth?:number; metadataPage?:number; metadataKey?:string; rotation?:number; collisionRegions?:TableRect[];
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
   teamStatus?: '已选' | '出征';
 }
@@ -294,13 +295,12 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});
     });
-    const metadataHits:WebNode[]=[];
     for(const seat of nodes.filter(n=>n.skin==='orbit-seat')){
-      const labels=orbitMetadataLabels(seat),total=labels.reduce((sum,label,i)=>sum+(i?2:0)+measureWebText(label.text,label.role?11:12,'sans',label.role?'600':'700')+(label.role?0:8),0),maxX=Math.max(0,total-seat.width);
-      seat.metadataWidth=total;seat.metadataOffset=Math.min(maxX,Math.max(0,model.horizontalScroll??0));
-      if(maxX){add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,scrollMaxX:maxX});metadataHits.push(nodes.at(-1)!);}
+      const labels=orbitMetadataLabels(seat),key=game.id+'|'+JSON.stringify(labels.map(label=>label.text)),stored=web.metadataPages?.[seat.id];
+      const page=stored?.key===key?Math.max(0,Math.min(labels.length-1,stored.page)):0;
+      seat.metadataKey=key;seat.metadataPage=page;seat.metadataWidth=labels.length*seat.width;seat.metadataOffset=page*seat.width;
+      if(labels.length)add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,metadataKey:key,metadataPage:page,metadataWidth:labels.length*seat.width,...(labels.length>1?{scrollMaxX:(labels.length-1)*seat.width}:{})});
     }
-    const metadataMax=Math.max(0,...metadataHits.map(n=>n.scrollMaxX??0));for(const hit of metadataHits)hit.scrollMaxX=metadataMax;
     const dockY=arenaTop+arenaH+4;
     add('panel','action-dock','',12,dockY,w-24,actionH,{skin:'card'});
     const px=20,pw=w-40,py=ended?tableBottom-44:dockY+actionStyle.inset;
