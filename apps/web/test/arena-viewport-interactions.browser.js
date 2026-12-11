@@ -1,6 +1,6 @@
 // Real GamePanel, CSS and projected states; all API/socket traffic stays synthetic.
 async(page)=>{
-  const tag='interaction',out='/Users/xjun/Gitrepo/Avalon/docs/arena-viewport-20261211',reports=[];
+  const tag='interaction',out='/Users/xjun/Gitrepo/Avalon/docs/arena-ellipse-20261211',reports=[];
   for(const viewport of [{width:393,height:650,count:12},{width:320,height:568,count:12}]){
     const context=await page.context().browser().newContext({viewport}),p=await context.newPage(),errors=[],sockets=[],commands=[];let fixture;
     p.setDefaultTimeout(7000);p.on('pageerror',e=>errors.push(e.message));

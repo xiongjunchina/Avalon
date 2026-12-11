@@ -206,7 +206,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         Object.assign(copy,narrow?{x:tools.length===5?44:48,width:toolX-(tools.length===5?44:48)-4,skin:'table-compact-room'}:{width:toolX-54});
         if(narrow&&tools.length===5)Object.assign(back,{width:24});
         tools.forEach(([id],i)=>{const n=nodes.find(n=>n.id===id&&n.badge==='table-toolbar')!;Object.assign(n,{x:toolX+i*(tw+gap),y:nav.top+3,width:tw,height:26,fontSize:10});});
-        y=nav.bodyTop;
+        y=nav.bodyTop-(game&&w<560?4:0);
       }
     }
     const tableContentTop=y;
@@ -255,19 +255,19 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const baseSize=game.missionSizes[game.mission-1]??0,size=gameTeamSize(game),sizeLabel=stage==='discussion'&&size>baseSize?baseSize+'–'+size:String(size),validTeamSize=stage==='discussion'?selected.length>=baseSize&&selected.length<=size:selected.length===size;
     const assassin=stage==='assassination'?game.players.find(p=>p.id===game.assassinId):undefined;
     const phaseText=proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
-    const narrowArena=w<360,roundHeight=narrowArena?20:24;
+    const narrowArena=w<360,phoneArena=w<560,roundHeight=phoneArena?18:24,roundGap=phoneArena?2:4;
     add('label','table-mode',game.brawl?'仙魔乱斗':'经典推理',12,y,65,roundHeight,{skin:'badge',fontSize:10,tone:'gold'});
     const shortPhase=proposing?(captain?.seat??'?')+'号'+(stage==='proposing'?'点将':'论道')+' '+selected.length+'/'+sizeLabel:stage==='mission'?'已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0):(model.rows.find(r=>r.id==='status')?.text.split(' · ').at(-1)??'等待操作');
-    add('label','current-round','第'+game.mission+'难 · '+sizeLabel+(tightView?'人':' 人出征')+(game.failuresRequired>=2?' · 需2败':'')+' · '+(tightView&&!ended?shortPhase:wins+':'+losses),81,y,w-93,roundHeight,{skin:'current-summary',fontSize:11});y+=roundHeight+4;
+    add('label','current-round','第'+game.mission+'难 · '+sizeLabel+(tightView?'人':' 人出征')+(game.failuresRequired>=2?' · 需2败':'')+' · '+(tightView&&!ended?shortPhase:wins+':'+losses),81,y,w-93,roundHeight,{skin:'current-summary',fontSize:11});y+=roundHeight+roundGap;
     const guardian=ended&&game.revealedRoles?assignLoyalGuardians(game.id,game.players,game.revealedRoles,game.rulesetVersion):{},demons=ended&&game.revealedRoles?assignFemaleDemons(game.id,game.players,game.revealedRoles):{};
     const revealedName=(id:string)=>{const b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''],r=game.revealedRoles?.[id];return b?.name??(r?formatRoleName(r,guardian[id],demons[id]):'未知身份');};
-    const phaseTop=y,phaseHeight=narrowArena?34:48;
+    const phaseTop=y,phaseHeight=phoneArena?34:48;
     if(ended){const own=game.revealedRoles?.[web.user?.id??''],ownTeam=own?teamOf(own):web.ownTeam,headline=game.result!.winner===null?'本局不计胜负':game.result!.winner===ownTeam?'本局胜利！':'本局失败';
-      const heroH=narrowArena?34:44;
+      const heroH=phoneArena?34:44;
       add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=heroH+4;
     }else {
       const phaseEntry=narrowArena&&stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success'),phaseW=phaseEntry?w-112:w-24,lines=wrapText(phaseText,phaseW-8,t=>measureWebText(t,12,'sans','600'));
-      add('label','phase-summary',phaseText,12,phaseTop+(narrowArena?0:4),phaseW,narrowArena?34:40,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'600',lines,lineHeight:narrowArena?17:18});
+      add('label','phase-summary',phaseText,12,phaseTop+(phoneArena?0:4),phaseW,phoneArena?34:40,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'600',lines,lineHeight:phoneArena?17:18});
       if(phaseEntry)add('button','openMission','出牌 ›',w-88,phaseTop+1,76,32,{skin:'core-action',fontFace:'sans',fontSize:16,weight:'700',primary:true});
     }
     y=phaseTop+phaseHeight;

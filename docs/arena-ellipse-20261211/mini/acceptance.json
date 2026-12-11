@@ -1,0 +1,56 @@
+{
+  "status": "passed",
+  "runId": "ellipse-mini-d6060473-e3ce-46c4-a893-62c949c9fb56",
+  "captures": 11,
+  "firstScreen393": {
+    "counts": [
+      9,
+      11,
+      12
+    ],
+    "allPlayers": true,
+    "contextActions": true,
+    "fiveMenus": true
+  },
+  "actorRows": 4,
+  "metadataGesture": "horizontal reaches end without vertical scroll/tap; vertical remains available; geometry unchanged",
+  "sameMatchGeometry": true,
+  "missionModal": "unchanged and not retested",
+  "mathematicalEllipse": true,
+  "sourceHashesMatch": true,
+  "persistedResources": {
+    "accounts": [],
+    "rooms": [],
+    "games": [],
+    "databases": [],
+    "services": []
+  },
+  "smallViewport": {
+    "width": 320,
+    "height": 568,
+    "allPlayers": false,
+    "fiveMenus": true,
+    "overflowPlayers": [
+      {
+        "seat": 5,
+        "overlap": 69.65540125082623
+      },
+      {
+        "seat": 6,
+        "overlap": 110.8413858029246
+      },
+      {
+        "seat": 7,
+        "overlap": 98.40122926288382
+      },
+      {
+        "seat": 8,
+        "overlap": 11.500433999350719
+      }
+    ],
+    "contextActionBottom": 663,
+    "bodyBottom": 492,
+    "extraScrollRequired": 171,
+    "note": "The genuine readable ellipse needs scrolling on 320x568; all five menus remain fixed. No rectangular fallback or size reduction."
+  }
+}

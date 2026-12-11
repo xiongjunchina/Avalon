@@ -1,0 +1,11 @@
+e7367a4c76c44b5c364a9dab33339aa23b1e59d2f3934aab96f0db7dd73ec56d  apps/minigame/src/ui/web-layout.ts
+958ecd6c087f17d8abcf5ed7f74c290977d58f0f700fd7fbb07a1ab6b5a10acc  apps/minigame/test/game-core-emphasis.test.ts
+6140b81aff55e14f3820526bbe290a658b3df08c45e490ede13ab4e30741a63c  apps/minigame/test/practice-arena-regression.test.ts
+a4fa676a64b3fbcb5db2c99df602f6862043fb8954627d9f525a7f644020830e  apps/web/src/mobile-core.css
+0433e361cbc595c8d94e3c148aa91ea6bf513d316365f3a7a3ab3edbbb07dd0d  apps/web/src/stable-table-layout.ts
+34c8d1049067bc6456c8d53d1e87bd0b5628b38bb5016ed34d57b00f83912ce1  apps/web/test/arena-stable-extra.browser.js
+9b234203e07a611c5b2f53150fdb42e69fb3ff33a42d7bbbbc463d41262179ce  apps/web/test/arena-viewport-interactions.browser.js
+de43196316efae27df7251dc4bccfeb1bdac25441f6f965703082bf4cb37c6a3  apps/web/test/arena-viewport.browser.js
+5981b3802f9df0cec53a95590c5bae8b732bc441dc532343caa425beabf0fc97  apps/web/test/stable-table-layout.test.ts
+163b931e249c611c0a125ca3f52cef44fa331b9879f14899fdcdf0a6adca1ddd  skills/avalon-ui/SKILL.md
+0882db30fc74cc49affe052a120f036c8bff7030edab515710a09cdc1496427e  skills/avalon-ui/references/requirements.md

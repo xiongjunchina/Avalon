@@ -843,3 +843,27 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   box-sizing:border-box !important; height:32px !important; min-height:0 !important;
   display:flex; align-items:center; justify-content:center; line-height:18px !important;
 }
+
+/* Keep the approved ellipse: recover room from repeated spacing, never by
+ * changing the player's orbit to rows or a rounded rectangle. */
+@media (max-width:600px) {
+  .is-live-table .game-play-priority { gap:2px !important; }
+  .is-live-table .game-play-priority .table-action-dock { gap:2px !important; }
+  .is-live-table .game-play-priority .arena-phase-slot {
+    height:40px !important; min-height:40px !important; max-height:40px !important; flex-basis:40px !important;
+  }
+  .is-live-table .game-play-priority .assassination-compact-banner { padding:2px 8px; gap:0; font-size:12px; line-height:16px; }
+  .is-live-table .game-play-priority .assassination-actor { font-size:14px; line-height:18px; }
+}
+@media (max-width:359px) {
+  /* A genuinely narrow ellipse remains readable and scrollable; its menus
+     keep their own viewport dock rather than disappearing below the orbit. */
+  html.game-arena-page .is-live-table .game-play-priority .dock-utility-row {
+    position:fixed !important; left:4px !important; right:4px !important;
+    bottom:calc(4px + env(safe-area-inset-bottom,0px)) !important;
+    width:calc(100% - 8px) !important; z-index:40;
+  }
+  html.game-arena-page .is-live-table .game-play-priority .table-action-dock {
+    padding-bottom:52px !important;
+  }
+}

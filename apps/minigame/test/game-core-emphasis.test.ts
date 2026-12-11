@@ -40,13 +40,13 @@ test('one stable player arena keeps the same table and card coordinates across l
   const arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),menus=nodes.filter(n=>n.badge==='utility');
   const geometry=JSON.parse(arena.detail!),heading=nodes.find(n=>n.id==='current-round')!;
   assert.equal(geometry.stable,true);
-  assert.equal(arena.y,heading.y+28+48,'the fixed phase/result slot keeps the same upper anchor');
+  assert.equal(arena.y,heading.y+20+34,'the fixed phase/result slot keeps the same upper anchor');
   const footprint={arena:[arena.x,arena.y,arena.width,arena.height],table:[table.x,table.y,table.width,table.height,table.rotation],seats:seats.map(s=>[s.count,s.x,s.y,s.width,s.height,s.avatarSize,s.collisionRegions])};
   if(baseline)assert.deepEqual(footprint,baseline,'phase, captain and statuses cannot refit the scene');else baseline=footprint;
   assert.ok(Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y))>=arena.height-1);
   assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001,'actions follow the fixed arena without another retained host');
   assert.ok(menus.every(n=>n.y+n.height<=viewport.height-viewport.bottom+layout.maxScroll+1),'all menus remain reachable by scrolling');
-  assert.equal(geometry.orbitShape,'rounded-perimeter');assert.equal(table.rotation,-10);
+  assert.notEqual(geometry.orbitShape,'rounded-perimeter');assert.equal(geometry.ellipse.rotation,35);assert.equal(table.rotation,-10);
   assert.ok(Math.abs(table.width/table.height-TABLE_ART_ASPECT_RATIO)<1e-6);
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
   for(const [i,s]of seats.entries()){
@@ -92,8 +92,8 @@ test('short native screens keep complete readable cards and clip scrolling below
  const model=f.model(),v={...viewport,width:320,height:568,menuButton:{left:222,right:310,top:44,bottom:76,width:88,height:32}};
  const first=layoutWebScreen(model,v),seats=first.nodes.filter(n=>n.skin==='orbit-seat');
  const arena=first.nodes.find(n=>n.id==='arena-frame')!,table=first.nodes.find(n=>n.id==='pantao-table')!,geometry=JSON.parse(arena.detail!),polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
- assert.equal(table.rotation,-10,'the compact rounded perimeter keeps the approved table artwork orientation');
- assert.equal(geometry.orbitShape,'rounded-perimeter');
+ assert.equal(table.rotation,geometry.ellipse.rotation-45,'the true ellipse and table keep the approved directional relationship');
+ assert.notEqual(geometry.orbitShape,'rounded-perimeter');
  assert.equal(seats.find(n=>n.selfPlayer)?.detail,'已投');
  assert.ok(seats.every(n=>n.avatarSize!>=40&&n.fontSize!>=12));
  assert.ok(seats.every(n=>n.x>=0&&n.x+n.width<=v.width&&n.y>=arena.y-.001&&n.y+n.height<=arena.y+arena.height+.001),'readable cards stay within the scrollable arena without horizontal scrolling');
