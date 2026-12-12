@@ -1,4 +1,5 @@
-import {useLayoutEffect,useRef,useState,type KeyboardEvent} from 'react';
+import {type KeyboardEvent} from 'react';
+import {compactSeatRestrictions,seatCornerBadgeLayout} from './seat-status-layout';
 
 export interface SeatMetadataItem {
   key:string;
@@ -8,60 +9,51 @@ export interface SeatMetadataItem {
   critical?:boolean;
 }
 
-/** Public projected information only; pagination never changes a seat's footprint. */
+/** Fixed B edge anchors, independent of captain, vote, phase and other badges. */
+export function SeatCornerBadges({items,avatarSize}:{items:SeatMetadataItem[];avatarSize:number}){
+  const layout=seatCornerBadgeLayout(avatarSize);
+  const captain=items.find(item=>/badge-(?:next-)?captain/.test(item.className));
+  const vote=items.find(item=>/chip-/.test(item.className)&&!item.className.includes('chip-pending'));
+  const voteKind=vote?.className.includes('chip-approve')?'approve':vote?.className.includes('chip-reject')?'reject':vote?.className.includes('chip-abstain')?'abstain':'neutral';
+  return <>
+    {captain&&<span className="seat-corner seat-corner-captain" data-seat-corner="captain"
+      style={{left:layout.captain.x,top:layout.captain.y,width:layout.size,height:layout.size}}
+      role="img" aria-label={captain.text} title={captain.title??captain.text}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 4 4-7 4 7 5-4-3 12H6L3 7Z"/><path d="M7 21h10"/></svg>
+    </span>}
+    {vote&&<span className={`seat-corner seat-corner-${voteKind}`} data-seat-corner="vote"
+      style={{left:layout.vote.x,top:layout.vote.y,width:layout.size,height:layout.size}}
+      role="img" aria-label={vote.text} title={vote.title??vote.text}>
+      {voteKind==='neutral'?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 11h8"/><circle cx="12" cy="16" r="2"/></svg>:<span aria-hidden="true">{voteKind==='approve'?'✓':voteKind==='reject'?'×':'−'}</span>}
+    </span>}
+  </>;
+}
+
+/** Only operative restrictions and nonredundant effects share this fixed row. */
 export function SeatMetadataStrip({label,items,onDetails}:{
   label:string;
   items:SeatMetadataItem[];
   onDetails:()=>void;
 }){
-  const rail=useRef<HTMLDivElement>(null);
-  const [page,setPage]=useState(0);
-  const gesture=useRef({x:0,y:0,moved:false});
-  const restrictions=items.filter(item=>item.critical);
-  const restrictionOrder=['避嫌','镇压','排除','禁选','罚禁','流沙','结茧','吞天'];
-  const restriction=[...restrictions].sort((a,b)=>(restrictionOrder.indexOf(a.text)<0?99:restrictionOrder.indexOf(a.text))-(restrictionOrder.indexOf(b.text)<0?99:restrictionOrder.indexOf(b.text)))[0];
-  const restrictionText=restriction
-    ?restrictions.length>1?`${restriction.text} +${restrictions.length-1}`:restriction.text
-    :undefined;
-  const displayItems=restriction?[{...restriction,text:restrictionText!}]:items;
-  const restrictionSummary=restrictions.length?`限制：${restrictions.map(item=>item.text).join('、')}；${restrictions.length>1?`共${restrictions.length}项限制；`:''}`:'';
-  const contentKey=JSON.stringify(displayItems);
-  const multiple=displayItems.length>1;
-  useLayoutEffect(()=>{
-    if(rail.current)rail.current.scrollLeft=0;
-    setPage(0);
-  },[contentKey]);
-  const goTo=(next:number)=>{
-    const index=Math.max(0,Math.min(displayItems.length-1,next));
-    if(rail.current)rail.current.scrollLeft=index*rail.current.clientWidth;
-    setPage(index);
-  };
+  const role=items.find(item=>item.className.includes('ended-seat-role-pill'));
+  const restrictions=compactSeatRestrictions(items.filter(item=>item.critical).map(item=>item.text));
+  const compact:SeatMetadataItem[]=role?[role]:[
+    ...restrictions.map(text=>({key:'restriction-'+text,text,className:'seat-badge badge-banned'})),
+    ...items.filter(item=>item.className.includes('badge-jingu-ally')||item.className.includes('badge-assassinated')||item.text==='双倍票'&&!restrictions.includes('禁投'))
+      .map(item=>({...item,text:item.text==='双倍票'?'×2':item.text.replace(/^📿\s*/,''),title:item.title??item.text})),
+  ];
+  const description=items.map(item=>item.title&&item.title!==item.text?`${item.text}：${item.title}`:item.text).join('；');
   const onKeyDown=(event:KeyboardEvent<HTMLDivElement>)=>{
-    event.stopPropagation();
-    if(event.key==='Enter'||event.key===' '){event.preventDefault();onDetails();return;}
-    const next=event.key==='ArrowRight'?page+1:event.key==='ArrowLeft'?page-1:
-      event.key==='Home'?0:event.key==='End'?displayItems.length-1:undefined;
-    if(next!==undefined){event.preventDefault();goTo(next);}
+    if(event.key==='Enter'||event.key===' '){event.stopPropagation();event.preventDefault();onDetails();}
   };
-  const current=Math.min(page,Math.max(0,displayItems.length-1));
-  return <div className={`arena-seat-meta${multiple?' has-more':''}${restriction?' is-critical':''}`} role={items.length?'button':undefined}
+  return <div className={`arena-seat-meta${restrictions.length?' is-critical':''}`} role={items.length?'button':undefined}
     tabIndex={items.length?0:undefined} data-status-count={items.length}
-    aria-label={items.length?`${label}：${displayItems[current].text}，第${current+1}/${displayItems.length}项。${restrictionSummary}${multiple?'左右滑动或方向键切换；':''}点击查看完整身份与状态`:label}
-    title={items.length?`${restrictionSummary}点击查看完整身份与状态`:undefined}
+    aria-label={items.length?`${label}：${description}。点击查看完整身份与状态`:label}
+    title={items.length?description:undefined}
     onKeyDown={items.length?onKeyDown:undefined}
-    onPointerDown={event=>{gesture.current={x:event.clientX,y:event.clientY,moved:false};}}
-    onPointerMove={event=>{if(Math.hypot(event.clientX-gesture.current.x,event.clientY-gesture.current.y)>6)gesture.current.moved=true;}}
-    onClick={event=>{event.stopPropagation();if(items.length&&!gesture.current.moved)onDetails();gesture.current.moved=false;}}>
-    <div className="arena-status-badges arena-meta-rail" ref={rail} onScroll={event=>{
-      const target=event.currentTarget;
-      if(target.clientWidth)setPage(Math.max(0,Math.min(displayItems.length-1,Math.round(target.scrollLeft/target.clientWidth))));
-    }}>
-      {displayItems.map((item,index)=><span className="arena-meta-page" data-status-page={index+1} key={item.key}>
-        <span className={item.className} title={item.title}>{item.text}</span>
-      </span>)}
+    onClick={event=>{event.stopPropagation();if(items.length)onDetails();}}>
+    <div className="arena-status-badges arena-meta-inline">
+      {compact.map(item=><span key={item.key} className={item.className} data-seat-status={item.text} title={item.title}>{item.text}</span>)}
     </div>
-    {multiple&&<span className="arena-meta-pages" aria-hidden="true">
-      {displayItems.map((item,index)=><span key={item.key} className={index===current?'is-current':undefined}/>)}
-    </span>}
   </div>;
 }

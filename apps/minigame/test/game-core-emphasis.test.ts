@@ -60,14 +60,13 @@ test('one stable player arena keeps the same table and card coordinates across l
  }
 });
 
-test('mobile mission uses one entry and keeps moderate choices and submission in its actual mission modal',()=>{
- const f=fixture('mission'),nodes=layoutWebScreen(f.model(),viewport).nodes,entry=nodes.find(n=>n.id==='openMission')!;
- assert.ok(entry);assert.equal(entry.height,48);assert.ok(!nodes.find(n=>n.id==='mission-choice:success'));
- assert.equal(handleGameOverlay(f.ui,f.room,'openMission',f.practice.user.id),true);
- const modal=f.model();assert.equal(modal.web!.document!.kind,'mission');const choices=layoutWebScreen(modal,viewport).nodes;
+test('mobile mission places both choices and confirmation in the approved compact main-page row',()=>{
+ const f=fixture('mission'),nodes=layoutWebScreen(f.model(),viewport).nodes;
+ assert.ok(!nodes.find(n=>n.id==='openMission'));assert.equal(f.model().web!.page,'table');
+ const choices=nodes;
  const a=choices.find(n=>n.id==='mission-choice:success')!,b=choices.find(n=>n.id==='mission-choice:fail')!,submit=choices.find(n=>n.id==='submitMission')!;
- assert.equal(a.y,b.y);assert.ok(a.x+a.width<b.x);for(const n of [a,b,submit]){assert.equal(n.height,48);assert.equal(n.fontSize,16);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
- assert.ok(submit.y>=a.y+a.height+6);assert.ok(submit.width>a.width*1.9);assert.equal(submit.skin,'compact-mission-submit');
+ assert.equal(a.y,b.y);assert.equal(submit.y,a.y);assert.ok(a.x+a.width<b.x);for(const n of [a,b,submit]){assert.equal(n.height,44);assert.equal(n.fontSize,14);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
+ assert.ok(submit.x>b.x+b.width);assert.ok(submit.width>a.width);assert.equal(submit.skin,'mission-inline-submit');
  assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
 });
 

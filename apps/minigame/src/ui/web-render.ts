@@ -1,4 +1,5 @@
 import {CORE_ACTION_STYLE as actionStyle} from '../../../web/src/core-action-style.js';
+import {compactSeatRestrictions,seatCornerBadgeLayout} from '../../../web/src/seat-status-layout.js';
 import {theme, paper, blueCard, redCard, greenCard, goldButton} from './theme.js';
 import {ScrollRasterCache} from './scroll-raster-cache.js';
 import {hasLinearScrollGeometry} from './scroll-layout-cache.js';
@@ -8,7 +9,7 @@ import {blurBackdrop} from './backdrop.js';
 import {setDocumentTextMeasurer,measureWebText} from './web-document-layout.js';
 import type { Artwork } from './assets.js';
 import { hitTest, wrapText, textGraphemes, type HitRegion, type SafeViewport } from './layout.js';
-import { resultHeroGeometry, layoutWebScreen, orbitMetadataLabels, type WebNode, type WebLayout } from './web-layout.js';
+import { resultHeroGeometry, layoutWebScreen, type WebNode, type WebLayout } from './web-layout.js';
 import type { ScreenModel } from './widgets.js';
 
 // Matches apps/web/src/scenes.css (Scheme A-2).
@@ -263,7 +264,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='orbit-metadata-hitbox')return;
   if(n.skin==='phase-summary'){
     fill(ctx,n,'#fefcf5ed',8,'#d8bc70');const lines=n.lines??[n.text],lh=n.lineHeight??18;
-    lines.forEach((line,i)=>write(line,cx,cy+(i-(lines.length-1)/2)*lh,n.width-8,12,'center',sans,'600',theme.text));return;
+    lines.forEach((line,i)=>write(line,cx,cy+(i-(lines.length-1)/2)*lh,n.width-8,12,'center',sans,n.weight??'600',n.tone==='red'?theme.danger:theme.text));return;
   }
   if(n.skin==='tool-action'){
     ctx.save();if(n.disabled)ctx.globalAlpha=.55;
@@ -385,35 +386,33 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(info.reason??'',n.x+12,n.y+(tight?27:42),n.width-24,tight?10:12,'left',sans,'500',theme.text);return;
   }
   if(n.skin==='orbit-seat'){
-    const badges:{label:string;surface:string;edge:string;ink:string}[]=[];
-    if(n.badge?.includes('队长'))badges.push({label:'队长',surface:'#facc52',edge:'#8a4b06',ink:'#422006'});
-    if(n.badge?.includes('胜'))badges.push({label:'胜利',surface:'#166534',edge:'#064320',ink:theme.field});
-    if(n.teamStatus)badges.push({label:n.teamStatus,surface:'#075985',edge:'#063b5b',ink:theme.field});
-    else if(n.selected&&!n.roleText)badges.push({label:'锁定',surface:'#9f1239',edge:'#630d26',ink:theme.field});
-    if(n.detail){
-      const voteColor:Record<string,string>={'赞成':'#166534','反对':'#991b1b','弃权':'#674c18','已投':'#166534','待投':'#475569'};
-      if(voteColor[n.detail])badges.push({label:n.detail,surface:voteColor[n.detail]!,edge:'#352f27',ink:theme.field});
-    }
-    const chipH=16;
     const d=n.avatarSize??44,py=n.y,nameH=18,nameSize=n.fontSize??12,roleSize=n.roleFontSize??11,wellY=py+d+22;
     const ink=n.team==='blue'?theme.blue:n.team==='red'?theme.danger:theme.text;
-    const labels=orbitMetadataLabels(n),page=Math.max(0,Math.min(labels.length-1,n.metadataPage??0)),item=labels[page];
-    ctx.save();ctx.beginPath();ctx.rect(n.x,wellY,n.width,18);ctx.clip();
-    if(n.metadataPinned){
-      fill(ctx,{...n,selected:false,x:n.x,y:wellY,width:n.width,height:18},'#991b1b',4,'#630d26');write(n.metadataPinned,cx,wellY+9,n.width-2,12,'center',sans,'700','#fffaf0');
-    }else if(item){
-      const width=measureWebText(item.text,item.role?roleSize:12,'sans',item.role?'600':'700')+(item.role?0:8),metaX=cx-width/2;
-      if(item.role){fill(ctx,{...n,x:metaX,y:wellY,width,height:16},'#fefcf5ed',4,'transparent');write(item.text,cx,wellY+8,width,roleSize,'center',sans,'600',ink);}
-      else {const badge=badges.find(b=>b.label===item.text)!;fill(ctx,{...n,selected:false,x:metaX,y:wellY,width,height:chipH},badge.surface,4,badge.edge);write(item.text,cx,wellY+8,width-8,12,'center',sans,'700',badge.ink);}
-      if(labels.length>1){const start=cx-(labels.length*4-1)/2;labels.forEach((_label,index)=>{ctx.fillStyle=index===page?'#78350f':'#b5a379';ctx.fillRect(start+index*4,wellY+17,index===page?3:1.5,1);});}
+    if(n.roleText){
+      fill(ctx,{...n,y:wellY,height:16},'#fefcf5ed',4,'transparent');write(n.roleText,cx,wellY+8,n.width,roleSize,'center',sans,'600',ink);
+    }else{
+      const restrictions=compactSeatRestrictions(n.criticalStatuses??[]),auxiliary=(n.auxiliaryStatuses??[]).filter(label=>label!=='×2'||!restrictions.includes('禁投'));
+      const labels=[...restrictions,...auxiliary],widths=labels.map(label=>measureWebText(label,10,'sans','700')+6),gap=2;
+      let x=cx-(widths.reduce((sum,width)=>sum+width,0)+Math.max(0,labels.length-1)*gap)/2;
+      labels.forEach((label,index)=>{const width=widths[index]!,critical=restrictions.includes(label);fill(ctx,{...n,selected:false,x,y:wellY,width,height:15},critical?(label==='禁投'?'#6e345e':'#a91e43'):'#5c451e',4,'#fff0c9');write(label,x+width/2,wellY+7.5,width-6,10,'center',sans,'700','#fffaf0');x+=width+gap;});
     }
-    ctx.restore();
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#6d28d9':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     image(n.image,cx-d/2+1,py+1,d-2,d-2,true);
     if(n.selected){
       ctx.save();ctx.beginPath();ctx.arc(cx,py+d/2,d/2-2.5,0,Math.PI*2);ctx.strokeStyle='#fefcf5';ctx.lineWidth=2;strokeFrame(ctx);
       ctx.beginPath();ctx.arc(cx,py+d/2,d/2-1,0,Math.PI*2);ctx.strokeStyle='#6d28d9';ctx.lineWidth=3;strokeFrame(ctx);ctx.restore();
     }
+    const corners=seatCornerBadgeLayout(d),avatarX=cx-d/2;
+    const corner=(kind:'captain'|'vote',symbol:string,surface:string,foreground:string)=>{
+      const anchor=corners[kind],x=avatarX+anchor.x,y=py+anchor.y,size=corners.size;
+      circle(ctx,x+size/2,y+size/2,size/2,surface,'#fff8df');
+      if(kind==='captain'){
+        ctx.save();ctx.strokeStyle=foreground;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+3.5,y+5);ctx.lineTo(x+6,y+8);ctx.lineTo(x+8.5,y+3.5);ctx.lineTo(x+11,y+8);ctx.lineTo(x+13.5,y+5);ctx.lineTo(x+12,y+12.5);ctx.lineTo(x+5,y+12.5);ctx.closePath();strokeFrame(ctx);ctx.restore();
+      }else write(symbol,x+size/2,y+size/2,size-3,12,'center',sans,'700',foreground);
+    };
+    if(n.badge?.includes('队长'))corner('captain','','#ffe08a','#6e3a00');
+    const vote:Record<string,[string,string]>={'赞成':['✓','#146d42'],'反对':['×','#a11d3b'],'弃权':['−','#674c18'],'已投':['▣','#4f5268'],'已出牌':['▣','#4f5268']};
+    if(n.detail&&vote[n.detail]){const [symbol,surface]=vote[n.detail]!;corner('vote',symbol,surface,'#ffffff');}
     const numberX=cx-d/2+10;
     fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},theme.background,3,theme.rule);
     write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',theme.goldInk);
@@ -518,14 +517,14 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     return;
 
   }
-  if(['core-action','compact-mission-submit','mission-card','vote-choice','vote-submit'].includes(n.skin??'') || n.skin==='dragon-button'&&n.id==='submitMission'){
-    const vote=n.skin==='vote-choice',choice=n.skin==='mission-card'||vote,success=n.tone==='green',accent=success?theme.success:n.tone==='gold'?theme.goldInk:theme.danger;
+  if(['core-action','compact-mission-submit','mission-card','mission-inline-card','mission-inline-submit','vote-choice','vote-submit'].includes(n.skin??'') || n.skin==='dragon-button'&&n.id==='submitMission'){
+    const inline=n.skin==='mission-inline-card'||n.skin==='mission-inline-submit',vote=n.skin==='vote-choice',choice=n.skin==='mission-card'||n.skin==='mission-inline-card'||vote,success=n.tone==='green',accent=success?theme.success:n.tone==='gold'?theme.goldInk:theme.danger;
     const colors=choice?(n.selected?[accent,accent]:success?[theme.greenWash,theme.field]:n.tone==='gold'?paper:[theme.redWash,theme.field]):n.primary&&!n.disabled?goldButton:paper;
     const ink=choice?(n.selected?theme.field:accent):n.disabled?theme.muted:theme.text;
     ctx.save();shadow(ctx,theme.shadow,5,2);
     fill(ctx,n,choice&&n.selected?accent:gradient(ctx,n,colors,180),actionStyle.radius,choice?accent:n.disabled?theme.rule:theme.border);ctx.shadowBlur=0;
-    const size=actionStyle.fontSize,available=n.width-actionStyle.paddingX*2;
-    const mark=vote?n.badge??'':choice?(n.selected?'✓':success?'＋':'×'):'';
+    const size=inline?14:actionStyle.fontSize,available=n.width-(inline?12:actionStyle.paddingX*2);
+    const mark=vote?n.badge??'':choice?(n.selected?'✓':inline?'':success?'＋':'×'):'';
     const titleWidth=measureWebText(n.text,size,'sans',actionStyle.fontWeight),markWidth=mark?measureWebText(mark,size,'sans',actionStyle.fontWeight):0;
     if(mark&&titleWidth+markWidth+6<=available){
       const left=cx-(titleWidth+markWidth+6)/2;

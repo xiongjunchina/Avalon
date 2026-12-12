@@ -6,7 +6,7 @@ import {gameScreen} from '../src/screens/game.js';
 import {layoutWebScreen,orbitMetadataLabels} from '../src/ui/web-layout.js';
 import {renderScreen} from '../src/ui/widgets.js';
 import {hitTest} from '../src/ui/layout.js';
-import {metadataPageAfterDrag,syncMetadataPages,publicPlayerStatusScreen} from '../src/ui/orbit-metadata.js';
+import {orbitCriticalCaption,publicPlayerStatusScreen} from '../src/ui/orbit-metadata.js';
 
 const viewport={width:393,height:650,top:44,bottom:34};
 function fixture(){
@@ -17,16 +17,13 @@ function fixture(){
  const model=gameScreen(room,practice.user,{privateRoleVisible:false,ballotVisible:false});model.web!.practice=true;
  return {model,id:'player:'+practice.user.id};
 }
-test('dense native metadata reserves whole pages and selects only a complete label in its fixed well',()=>{
+test('dense native metadata retains public detail labels without creating horizontal pages',()=>{
  const {model,id}=fixture(),initial=layoutWebScreen(model,viewport),seat=initial.nodes.find(n=>n.id===id)!;
  const labels=orbitMetadataLabels(seat);assert.equal(labels.length,3);assert.equal(seat.width,56);
- assert.equal(seat.metadataWidth,labels.length*seat.width);
- const pages={[id]:{key:seat.metadataKey!,page:1}};
- const shifted=layoutWebScreen({...model,web:{...model.web!,metadataPages:pages}},viewport),moved=shifted.nodes.find(n=>n.id===id)!;
- assert.equal(moved.metadataPage,1);assert.equal(moved.metadataOffset,seat.width);
+ assert.equal(seat.metadataWidth,seat.width);assert.equal(seat.metadataPage,0);assert.equal(seat.metadataOffset,0);
+ assert.equal(initial.nodes.find(n=>n.id==='metadata:'+id)?.scrollMaxX,undefined);
+ const moved=layoutWebScreen(model,viewport).nodes.find(n=>n.id===id)!;
  assert.deepEqual([moved.x,moved.y,moved.width,moved.height],[seat.x,seat.y,seat.width,seat.height]);
- const reset=layoutWebScreen({...model,web:{...model.web!,metadataPages:{[id]:{key:'old state list',page:2}}}},viewport).nodes.find(n=>n.id===id)!;
- assert.equal(reset.metadataPage,0,'a changed status list must start from the first complete label');
 });
 test('a metadata tap belongs to public information rather than selecting the underlying player',()=>{
  const {model,id}=fixture(),layout=layoutWebScreen(model,viewport),seat=layout.nodes.find(n=>n.id===id)!;
@@ -35,12 +32,10 @@ test('a metadata tap belongs to public information rather than selecting the und
  const hits=renderScreen(model,canvas,viewport,undefined,layout),hit=hitTest(hits,seat.x+seat.width/2,seat.y+seat.avatarSize!+30);
  assert.equal(hit?.id,'metadata:'+id);
 });
-test('horizontal pages settle on a whole label and changing labels cannot restore an old page',()=>{
- assert.equal(metadataPageAfterDrag(0,27,56,3),0);assert.equal(metadataPageAfterDrag(0,30,56,3),1);
- assert.equal(metadataPageAfterDrag(1,1000,56,3),2);assert.equal(metadataPageAfterDrag(1,-1000,56,3),0);
- const pages={p:{key:'captain-selected-voted',page:2}};
- syncMetadataPages(pages,[{id:'p',metadataKey:'captain-selected'}]);assert.equal(pages.p.page,0);
- syncMetadataPages(pages,[{id:'p',metadataKey:'captain-selected-voted'}]);assert.equal(pages.p.page,0);
+test('different restrictions remain explicit while equivalent selection bans share one caption',()=>{
+ assert.equal(orbitCriticalCaption({criticalStatuses:['避嫌','镇压','禁选','结茧']}),'避嫌 · 禁投');
+ assert.equal(orbitCriticalCaption({criticalStatuses:['镇压','禁选','结茧']}),'禁选 · 禁投');
+ assert.equal(orbitCriticalCaption({criticalStatuses:['结茧','禁选']}),'禁选');
 });
 test('the public sheet accepts only visible labels and keeps the full public nickname',()=>{
  const {model}=fixture();

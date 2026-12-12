@@ -1,27 +1,15 @@
 import type {ScreenModel} from './widgets.js';
+import {compactSeatRestrictions} from '../../../web/src/seat-status-layout.js';
 
-export type OrbitMetadataPages=Record<string,{key:string;page:number}>;
-
-const criticalOrder=['避嫌','镇压','禁选','结茧','吞天','流沙','罚禁'];
 export function orbitCriticalCaption(seat:{criticalStatuses?:string[]}){
-  const labels=[...new Set(seat.criticalStatuses??[])].sort((a,b)=>criticalOrder.indexOf(a)-criticalOrder.indexOf(b));
+  const labels=compactSeatRestrictions(seat.criticalStatuses??[]);
   if(!labels.length)return undefined;
-  return labels.length>1?labels[0]+' +'+(labels.length-1):labels[0];
+  return labels.join(' · ');
 }
 
 export function describePublicStatus(text:string){
-  const details:Record<string,string>={避嫌:'舍己为公，本难队长不可自选上车',镇压:'五行山镇压，当轮禁选、禁投',禁选:'后天人种袋，本轮禁止入选',结茧:'盘丝结茧，当轮禁止入选',吞天:'大口吞天，本难禁止入选',流沙:'弱水流沙，本难禁止入选',罚禁:'军令状受罚，本难禁止上车'};
+  const details:Record<string,string>={避嫌:'舍己为公，本难队长不可自选上车',镇压:'五行山镇压，当轮禁选、禁投',禁投:'本轮禁止组队投票',禁选:'后天人种袋，本轮禁止入选',结茧:'盘丝结茧，当轮禁止入选',吞天:'大口吞天，本难禁止入选',流沙:'弱水流沙，本难禁止入选',罚禁:'军令状受罚，本难禁止上车'};
   return details[text]?text+'：'+details[text]:text;
-}
-
-export function metadataPageAfterDrag(page:number,delta:number,width:number,count:number){
-  return Math.max(0,Math.min(count-1,Math.round(page+delta/width)));
-}
-
-export function syncMetadataPages(pages:OrbitMetadataPages,seats:{id:string;metadataKey?:string}[]){
-  const present=new Set(seats.map(seat=>seat.id));
-  for(const id of Object.keys(pages))if(!present.has(id))delete pages[id];
-  for(const seat of seats)if(pages[seat.id]?.key!==seat.metadataKey)pages[seat.id]={key:seat.metadataKey??'',page:0};
 }
 
 /** Only the labels already drawn on the public table enter this sheet. */

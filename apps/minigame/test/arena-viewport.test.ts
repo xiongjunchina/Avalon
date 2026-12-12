@@ -5,10 +5,9 @@ import {PracticeSession} from '../src/screens/practice.js';
 import {gameScreen,handleGameOverlay,type GameUiState} from '../src/screens/game.js';
 import {layoutWebScreen,orbitMetadataLabels} from '../src/ui/web-layout.js';
 import {attachTouchNavigation} from '../src/ui/touch.js';
-import {metadataPageAfterDrag,type OrbitMetadataPages} from '../src/ui/orbit-metadata.js';
 const viewport={width:393,height:650,top:44,bottom:34,menuButton:{left:293,right:381,top:44,bottom:76,width:88,height:32}};
-function fixture(count:number,phase:'team_vote'|'mission'|'assassination'='team_vote'){
- const practice=new PracticeSession({...defaultSettings,playerCount:count},'执行者完整昵称Alpha123'),room=practice.view(),game=room.game!;
+function fixture(count:number,phase:'team_vote'|'mission'|'assassination'='team_vote',brawl=false){
+ const practice=new PracticeSession({...defaultSettings,playerCount:count,brawlModeEnabled:brawl},'执行者完整昵称Alpha123'),room=practice.view(),game=room.game!;
  game.phase=phase;game.captainId=practice.user.id;game.assassinId=phase==='assassination'?practice.user.id:undefined;
  game.rounds=[{number:1,mission:1,captainId:practice.user.id,direction:'clockwise',team:game.players.slice(0,game.missionSizes[0]).map(p=>p.id)}];
  game.teamVote={votedIds:[],ballots:{}};
@@ -29,22 +28,33 @@ test('9/11/12-player 393x650 native table retains every player, action and fixed
   }
  }
 });
-test('metadata horizontal gesture reveals full states without scrolling the page or tapping a seat',()=>{
- const f=fixture(12),model=f.model(),first=layoutWebScreen(model,viewport),hit=first.nodes.find(n=>n.scrollMaxX)!;
+test('compact mission button group fits with the established player list and five menus unchanged',()=>{
+ for(const [width,height]of [[360,640],[360,650],[393,650],[393,700],[1280,800]])for(const brawl of [false,true]){
+  const f=fixture(12,'mission',brawl),v={width:width!,height:height!,top:47,bottom:34,menuButton:{left:width!-100,right:width!-12,top:44,bottom:76,width:88,height:32}},layout=layoutWebScreen(f.model(),v);
+  const required=layout.nodes.filter(n=>n.skin==='orbit-seat'||['mission-choice:success','mission-choice:fail','submitMission'].includes(n.id));
+  assert.equal(required.length,15);assert.ok(required.every(n=>n.y>=(n.clipTop??layout.contentTop)&&n.y+n.height<=(n.clipBottom??layout.contentBottom)),`${width}x${height}/${brawl?'brawl':'classic'}: complete players and direct mission controls must fit`);
+  const menus=layout.nodes.filter(n=>n.badge==='utility');assert.equal(menus.length,5);assert.ok(menus.every(n=>n.fixed&&n.y+n.height<=v.height-v.bottom));
+  for(const id of ['mission-choice:success','mission-choice:fail','submitMission'])assert.equal(layout.nodes.find(n=>n.id===id)?.height,width!<560?44:48);
+  const phase=layout.nodes.find(n=>n.id==='phase-summary')!;assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height,'the established context remains fully readable');
+  const arena=layout.nodes.find(n=>n.id==='arena-frame')!;
+  if(width===393){assert.equal(arena.y,137);assert.equal(arena.height,380,'the existing player list height is retained');}
+ }
+});
+test('player metadata never captures a horizontal gesture and its detail tap remains available',()=>{
+ const f=fixture(12),model=f.model(),first=layoutWebScreen(model,viewport),hit=first.nodes.find(n=>n.skin==='orbit-metadata-hitbox')!;
  assert.ok(hit);const seat=first.nodes.find(n=>n.id===hit.id.slice('metadata:'.length))!;assert.deepEqual(orbitMetadataLabels(seat).map(v=>v.text),['队长','已选','待投']);
+ assert.equal(first.nodes.some(n=>n.skin==='orbit-metadata-hitbox'&&n.scrollMaxX!==undefined),false);
  const callbacks:Record<string,(event:any)=>void>={},runtime:any={onTouchStart:(f:any)=>callbacks.start=f,onTouchMove:(f:any)=>callbacks.move=f,onTouchEnd:(f:any)=>callbacks.end=f,onTouchCancel:(f:any)=>callbacks.cancel=f};
- let pageScroll=0,taps=0,horizontal=0;const pages:OrbitMetadataPages={};
- const stop=attachTouchNavigation(runtime,{scrollBy:()=>{pageScroll++;},tap:()=>{taps++;},canScrollHorizontal:(x,y)=>first.nodes.some(n=>n.scrollMaxX!==undefined&&x>=(n.clipLeft??0)&&x<=(n.clipRight??393)&&y>=n.y&&y<=n.y+n.height),scrollHorizontal:delta=>{horizontal+=delta;pages[seat.id]={key:seat.metadataKey!,page:metadataPageAfterDrag(0,horizontal,seat.width,orbitMetadataLabels(seat).length)};}});
+ let pageScroll=0,taps=0,horizontal=0;
+ const stop=attachTouchNavigation(runtime,{scrollBy:()=>{pageScroll++;},tap:()=>{taps++;},canScrollHorizontal:(x,y)=>first.nodes.some(n=>n.scrollMaxX!==undefined&&x>=(n.clipLeft??0)&&x<=(n.clipRight??393)&&y>=n.y&&y<=n.y+n.height),scrollHorizontal:delta=>{horizontal+=delta;}});
  const x=hit.x+hit.width/2,y=hit.y+9;
  callbacks.start({touches:[{clientX:x,clientY:y}]});callbacks.move({touches:[{clientX:x-70,clientY:y}]});callbacks.end({changedTouches:[{clientX:x-70,clientY:y}]});
- assert.ok(horizontal>0);assert.equal(pageScroll,0);assert.equal(taps,0);
- const moved=layoutWebScreen({...model,web:{...model.web!,metadataPages:pages}},viewport).nodes.find(n=>n.id===seat.id)!;assert.equal(moved.metadataPage,1);assert.equal(moved.metadataOffset,seat.width);assert.deepEqual([moved.x,moved.y,moved.width,moved.height],[seat.x,seat.y,seat.width,seat.height]);
+ assert.equal(horizontal,0);assert.equal(taps,0);
+ const moved=layoutWebScreen(model,viewport).nodes.find(n=>n.id===seat.id)!;assert.equal(moved.metadataPage,0);assert.equal(moved.metadataOffset,0);assert.deepEqual([moved.x,moved.y,moved.width,moved.height],[seat.x,seat.y,seat.width,seat.height]);
  callbacks.start({touches:[{clientX:x,clientY:y}]});callbacks.move({touches:[{clientX:x+1,clientY:y-40}]});callbacks.end({changedTouches:[{clientX:x+1,clientY:y-40}]});assert.ok(pageScroll>0);assert.equal(taps,0);stop();
 });
-test('mission entry opens a real mission dialog and keeps selection when closed and reopened',()=>{
- const f=fixture(12,'mission');assert.ok(layoutWebScreen(f.model(),viewport).nodes.find(n=>n.id==='openMission'));
- handleGameOverlay(f.ui,f.room,'openMission',f.practice.user.id);assert.equal(f.model().web!.document!.kind,'mission');
+test('mission selection stays directly on the table and persists through its next layout',()=>{
+ const f=fixture(12,'mission'),initial=layoutWebScreen(f.model(),viewport);assert.ok(initial.nodes.find(n=>n.id==='mission-choice:success'));assert.ok(!initial.nodes.find(n=>n.id==='openMission'));
  handleGameOverlay(f.ui,f.room,'mission-choice:success',f.practice.user.id);assert.equal(f.ui.missionChoice,true);
- handleGameOverlay(f.ui,f.room,'overlayClose',f.practice.user.id);handleGameOverlay(f.ui,f.room,'openMission',f.practice.user.id);
- const modal=layoutWebScreen(f.model(),viewport);assert.ok(modal.nodes.find(n=>n.id==='mission-choice:success')!.selected);assert.equal(modal.nodes.find(n=>n.id==='submitMission')!.disabled,false);
+ const table=layoutWebScreen(f.model(),viewport);assert.equal(f.model().web!.page,'table');assert.ok(table.nodes.find(n=>n.id==='mission-choice:success')!.selected);assert.equal(table.nodes.find(n=>n.id==='submitMission')!.disabled,false);
 });

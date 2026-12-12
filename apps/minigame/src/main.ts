@@ -29,7 +29,7 @@ import { settingsScreen, toggleSetting, SettingsChoice } from './screens/setting
 import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
 import { canSelectGamePlayer, filterTeamSelection, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
 import { layoutWebScreen,orbitMetadataLabels } from './ui/web-layout.js';
-import {describePublicStatus,metadataPageAfterDrag,syncMetadataPages,publicPlayerStatusScreen,type OrbitMetadataPages} from './ui/orbit-metadata.js';
+import {describePublicStatus,publicPlayerStatusScreen} from './ui/orbit-metadata.js';
 import { formatRoleName,getRoleGalleryItem,roleNames } from '../../web/src/roles.js';
 import { AdminApi } from './screens/admin/auth.js';
 import { AdminPanel } from './screens/admin/panel.js';
@@ -107,8 +107,6 @@ let busy = false;
 let commandBusy = false;
 let roleIndex = 0;
 let horizontalScroll=0, horizontalContext="", roomChatScrollKey="";
-const metadataPages:OrbitMetadataPages={};
-let metadataDrag:{id:string;key:string;page:number;width:number;count:number;delta:number}|undefined;
 let publicStatus:ScreenModel|undefined;
 let activeRound:number|undefined;
 let setupTab:'rules'|'roster'='rules';
@@ -255,7 +253,6 @@ function model(): ScreenModel {
   else {result = entryScreen(user, error,!guestHomeVisible);if(!user&&guestHomeVisible)result.web={page:'home',guestHome:true};}
   if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', authMode, authIntent, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts:accountShortcuts() });
   result.web ??= { page: 'sheet', background: view === 'player' ? 'dawn' : 'library' };
-  if(result.web.page==='table')result.web.metadataPages=metadataPages;
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
   result.web.friendRequests=playerPanel?.incomingFriendRequests??0;
@@ -300,7 +297,6 @@ function render(scrollOnly=false) {
   lastPaintModel=current;
   const layout = current.web ? cachedWebLayout(current, viewport,webFontRevision(),scrollOnly) : undefined;
   lastPaintLayout=layout;
-  if(layout&&current.web?.page==='table')syncMetadataPages(metadataPages,layout.nodes.filter(n=>n.skin==='orbit-seat'));
   maxPaintScroll=layout?.maxScroll??0;
   scroll = layout ? Math.max(0, Math.min(scroll, layout.maxScroll)) : clampScroll(current.rows, viewport, scroll, current.scene);
   rows = paintFrame({ ...current, scroll,web:current.web?{...current.web,animationTime:Date.now()-motionEpoch}:undefined }, layout);
@@ -314,7 +310,7 @@ function render(scrollOnly=false) {
   if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) countdownTimer = setTimeout(render, 1_000);
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
-function navigate(next: typeof view) { publicStatus=undefined;metadataDrag=undefined;practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
+function navigate(next: typeof view) { publicStatus=undefined;practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
 
 function clearBrawlTargets() {
   gameUi.brawlSkillTargetId = undefined;
@@ -724,12 +720,10 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
     const hit=rows.find(r=>r.scrollMaxX!==undefined&&x>=(r.clipLeft??0)&&x<=(r.clipRight??viewport.width)&&y>=Math.max(r.y,r.clipTop??r.y)&&y<=Math.min(r.y+r.height,r.clipBottom??r.y+r.height));
     const node=hit&&lastPaintLayout?.nodes.find(node=>node.id===hit.id);
     practiceSeatDrag=node?.skin==='practice-seat-row'?{id:node.id.slice('practiceSeat:'.length),max:node.scrollMaxX??0}:undefined;
-    metadataDrag=node?.skin==='orbit-metadata-hitbox'?{id:node.id.slice('metadata:'.length),key:node.metadataKey!,page:node.metadataPage??0,width:node.width,count:Math.round((node.metadataWidth??node.width)/node.width),delta:0}:undefined;
     return !!hit;
   },
   scrollHorizontal(delta){
     if(practiceSeatDrag){const drag=practiceSeatDrag;practiceSeatOffsets[drag.id]=Math.max(0,Math.min(drag.max,(practiceSeatOffsets[drag.id]??0)+delta));scheduleRender(false);return;}
-    if(metadataDrag){const drag=metadataDrag;drag.delta+=delta;metadataPages[drag.id]={key:drag.key,page:metadataPageAfterDrag(drag.page,drag.delta,drag.width,drag.count)};scheduleRender(false);return;}
     const max=rows.find(r=>r.scrollMaxX!==undefined)?.scrollMaxX??0;horizontalScroll=Math.max(0,Math.min(max,horizontalScroll+delta));scheduleRender(false);
   },
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id); },

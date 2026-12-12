@@ -37,11 +37,10 @@ async (page, artifacts = {}) => {
           if(commands.length)throw Error('Status details accidentally sent gameplay command');
         }
         if(phase==='mission'){
-          if(viewport.height<600)await p.getByRole('button',{name:'选择任务牌',exact:true}).click();
           await p.getByRole('button',{name:'任务失败',exact:true}).click();
           if(!await p.getByRole('alert').filter({hasText:'蓝方只能出成功牌'}).isVisible())throw Error('Blue fail warning missing');
           if(!await p.getByRole('button',{name:'确认提交任务牌'}).isDisabled())throw Error('Blue fail became submit-able');
-          if(viewport.height>=600){const warning=await p.locator('.arena-phase-slot .mission-blue-warning').boundingBox();const slot=await p.locator('.arena-phase-slot').boundingBox();if(warning.y+warning.height>slot.y+slot.height)throw Error('Warning clipped in phase slot');}
+          {const warning=await p.locator('.arena-phase-slot .mission-blue-warning').boundingBox();const slot=await p.locator('.arena-phase-slot').boundingBox();if(warning.y+warning.height>slot.y+slot.height)throw Error('Warning clipped in phase slot');}
           await p.screenshot({path:out+'/'+tag+'-mission-warning-'+viewport.width+'.png'});
           await p.getByRole('button',{name:'任务成功',exact:true}).click();await p.getByRole('button',{name:'确认提交任务牌'}).click();
           if(commands.filter(c=>c.type==='missionVote'&&c.payload.success===true).length!==1)throw Error('Task vote did not send exactly once');

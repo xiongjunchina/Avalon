@@ -193,7 +193,6 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   const first = new Set(['status', 'dealCountdown', 'progress', 'role', 'confirmRole', 'submitted', 'approve', 'reject', 'abstain', 'confirmInspection', 'earlyAttempt', 'earlySkip']);
   const ordered = [...rows.filter(row => first.has(row.id)), ...rows.filter(row => !first.has(row.id))];
   if (game.phase === 'team_vote') ordered.push({ id: 'openVote', text: self?.teamVoted ? '查看表决进度' : '全员落印表决' });
-  if (game.phase === 'mission' && self && round?.team.includes(user.id)) ordered.push({ id: 'openMission', text: self.missionVoted ? '任务牌已提交' : '祭出任务牌' });
   ordered.push({ id: 'history', text: '取经战况' }, { id: 'guide', text: '识妖谱' });
   const {self: _self,selfBrawl: _private,...publicGame}=game;
   if(publicGame.brawl){
@@ -205,7 +204,10 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
       ...(brawl.ordeals?{ordeals:{...brawl.ordeals,shituoExcludedPlayerId:undefined}}:{})};
   }
   const base: ScreenModel = { title: `房间 ${room.code}`, subtitle: `${game.players.length}人 · ${phaseName[game.phase]}`, rows: ordered,
-    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice, ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded } };
+    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice,
+      missionSubmittedId:game.phase==='mission'&&self?.missionVoted?user.id:undefined,
+      seatAllyId:!game.result&&self?.role==='percival'?self.treasures?.jinguAllyId:undefined,
+      ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded } };
   if (game.phase === 'dealing') return { title: '即将发牌', rows: ordered.filter(row => ['dealCountdown', 'status'].includes(row.id)),
     web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop' } };
   return ui.overlay && ui.overlay!=='result' ? gameOverlayScreen(room, user, ui, base, now) : base;

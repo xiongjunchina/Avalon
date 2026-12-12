@@ -42,7 +42,7 @@ async (page, artifacts) => {
         fixture.room.game=fixture[phase];fixture.room.phase=phase==='finished'?'finished':'playing';fixture.room.version++;
         for(const ws of sockets)ws.send(JSON.stringify({type:'snapshot',room:fixture.room}));
         await p.locator('.game-play-priority[data-phase="'+fixture[phase].phase+'"]').waitFor();
-        if(phase==='critical_multi')await p.locator('[data-player-id="status-3"] .arena-seat-meta').filter({hasText:'避嫌 +2'}).waitFor();
+        if(phase==='critical_multi')await p.locator('[data-player-id="status-3"] .arena-seat-meta').filter({hasText:'避嫌禁投'}).waitFor();
         await p.evaluate(()=>document.fonts.ready);
         await p.evaluate(()=>Promise.all([...document.images].filter(i=>i.getClientRects().length).map(i=>i.decode().catch(()=>{}))));
         await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));

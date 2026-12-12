@@ -754,35 +754,46 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   box-shadow: 0 2px 5px #78350f33 !important;
 }
 
-/* R11/R13: compact identity/status strip, with every full status accessible.
- * This footprint never changes with the current phase or number of badges. */
+/* Approved B edge icons and C fixed restriction row. No status pagination. */
 .is-live-table .game-play-priority .arena-seat-meta {
   position: relative; display: block; box-sizing: border-box;
   overflow: hidden; border: 0;
 }
-.is-live-table .game-play-priority .arena-seat-meta .arena-meta-rail {
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .arena-meta-inline {
   position: static !important; display: flex !important; flex-direction: row !important;
   flex-wrap: nowrap !important; width: 100% !important; max-width: 100% !important;
-  height: 16px; justify-content: flex-start !important; gap: 0 !important;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-  scroll-snap-type: x mandatory; scroll-behavior: auto; overscroll-behavior-x: contain;
+  height: 18px; justify-content: center !important; align-items: center; gap: 2px !important;
+  overflow: visible;
 }
-.arena-meta-rail::-webkit-scrollbar { width: 0; height: 0; }
-.is-live-table .game-play-priority .arena-meta-page {
-  flex: 0 0 100%; min-width: 100%; width: 100%; height: 16px;
-  display: flex; align-items: center; justify-content: center;
-  scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box;
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .arena-meta-inline > .seat-badge {
+  flex: 0 0 auto !important; height: 15px !important; min-height: 15px !important;
+  padding: 0 2px !important; border-radius: 4px !important; border: 1px solid #ffedbe !important;
+  font: 700 10px/13px var(--sans) !important; letter-spacing: 0 !important;
+  color: #fff !important; background: #a91e43 !important; white-space: nowrap !important;
 }
-.is-live-table .game-play-priority .arena-meta-page .seat-badge { letter-spacing: 0 !important; }
-.is-live-table .game-play-priority .arena-seat-meta.is-critical .arena-meta-page .seat-badge { padding-inline: 1px !important; }
-.is-live-table .game-play-priority .arena-seat-meta.has-more { cursor: pointer; }
-.arena-meta-pages {
-  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
-  display: flex; justify-content: center; align-items: center; gap: 1px;
-  pointer-events: none;
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .arena-meta-inline > .badge-jingu-ally,
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .arena-meta-inline > .badge-team {
+  background: #6e345e !important;
 }
-.arena-meta-pages > span { flex: 0 0 2px; height: 2px; border-radius: 50%; background: #bca36b; }
-.arena-meta-pages > .is-current { background: #78350f; }
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .arena-seat-meta .arena-meta-inline > [data-seat-status="禁投"] {
+  background: #6e345e !important;
+}
+.is-live-table .game-play-priority .flank-avatar-wrap .seat-corner {
+  position: absolute !important; box-sizing: border-box; display: flex !important;
+  align-items: center; justify-content: center; z-index: 7; padding: 2px;
+  min-width: 0 !important; min-height: 0 !important; border: 1px solid #fff8df;
+  border-radius: 50%; box-shadow: 0 1px 2px #21150b40; pointer-events: none;
+  font: 800 13px/1 var(--sans) !important;
+}
+.is-live-table .game-play-priority .seat-corner svg {
+  display: block; width: 100%; height: 100%; fill: none; stroke: currentColor;
+  stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.is-live-table .game-play-priority .seat-corner-captain { background: #ffe08a; color: #6e3a00; }
+.is-live-table .game-play-priority .seat-corner-approve { background: #146d42; color: #fff; }
+.is-live-table .game-play-priority .seat-corner-reject { background: #a11d3b; color: #fff; }
+.is-live-table .game-play-priority .seat-corner-abstain { background: #785724; color: #fff; }
+.is-live-table .game-play-priority .seat-corner-neutral { background: #4f5268; color: #fff; }
 .seat-details-sheet { width: min(90vw,430px); padding: 16px; box-sizing: border-box; border: 1px solid #d4af37; border-radius: 16px; background: #fefcf5; color: #241208; }
 .seat-details-sheet header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; }
 .seat-details-sheet h2 { font: 700 18px/1.4 var(--sans); margin: 0; }
@@ -799,18 +810,6 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 
 .is-live-table .game-play-priority .arena-phase-slot .mission-blue-warning { margin: 0 !important; padding: 0 4px !important; font: 12px/18px var(--sans) !important; }
 .is-live-table .game-play-priority .mission-vote-dock > .dock-rule-hint { display:none !important; }
-/* The mission summary already states whether two failures are required. */
-.mission-task-sheet { width:min(94vw,430px); padding:16px; box-sizing:border-box; border-radius:16px; border:1px solid #d4af37; background:#fefcf5; color:#241208; }
-.mission-task-sheet header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; }
-.mission-task-sheet h2 { margin:0; font:700 18px/24px var(--sans); }
-.mission-task-sheet .mission-cards-pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.mission-task-sheet .mission-vote-fieldset { border:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-.mission-task-sheet button { min-height:48px; border-radius:14px; font:700 16px/20px var(--sans); }
-.mission-task-sheet .mission-card-inner { display:block; }
-.mission-task-sheet .card-success { color:#166534; background:#e6f3e8; }
-.mission-task-sheet .card-fail { color:#991b1b; background:#fce9e7; }
-.mission-task-sheet .card-success.is-selected { color:#fff; background:#166534; }
-.mission-task-sheet .card-fail.is-selected { color:#fff; background:#991b1b; }
 @media (max-width:359px) {
   .is-live-table .game-play-priority .arena-phase-slot { height:40px !important; min-height:40px !important; max-height:40px !important; flex-basis:40px !important; }
   .is-live-table .game-play-priority .assassination-compact-banner { padding:2px 7px; gap:0; }
@@ -905,5 +904,52 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   }
   html.game-arena-page .is-live-table .game-play-priority .table-action-dock {
     padding-bottom:52px !important;
+  }
+}
+
+/* Approved compact mission controls: choose and confirm directly in one row.
+   Player scene, header and fixed menus stay intact; phone controls are44px, desktop48px. */
+.is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-vote-fieldset {
+  display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr) !important;
+  grid-auto-rows: 48px; gap: 6px !important; padding: 0 !important; margin: 0 !important;
+  border: 0 !important; min-height: 0 !important;
+}
+.is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-cards-pair {
+  display: contents !important;
+}
+.is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-vote-fieldset > .mission-submit-btn {
+  grid-column: auto !important; margin: 0 !important;
+}
+.is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-vote-fieldset .core-action {
+  font-size: 14px !important; font-weight: 700 !important; padding-inline: 6px !important;
+}
+.is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-submit-btn .btn-cloud-flourish {
+  display: none !important;
+}
+.is-live-table .game-play-priority .mission-submitted-card {
+  position: relative; display: flex !important; flex-direction: row !important;
+  box-sizing: border-box; align-items: center !important; justify-content: center !important;
+  height: 48px; min-height: 48px; max-height: 48px; gap: 6px !important; padding: 4px 8px !important;
+}
+.is-live-table .game-play-priority .mission-submitted-card .submitted-icon {
+  flex: 0 0 18px; width: 18px; height: 18px; font: 700 18px/18px var(--sans) !important;
+  color: #166534 !important;
+}
+.is-live-table .game-play-priority .mission-submitted-card .submitted-title {
+  color: #065f46 !important; font: 700 12px/16px var(--sans) !important; letter-spacing: 0 !important;
+}
+.is-live-table .game-play-priority .mission-submitted-card .submitted-desc {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px !important;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media (max-width:600px) {
+  .is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-vote-fieldset {
+    grid-auto-rows: 44px;
+  }
+  .is-live-table .game-play-priority .table-action-dock .mission-vote-dock .mission-vote-fieldset .core-action {
+    height: 44px !important; min-height: 44px !important; max-height: 44px !important;
+  }
+  .is-live-table .game-play-priority .mission-submitted-card {
+    height: 44px; min-height: 44px; max-height: 44px;
   }
 }

@@ -36,7 +36,7 @@ import { PartyBanner } from './PlayerToken';
 import { Modal } from './Modal';
 import { IdentityDetails } from './IdentityDetails';
 import { SeatMicBadge } from './SeatMicBadge';
-import { SeatMetadataStrip } from './SeatMetadataStrip';
+import { SeatCornerBadges, SeatMetadataStrip } from './SeatMetadataStrip';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
@@ -137,9 +137,6 @@ export function GamePanel({
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [seatDetailsId, setSeatDetailsId] = useState<string>();
   const [resultDetails, setResultDetails] = useState<string>();
-  const [missionSheetOpen,setMissionSheetOpen]=useState(false);
-  const [compactActions]=useState(()=>typeof window!=='undefined'&&(window.visualViewport?.height??window.innerHeight)<600);
-  useEffect(()=>setMissionSheetOpen(false),[g.id,g.phase,g.mission,userId]);
   const treasureEntry = treasureAccess(g, room.settings.treasuresEnabled);
   const guanyinNotice = useGuanyinNotice(g, userId, connected);
   const guanyinResult = self?.role === 'guinevere' ? self.treasures?.guanyinMirror?.result : undefined;
@@ -380,7 +377,7 @@ export function GamePanel({
                 : '封驳',
         };
       } else if (hasVotedInLiveVote) {
-        voteStatusMap[p.id] = { className: 'chip-approve', label: '✓ 已落印', icon: '✓', text: '已投' };
+        voteStatusMap[p.id] = { className: 'chip-submitted', label: '已落印', icon: '▣', text: '已投' };
       } else {
         voteStatusMap[p.id] = { className: 'chip-pending', label: '⏳ 待落印', icon: '⏳', text: '待投' };
       }
@@ -419,6 +416,12 @@ export function GamePanel({
     });
   }
 
+  // Only this viewer's submission is known to this client; never infer other
+  // mission cards from team ballots or their private success/failure choices.
+  if (!ended && effectivePhase === 'mission' && self?.missionVoted) {
+    voteStatusMap[userId] = {className:'chip-submitted',label:'任务牌已提交',icon:'▣',text:'任务牌已提交（牌型保密）'};
+  }
+
   // Count precisely the rows that are actually rendered. Status text belongs
   // to the complete horizontal card footprint, never over a neighbour's face.
   const arenaBadges=new Map(arenaPlayers.map(p=>{
@@ -427,15 +430,17 @@ export function GamePanel({
     const isCaptain=!ended&&g.phase!=='assassination'&&p.id===g.captainId;
     const isProposed=!ended&&(effectivePhase==='proposing'?selected.includes(p.id):['discussion','team_vote','guanyin_window','mission'].includes(effectivePhase)&&Boolean(round?.team.includes(p.id)));
     const nextCaptain=isCaptain&&effectivePhase==='early_window';
+    const activeRestrictions=!ended&&g.phase!=='assassination';
     add(isCaptain,nextCaptain?'badge-next-captain':'badge-captain',nextCaptain?'候任领队':'👑 队长');
     add(isProposed,'badge-team',['guanyin_window','mission'].includes(effectivePhase)?'出征':'已选');
     add(self?.role==='percival'&&jinguAllyId===p.id,'badge-jingu-ally','📿 护法','取经护法同修（紧箍佛印自证，百分百纯正蓝方！）');
-    add(g.humanBagBannedPlayerId===p.id,'badge-banned','禁选','被收入后天人种袋，本轮禁选上车');
-    add(g.brawl?.zhizhuBannedTargetId===p.id,'badge-banned','结茧','被蜘蛛精盘丝结茧，当轮禁止入选车队');
-    add(g.brawl?.qingshiTuntianTargetId===p.id,'badge-banned','吞天','被青毛狮子怪大口吞天剔除，本难禁止入选车队');
-    add(g.brawl?.imprisonedTargetId===p.id,'badge-banned','镇压','被如来佛祖压入五行山，当轮禁选禁投');
-    add(g.brawl?.ordeals?.quicksandBannedPlayerId===p.id,'badge-banned','流沙','触发弱水流沙奇劫，本难禁止入选出征阵容');
-    add(g.brawl?.wager?.bannedMission===g.mission&&g.brawl.wager.bannedPlayerId===p.id,'badge-banned','罚禁','上一难军令状翻车受罚，本难全程禁止上车');
+    add(activeRestrictions&&g.humanBagBannedPlayerId===p.id,'badge-banned','禁选','被收入后天人种袋，本轮禁选上车');
+    add(activeRestrictions&&g.brawl?.zhizhuBannedTargetId===p.id,'badge-banned','结茧','被蜘蛛精盘丝结茧，当轮禁止入选车队');
+    add(activeRestrictions&&g.brawl?.qingshiTuntianTargetId===p.id,'badge-banned','吞天','被青毛狮子怪大口吞天剔除，本难禁止入选车队');
+    add(activeRestrictions&&g.brawl?.imprisonedTargetId===p.id,'badge-banned','镇压','被如来佛祖压入五行山，当轮禁选禁投');
+    add(activeRestrictions&&g.brawl?.ordeals?.quicksandBannedPlayerId===p.id,'badge-banned','流沙','触发弱水流沙奇劫，本难禁止入选出征阵容');
+    add(activeRestrictions&&g.brawl?.wager?.bannedMission===g.mission&&g.brawl.wager.bannedPlayerId===p.id,'badge-banned','罚禁','上一难军令状翻车受罚，本难全程禁止上车');
+    add(activeRestrictions&&g.brawl?.yishanTargetId===p.id,'badge-banned','禁投','移山镇海，本轮禁止组队投票');
     add(!ended&&(g.brawl?.doubleVoteUserIds?.includes(p.id)||g.brawl?.doubleVoteUserId===p.id),'badge-team','双倍票','本次组队表决中拥有两票');
     add(!ended&&activeOrdealId==='selfless_captain'&&isCaptain&&['proposing','discussion'].includes(effectivePhase),'badge-banned','避嫌','触发舍己为公奇劫，队长本难不可自选上车');
     add(g.phase==='assassination'&&self?.role==='assassin'&&(g.selfBrawl?.dapengExcludedPlayerId===p.id||g.selfBrawl?.shituoExcludedPlayerId===p.id),'badge-banned','排除','已排除此人非齐天大圣');
@@ -513,7 +518,7 @@ export function GamePanel({
       className="mission-vote-form"
       onSubmit={e => {
         e.preventDefault();
-        if (choice !== null) {send({ type: 'missionVote', payload: { success: choice } });setMissionSheetOpen(false);}
+        if (choice !== null) send({ type: 'missionVote', payload: { success: choice } });
       }}
     >
       <fieldset disabled={disabled} className="ballot-controls mission-vote-fieldset">
@@ -585,7 +590,7 @@ export function GamePanel({
       </div>
 
       {/* 2. Hybrid Scheme A: Scheme 3 Ink Ribbon + Scheme 6 Captain & Team Formation Spotlight Banner */}
-      <div className={`arena-phase-slot ${blueFailWarning&&g.phase==='mission'&&!compactActions?'has-warning':''}`}>
+      <div className={`arena-phase-slot ${blueFailWarning&&g.phase==='mission'?'has-warning':''}`}>
       {ended && g.result ? (
         (() => {
           const myRevealedRole = g.revealedRoles?.[userId] ?? self?.role;
@@ -780,7 +785,7 @@ export function GamePanel({
           <span>🌪️ {g.bananaFanNotice}</span>
         </div>
       )}
-      {blueFailWarning && g.phase==='mission' && !compactActions && <div className="mission-blue-warning" role="alert">蓝方只能出成功牌，不可出失败牌</div>}
+      {blueFailWarning && g.phase==='mission' && <div className="mission-blue-warning" role="alert">蓝方只能出成功牌，不可出失败牌</div>}
       </div>
 
       {/* 3. The same public seating plan remains mounted through every stage. */}
@@ -899,6 +904,7 @@ export function GamePanel({
                   className={`seat-online-dot ${member?.online === false ? 'is-offline' : 'is-online'}`}
                   title={member?.online === false ? '离线' : '在线'}
                 />
+                <SeatCornerBadges items={arenaBadges.get(p.id)!.map((badge,index)=>({...badge,key:String(index)}))} avatarSize={fittedArena?.avatarSize??44}/>
                 <SeatMicBadge
                   playerId={p.id}
                   userId={userId}
@@ -1199,16 +1205,7 @@ export function GamePanel({
               </div>
             ) : (
               <>
-                {compactActions && <button type="button" className="core-action core-action-primary btn-dragon-cta" onClick={()=>setMissionSheetOpen(true)}>选择任务牌</button>}
-                {compactActions ? missionSheetOpen && (
-                  <Modal label="选择任务牌" onClose={()=>setMissionSheetOpen(false)}>
-                    <section className="mission-task-sheet">
-                      <header><h2>选择任务牌</h2><button type="button" onClick={()=>setMissionSheetOpen(false)}>关闭</button></header>
-                      {missionBallot}
-                      {blueFailWarning && <p className="mission-blue-warning" role="alert">蓝方只能出成功牌，不可出失败牌</p>}
-                    </section>
-                  </Modal>
-                ) : missionBallot}
+                {missionBallot}
               </>
             )}
           </div>
