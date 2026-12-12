@@ -405,20 +405,21 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     const corners=seatCornerBadgeLayout(d),avatarX=cx-d/2;
     const corner=(kind:'captain'|'vote',symbol:string,surface:string,foreground:string)=>{
       const anchor=corners[kind],x=avatarX+anchor.x,y=py+anchor.y,size=corners.size;
-      circle(ctx,x+size/2,y+size/2,size/2,surface,'#fff8df');
+      circle(ctx,x+size/2,y+size/2,size/2,surface,kind==='captain'?'#fefcf5':'#fff8df');
       if(kind==='captain'){
         ctx.save();ctx.strokeStyle=foreground;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x+3.5,y+5);ctx.lineTo(x+6,y+8);ctx.lineTo(x+8.5,y+3.5);ctx.lineTo(x+11,y+8);ctx.lineTo(x+13.5,y+5);ctx.lineTo(x+12,y+12.5);ctx.lineTo(x+5,y+12.5);ctx.closePath();strokeFrame(ctx);ctx.restore();
       }else write(symbol,x+size/2,y+size/2,size-3,12,'center',sans,'700',foreground);
     };
-    if(n.badge?.includes('队长'))corner('captain','','#ffe08a','#6e3a00');
+    if(n.badge?.includes('队长'))corner('captain','','#78350f','#fefcf5');
     const vote:Record<string,[string,string]>={'赞成':['✓','#146d42'],'反对':['×','#a11d3b'],'弃权':['−','#674c18'],'已投':['▣','#4f5268'],'已出牌':['▣','#4f5268']};
     if(n.detail&&vote[n.detail]){const [symbol,surface]=vote[n.detail]!;corner('vote',symbol,surface,'#ffffff');}
     const numberX=cx-d/2+10;
     fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},theme.background,3,theme.rule);
     write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',theme.goldInk);
     if(n.micState)drawSeatMicBadge(ctx,Math.min(n.x+n.width-18,cx+d/2-9),py+d-16,n.micState);
-    fill(ctx,{...n,y:py+d+2,height:nameH},'#fefcf5ed',5,'transparent');
-    write(n.text,cx,py+d+2+nameH/2,n.width-4,nameSize,'center',sans,'600',n.selfPlayer?theme.blue:theme.text);
+    const captainName=n.badge?.includes('队长');
+    fill(ctx,{...n,y:py+d+2,height:nameH},captainName?'#78350f':'#fefcf5ed',5,captainName?'#d4af37':'transparent');
+    write(n.text,cx,py+d+2+nameH/2,n.width-4,nameSize,'center',sans,'600',captainName?'#fefcf5':n.selfPlayer?theme.blue:theme.text);
     return;
   }
   if(n.skin==='compact-captain'){fill(ctx,n,gradient(ctx,n,blueCard),12,theme.border);const d=Math.min(34,n.height-8);image(n.image,n.x+8,cy-d/2,d,d,true);write(n.text,n.x+d+18,cy,n.width-d-26,n.fontSize??13,'left',calligraphy,'700',theme.goldInk);return;}
