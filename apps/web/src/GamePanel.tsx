@@ -1009,12 +1009,6 @@ export function GamePanel({
           onClick={() => onOpenReplay(g.id)}>查看完整复盘</button>}
       </div>}
 
-      {ended && isBrawl && g.brawl?.replayTimeline && g.brawl.replayTimeline.length > 0 && (
-        <div style={{ margin: '14px 0 6px' }}>
-          <BrawlReplayTimeline actions={g.brawl.replayTimeline} />
-        </div>
-      )}
-
       {/* 4. Bottom Dynamic Action Dock */}
       {!ended && <div className="table-action-dock">
         {effectivePhase === 'proposing' &&
@@ -1457,6 +1451,12 @@ export function GamePanel({
           </span>
         </div>
       </section>
+
+      {ended && isBrawl && g.brawl?.replayTimeline && g.brawl.replayTimeline.length > 0 && (
+        <div style={{ margin: '14px 0 6px' }}>
+          <BrawlReplayTimeline actions={g.brawl.replayTimeline} />
+        </div>
+      )}
 
       {g.phase === 'team_vote' && !voteDismissed && !privateNoticeVisible && <TeamVoteDialog game={g} players={publicPlayers} anonymous={room.settings.anonymousTeamVote} userId={userId} serverTime={room.serverTime} disabled={disabled} send={send} onClose={() => setVoteDismissed(true)} />}
       {g.phase === 'guanyin_window' && !guanyinWindowDismissed && (
