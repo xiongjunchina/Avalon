@@ -538,7 +538,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'team_building',
       actionType: 'target_player',
       maxUses: 1,
-      description: `本体开局探得一位非必出仙佛。暗下毒茶，目标随队投成功大车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM * 100)}%/小车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM * 100)}%毒化为败（流局退还）！`,
+      description: `本体开局窥探一位非必出仙佛。毒茶使目标成功牌转败，大车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM * 100)}%/小车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM * 100)}%（流局退还）`,
     },
   },
   qingmao_shizi: {
