@@ -409,7 +409,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'game_start',
       actionType: 'passive',
       maxUses: 1,
-      description: '偷饮灵山佛前灯油灵光一现，私密得知本局蓝方盲盒抽中的 1 位仙佛名号。',
+      description: '开局私下得知蓝方盲盒中一位仙佛的名号，排除本局必出角色。',
     },
   },
   niu_mowang: {
@@ -519,8 +519,8 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'team_building',
       actionType: 'single_button',
       maxUses: 1,
-      awakeningChance: 0.5,
-      description: '刮起三昧神风，50%概率刺探得知本局盲盒抽中的1位神仙法号！',
+      awakeningChance: BRAWL_SKILL_PROBS.HUANGFENG_PEEK,
+      description: `有${Math.round(BRAWL_SKILL_PROBS.HUANGFENG_PEEK * 100)}%概率探得蓝方盲盒中一位仙佛的名号，排除本局必出角色。`,
     },
   },
   baiyan_mojun: {
@@ -538,7 +538,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'team_building',
       actionType: 'target_player',
       maxUses: 1,
-      description: `开局窥1仙；暗下毒茶，目标随队投成功大车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM * 100)}%/小车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM * 100)}%毒化为败（流局退还）！`,
+      description: `本体开局探得一位非必出仙佛。暗下毒茶，目标随队投成功大车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM * 100)}%/小车${Math.round(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM * 100)}%毒化为败（流局退还）！`,
     },
   },
   qingmao_shizi: {
@@ -624,6 +624,23 @@ export interface BrawlRoleAssignment {
   roles: BrawlRoleDef[];
   blindBox: BrawlBlindBox;
   peekedMap: Record<string, { roleId: string; roleName: string; camp: BrawlCamp }[]>;
+}
+
+// Use the actual draw, including successful wishes. A role such as Guanyin
+// can be a blind-box pick at one table size and guaranteed at another.
+export function drawBluePeeks(
+  box: BrawlBlindBox | undefined,
+  rng: () => number,
+  registry: Record<string, BrawlRoleDef> = BRAWL_ROLE_REGISTRY,
+): BrawlRoleAssignment['peekedMap'] {
+  const clues: BrawlRoleAssignment['peekedMap'] = {};
+  if (!box?.bluePoolRoles.length) return clues;
+  for (const scout of ['baiyan_mojun', 'laoshu_jing']) {
+    if (!box.redPoolRoles.includes(scout)) continue;
+    const target = registry[box.bluePoolRoles[Math.floor(rng() * box.bluePoolRoles.length)]];
+    clues[scout] = [{ roleId: target.id, roleName: target.name, camp: 'blue' }];
+  }
+  return clues;
 }
 
 /**
@@ -721,25 +738,10 @@ export function drawBrawlRoles(
     redPoolRoles: pickedRed.map(r => r.id),
   };
 
-  // 生成特定情报特权（二郎神看 1 妖，百眼魔君看 1 仙，老鼠精看 1 仙）
-  const peekedMap: Record<string, { roleId: string; roleName: string; camp: BrawlCamp }[]> = {};
-
-  // 二郎神：看 1 红
-  if (pickedBlue.some(r => r.id === 'erlang_shen')) {
-    const targetRed = pickedRed.length > 0 ? pickedRed[0] : (is9Plus ? huangmeiLaoguai : hongHaier);
+  const peekedMap = drawBluePeeks(blindBox, rng, customRegistry);
+  if (pickedRed.length && pickedBlue.some(r => r.id === 'erlang_shen')) {
+    const targetRed = pickedRed[0];
     peekedMap.erlang_shen = [{ roleId: targetRed.id, roleName: targetRed.name, camp: 'red' }];
-  }
-
-  // 百眼魔君：看 1 蓝
-  if (pickedRed.some(r => r.id === 'baiyan_mojun')) {
-    const targetBlue = pickedBlue.length > 0 ? pickedBlue[0] : (is9Plus ? guanyinPusa : sunWukong);
-    peekedMap.baiyan_mojun = [{ roleId: targetBlue.id, roleName: targetBlue.name, camp: 'blue' }];
-  }
-
-  // 老鼠精：看 1 蓝
-  if (pickedRed.some(r => r.id === 'laoshu_jing')) {
-    const targetBlue = pickedBlue.length > 0 ? pickedBlue[pickedBlue.length - 1] : (is9Plus ? guanyinPusa : tangSeng);
-    peekedMap.laoshu_jing = [{ roleId: targetBlue.id, roleName: targetBlue.name, camp: 'blue' }];
   }
 
   return {

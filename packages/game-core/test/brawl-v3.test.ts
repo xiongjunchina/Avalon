@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultBrawlSettings, type BrawlSecretState } from '@avalon/contracts';
-import { createGame, projectGame, transition } from '../src/index.js';
+import { BRAWL_ROLE_REGISTRY, createGame, drawBrawlRoles, projectGame, transition } from '../src/index.js';
 import { erlangClue, sendLetter, windClue } from '../src/brawl-intel.js';
 
 const players = Array.from({length:12}, (_,i)=>({ id:'p'+(i+1), seat:i+1, nickname:'仙友'+(i+1) }));
@@ -21,6 +21,83 @@ test('deduction assigns camps independently of wishes and still matches within t
   assert.equal(blue.brawlRoles!.p10,'sun_wukong');
   assert.equal(game(10,'friends','hong_haier').brawlRoles!.p10,'hong_haier');
 });
+for (const scout of ['laoshu_jing', 'baiyan_mojun']) {
+  test(scout + ' sees only a dealt non-mandatory blue role, privately and consistently', () => {
+    for (let n = 7; n <= 12; n++) {
+      for (const preferenceMode of ['friends', 'deduction'] as const) {
+        for (const roll of [0, 0.25, 0.5, 0.999]) {
+          const g = createGame('private-peek', players.slice(0, n), {
+            ...defaultBrawlSettings, playerCount: n, brawlOrdealsEnabled: false,
+            rolePreferenceEnabled: true, preferenceMode,
+          }, a => a, { rolePreferences: { p1: [scout], ['p' + n]: ['guanyin_pusa'] } }, () => roll);
+          const pool = g.brawl!.blindBox!.bluePoolRoles;
+          assert.equal(g.brawlRoles!.p1, scout);
+          assert.equal(pool.includes('guanyin_pusa'), n < 9);
+          assert.ok(!pool.includes('sun_wukong') && !pool.includes('tang_seng'));
+          const view = projectGame(g, 'p1');
+          const clues = view.selfBrawl!.peekedRoles!;
+          assert.equal(clues.length, 1);
+          const [{ roleId, roleName, camp }] = clues;
+          assert.ok(pool.includes(roleId), n + ' seats, unexpected clue: ' + roleId);
+          assert.equal(camp, 'blue');
+          assert.equal(roleName, BRAWL_ROLE_REGISTRY[roleId].name);
+          if (n < 9 && roll === 0) assert.equal(roleId, 'guanyin_pusa');
+          assert.deepEqual(projectGame(g, 'p1').selfBrawl!.peekedRoles, clues);
+          assert.equal(projectGame(g, 'p' + n).selfBrawl!.peekedRoles, undefined);
+          assert.equal(view.brawl?.secrets, undefined);
+          assert.equal(view.brawl?.blindBox, undefined);
+        }
+      }
+    }
+  });
+}
+
+test('both opening scouts get a clue when seated together, a borrowed poison skill grants none', () => {
+  const g = createGame('paired-scouts', players, {
+    ...defaultBrawlSettings, playerCount: 12, rolePreferenceEnabled: true,
+  }, a => a, { rolePreferences: { p1: ['laoshu_jing'], p2: ['baiyan_mojun'] } }, () => 0);
+  for (const id of ['p1', 'p2']) {
+    const clue = projectGame(g, id).selfBrawl!.peekedRoles![0];
+    assert.ok(g.brawl!.blindBox!.bluePoolRoles.includes(clue.roleId));
+  }
+  const small = game(5);
+  const red = Object.values(small.brawl!.playerStates!).find(p => p.camp === 'red')!;
+  red.bonusRoleId = 'baiyan_mojun';
+  assert.equal(projectGame(small, red.userId).selfBrawl!.peekedRoles, undefined);
+});
+
+test('Huangfeng only names a dealt blue blind-box role, including when cast as a bonus skill', () => {
+  for (const n of [5, 8, 9, 12]) {
+    const g = createGame('wind', players.slice(0, n), {
+      ...defaultBrawlSettings, playerCount: n, rolePreferenceEnabled: true, brawlOrdealsEnabled: false,
+    }, a => a, { rolePreferences: { p1: ['huangfeng_guai'] } }, () => 0);
+    g.phase = 'proposing';
+    const caster = g.brawl!.playerStates!.p1;
+    if (n === 5) caster.bonusRoleId = 'huangfeng_guai';
+    else assert.equal(caster.roleId, 'huangfeng_guai');
+    const pool = g.brawl!.blindBox!.bluePoolRoles;
+    for (const roll of [0, 0.25, 0.999]) {
+      const rolls = [0, roll];
+      const after = transition(g, 'p1', {
+        type: 'brawlCommand', payload: { action: 'useSkill', skillId: 'sanmei_shenfeng' },
+      }, g.players.map(p => p.id), undefined, () => rolls.shift() ?? 0);
+      const secret = projectGame(after, 'p1').selfBrawl!.huangfengSecret!;
+      assert.ok(pool.some(id => secret.includes('【' + BRAWL_ROLE_REGISTRY[id].name + '】')), secret);
+      assert.equal(projectGame(after, 'p' + n).selfBrawl!.huangfengSecret, undefined);
+    }
+  }
+});
+
+test('registry draws never substitute a mandatory identity for an empty blind box', () => {
+  for (let n = 5; n <= 12; n++) {
+    for (const scout of ['laoshu_jing', 'baiyan_mojun']) {
+      const { peekedMap, blindBox } = drawBrawlRoles(n, BRAWL_ROLE_REGISTRY, () => 0, { a: ['erlang_shen'], b: [scout] });
+      if (n <= 6) assert.equal(peekedMap.erlang_shen, undefined);
+      else assert.ok(blindBox.bluePoolRoles.includes(peekedMap[scout][0].roleId));
+    }
+  }
+});
+
 test('intel excludes mandatory roles without disclosing a sole flex identity',()=>{
   for (let n=5;n<=10;n++) {
     const g=game(n);

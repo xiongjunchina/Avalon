@@ -24,7 +24,6 @@ import type {
   BrawlCamp,
   BrawlCommandPayload,
   BrawlGameState,
-  BrawlPeekedRole,
   BrawlPlayerState,
   BrawlRoleDef,
   SelfBrawlView,
@@ -34,7 +33,7 @@ import {
   BRAWL_PLAYER_CONFIG,
   BRAWL_ROLE_REGISTRY,
   BRAWL_SKILL_PROBS,
-  drawBrawlRoles,
+  drawBluePeeks,
   sampleWithoutReplacement,
 } from './brawl-registry.js';
 import {
@@ -650,18 +649,9 @@ export function createGame(
       });
     }
 
-    const brawlPeekedMap: Record<string, BrawlPeekedRole[]> = {};
-    const allBlueBrawlRoles = Object.values(playerStates)
-      .filter(ps => ps.camp === 'blue')
-      .map(ps => ({ roleId: ps.roleId, roleName: BRAWL_ROLE_REGISTRY[ps.roleId]?.name ?? ps.roleId, camp: 'blue' as BrawlCamp }));
-
     const clue = erlangClue(Object.values(playerStates), rng);
-    if (clue) brawlPeekedMap.erlang_shen = [clue];
-    if (allBlueBrawlRoles.length > 0) {
-      brawlPeekedMap.baiyan_mojun = [allBlueBrawlRoles[Math.floor(rng() * allBlueBrawlRoles.length)]];
-      brawlPeekedMap.laoshu_jing = [allBlueBrawlRoles[Math.floor(rng() * allBlueBrawlRoles.length)]];
-    }
-    secrets.peekedMap = brawlPeekedMap;
+    secrets.peekedMap = drawBluePeeks(brawlState.blindBox, rng);
+    if (clue && blueResult.nonCoreAssignedRoleIds.includes('erlang_shen')) secrets.peekedMap.erlang_shen = [clue];
 
     const seats = sorted.map(p => p.id);
     const captainOrder = settings.captainMode === 'random_order' ? shuffle(seats) : seats;

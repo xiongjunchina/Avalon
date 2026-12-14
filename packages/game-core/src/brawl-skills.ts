@@ -538,10 +538,12 @@ export function executeBrawlSkill(
     secrets.tieshanSecret = tierText;
   } else if (role.skill.skillId === 'sanmei_shenfeng') {
     if (rng() < BRAWL_SKILL_PROBS.HUANGFENG_PEEK) {
-      const blueRoles = g.players
-        .map(p => g.brawl?.playerStates?.[p.id])
-        .filter(ps => ps?.camp === 'blue' && ps?.roleId !== 'sun_wukong')
-        .map(ps => ps!.roleId);
+      const blueRoles = newRules
+        ? g.brawl.blindBox?.bluePoolRoles ?? []
+        : g.players
+          .map(p => g.brawl?.playerStates?.[p.id])
+          .filter(ps => ps?.camp === 'blue' && ps?.roleId !== 'sun_wukong')
+          .map(ps => ps!.roleId);
       if (blueRoles.length > 0) {
         const targetRole = BRAWL_ROLE_REGISTRY[blueRoles[Math.floor(rng() * blueRoles.length)]];
         if (targetRole) {
