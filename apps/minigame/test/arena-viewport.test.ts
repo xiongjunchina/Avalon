@@ -28,6 +28,25 @@ test('9/11/12-player 393x650 native table retains every player, action and fixed
   }
  }
 });
+test('finished brawl seats show revealed teams even with a stale assassination target and team draft',()=>{
+ const f=fixture(11,'assassination',true),game=f.room.game!,tang=game.players[0]!,assassin=game.players[1]!;
+ game.assassinId=assassin.id;
+ f.ui.targetId=tang.id;
+ f.ui.selectedIds=[assassin.id];
+ const seats=()=>layoutWebScreen(f.model(),viewport).nodes.filter(n=>n.skin==='orbit-seat');
+ const target=seats().find(n=>n.id==='player:'+tang.id)!;
+ assert.equal(target.selected,true);
+ assert.ok(target.auxiliaryStatuses?.includes('锁定'));
+ game.phase='finished';
+ game.result={winner:'blue',reason:'merlin_survived',targetId:tang.id};
+ game.revealedRoles={[tang.id]:'percival',[assassin.id]:'assassin'};
+ game.revealedBrawlRoles={[tang.id]:'tang_seng',[assassin.id]:'hong_haier'};
+ const result=seats(),blue=result.find(n=>n.id===target.id)!,red=result.find(n=>n.id==='player:'+assassin.id)!;
+ assert.equal(blue.roleText,'唐三藏');
+ assert.equal(blue.team,'blue');
+ assert.equal(red.team,'red');
+ assert.ok(result.every(n=>!n.selected));
+});
 test('compact mission button group fits with the established player list and five menus unchanged',()=>{
  for(const [width,height]of [[360,640],[360,650],[393,650],[393,700],[1280,800]])for(const brawl of [false,true]){
   const f=fixture(12,'mission',brawl),v={width:width!,height:height!,top:47,bottom:34,menuButton:{left:width!-100,right:width!-12,top:44,bottom:76,width:88,height:32}},layout=layoutWebScreen(f.model(),v);

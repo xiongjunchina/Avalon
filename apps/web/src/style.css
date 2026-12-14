@@ -2354,11 +2354,6 @@ button.quest-medallion-wrap:hover:not(:disabled) { background: #e5c98b12; filter
     inset 0 0 0 1px rgba(240, 195, 109, 0.3);
 }
 
-.table-seat-card.is-ended-card.is-assassinated-seat {
-  border-color: #ff5252;
-  box-shadow: 0 0 14px rgba(255, 82, 82, 0.45);
-}
-
 .seat-badge.badge-winner {
   background: linear-gradient(135deg, #f5cd70, #b88420);
   color: #1c1204;

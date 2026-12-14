@@ -2,13 +2,36 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Player, RoundView } from '@avalon/contracts';
+import { defaultBrawlSettings, type Player, type RoomView, type RoundView } from '@avalon/contracts';
+import { createGame, projectGame } from '@avalon/game-core';
 import { BattleRound } from '../src/BattleRound.js';
+import { GamePanel } from '../src/GamePanel.js';
 import { PartyBanner } from '../src/PlayerToken.js';
 
 const players: Player[] = Array.from({ length: 12 }, (_, i) => ({ id: `p${i + 1}`, seat: i + 1, nickname: `同伴${i + 1}`, avatarUrl: `/art/avatars/wx-${i + 1}.webp` }));
 const round: RoundView = { number: 3, mission: 3, captainId: 'p5', team: ['p1', 'p2', 'p3', 'p4'], direction: 'clockwise', vote: { approvals: 4, rejections: 2, passed: true, ballots: {p1:true,p2:true,p3:false,p4:true,p5:false,p6:true} }, result: {successes:2,failures:2,passed:false} };
 const render = (r: RoundView, anonymous: boolean) => renderToStaticMarkup(createElement(BattleRound, { round:r, players:players.slice(0,6), anonymous }));
+
+test('a missed assassination keeps Tang Sanzang’s blue seat styling and identifies the target in details', () => {
+  const members = players.slice(0, 11).map(p => ({...p, ready:true, online:true}));
+  const settings = {...defaultBrawlSettings, playerCount:11, rolePreferenceEnabled:true};
+  const game = createGame('result-colors', members, settings, a => a, {
+    rolePreferences: {p1:['tang_seng'], p2:['nezha']},
+  }, () => 0.45);
+  game.phase = 'finished';
+  function tangSeat(targetId:string) {
+    game.result = {winner:'blue', reason:'merlin_survived', targetId};
+    const room:RoomView = {id:'room', code:'123456', hostId:'p1', version:1, phase:'finished', settings,
+      acceptingNewMembers:false, members, game:projectGame(game, 'p1')};
+    const html = renderToStaticMarkup(createElement(GamePanel, {room, userId:'p1', disabled:false, connected:true, send:()=>{}}));
+    return html.split('data-player-id="p1"')[1]!.split('data-player-id="')[0]!;
+  }
+  const target = tangSeat('p1');
+  assert.match(target, /is-revealed-blue/);
+  assert.match(target, /唐三藏/);
+  assert.match(target, /被刺/);
+  assert.equal(target.split('>')[0], tangSeat('p2').split('>')[0], 'being targeted must not change the seat classes');
+});
 
 test('public votes cover the whole room; party has neutral portraits and task cards remain aggregate', () => {
   const html=render(round,false);

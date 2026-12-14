@@ -3,7 +3,10 @@ async (page, artifacts) => {
   const out=await artifacts.directory('terminal-summary'),reports=[];
   const detailOnly=new URL(page.url()).searchParams.get('scenario')==='detail';
   const femaleOnly=new URL(page.url()).searchParams.get('scenario')==='female';
-  const viewports=[{width:320,height:568},{width:393,height:650,count:12},{width:637,height:664,deviceScaleFactor:2},{width:768,height:800},{width:1280,height:800}];
+  const campOnly=new URL(page.url()).searchParams.get('scenario')==='camp';
+  const viewports=campOnly
+    ? [{width:320,height:568,count:11},{width:393,height:844,count:12},{width:628,height:760,count:11,deviceScaleFactor:2},{width:1280,height:800,count:11}]
+    : [{width:320,height:568},{width:393,height:650,count:12},{width:637,height:664,deviceScaleFactor:2},{width:768,height:800},{width:1280,height:800}];
   for(const v of viewports.filter(v=>(!detailOnly||[320,393,637].includes(v.width))&&(!femaleOnly||v.width===393))){
     const context=await page.context().browser().newContext({viewport:{width:v.width,height:v.height},deviceScaleFactor:v.deviceScaleFactor??1}),p=await context.newPage(),errors=[],sockets=[],commands=[];let fixture;
     p.on('pageerror',e=>errors.push(e.message));
@@ -14,10 +17,15 @@ async (page, artifacts) => {
       fixture=await p.evaluate(async count=>{
         const {createGame,projectGame}=await import('/@id/@avalon/game-core'),{defaultSettings}=await import('/@id/@avalon/contracts'),{PRACTICE_AVATARS}=await import('/src/avatar-catalog.ts');
         const players=Array.from({length:count},(_,i)=>({id:'terminal-'+(i+1),seat:i+1,nickname:i===0?'老熊':i===2?'很长的玩家昵称Alpha123':'仙友'+(i+1)+'号',avatarUrl:PRACTICE_AVATARS[i].src}));
-        const settings={...defaultSettings,playerCount:count,brawlModeEnabled:true,autoRevealRoleEnabled:false};
-        const state=createGame('terminal-preview',players,settings,a=>a,{randomBelow:()=>0n});state.phase='proposing';state.confirmed=players.map(x=>x.id);state.captainIndex=2;
+        const settings={...defaultSettings,playerCount:count,brawlModeEnabled:true,autoRevealRoleEnabled:false,rolePreferenceEnabled:count===11};
+        const rolePreferences=count===11?{[players[0].id]:['tang_seng'],[players[4].id]:['sun_wukong']}:undefined;
+        const state=createGame('terminal-preview',players,settings,a=>a,{randomBelow:()=>0n,rolePreferences},()=>0.45);state.phase='proposing';state.confirmed=players.map(x=>x.id);state.captainIndex=2;
         const user={...players[0],playerCode:'246813',hasPassphrase:true},proposing=projectGame(state,user.id),cases={};
-        const scenarios=[['three_failures','red'],['merlin_survived','blue',players[2].id],['unanimous_abort',null]];
+        const scenarios=[['three_failures','red'],['merlin_survived','blue',players[count===11?0:2].id],['unanimous_abort',null]];
+        if(count===11){
+          if(state.brawlRoles[user.id]!=='tang_seng'||state.brawlRoles[players[4].id]!=='sun_wukong')throw Error('Incorrect Tang Sanzang / Wukong fixture');
+          scenarios.push(['early_merlin_found','red',players[4].id]);
+        }
         if(count===10)scenarios.push(['early_merlin_survived','blue',players[2].id],['five_rejections','red'],['early_merlin_found','red',players[2].id],['merlin_found','red',players[2].id],['host_ended',null],['offline_timeout',null]);
         for(const [key,winner,target] of scenarios){
           state.phase=winner?'finished':'aborted';state.result={winner,reason:key,...(target?{targetId:target}:{})};cases[key]=projectGame(state,user.id);
@@ -30,10 +38,17 @@ async (page, artifacts) => {
       await p.reload();await p.locator('.game-play-priority[data-phase="proposing"]').waitFor();
       await p.evaluate(()=>document.fonts.ready);await p.evaluate(()=>Promise.all([...document.images].filter(i=>i.getClientRects().length).map(i=>i.decode().catch(()=>{}))));
       const geometry=()=>p.locator('[data-orbit-layout]').evaluate(a=>{const r=a.getBoundingClientRect(),s=getComputedStyle(a);return{top:r.top+scrollY,height:r.height,width:s.getPropertyValue('--table-art-width'),rotation:s.getPropertyValue('--table-art-rotation'),players:[...a.querySelectorAll('.flank-avatar-wrap,.flank-nameplate')].map(e=>{const b=e.getBoundingClientRect();return[b.x-r.x,b.y-r.y,b.width,b.height];})};});
+      const settleSeats=()=>p.locator('[data-orbit-layout]').evaluate(async arena=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await Promise.allSettled(arena.getAnimations({subtree:true})
+          .filter(a=>a instanceof CSSTransition).map(a=>a.finished));
+      });
+      await settleSeats();
       const before=await geometry(),beforeGameId=fixture.room.game.id;
       for(const [reason,game] of Object.entries(fixture.cases).filter(([reason])=>(!detailOnly||reason==='merlin_survived')&&(!femaleOnly||reason==='classic_female_target'))){
+        if(campOnly&&!game.result.targetId)continue;
         fixture.room.game=game;fixture.room.phase=game.phase;fixture.room.version++;for(const ws of sockets)ws.send(JSON.stringify({type:'snapshot',room:fixture.room}));
-        await p.locator('.game-play-priority[data-phase="'+game.phase+'"]').waitFor();await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        await p.locator('.game-play-priority[data-phase="'+game.phase+'"]').waitFor();await settleSeats();
         const sample=await p.locator('.arena-phase-slot').evaluate(slot=>{
           const s=slot.getBoundingClientRect(),hero=slot.querySelector('.ended-hero-banner'),h=hero.getBoundingClientRect();
           const texts=[...hero.querySelectorAll('.ended-outcome-headline,.ended-my-role-pill span,.ended-my-role-pill strong,.ended-winner-tag,.ended-verdict-reason,.ended-result-details-trigger')].map(e=>{
@@ -47,10 +62,28 @@ async (page, artifacts) => {
           return {height:s.height,heroGap:getComputedStyle(hero).gap,topDisplay:getComputedStyle(hero.querySelector('.ended-hero-top')).display,texts,scrollHeight:slot.scrollHeight,clientHeight:slot.clientHeight};
         });
         const failures=[];if(sample.texts.some(t=>t.clipped))failures.push('Visible result text is clipped');
-        if(game.id===beforeGameId&&JSON.stringify(before)!==JSON.stringify(await geometry()))failures.push('Result changed table/avatar/name geometry');
+        const after=await geometry();
+        if(game.id===beforeGameId&&JSON.stringify(before)!==JSON.stringify(after)){
+          sample.geometry={before,after};
+          failures.push('Result changed table/avatar/name geometry');
+        }
         await p.screenshot({path:out+'/'+v.width+'-'+reason+'.png'});
         if(v.width===637&&reason==='three_failures')await p.locator('.arena-phase-slot').screenshot({path:out+'/637-result-banner.png'});
         if(game.result.targetId){
+          const colors=await p.locator('[data-player-id="'+game.result.targetId+'"]').evaluate(seat=>{
+            const avatar=getComputedStyle(seat.querySelector('.seat-card-avatar'));
+            const name=getComputedStyle(seat.querySelector('.flank-nameplate'));
+            const camp=seat.classList.contains('is-revealed-blue')?'blue':seat.classList.contains('is-revealed-red')?'red':null;
+            const peer=[...document.querySelectorAll('.is-ended-card.is-revealed-'+camp)].find(s=>s!==seat);
+            return {camp,avatar:avatar.borderTopColor,name:name.borderTopColor,glow:avatar.boxShadow,
+              peerGlow:getComputedStyle(peer.querySelector('.seat-card-avatar')).boxShadow,
+              targetDetail:seat.querySelector('.arena-seat-meta').getAttribute('aria-label')};
+          });
+          sample.targetColors=colors;
+          if(colors.avatar!==colors.name||colors.glow!==colors.peerGlow)failures.push('Assassination overrode revealed camp styling');
+          if(v.count===11&&colors.camp!=='blue')failures.push('Tang Sanzang and Wukong must stay blue');
+          if(reason==='classic_female_target'&&colors.camp!=='red')failures.push('Red target must stay red');
+          if(!colors.targetDetail.includes('被刺'))failures.push('Lost assassination detail');
           const trigger=p.locator('.ended-result-details-trigger');
           if(!await trigger.count())failures.push('Long assassination explanation has no explicit detail entry');
           else {const role=await p.locator('[data-player-id="'+game.result.targetId+'"] .ended-seat-role-pill').getAttribute('title'),target=game.players.find(x=>x.id===game.result.targetId);await trigger.click();const dialog=p.getByRole('dialog',{name:'结局详情'}),text=await dialog.innerText();if(!text.includes(target.nickname))failures.push('Detail lost complete target nickname');if(role&&!text.includes(role))failures.push('Detail target role differs from the revealed player role: '+role);if(!await dialog.locator('h2').evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().height<30))failures.push('Detail heading wrapped or clipped');if(v.width===393&&reason==='merlin_survived')await dialog.screenshot({path:out+'/393-complete-result-detail.png'});await dialog.getByRole('button',{name:'关闭',exact:true}).click();}

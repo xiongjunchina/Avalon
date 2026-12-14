@@ -803,7 +803,6 @@ export function GamePanel({
           const revealedTeam = revealedBrawlRole ? revealedBrawlRole.camp : (revealedRole ? roleTeam(revealedRole) : undefined);
           const isWinnerSeat =
             ended && Boolean(g.result?.winner && revealedTeam && g.result.winner === revealedTeam);
-          const isAssassinatedTarget = ended && g.result?.targetId === p.id;
           const isDapengExcluded =
             g.phase === 'assassination' &&
             self?.role === 'assassin' &&
@@ -841,7 +840,6 @@ export function GamePanel({
                 ended ? 'is-ended-card' : '',
                 revealedTeam ? `is-revealed-${revealedTeam}` : '',
                 isWinnerSeat ? 'is-winner-seat' : '',
-                isAssassinatedTarget ? 'is-assassinated-seat' : '',
                 isDapengExcluded ? 'is-dapeng-excluded' : '',
                 !ended && member?.online === false ? 'is-offline' : '',
                 isSpeaking ? 'seat-is-speaking' : '',
