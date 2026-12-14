@@ -859,3 +859,36 @@
 .admin-passphrase-reset input:not([type="checkbox"]):not([type="radio"]) { background:#fffaf0; color:#241208; border-color:#d4af37; }
 .admin-passphrase-reset :is(.passphrase-policy-hint,.error) { font:400 12px/18px var(--sans,sans-serif); text-align:left; }
 .admin-passphrase-reset .error { padding:8px 10px; }
+
+.admin-cleanup[open] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(480px, calc(100% - 28px));
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: auto;
+  padding: 18px;
+  border: 1px solid #c9a343;
+  border-radius: 18px;
+  background: #fffbf2;
+  color: #321e0f;
+  font: 14px/1.5 var(--sans, sans-serif);
+}
+.admin-cleanup::backdrop { background: #0c1223a8; }
+.admin-cleanup h2 { margin: 0; font-size: 20px; color: #831843; }
+.admin-cleanup p { margin: 0; }
+.admin-cleanup-risk { color: #a41f30; font-weight: 600; }
+.admin-cleanup-list { overflow: auto; overscroll-behavior: contain; border-block: 1px solid #d9bc77; }
+.admin-cleanup-list label { display: grid; grid-template-columns: 22px auto 1fr; align-items: center; gap: 10px; min-height: 46px; margin: 0; padding: 4px; cursor: pointer; }
+.admin-cleanup-list label + label { border-top: 1px solid #eadcbd; }
+.admin-cleanup-list bdi { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.admin-cleanup-list strong { font-variant-numeric: tabular-nums; }
+.admin-cleanup-list input[type="checkbox"] { appearance: auto; margin: 0; width: 20px; height: 20px; min-height: 0; accent-color: #943b0b; }
+.admin-cleanup small { font-size: 12px; color: #684420; }
+.admin-cleanup-list label small { grid-column: 2 / -1; margin-top: -6px; color: #a41f30; }
+.admin-cleanup footer { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin: 0; padding: 0; }
+.admin-viewport .admin-cleanup footer button { min-height: 44px !important; padding: 6px 8px; font-size: 14px; background: #fff; color: #653611; border: 1px solid #ab8745; border-radius: 12px; }
+.admin-viewport .admin-cleanup footer button:last-child { background: #a41633; border-color: #82102a; color: white; }
+.admin-viewport .admin-cleanup footer button:disabled { opacity: .55; }

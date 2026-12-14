@@ -1,4 +1,4 @@
-import {fitTiltedTableScene,type TiltedTableScene} from './tilted-table-layout';
+import {fitTiltedTableScene,type TiltedTableScene} from '../../../packages/contracts/src/table-layout/index.js';
 
 export function firstScreenArenaHeight(input:{viewportHeight:number;arenaViewportTop:number;scrollOffset:number;reservedBelow:number}){
   // Recover the unscrolled layout position. Scrolling must not cause the arena

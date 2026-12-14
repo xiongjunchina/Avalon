@@ -225,6 +225,7 @@ export interface BrawlSecretState {
   guanyinGanluResult?: { targetId: string; targetSuccess: boolean };
   guanyinGanluNotOnTeam?: string;
   /** 菩提祖师道法点化 */
+  letters?: { author: 'puti' | 'huangmei'; recipient: string; seats: [number, number] }[];
   putiDianhuaNotice?: { targetBlueUserId: string; redRoleName: string };
   /** 黄眉老怪假设雷音假传佛旨 */
   huangmeiDianhuaNotice?: { targetBlueUserId: string; targetSeat: number; targetNickname: string };

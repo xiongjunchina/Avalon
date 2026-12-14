@@ -1,7 +1,8 @@
-import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, PlayerCodeReservation, PlayerCodeHistoryPage, AdminOverview, AdminUserSummary, AdminRoomSummary, AdminGameSummary, RedemptionCodeItem, Role, Avatar, DirectMessage, FriendSummary, GameSummary, GameView, Replay, RoomChatMessage, Settings, SettingPreset, Statistics, User } from '@avalon/contracts';
+import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, PlayerCodeReservation, PlayerCodeHistoryPage, AdminOverview, AdminUserSummary, AdminRoomSummary, AdminGameSummary, RedemptionCodeItem, Avatar, DirectMessage, FriendSummary, GameSummary, GameView, Replay, RoomChatMessage, Settings, SettingPreset, Statistics, User } from '@avalon/contracts';
 import type { RoleGalleryItem } from '../../../web/src/roles.js';
 
 export interface WebDocument {
+  drill?:ReturnType<typeof import('@avalon/game-core').drillView>;
   practiceSeats?:import('./practice-seats.js').PracticeSeatChoice[];
   practiceSeatOffsets?:Record<string,number>;
   brawlMode?: boolean;
@@ -10,11 +11,11 @@ export interface WebDocument {
   brawlIdentity?: Pick<NonNullable<GameView['selfBrawl']>, 'roleName'|'roleTitle'|'artPrefix'|'motto'|'camp'>
     & Partial<Pick<NonNullable<GameView['selfBrawl']>,'roleId'|'bonusRoleId'|'skill'|'skillUsed'>>;
   adminReplay?:boolean;
-  settingChoice?:{id:string;key:"captainMode"|"rejectionScope"|"voiceChatEnabled";value:string};
+  settingChoice?:{id:string;key:import('../screens/settings.js').SettingChoiceKey;value:string};
   setupTab?:'rules'|'roster';
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
-  kind: 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  kind: 'rejudge' | 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
   missionChoice?:boolean;
   passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
   joinDraft?: string;
@@ -24,6 +25,7 @@ export interface WebDocument {
   adminOverview?: AdminOverview;
   adminUsers?:AdminUserSummary[];
   adminUserTotal?:number;
+  adminCleanup?:{selectedCount:number;excludedIds:string[]};
   adminUserQuery?:string;
   adminFriendOwner?:string;
   adminFriends?:{nickname:string;player_code:string;status:string}[];
@@ -34,7 +36,7 @@ export interface WebDocument {
   adminCodeDraft?:{count:string;days:string;note:string};
   adminSettings?:{freeAccessMode:boolean;adRewardHours:number;announcement:{enabled:boolean;text:string}};
   soundPreferences?:{music:boolean;effects:boolean};
-  preferences?:Role[];
+  preferences?:string[];
   preferencesDisabled?:boolean;
   modal?: boolean;
   treasureTargetsExpanded?:boolean;

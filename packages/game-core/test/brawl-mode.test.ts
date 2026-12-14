@@ -203,7 +203,9 @@ test('brawl: createGame with brawlModeEnabled assigns full brawl roles, projectG
     nickname: `玩家${i + 1}`,
     seat: i + 1,
   }));
-  const game = createGame('brawl-game-12', players, { ...defaultSettings, playerCount: 12, brawlModeEnabled: true }, a => a);
+  const game = createGame('brawl-game-12', players, {
+    ...defaultSettings, playerCount:12, brawlModeEnabled:true, rolePreferenceEnabled:true,
+  }, a=>a, {rolePreferences:{p1:['wangmu_niangniang']}}, ()=>0.45);
   assert.ok(game.brawl, 'game has brawl state');
   assert.ok(game.brawlRoles, 'game has brawlRoles mapping');
   assert.equal(Object.keys(game.brawlRoles).length, 12, '12 players mapped to brawl roles');
@@ -220,11 +222,9 @@ test('brawl: createGame with brawlModeEnabled assigns full brawl roles, projectG
   assert.ok(viewP1.selfBrawl?.roleName, 'selfBrawl has roleName');
   assert.ok(viewP1.selfBrawl?.skill, 'selfBrawl has skill');
 
-  // Pick a non-silent player to verify brawlCommand event generation
-  const nonSilentPlayer = players.find(p => {
-    const roleId = game.brawlRoles![p.id];
-    return ['tang_seng', 'sun_wukong', 'sha_wujing', 'zhu_bajie', 'yuhuang_dadi', 'wangmu_niangniang', 'bai_longma'].includes(roleId);
-  }) || players[0];
+  // A passive cannot be cast. Pin the public skill through the real preference path.
+  const nonSilentPlayer=players[0];
+  assert.equal(game.brawlRoles.p1,'wangmu_niangniang');
   const viewActor = projectGame(game, nonSilentPlayer.id);
   game.mission = 3;
   const next = transition(game, nonSilentPlayer.id, {
@@ -1078,6 +1078,7 @@ test('brawl: Huangmei Laoguai [jiashe_leiyin] delivers fake Bodhi enlightenment 
     seat: i + 1,
   }));
   const game = createGame('brawl-huangmei-fake', players, { ...defaultSettings, playerCount: 6, brawlModeEnabled: true }, a => a);
+  game.phase = 'proposing'; game.mission = 2;
   const huangmeiId = 'p6';
   const targetId = 'p2'; // 黄眉选定栽赃的目标
   const blueReceiverId = 'p3'; // 蓝方非悟空玩家
@@ -1098,11 +1099,11 @@ test('brawl: Huangmei Laoguai [jiashe_leiyin] delivers fake Bodhi enlightenment 
   assert.equal(next.brawl!.events.length, eventCountBefore, 'Public battle events MUST be silent (no self-doxxing)');
 
   // 2. 验证受害蓝方玩家私密收到了与菩提祖师格式完全相同的点化提示
-  const receiverId = next.brawl!.secrets?.huangmeiDianhuaNotice!.targetBlueUserId;
+  const receiverId = next.brawl!.secrets!.letters![0].recipient;
   const viewReceiver = projectGame(next, receiverId);
   assert.ok(viewReceiver.selfBrawl?.putiDianhuaNotice, 'Targeted blue player receives divine notice');
-  assert.ok(viewReceiver.selfBrawl.putiDianhuaNotice.includes('菩提祖师道法点化真传'), 'Notice pretends to be Bodhi');
-  assert.ok(viewReceiver.selfBrawl.putiDianhuaNotice.includes('玩家2'), 'Notice frames player 2');
+  assert.ok(viewReceiver.selfBrawl.putiDianhuaNotice.includes('密信'), 'Notice pretends to be Bodhi');
+  assert.ok(viewReceiver.selfBrawl.putiDianhuaNotice.includes('2号'), 'Notice frames player 2');
 
   // 3. 验证黄眉本人收到回执确认
   const viewHuangmei = projectGame(next, huangmeiId);
@@ -1148,7 +1149,8 @@ test('brawl: Bai Gujing [huapi_lijian] silently increments failure cards without
   next = transition(next, 'p3', { type: 'missionVote', payload: { success: true } }, ['p3']);
 
   // 3. 验证战报结果被静默篡改：实际 1 败，虚增为 2 败！
-  assert.equal(next.rounds.at(-1)?.result?.failures, 2, 'Failures should be silently augmented from 1 to 2');
+  assert.equal(next.rounds.at(-1)?.result?.failures, 1);
+  assert.equal(projectGame(next,'p2').rounds.at(-1)?.result?.failures, 2, 'Only the public report is inflated');
   assert.equal(next.rounds.at(-1)?.result?.passed, false);
 
   // 4. 验证公屏战报中绝无白骨精或离间字样的广播（不打自招），好人只能看到出征 2 败并陷入自相残杀
@@ -1686,8 +1688,9 @@ test('brawl: Qingmao Shizi [dakou_tuntian] ejects team member during discussion/
     payload: { action: 'useSkill', skillId: 'dakou_tuntian', targetPlayerId: targetPlayer.id },
   }, [qingshiPlayer.id]);
 
-  // 验证 targetPlayer 被剔除出队伍，且投票重置回 proposing，并记在乱斗原生字段而非后天人种袋
-  assert.equal(game.rounds[0].team.includes(targetPlayer.id), false, 'targetPlayer was ejected from team');
+  // 原提案保留被禁者，下一次提名才排除。
+  assert.equal(game.rounds[0].team.includes(targetPlayer.id), true);
+  assert.equal(game.rounds[0].cancellation, 'member_banned');
   assert.equal(game.phase, 'proposing', 'Phase rolled back to proposing');
   assert.equal(game.brawl?.qingshiTuntianTargetId, targetPlayer.id, 'Qingmao Shizi bans targetPlayer natively');
 

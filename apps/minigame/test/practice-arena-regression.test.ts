@@ -57,6 +57,19 @@ test('actual practice uses a stable readable orbit with horizontal cards and imm
  }
 });
 
+test('a 344px viewport with a 320px arena can render all twelve players in both modes',()=>{
+ for(const brawl of [false,true]){
+  const {model}=practiceModel(12,brawl);
+  const {nodes}=layoutWebScreen(model,{width:344,height:844,top:47,bottom:34});
+  const arena=nodes.find(n=>n.id==='arena-frame')!;
+  assert.equal(arena.width,320);
+  assert.equal(JSON.parse(arena.detail!).ellipse.rotation,25);
+  const seats=nodes.filter(n=>n.skin==='orbit-seat');
+  assert.equal(seats.length,12);
+  assert.ok(seats.every(n=>n.x>=0&&n.x+n.width<=344&&n.y>=47&&n.y+n.height<=810));
+ }
+});
+
 test('public practice keeps current constraints but never repeats private skill prompts or historical events',()=>{
  const {room,practice,ui}=practiceModel(12,true),b=room.game!.brawl!;
  b.events=Array.from({length:18},(_,i)=>({id:'event-'+i,visibility:'anonymous_broadcast',summary:'旧法宝广播'+i,roleId:'rulai_fozu',roleName:'如来佛祖',skillName:'五行山',timestamp:'2026-12-01T12:00:00Z'}));

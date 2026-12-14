@@ -1,5 +1,6 @@
+import { missionSizeLabel } from '../../../web/src/game-presentation.js';
 import type { BrawlCommandPayload, BrawlReplayAction, GameView } from '@avalon/contracts';
-import { BRAWL_MAX_REJECTIONS_BEFORE_FORCE, BRAWL_ORDEAL_REGISTRY, canCaptainStakeWager, getActiveOrdealId, isPlayerBannedFromMission } from '@avalon/game-core';
+import { BRAWL_MAX_REJECTIONS_BEFORE_FORCE, BRAWL_ORDEAL_REGISTRY, canCaptainStakeWager, getActiveOrdealId, missionTeamRules, teamSizeRange } from '@avalon/game-core';
 import { BRAWL_PHASE_NAMES } from '../../../web/src/brawl-roles.js';
 import type { GameUiState } from './game.js';
 
@@ -13,21 +14,18 @@ export interface BrawlItem {
 
 const ended = (game:GameView) => game.phase === 'finished' || game.phase === 'aborted';
 export function gameTeamSize(game:GameView):number {
-  return (game.missionSizes[game.mission-1] ?? 0) + (game.brawl?.extraSeatLimit ?? 0);
+  return teamSizeRange(game).max;
 }
 export function teamDraftLocked(game: GameView): boolean {
-  const swap = game.brawl?.ordeals?.lastSwap;
-  return Boolean(game.phase === 'discussion' && swap && swap.roundNumber === game.rounds.at(-1)?.number);
+  return missionTeamRules(game).locked;
 }
 export function canSelectGamePlayer(game:GameView,userId:string,targetId:string):boolean {
+  const { eligible, locked, requiredId } = missionTeamRules(game);
   return game.captainId === userId && ['role_reveal','proposing','discussion'].includes(game.phase)
-    && !teamDraftLocked(game) && game.players.some(p=>p.id===targetId)
-    && game.humanBagBannedPlayerId !== targetId
-    && !isPlayerBannedFromMission(targetId, {...game.brawl, mission:game.mission,captainId:game.captainId});
+    && !locked && eligible(targetId) && !(targetId === requiredId && game.rounds.at(-1)?.team.includes(targetId));
 }
 export function filterTeamSelection(game:GameView,ids:readonly string[]):string[] {
-  return ids.filter(id=>id!==game.humanBagBannedPlayerId
-    && !isPlayerBannedFromMission(id,{...game.brawl,mission:game.mission,captainId:game.captainId}));
+  return ids.filter(missionTeamRules(game).eligible);
 }
 export function canStake(game:GameView,userId:string):boolean {
   return game.phase==='proposing' && canSelectGamePlayer(game,userId,userId)
@@ -56,7 +54,7 @@ export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):Braw
   const swap=b.ordeals?.lastSwap;
   if(swap && swap.mission===game.mission)add('swap','第'+swap.roundNumber+'次提案天意换人 · '+name(swap.removedId)+' 转由 '+name(swap.addedId)+' 出征');
   if(b.ordeals?.shituoRevealedDemonName)add('bounty','狮驼死战揭示在场妖魔 · '+b.ordeals.shituoRevealedDemonName);
-  if(b.extraSeatLimit)add('seats','龙马负重 · 增加'+b.extraSeatLimit+'个出征席位，现需'+gameTeamSize(game)+'人');
+  if(b.extraSeatLimit)add('seats','龙马负重 · 可额外选'+b.extraSeatLimit+'人，本难'+missionSizeLabel(game)+'人出征');
   for(const [id,target,label] of [
     ['prison',b.imprisonedTargetId,'五行山禁入、禁投'],['spider',b.zhizhuBannedTargetId,'盘丝禁入'],
     ['lion',b.qingshiTuntianTargetId,'大口吞天禁入'],['quicksand',b.ordeals?.quicksandBannedPlayerId,'流沙禁入'],
@@ -103,7 +101,7 @@ export function brawlPrivateItems(game:GameView,userId:string,ui:GameUiState):Br
   if(self.guinevereCandidates?.length)add('guanyin','真假天机候选 · '+self.guinevereCandidates.map(name).join('、'));
   if(self.evilIds.length)add('known',(b.camp==='blue'?'火眼金睛所见妖气':'相认的群妖同伙')+' · '+self.evilIds.map(name).join('、'));
   if(b.phantomVisionActive)add('phantom','画皮惑眼已生效 · 所见妖气中混入了一位蓝方仙友');
-  if(b.peekedRoles?.length)add('peek','盲盒天机 · 在场角色有'+b.peekedRoles.map(r=>r.roleName).join('、'));
+  if(b.peekedRoles?.length)add('peek','盲盒天机 · '+b.peekedRoles.map(r=>r.roleName).join('、'));
   add('skill',(b.bonusRoleName?'副法宝（'+b.bonusRoleName+'）':'本命法宝')+' · '+b.skill.skillName+'\n'+(BRAWL_PHASE_NAMES[b.skill.triggerPhase]??b.skill.triggerPhase)+' · '+b.skill.description);
   const c=b.skillControl;
   if(c?.visible){

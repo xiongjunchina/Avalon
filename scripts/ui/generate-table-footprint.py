@@ -8,7 +8,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = Path('apps/web/public/art/scenes/pantao_table_perspective.webp')
-OUTPUT = Path('apps/web/src/perspective-table-footprint.json')
+OUTPUT = Path('packages/contracts/src/table-layout/perspective-table-footprint.json')
 ALPHA_THRESHOLD = 192
 
 

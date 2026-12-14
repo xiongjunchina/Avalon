@@ -164,3 +164,16 @@ test('gallery art retains the bottom pager and correct index after scrolling on 
   assert.equal(nodes.find(n=>n.id==='art-name')?.fontSize,17);
  }
 });
+
+test('shared guardian seal only confirms the activating guardian in their own private view', () => {
+  const {room,user} = parityFixture('treasures-loyal-available',12);
+  const render = (activatedBy?:string) => {
+    room.game!.self!.treasures!.jinguSeal = { used:true, available:false, activatedBy };
+    const model = gameScreen(room,user,{privateRoleVisible:true,ballotVisible:false,overlay:'treasures',overlayReturn:'identity'});
+    const nodes = layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}).nodes;
+    return nodes.find(n=>n.id==='treasure:jinguSeal:result-body')!.text;
+  };
+  assert.match(render(user.id), /你已向唐三藏亮明护法真身/);
+  assert.match(render(), /本局紧箍信物已使用/);
+  assert.doesNotMatch(render(), /你已向唐三藏亮明护法真身/);
+});

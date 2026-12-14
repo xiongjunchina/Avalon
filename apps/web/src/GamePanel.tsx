@@ -13,7 +13,7 @@ import {
   BRAWL_MAX_REJECTIONS_BEFORE_FORCE,
   canCaptainStakeWager,
   getActiveOrdealId,
-  isPlayerBannedFromMission,
+  missionTeamRules,
 } from '@avalon/game-core';
 import { BrawlPanel } from './BrawlPanel';
 import { Emblem, PlayerAvatar, WuYueBackdrop, roleTeam, CloudFlourish, DragonPlinthDecor } from './Heraldry';
@@ -41,7 +41,7 @@ import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
 import { roundTableArtwork } from './web-arena-layout';
-import { fitStableTableScene } from './stable-table-layout';
+import { fitStableTableScene } from '../../../packages/contracts/src/table-layout/index.js';
 import { CORE_ACTION_STYLE } from './core-action-style';
 import { observeElementSizes } from './browser-support';
 export { roleNames } from './roles';
@@ -69,7 +69,7 @@ const phaseNames: Record<GameView['phase'], string> = {
   aborted: '本局中断',
 };
 
-import { reasons } from './game-presentation';
+import { missionSizeLabel, reasons } from './game-presentation';
 
 export function GamePanel({
   room,
@@ -164,10 +164,11 @@ export function GamePanel({
   };
   const [historyOpen, setHistoryOpen] = useState(false);
   const [inspectMission, setInspectMission] = useState<number | null>(null);
+  const team = missionTeamRules(g);
   const selected = (g.phase === 'discussion' ? round?.team ?? [] : g.draftTeam?.playerIds ?? [])
-    .filter(id => id !== g.humanBagBannedPlayerId && !isPlayerBannedFromMission(id,{...g.brawl,mission:g.mission,captainId:g.captainId}));
+    .filter(team.eligible);
   const direction = g.phase === 'discussion' ? round?.direction ?? 'clockwise' : g.draftTeam?.direction ?? 'clockwise';
-  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected).filter(id => id !== g.humanBagBannedPlayerId && !isPlayerBannedFromMission(id,{...g.brawl,mission:g.mission,captainId:g.captainId})), direction } });
+  const setSelected = (update: (ids: string[]) => string[]) => send({ type: 'updateTeamDraft', payload: { playerIds: update(selected).filter(team.eligible), direction } });
   const setDirection = (value: 'clockwise' | 'counterclockwise') => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: value } });
   const [voteDismissed, setVoteDismissed] = useState(false);
   const [guanyinWindowDismissed, setGuanyinWindowDismissed] = useState(false);
@@ -175,7 +176,8 @@ export function GamePanel({
   const [blueFailWarning, setBlueFailWarning] = useState(false);
   const [target, setTarget] = useState('');
   const [abortConfirm, setAbortConfirm] = useState(false);
-  const [militaryWager, setMilitaryWager] = useState(false);
+  const [stakeRequested, setMilitaryWager] = useState(false);
+  useEffect(() => setMilitaryWager(false), [g.id, g.mission, g.phase, g.captainId, userId]);
   const [liveEventsOpen, setLiveEventsOpen] = useState(false);
   const completedMissions = g.rounds.filter(r => r.result);
   const lastCompletedRound = completedMissions.at(-1);
@@ -281,26 +283,23 @@ export function GamePanel({
   const publicPlayers = g.players.map(p => ({ ...room.members.find(m => m.id === p.id), ...p }));
   const captain = g.captainId === userId;
   const captainPlayer = g.players.find(p => p.id === g.captainId);
-  const baseSize = g.missionSizes[g.mission - 1];
-  const size = baseSize + (g.brawl?.extraSeatLimit ?? 0);
-  const isTeamCountValid = isBrawl
-    ? selected.length >= baseSize && selected.length <= size
-    : selected.length === size;
+  const size = team.max;
+  const sizeLabel = missionSizeLabel(g);
+  const isTeamCountValid = team.valid(g.phase === 'discussion' ? round?.team ?? [] : selected);
   const identityVisible = identityOpen && connected;
   const successes = g.rounds.filter(r => r.result?.passed).length;
   const failures = g.rounds.filter(r => r.result && !r.result.passed).length;
   const isForcedLaunchTurn = isBrawl && g.rejectionCount >= BRAWL_MAX_REJECTIONS_BEFORE_FORCE;
   const activeOrdealId = getActiveOrdealId(g.brawl?.ordeals, g.mission);
   const activeOrdeal = activeOrdealId ? BRAWL_ORDEAL_REGISTRY[activeOrdealId] : undefined;
-  const isCelestialSwappedRound = Boolean(
-    g.phase === 'discussion' && round && g.brawl?.ordeals?.lastSwap?.roundNumber === round.number
-  );
-  const canStakeWager = canCaptainStakeWager({
+  const isCelestialSwappedRound = team.locked;
+  const canStakeWager = team.eligible(g.captainId) && canCaptainStakeWager({
     brawlEnabled: Boolean(g.brawl),
     mission: g.mission,
     ordeals: g.brawl?.ordeals,
     wager: g.brawl?.wager,
   });
+  const militaryWager = stakeRequested && canStakeWager;
   const livePublicEvents = !ended && g.brawl?.events ? g.brawl.events : [];
   const brawlConfig = isBrawl ? BRAWL_PLAYER_CONFIG[g.players.length] : undefined;
   const roleList = ROLE_CONFIG[g.players.length] ?? [];
@@ -465,26 +464,13 @@ export function GamePanel({
     '--arena-avatar-half':`${fittedArena.avatarSize/2}px`,
   } as React.CSSProperties:undefined;
 
-  const isPlayerBannedForCurrentMission = (playerId: string) => {
-    if (g.humanBagBannedPlayerId === playerId) return true;
-    if (isBrawl) {
-      return (
-        g.brawl?.imprisonedTargetId === playerId ||
-        g.brawl?.zhizhuBannedTargetId === playerId ||
-        g.brawl?.qingshiTuntianTargetId === playerId ||
-        g.brawl?.ordeals?.quicksandBannedPlayerId === playerId ||
-        (g.brawl?.wager?.bannedMission === g.mission && g.brawl.wager.bannedPlayerId === playerId) ||
-        (activeOrdealId === 'selfless_captain' && playerId === g.captainId)
-      );
-    }
-    return false;
-  };
+  const canEditSeat = (id: string) => !team.locked && team.eligible(id)
+    && !(id === team.requiredId && selected.includes(id));
 
   function handleSeatTap(playerId: string) {
     if (disabled) return;
     if (['proposing', 'discussion'].includes(effectivePhase) && captain) {
-      if (isCelestialSwappedRound) return;
-      if (isPlayerBannedForCurrentMission(playerId)) return;
+      if (!canEditSeat(playerId)) return;
       setSelected(ids =>
         ids.includes(playerId)
           ? ids.filter(id => id !== playerId)
@@ -583,7 +569,7 @@ export function GamePanel({
         <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
           {isBrawl ? '⚔️ 仙魔乱斗' : '📜 经典模式'}
         </span>
-        <strong>第 {g.mission} 难 · {size} 人出征
+        <strong>第 {g.mission} 难 · {sizeLabel} 人出征
           {failuresRequiredFor(g.players.length, g.mission, isBrawl) >= 2 && <span className="current-two-fails"> · 需2败</span>}
         </strong>
         <span>护经 <b>{successes}:{failures}</b> 群妖</span>
@@ -734,10 +720,10 @@ export function GamePanel({
                       </span>
                       <span className="slim-status-divider">·</span>
                       <span className="slim-status-phase">
-                        {selected.length === size ? (
-                          <strong className="text-gold">已选齐 {size} 人 · 待提交预选</strong>
+                        {isTeamCountValid ? (
+                          <strong className="text-gold">已选齐 {selected.length} 人 · 待提交预选</strong>
                         ) : (
-                          <>正在点将（已选 <strong>{selected.length}</strong>/{size} 人）</>
+                          <>正在点将（已选 <strong>{selected.length}</strong>/{sizeLabel} 人）</>
                         )}
                       </span>
                     </p>
@@ -747,7 +733,7 @@ export function GamePanel({
                         🗣️ 论道中【{captainPlayer ? `${captainPlayer.seat}号 ${captainPlayer.nickname}` : ''}】
                       </span>
                       <span className="slim-status-divider">·</span>
-                      <span className="slim-status-phase">阵容 {activeTeamIds.length}/{size} 人</span>
+                      <span className="slim-status-phase">阵容 {activeTeamIds.length}/{sizeLabel} 人</span>
                     </p>
                   ) : effectivePhase === 'team_vote' ? (
                     <p className="slim-status-text">
@@ -802,7 +788,7 @@ export function GamePanel({
             g.phase === 'assassination' && target === p.id;
           const canTapSeat =
             !disabled &&
-            ((['proposing', 'discussion'].includes(effectivePhase) && captain) ||
+            ((['proposing', 'discussion'].includes(effectivePhase) && captain && canEditSeat(p.id)) ||
               (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId));
           const revealedRole = ended && g.revealedRoles ? g.revealedRoles[p.id] : undefined;
           const revealedBrawlRoleId = ended ? (g.revealedBrawlRoles?.[p.id] ?? g.brawl?.playerStates?.[p.id]?.roleId) : undefined;
@@ -1052,7 +1038,7 @@ export function GamePanel({
                       <input
                         type="checkbox"
                         checked={selected.includes(p.id)}
-                        disabled={p.id === g.humanBagBannedPlayerId || !selected.includes(p.id) && selected.length >= size}
+                        disabled={!canEditSeat(p.id) || !selected.includes(p.id) && selected.length >= size}
                         onChange={e =>
                           setSelected(ids =>
                             e.target.checked ? [...ids, p.id] : ids.filter(id => id !== p.id)
@@ -1082,8 +1068,8 @@ export function GamePanel({
                     <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
                     <span className="btn-cta-text">
                       {isTeamCountValid
-                        ? `${isBrawl && militaryWager ? '📜 立状预选' : '预选阵容'} (${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`})`
-                        : `待选队员 (${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`})`}
+                        ? `${isBrawl && militaryWager ? '📜 立状预选' : '预选阵容'} (${selected.length}/${sizeLabel})`
+                        : `待选队员 (${selected.length}/${sizeLabel})`}
                     </span>
                     <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
                   </button>
@@ -1128,7 +1114,7 @@ export function GamePanel({
                     ? '进入论道发言中…'
                     : isTeamCountValid
                     ? (isForcedLaunchTurn ? '🔥 强制发车 · 直接出征' : '已确认阵容 · 开启投票')
-                    : `待补全人选（${selected.length}/${baseSize === size ? size : `${baseSize}~${size}`}）`}
+                    : `待补全人选（${selected.length}/${sizeLabel}）`}
                 </span>
                 <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
               </button>
@@ -1420,7 +1406,7 @@ export function GamePanel({
               <QuestMedallion
                 key={missionNum}
                 mission={missionNum}
-                count={count}
+                count={missionProposals.find(r => r.result)?.team.length ?? count}
                 current={isCurrent}
                 passed={result?.passed}
                 twoFailsRequired={twoFailsRequired}
@@ -1632,7 +1618,7 @@ export function GamePanel({
           <div className="table-modal-sheet battle-sheet chronicle-surface chronicle-sheet" onClick={e => e.stopPropagation()}>
             <div className="table-modal-head">
               <strong className="chronicle-mission-heading">
-                {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>需 {g.missionSizes[inspectMission - 1]} 人
+                {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>需 {missionSizeLabel(g, inspectMission)} 人
                 {failuresRequiredFor(g.players.length, inspectMission, isBrawl) === 2
                   ? ' · 2 张失败牌才失败'
                   : ' · 1 张失败牌即失败'}</small>
@@ -1662,7 +1648,7 @@ export function GamePanel({
                 {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`} 尚未产生组队提案记录。
               </p>
             ) : (
-              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
+              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
             )}</div>
           </div>
         </Modal>
@@ -1681,7 +1667,7 @@ export function GamePanel({
             <div className="chronicle-scroll-body">{g.rounds.length === 0 ? (
               <p className="muted">尚无已完成的组队提案。</p>
             ) : (
-              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
+              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
             )}
             <ExtensionHistory game={g} name={name} />
             </div>

@@ -54,16 +54,16 @@ test('single-screen game table renders all 5-10 seats with captain crown and int
   gVote.rounds=[{number:1,mission:1,captainId:players10[0].id,team:teamIds,direction:'clockwise'}];
   gVote.teamVotes={[players10[0].id]:true,[players10[1].id]:false,[players10[3].id]:true};
   const liveVoteHtml=renderPanel(gVote,players10[0].id);
-  assert.equal((liveVoteHtml.match(/seat-card-vote-badge chip-approve/g)??[]).length,2);
-  assert.equal((liveVoteHtml.match(/seat-card-vote-badge chip-reject/g)??[]).length,1);
-  assert.equal((liveVoteHtml.match(/seat-card-vote-badge chip-pending/g)??[]).length,7);
+  assert.equal((liveVoteHtml.match(/seat-corner-approve/g)??[]).length,2);
+  assert.equal((liveVoteHtml.match(/seat-corner-reject/g)??[]).length,1);
+  assert.equal((liveVoteHtml.match(/data-seat-corner="vote"/g)??[]).length,3,'unsubmitted ballots have no visible badge');
 
   gVote.phase='mission';
   gVote.rounds=[{number:1,mission:1,captainId:players10[0].id,team:teamIds,direction:'clockwise',
     vote:{approvals:8,rejections:2,abstentions:0,passed:true,ballots:Object.fromEntries(players10.map((p,i)=>[p.id,i>=2]))}}];
   const missionHtml=renderPanel(gVote,players10[0].id);
-  assert.equal((missionHtml.match(/seat-card-vote-badge chip-reject/g)??[]).length,2);
-  assert.equal((missionHtml.match(/seat-card-vote-badge chip-approve/g)??[]).length,8);
+  assert.equal((missionHtml.match(/seat-corner-reject/g)??[]).length,2);
+  assert.equal((missionHtml.match(/seat-corner-approve/g)??[]).length,8);
 });
 
 

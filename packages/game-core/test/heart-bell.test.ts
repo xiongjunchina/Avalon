@@ -105,6 +105,7 @@ test('card/send ordering: a card already submitted rejects the bell; a delivered
   }
   assert.deepEqual(next.rounds.at(-1)!.result, {
     successes: 2, failures: 1, passed: false,
+    settlement: {rawFailures: 1, afterSkills: 1, effectiveFailures: 1, reportedFailures: 1},
     cards: { [target]: false, ...Object.fromEntries(game.rounds.at(-1)!.team.filter(id => id !== target).map(id => [id, true])) }
   });
   assert.equal(projectGame(next, target).self?.treasures?.incomingHeartBell?.active, false);

@@ -115,15 +115,24 @@ test('database write failure rolls back state and receipt; no memory success fal
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM command_receipts')).rows[0].n,0);
 });
 
-test('database connection loss surfaces SERVICE_UNAVAILABLE through HTTP and rejects new guest creation',async t=>{
+test('ownership loss signals shutdown, rejects new writes and allows clean recovery on restart',{timeout:10_000},async t=>{
   const f=await service(t);
+  const guest=await f.store.createGuest('断线房主'),room=await f.store.createRoom(guest.user);
+  const ready=cmd(room.version,'setReady',{ready:true});
+  await f.store.execute(guest.user.id,room.id,ready);
   const before=(await f.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
   await f.admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name=$1',[f.schema]);
-  // owner connection error is delivered on the next event loop turn
-  await new Promise(resolve=>setTimeout(resolve,30));
+  await f.ownershipLost;
+  assert.equal((await f.app.inject({url:'/api/health'})).statusCode,503);
   const response=await f.app.inject({method:'POST',url:'/api/sessions/guest',headers,payload:{nickname:'故障时访客'}});
   assert.equal(response.statusCode,503);assert.equal(response.json().error,'SERVICE_UNAVAILABLE');
   assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n,before);
+  await f.restart();
+  assert.equal((await f.app.inject({url:'/api/health'})).statusCode,200);
+  await f.store.execute(guest.user.id,room.id,ready);
+  const recovered=await f.store.snapshot(room.id);
+  assert.equal(recovered?.version,room.version+1);
+  assert.equal(recovered?.members[0].ready,true);
 });
 
 test('single server ownership prevents another instance from resetting presence',async t=>{

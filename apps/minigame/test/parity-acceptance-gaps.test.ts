@@ -81,7 +81,12 @@ test('public report renders named ballots, anonymous report does not construct t
  assert.equal(layoutWebScreen(gameScreen(room,user,ui),viewport).nodes.filter(n=>n.id.startsWith('report-ballot:')).length,room.game.players.length);
  const publicNodes=layoutWebScreen(gameScreen(room,user,ui),viewport).nodes.filter(n=>n.id.startsWith('report-ballot:'));assert.equal(new Set(publicNodes.map(n=>n.y)).size,2);
  room.settings.anonymousTeamVote=true;
- assert.equal(layoutWebScreen(gameScreen(room,user,ui),viewport).nodes.filter(n=>n.id.startsWith('report-ballot:')).length,0);
+ const hidden=layoutWebScreen(gameScreen(room,user,ui),viewport).nodes;
+ assert.equal(hidden.filter(n=>n.id.startsWith('report-ballot:')).length,0);
+ assert.match(hidden.find(n=>n.id==='report-vote-privacy')!.text,/终局公开/);
+ room.game.phase='finished';
+ const ended=layoutWebScreen(gameScreen(room,user,ui),viewport).nodes;
+ assert.equal(ended.filter(n=>n.id.startsWith('report-ballot:')).length,room.game.players.length);
 });
 test('outgoing requests show waiting copy and an empty accepted list',async()=>{
  const {user}=parityFixture(),friend={...parityPlayerData().friends[1]!,isSender:true};
@@ -319,7 +324,7 @@ test('room chat pins composer and tactical strip while long messages scroll',asy
 });
 
 test('admin confirmations retain their dashboard and cancel without executing writes',async()=>{
- let deletes=0;const d=parityAdminData(),panel=new AdminPanel({verify:async()=>{},overview:async()=>({}),users:async()=>({users:d.users,total:d.users.length}),deleteEmptyUsers:async()=>{deletes++;}} as any);
+ let deletes=0;const d=parityAdminData(),panel=new AdminPanel({verify:async()=>{},overview:async()=>({}),users:async()=>({users:d.users,total:d.users.length}),previewEmptyUsers:async()=>({batchId:'batch', candidates:d.users.map(user=>({...user,risks:[]}))}),deleteEmptyUsers:async()=>{deletes++;}} as any);
  await panel.open('mock');await panel.handle('page:users',async()=>undefined);await panel.handle('cleanup',async()=>undefined);
  const confirm=panel.model();assert.equal(confirm.web?.document?.kind,'confirm');assert.equal(confirm.web?.underlay?.web?.document?.kind,'admin');assert.equal(confirm.web?.underlay?.web?.activeTab,'page:users');assert.equal(confirm.web?.underlay?.web?.document?.adminUsers?.length,d.users.length);
  await panel.handle('confirm:no',async()=>undefined);assert.equal(deletes,0);assert.equal(panel.model().web?.document?.kind,'admin');

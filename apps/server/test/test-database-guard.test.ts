@@ -1,8 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {requireIsolatedTestDatabase,assertConnectedTestDatabase} from './test-database-guard.js';
+import {jobDatabase} from './ci-fixture.js';
 
 const isolated='postgresql://test-user:private-password@isolated-pg:5432/avalon_test_123456abcdef';
+test('Actions persistence accepts only the current job service and run-specific database',()=>{
+  const env={
+    GITHUB_ACTIONS:'true', GITHUB_RUN_ID:'98765', GITHUB_RUN_ATTEMPT:'2',
+    AVALON_TEST_DATABASE:'1', AVALON_TEST_RUN_ID:'gha-98765-2',
+    DATABASE_URL:'postgresql://avalon_ci:disposable@postgres:5432/avalon_test_0000000000987652',
+  };
+  assert.equal(jobDatabase(env).database,'avalon_test_0000000000987652');
+  for(const override of [
+    {GITHUB_ACTIONS:'false'}, {GITHUB_RUN_ATTEMPT:'3'}, {AVALON_TEST_RUN_ID:'gha-98765-1'},
+    {DATABASE_URL:env.DATABASE_URL.replace('@postgres:', '@another-service:')},
+    {DATABASE_URL:env.DATABASE_URL+'?host=other'}, {DATABASE_URL:env.DATABASE_URL+'0'},
+  ])assert.throws(()=>jobDatabase({...env,...override}),/Actions job/);
+});
 test('database fixture requires explicit opt-in and a complete isolated database URL before connecting',()=>{
   for(const env of [{},{DATABASE_URL:isolated},{AVALON_TEST_DATABASE:'true',DATABASE_URL:isolated},{AVALON_TEST_DATABASE:'1'}])
     assert.throws(()=>requireIsolatedTestDatabase(env),/isolated test database/);

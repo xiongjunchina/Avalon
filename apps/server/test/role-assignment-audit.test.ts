@@ -53,10 +53,14 @@ test('dealing uses the latest five created roles, preserving two-loyal protectio
 });
 
 test('turning role preference off ignores saved wishes while preserving recent-role and previous-boss evidence', async t => {
-  const f = await gameFixture(t, false, { rolePreferenceEnabled: false });
+  const f = await gameFixture(t, false, { rolePreferenceEnabled: true });
   const target = f.people[0].user.id;
   await seedRoles(f, ['merlin', 'assassin', 'loyal', 'percival', 'morgana', 'loyal']);
   await f.command(target, 'setRolePreferences', { preferences: ['assassin', 'morgana', 'loyal'] });
+  await f.command(target, 'updateSettings', { ...(await f.state()).settings, rolePreferenceEnabled: false });
+  await assert.rejects(f.command(target, 'setRolePreferences', { preferences: ['merlin'] }), /ROLE_PREFERENCE_DISABLED/);
+  assert.equal((await f.state(target)).selfRolePreferences, undefined);
+  for (const p of f.people) await f.command(p.user.id, 'setReady', { ready: true });
   await f.command(target, 'startGame');
   const audit = (await savedGame(f)).roleAssignmentAudit!;
   assert.deepEqual(audit.players[target].preferences, []);
@@ -80,10 +84,10 @@ test('assignment audits stay out of player snapshots and replays and appear only
     assert.equal(response.statusCode, 200); assert.ok(!response.body.includes('roleAssignmentAudit'));
   }
   const live = await f.app.inject({ url: replayUrl, headers: adminHeaders });
-  assert.equal(live.statusCode, 200); assert.equal(live.json().roleAssignmentAudit, undefined);
+  assert.equal(live.statusCode, 404); assert.equal(live.json().error, 'GAME_NOT_FOUND');
   await f.pool.query('UPDATE games SET ended_at=$2 WHERE id=$1', [game.id, new Date(f.now())]);
   const inconsistentLive = await f.app.inject({ url: replayUrl, headers: adminHeaders });
-  assert.equal(inconsistentLive.json().roleAssignmentAudit, undefined, 'ended_at alone must not expose a live-phase audit');
+  assert.equal(inconsistentLive.statusCode, 404, 'ended_at alone must not expose a live-phase replay');
   await f.pool.query('UPDATE games SET ended_at=NULL WHERE id=$1', [game.id]);
   await f.command(f.people[0].user.id, 'endGame');
   const completed = await f.app.inject({ url: replayUrl, headers: adminHeaders });
@@ -97,7 +101,7 @@ test('assignment audits stay out of player snapshots and replays and appear only
   }
   await f.pool.query('UPDATE games SET ended_at=NULL WHERE id=$1', [game.id]);
   const unfinishedRecord = await f.app.inject({ url: replayUrl, headers: adminHeaders });
-  assert.equal(unfinishedRecord.json().roleAssignmentAudit, undefined, 'terminal phase alone must not expose an audit without ended_at');
+  assert.equal(unfinishedRecord.statusCode, 404, 'terminal phase alone must not expose a replay without ended_at');
   await f.pool.query('UPDATE games SET ended_at=$2 WHERE id=$1', [game.id, new Date(f.now())]);
   await f.pool.query("UPDATE games SET state=state-'roleAssignmentAudit' WHERE id=$1", [game.id]);
   const legacy = await f.app.inject({ url: replayUrl, headers: adminHeaders });

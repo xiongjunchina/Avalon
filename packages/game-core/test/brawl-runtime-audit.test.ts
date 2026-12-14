@@ -1,3 +1,4 @@
+import { reportFailureCount } from '../src/brawl-skills.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultBrawlSettings, type GameView } from '@avalon/contracts';
@@ -47,8 +48,9 @@ function cast(game: GameState, userId: string, skillId: string, targetPlayerId?:
 test('all 24 active brawl skills stay unavailable during the protected deal countdown', () => {
   for (const role of activeRoles) {
     const game = fixture(role.id, 'dealing');
-    const control = projectGame(game, 'p5').selfBrawl?.skillControl;
-    assert.equal(control?.canCast, false, role.id);
+    const view = projectGame(game, 'p5');
+    assert.equal(view.self, undefined, role.id);
+    assert.equal(view.selfBrawl, undefined, role.id);
     assert.throws(() => cast(game, 'p5', role.skill.skillId, role.skill.actionType === 'target_player' ? 'p2' : undefined),
       { message: 'DEAL_PENDING' }, role.id);
   }
@@ -104,12 +106,17 @@ test('one-ballot double weighting and Silver Horn suppression expire before the 
   assert.equal(game.phase, 'mission');
 });
 
-test('advertised active controls execute with a legal target and cannot be used twice in their reachable phases', () => {
+test('active controls and authoritative phase checks agree for all roles across play phases', () => {
   const phases: GameView['phase'][] = ['role_reveal', 'proposing', 'discussion', 'team_vote', 'mission', 'assassination'];
-  for (const role of activeRoles) for (const phase of phases) {
+  for (const role of Object.values(BRAWL_ROLE_REGISTRY)) for (const phase of phases) {
     const game = fixture(role.id, phase);
     const control = projectGame(game, 'p5').selfBrawl?.skillControl;
-    if (!control?.canCast) continue;
+    if (!control?.canCast) {
+      const target = role.skill.actionType === 'target_player' ? 'p2' : undefined;
+      assert.throws(() => cast(game, 'p5', role.skill.skillId, target),
+        { message: passive.has(role.id) ? 'INVALID_SKILL' : 'WRONG_PHASE' }, `${role.id}/${phase}`);
+      continue;
+    }
     const target = control.requiresTarget ? control.targetOptions?.find(option => !option.disabled)?.playerId : undefined;
     assert.ok(!control.requiresTarget || target, `${role.id}/${phase} requires a reachable target`);
     const next = cast(game, 'p5', role.skill.skillId, target);
@@ -156,7 +163,7 @@ for (const role of activeRoles) test(`${role.id}: activation changes the intende
       case 'yuhuang_dadi': assert.equal(brawl.yuhuangYuzhiArmed, true); break;
       case 'wangmu_niangniang': assert.equal(brawl.taoshouActive, true); break;
       case 'taishang_laojun': assert.equal(brawl.laojunZhuoActive, true); break;
-      case 'puti_zhushi': assert.ok(secrets.putiDianhuaNotice?.redRoleName); break;
+      case 'puti_zhushi': assert.ok(secrets.letters?.find(l => l.author === 'puti')?.seats); break;
       case 'guanyin_pusa': assert.equal(secrets.guanyinGanluTargetId, 'p2'); break;
       case 'zhenyuan_daxian': assert.equal(captain(game), 'p2'); assert.equal(game.rejectionCount, 0); break;
       case 'nezha': case 'niu_mowang': assert.ok(doubleVotePlayerIds(brawl).includes('p5')); break;
@@ -168,7 +175,7 @@ for (const role of activeRoles) test(`${role.id}: activation changes the intende
       case 'zhizhu_jing': assert.equal(brawl.zhizhuBannedTargetId, 'p2'); break;
       case 'yutu_jing': assert.equal(secrets.yutuMihunTargetId, 'p2'); break;
       case 'tieshan_gongzhu': assert.ok(secrets.tieshanSecret); break;
-      case 'huangmei_laoguai': assert.equal(secrets.huangmeiDianhuaNotice?.targetSeat, 2); break;
+      case 'huangmei_laoguai': assert.ok(secrets.letters?.find(l => l.author === 'huangmei')?.seats.includes(2)); break;
       case 'jinjiao_dawang': assert.equal(secrets.jinjiaoHuluTargetId, 'p2'); break;
       case 'yinjiao_dawang': assert.equal(brawl.yishanTargetId, 'p2'); break;
       case 'huangfeng_guai': assert.ok(secrets.huangfengSecret); break;
@@ -275,11 +282,11 @@ test('Puti, Tieshan and Huangfeng retain truthful private receipts for both info
       const game = cast(fixture(roleId), 'p5', BRAWL_ROLE_REGISTRY[roleId].skill.skillId);
       const secrets = game.brawl!.secrets!;
       if (roleId === 'puti_zhushi') {
-        assert.equal(Boolean(secrets.putiDianhuaNotice), random < 0.5);
-        assert.match(projectGame(game, 'p5').selfBrawl!.generalFeedback!, random < 0.5 ? /真名|密授/ : /未显灵/);
+        assert.equal(Boolean(secrets.letters?.some(l => l.author === 'puti')), random < 0.5);
+        assert.match(projectGame(game, 'p5').selfBrawl!.generalFeedback!, random < 0.5 ? /密信/ : /未命中/);
       } else if (roleId === 'tieshan_gongzhu') {
         assert.ok(secrets.tieshanSecret);
-        assert.equal(secrets.tieshanSecret.includes('灵光乍现探得仙班之一'), random < 0.5);
+        assert.equal(secrets.tieshanSecret.includes('探得其中一位'), random < 0.5);
       } else {
         assert.ok(secrets.huangfengSecret);
         assert.equal(secrets.huangfengSecret.includes('暗藏【'), random < 0.5);
@@ -322,6 +329,7 @@ test('Baigu cannot turn a one-failure success into defeat on a two-failure missi
   const armed = cast(game, 'p5', 'huapi_lijian');
   const result = settle(armed, { p1: false, p2: true, p3: true, p4: true, p6: true }, 0.9);
   assert.deepEqual(result, { failures: 1, successes: 4, passed: true });
+  assert.equal(reportFailureCount(armed,armed.rounds[0],result), 1);
   assert.equal(armed.brawl!.secrets!.baiguLijianResult, false);
   assert.match(projectGame(armed, 'p5').selfBrawl!.generalFeedback!, /未.*触发|未.*虚增/);
 });
@@ -333,7 +341,8 @@ test('Baigu still augments an already failed two-failure mission without changin
   game.rounds[0].team = ['p1', 'p2', 'p3', 'p4', 'p6'];
   const armed = cast(game, 'p5', 'huapi_lijian');
   const result = settle(armed, { p1: false, p2: false, p3: true, p4: true, p6: true }, 0.9);
-  assert.deepEqual(result, { failures: 3, successes: 2, passed: false });
+  assert.deepEqual(result, { failures: 2, successes: 3, passed: false });
+  assert.equal(reportFailureCount(armed,armed.rounds[0],result), 3);
   assert.equal(armed.brawl!.secrets!.baiguLijianResult, true);
 });
 

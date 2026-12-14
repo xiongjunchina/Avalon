@@ -1,3 +1,4 @@
+import { preferenceModeInfo } from '../../../packages/contracts/src/preference-mode.js';
 import type {Role,Settings} from '@avalon/contracts';
 import {BRAWL_PLAYER_CONFIG,BRAWL_ROLE_REGISTRY,ROLE_CONFIG,teamOf} from '@avalon/game-core';
 import {defaultRoleArtPrefix,FEMALE_DEMONS,roleNames} from './roles';
@@ -9,7 +10,7 @@ export interface SetupRosterItem {
 export interface SetupRosterGroup {camp:'blue'|'red';total:number;items:SetupRosterItem[]}
 export interface SetupRosterModel {blue:SetupRosterGroup;red:SetupRosterGroup;note:string;bonusNote?:string}
 
-export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlModeEnabled'|'rolePreferenceEnabled'>):SetupRosterModel {
+export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlModeEnabled'|'rolePreferenceEnabled'|'preferenceMode'>):SetupRosterModel {
   if(settings.brawlModeEnabled){
     const config=BRAWL_PLAYER_CONFIG[settings.playerCount];
     if(!config)throw Error('INVALID_PLAYER_COUNT');
@@ -21,7 +22,7 @@ export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlMode
     return {
       blue:group('blue',['sun_wukong','tang_seng',...(ninePlus?['guanyin_pusa']:[])],config.blueTotal,config.blueDrawCount),
       red:group('red',['hong_haier','liuer_mihou',...(ninePlus?['huangmei_laoguai']:[])],config.redTotal,config.redDrawCount),
-      note:settings.rolePreferenceEnabled?'按心仪偏好匹配，未匹配名额随机补足；具体角色开局确定。':'固定核心必出，其他角色在开局时随机分配。',
+      note:settings.rolePreferenceEnabled?preferenceModeInfo(settings.preferenceMode).label+' · '+preferenceModeInfo(settings.preferenceMode).detail:'固定核心必出，其他角色在开局时随机分配。',
       ...(ninePlus?{}:{bonusNote:'4名固定核心各附1个随机副法宝。'}),
     };
   }

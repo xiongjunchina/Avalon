@@ -1,3 +1,4 @@
+import { guardianSealReceipt } from './identity-presentation';
 import { useState } from 'react';
 import type { Command, GameView, Player, Team } from '@avalon/contracts';
 import { getLiveMissionTeam } from '@avalon/game-core';
@@ -71,6 +72,7 @@ export function TreasureModal({
   const savingHair = self.treasures?.savingHair;
   const humanBag = self.treasures?.humanBag;
   const jinguSeal = self.treasures?.jinguSeal;
+  const sealReceipt = guardianSealReceipt(jinguSeal?.activatedBy, userId);
   const bananaFan = self.treasures?.bananaFan;
   const jinguAllyId = self.treasures?.jinguAllyId;
 
@@ -503,18 +505,18 @@ export function TreasureModal({
                     <h3>取经护法 · 紧箍信物</h3>
                   </div>
                   <p className="treasure-desc">
-                    头戴金箍，心向雷音。当局势危殆（好人已输 2 轮任务，比分 0:2 或 1:2）时激活。点击可消耗信物向大唐圣僧暗中明示你的护法座次！
+                    任务失败两次后可用，所有护法每局共用一次。
                     <br />
-                    <small className="hint">※ 你不知圣僧是谁，圣僧将私密获知你的座位号为绝对铁好人！</small>
+                    <small className="hint">仅唐三藏会获知发动者的座次，发动者不会得知唐三藏是谁。</small>
                   </p>
 
                   {jinguSeal?.used ? (
                     <div className="treasure-result-box">
-                      <div className="result-label">【佛印已传达】</div>
+                      <div className="result-label">{sealReceipt.title}</div>
                       <div className="result-content">
-                        你已捏动金箍向大唐圣僧亮明护法真身！
+                        {sealReceipt.body}
                         <br />
-                        <span className="text-blue">圣僧已在暗中锁定你的座次，请全力辅佐圣僧逆转战局！</span>
+                        <span className="text-blue">{sealReceipt.hint}</span>
                       </div>
                     </div>
                   ) : jinguSeal?.available ? (

@@ -23,8 +23,8 @@ function afterTwoFailures(g: GameState) {
   return g;
 }
 
-test('v7 treasure policy covers every role and all supported player counts without guardian restriction', () => {
-  assert.equal(RULESET_VERSION, 'standard-no-lancelot-v7');
+test('v8 treasure policy covers every role and all supported player counts without guardian restriction', () => {
+  assert.equal(RULESET_VERSION, 'standard-no-lancelot-v8');
   for (const count of [5, 6, 7, 8, 9, 10, 11, 12]) {
     for (const guardian of [false, true]) for (const treasures of [false, true]) {
       const g = fixture(count, guardian, treasures);

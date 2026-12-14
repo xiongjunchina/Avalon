@@ -1,4 +1,5 @@
 import './platform/runtime-compat.js';
+import {startDrill, chooseDrill, drillView} from '@avalon/game-core';
 import {FrameDiagnostics} from './ui/frame-diagnostics.js';
 import {createRenderQueue} from './ui/render-queue.js';
 import {createScrollLayoutCache} from './ui/scroll-layout-cache.js';
@@ -12,7 +13,6 @@ import {RoomBubbles} from './screens/room-bubbles.js';
 import {configureDocumentMetrics,setBackdropCanvasFactory} from './ui/web-render.js';
 import {invitationUrl} from './net/urls.js';
 import type {Role} from '@avalon/contracts';
-import {commandId} from './screens/lobby.js';
 import { attachTouchNavigation } from './ui/touch.js';
 import { defaultSettings, defaultAnonymousTeamVote, type Command, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
 import { WechatPlatform, type WxRuntime } from './platform/wechat.js';
@@ -24,7 +24,7 @@ import { askText, cancelTextInput } from './ui/input.js';
 import { hitTest, renderScreen, type ScreenModel } from './ui/widgets.js';
 import { entryScreen } from './screens/entry.js';
 import { joinScreen } from './screens/join.js';
-import { LobbyController, lobbyScreen, readyReminder } from './screens/lobby.js';
+import { canChooseRoles, commandId, LobbyController, lobbyScreen, preferenceList, readyReminder, rolePreferenceScreen } from './screens/lobby.js';
 import { settingsScreen, toggleSetting, SettingsChoice } from './screens/settings.js';
 import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
 import { canSelectGamePlayer, filterTeamSelection, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
@@ -120,7 +120,9 @@ let authMode: 'create' | 'switch' = 'create';
 let waitingMissionsExpanded=false;
 const practiceSeatOffsets:Record<string,number>={};
 let practiceSeatDrag:{id:string;max:number}|undefined,practiceSeatInfoId:string|undefined,practiceSeatListScroll=0;
-let auxiliary: 'practiceSeatInfo' | 'publicStatus' | 'setupAccess' | 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'passphrase' | 'join' | 'webHandoff' | undefined;
+let preferenceDraft:string[]=[];
+let drill=startDrill();
+let auxiliary: 'rejudge' | 'rolePreferences' | 'practiceSeatInfo' | 'publicStatus' | 'setupAccess' | 'dedicated' | 'roomTools' | 'practiceSeats' | 'sound' | 'switchAccount' | 'passphrase' | 'join' | 'webHandoff' | undefined;
 let joinKey = '';
 let joinSubmitting = false;
 let dedicatedRooms: DedicatedRoom[] = [];
@@ -207,6 +209,7 @@ function model(): ScreenModel {
   if(user?.mustChangePassphrase){requirePassphraseChange();return feedback(passphraseForm!.model());}
   if(auxiliary==='passphrase'&&passphraseForm)return feedback(passphraseForm.model(view==='player'&&playerPanel?playerPanel.model():entryScreen(user)));
   if(newAccountReminder&&user)return feedback(newAccountPassphraseReminder(user,view==='practice'&&practice?gameUnderlay(practice.view(),practice.user):entryScreen(user)));
+  if(auxiliary==='rolePreferences' && view==='lobby' && room && user)return feedback(rolePreferenceScreen(room,user,preferenceDraft));
   if(auxiliary==='publicStatus'&&publicStatus)return feedback(publicStatus);
   if(pendingConfirm?.screen)return feedback(pendingConfirm.screen);
   if (pendingConfirm) return feedback({ title: '确认操作',
@@ -217,6 +220,10 @@ function model(): ScreenModel {
     web: { page: 'sheet', sheet: 'ready', background: 'pavilion', backId: 'readyLater',document:{kind:'tools',modal:true},underlay:lobbyScreen(room,user) },
   });
   if (auxiliary === 'join') return feedback(joinScreen(user, joinKey, joinSubmitting));
+  if(auxiliary==='rejudge')return feedback({title:'重判这一难',rows:[],web:{
+    page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),
+    document:{kind:'rejudge',modal:true,drill:drillView(drill)}
+  }});
   if(auxiliary==='setupAccess')return feedback({title:'房号与密码',rows:creationAccessRows(),web:{page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),document:{kind:'setup-access',modal:true,settings:editableSettings}}});
   if(auxiliary==='dedicated')return feedback({title:'选择开桌方式',rows:[{id:'dedicated:normal',text:'普通房 · 随机房号'},...dedicatedRooms.map(r=>({id:'dedicated:'+r.id,text:r.code+' · '+r.name+(r.activeRoomId?'（已开桌）':''),disabled:!!r.activeRoomId}))],web:{page:'sheet',background:'library',backId:'auxiliaryClose',document:{kind:'tools',modal:true}}});
   if (auxiliary === 'switchAccount') return feedback({ ...entryScreen(undefined,undefined,true), web: {...entryScreen(undefined,undefined,true).web!, authMode, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', knownAccounts:accountShortcuts(), backId: 'auxiliaryClose' } });
@@ -319,6 +326,8 @@ function clearBrawlTargets() {
 }
 
 function hideGameSensitiveView() {
+  if(auxiliary==='rolePreferences'){auxiliary=undefined;scroll=0;}
+  preferenceDraft=[];
   publicStatus=undefined;if(auxiliary==='publicStatus')auxiliary=undefined;
   hideSensitiveView(gameUi);
   if(view==='game'||view==='practice'){error='';notice='';}
@@ -401,6 +410,7 @@ function connect(next: RoomView) {
     snapshot: snapshot => {
       const changedGame = snapshot.game?.id !== room?.game?.id;
       nativeVoice.syncRoom(snapshot.id, snapshot.settings.playerCount);
+      if(auxiliary==='rolePreferences' && (!user || !canChooseRoles(snapshot,user.id) || snapshot.id!==room?.id)) hideGameSensitiveView();
       room = snapshot;serverClock.accept(snapshot.serverTime);
       sound.update(snapshot.game, connectionStatus === '已连接');
       lobby?.setRoom(snapshot);
@@ -479,6 +489,28 @@ async function select(id: string) {
     await copyWebEntry(id === 'web:copyPersonal' ? 'personal' : 'invite', api, wx, baseUrl, room!);
     copiedNotice.show(id === 'web:copyPersonal' ? '本人接续链接已复制，5分钟内在系统浏览器打开；请勿群发。' : '房间邀请链接已复制，可发给朋友。');
   });
+  if(id==='rolePreferences' || id.startsWith('wish:')){
+    if(view!=='lobby' || !room || !user || !canChooseRoles(room,user.id))return;
+    if(id==='rolePreferences'){
+      preferenceDraft=preferenceList(room.selfRolePreferences);
+      auxiliary='rolePreferences';scroll=0;error='';notice='';
+    }else if(auxiliary!=='rolePreferences')return;
+    else if(id==='wish:save'){
+      const channel=connection, version=room.version;
+      if(!channel){error='连接恢复后请重试';render();return;}
+      return run(async()=>{
+        await channel.sendConfirmed({type:'setRolePreferences',payload:{preferences:[...preferenceDraft]},commandId:commandId(),expectedVersion:version});
+        if(channel===connection && auxiliary==='rolePreferences'){
+          preferenceDraft=[];auxiliary=undefined;scroll=0;notice='心仪选角已保存';
+        }
+      },true);
+    }else if(id==='wish:clear')preferenceDraft=[];
+    else if(id.startsWith('wish:role:')){
+      const role=id.slice('wish:role:'.length);
+      preferenceDraft=preferenceDraft.includes(role)?preferenceDraft.filter(value=>value!==role):preferenceList([...preferenceDraft,role]);
+    }
+    render();return;
+  }
   if(id==='settingChoice:close'){settingsChoice.close();render();return;}
   if(id.startsWith('settingChoice:value:')){const selected=settingsChoice.choose(id.slice(20));if(!selected){render();return;}id=selected;}
   else {const settings=model().web?.document?.settings;if(settings&&settingsChoice.open(id,settings)){render();return;}settingsChoice.close();}
@@ -515,7 +547,7 @@ async function select(id: string) {
   }
   if (id === 'notice' || id === 'error') { notice = ''; error = ''; render(); return; }
   if (id === 'announcement') { announcement = ''; render(); return; }
-  if (id === 'auxiliaryClose') { publicStatus=undefined;auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return; }
+  if (id === 'auxiliaryClose') { preferenceDraft=[];publicStatus=undefined;auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return; }
   if (id === 'input:join') return run(async () => { const value = await askText(wx, joinKey, 200, { retainOnComplete: true }); if (value !== undefined) joinKey = value; }, true);
   if (id === 'joinSubmit' && lobby) return run(async () => {
     const encoded = /(?:\?|&)invite=([^&#]+)/.exec(joinKey)?.[1];
@@ -637,6 +669,12 @@ async function select(id: string) {
   }
   if (view === 'settings') {
     if (id === 'setup:offline' || id === 'setup:web') { updateEditableSettings({ ...editableSettings, voiceChatEnabled: id === 'setup:web' }); render(); return; }
+    if(id==='drill:open'){drill=startDrill();auxiliary='rejudge';scroll=0;render();return;}
+    if(auxiliary==='rejudge' && id.startsWith('drill:')){
+      const next=chooseDrill(drill,id);
+      if(next.submitted!==drill.submitted)scroll=0;
+      drill=next;render();return;
+    }
     if(id==='setupAccessToggle'){auxiliary='setupAccess';scroll=0;render();return;}
     if(id==='setupTab:rules'||id==='setupTab:roster'){setupTab=id==='setupTab:rules'?'rules':'roster';scroll=0;render();return;}
     if (id.startsWith('setupRole:')) { guideReturn='settings'; guideRoleId=id.slice(10); guideSection='roles'; guideArt=false; navigate('guide'); return; }

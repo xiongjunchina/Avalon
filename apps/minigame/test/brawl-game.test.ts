@@ -186,3 +186,21 @@ test('assassination rejects both privately excluded seats when tapped and when s
   assert.equal(ui.targetId,'p5');
   assert.deepEqual(gameAction(r,user,'assassinate',ui)?.payload,{targetId:'p5'});
 });
+
+test('Longma adds an optional seat and only the current sworn proposal binds its captain', () => {
+  const r=room(), game=r.game!, b=game.brawl!;
+  b.extraSeatLimit=1;
+  b.wager={redeemedCount:0,activeCaptainId:user.id,activeRoundNumber:1};
+  const propose=(...selectedIds:string[])=>gameAction(r,user,'propose',{selectedIds});
+  assert.equal(propose('p2','p3'),undefined);
+  assert.equal(propose('p2','p3','p4')?.type,'proposeTeam');
+  assert.equal(propose('p2','p3','p4','p5')?.type,'proposeTeam');
+  game.phase='discussion';
+  game.rounds=[{number:1,mission:2,captainId:user.id,team:['p1','p2','p3'],militaryWager:true,direction:'clockwise'}];
+  const drop=()=>gameAction(r,user,'draft',{selectedIds:['p2','p3','p4']});
+  assert.equal(drop(),undefined);
+  assert.equal(gameAction(r,user,'startTeamVote')?.type,'startTeamVote');
+  b.imprisonedTargetId=user.id;
+  assert.equal(drop()?.type,'updateTeamDraft');
+  assert.equal(gameAction(r,user,'startTeamVote'),undefined);
+});

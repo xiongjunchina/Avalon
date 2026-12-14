@@ -57,7 +57,7 @@ test('gameplay actions precede all five inspectable missions', () => {
   assert.equal((html.match(/quest-medallion-wrap/g) ?? []).length, 5);
 });
 
-test('public teammate badges follow drafts, discussion edits and accepted missions', () => {
+test('public teammate rings follow drafts, discussion edits and accepted missions', () => {
   const game = createGame('team-markers', players, defaultSettings, a => a);
   game.phase = 'proposing';
   game.captainIndex = 0;
@@ -70,16 +70,17 @@ test('public teammate badges follow drafts, discussion edits and accepted missio
     }, userId: 'p3', disabled: false, connected: true, send: () => {},
   }));
   let html = render();
-  assert.equal((html.match(/badge-team">已选/g) ?? []).length, 2);
-  assert.match(html, /seat-status-badges arena-status-badges"><span class="seat-badge badge-captain"[^>]*>👑 队长<\/span><span class="seat-badge badge-team">已选/);
+  assert.equal((html.match(/is-on-team/g) ?? []).length, 2);
+  assert.match(html, /data-seat-corner="captain"/);
+  assert.match(html, /aria-label="1号 [^"]*，队长，已入阵"/);
   game.draftTeam.playerIds = ['p2'];
-  assert.equal((render().match(/badge-team">已选/g) ?? []).length, 1);
+  assert.equal((render().match(/is-on-team/g) ?? []).length, 1);
   game.rounds = [{ number: 1, mission: 1, captainId: 'p1', team: ['p1', 'p3'], direction: 'clockwise' }];
   game.phase = 'discussion';
-  assert.equal((render().match(/badge-team">已选/g) ?? []).length, 2);
+  assert.equal((render().match(/is-on-team/g) ?? []).length, 2);
   game.phase = 'mission';
   html = render();
-  assert.equal((html.match(/badge-team">出征/g) ?? []).length, 2);
+  assert.equal((html.match(/is-on-team/g) ?? []).length, 2);
   assert.doesNotMatch(html, /badge-team">已选/);
 });
 

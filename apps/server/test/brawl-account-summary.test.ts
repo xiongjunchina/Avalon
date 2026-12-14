@@ -78,6 +78,38 @@ test('admin completed replay uses the same recorded brawl identity as the person
   assert.equal(admin.self.brawlRoleName, roleDefs[0].name);
 });
 
+test('terminal replay preserves forced missions, wagers, masking and settlement details on both routes', async () => {
+  const f = fixture(), id = f.state.players[0].id;
+  const settlement = {rawFailures:1, afterSkills:2, effectiveFailures:1, reportedFailures:0};
+  const first = {
+    number:3, mission:2, captainId:id, team:[id], direction:'clockwise' as const, militaryWager:true,
+    vote:{approvals:0,rejections:0,abstentions:0,passed:true,forced:true},
+    result:{successes:0,failures:1,passed:false,cards:{[id]:false},masked:true,settlement},
+  };
+  f.state.rounds = [structuredClone(first)];
+  Object.assign(f.state.rounds[0].result!.settlement!,{privateProbe:'do-not-copy'});
+  const replay = await f.accounts.replay(id,f.state.id);
+  assert.deepEqual(replay.rounds,[first]);
+  const admin = new AdminService(f.store);
+  assert.deepEqual((await admin.getGameReplay(f.state.id)).rounds,replay.rounds);
+  f.state.phase = 'mission';
+  await assert.rejects(admin.getGameReplay(f.state.id),/GAME_NOT_FOUND/);
+  f.state.phase = 'finished';
+  Object.assign(f.row,{ended_at:null});
+  await assert.rejects(admin.getGameReplay(f.state.id),/GAME_NOT_FOUND/);
+});
+
+test('classic replay preserves recorded saving hair without inventing settlement for legacy games', async () => {
+  const f = fixture(), id = f.state.players[0].id;
+  delete f.state.brawl;
+  delete f.state.brawlRoles;
+  const result = {successes:1,failures:0,passed:true,cards:{[id]:false},savingHairSaved:true};
+  f.state.rounds = [{number:1, mission:1, captainId:id, team:[id], direction:'clockwise', result}];
+  const replay = await f.accounts.replay(id, f.state.id);
+  assert.deepEqual(replay.rounds[0].result,result);
+  assert.deepEqual((await new AdminService(f.store).getGameReplay(f.state.id)).rounds,replay.rounds);
+});
+
 test('brawl role statistics are separated from classic placeholders while preserving total wins and team counts', async () => {
   const rows: { role: Role; brawl_role_id: string | null; winner: string | null; count: number }[] = [
     { role: 'minion', brawl_role_id: 'guanyin_pusa', winner: 'blue', count: 2 },
@@ -97,4 +129,14 @@ test('brawl role statistics are separated from classic placeholders while preser
   assert.equal(stats.byBrawlRole!.yutu_jing.wins, 1);
   assert.equal(stats.byTeam.blue.completed, 4);
   assert.equal(stats.byTeam.red.completed, 1);
+});
+
+test('withdrawn proposals keep their number, original team and cancellation across replay viewers',async()=>{
+  const f=fixture(),id=f.state.players[0].id;
+  f.state.rounds=[{number:1, mission:2, captainId:id, team:[id],direction:'clockwise',
+    militaryWager:true, wagerCancelled:true, cancellation:'member_banned'}];
+  const history=await f.accounts.replay(id,f.state.id);
+  const admin=await new AdminService(f.store).getGameReplay(f.state.id);
+  assert.deepEqual(history.rounds,f.state.rounds);
+  assert.deepEqual(admin.rounds,history.rounds);
 });

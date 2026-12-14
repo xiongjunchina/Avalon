@@ -1,3 +1,4 @@
+import { letterText } from './brawl-intel.js';
 import type {
   BrawlGameState,
   BrawlPlayerState,
@@ -153,6 +154,7 @@ export function appendBattleEvent(
 ): BrawlBattleEvent {
   const role = BRAWL_ROLE_REGISTRY[roleId];
   const systemRoleNames: Record<string, { roleName: string; skillName: string }> = {
+    game_system: { roleName: '系统', skillName: '对局中止' },
     ordeal_system: { roleName: '八十一难奇劫', skillName: '天道法则' },
     wager_system: { roleName: '取经军令状', skillName: '领队担保' },
   };
@@ -332,7 +334,7 @@ export function projectSelfBrawlView(
     }
   }
 
-  const dianhuaNotices: string[] = [];
+  const dianhuaNotices = (secrets?.letters ?? []).filter(l => l.recipient === userId).map(letterText);
   if (secrets?.putiDianhuaNotice?.targetBlueUserId === userId) {
     dianhuaNotices.push(`🔮 菩提祖师道法点化真传：天机暗授，场上潜伏群妖之一的真名为【${secrets.putiDianhuaNotice.redRoleName}】！`);
   }
@@ -341,7 +343,9 @@ export function projectSelfBrawlView(
   }
   const dianhuaNoticeText: string | undefined = dianhuaNotices.length > 0 ? dianhuaNotices.join('\n') : undefined;
 
-  let huangmeiNotice: string | undefined;
+  const forged = secrets?.letters?.find(l => l.author === 'huangmei');
+  let huangmeiNotice = hasBrawlSkillRole(playerState, 'huangmei_laoguai') && forged
+    ? '假信已送达一名蓝方仙友。' + letterText(forged) : undefined;
   if (hasBrawlSkillRole(playerState, 'huangmei_laoguai') && secrets?.huangmeiDianhuaNotice) {
     huangmeiNotice = `🪷 假设雷音佛音已发：已假借菩提祖师真传之名，将【${secrets.huangmeiDianhuaNotice.targetSeat}号 · ${secrets.huangmeiDianhuaNotice.targetNickname}】是妖魔的假天机私密投递给了 1 名蓝方仙友！`;
   }
@@ -388,7 +392,7 @@ export function projectSelfBrawlView(
   if (hasBrawlSkillRole(playerState, 'yutu_jing')) {
     const pct = Math.round(BRAWL_SKILL_PROBS.YUTU_DISCARD * 100);
     if (secrets?.yutuResult?.discarded) {
-      yutuNotice = `🐇 广寒仙药捣药迷魂（${pct}%概率命中）：已成功迷魂封印【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】投出的成功牌（强制弃权作废）！`;
+      yutuNotice = `🐇 广寒仙药捣药迷魂（${pct}%概率命中）：已成功迷魂封印【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】投出的成功牌（已转为失败牌）！`;
     } else if (secrets?.yutuResult?.notOnTeam) {
       yutuNotice = `🐇 捣药迷魂未能生效：锁定的目标【${secrets.yutuResult.targetSeat}号 · ${secrets.yutuResult.targetNickname}】未在出征车队中，药杵击空。`;
     } else if (secrets?.yutuResult?.alreadyConverted) {

@@ -2,6 +2,7 @@ import { assignWeightedRoles, type RoleProtectionOptions } from './role-assignme
 export { roleWeight, ROLE_ASSIGNMENT_VERSION, ROLE_WEIGHT_VERSION } from './role-assignment.js';
 export type { RoleProtectionOptions } from './role-assignment.js';
 export { randomBigIntBelow } from './random.js';
+import { erlangClue } from './brawl-intel.js';
 import type {
   Command,
   GameResult,
@@ -39,6 +40,8 @@ import {
 import {
   BRAWL_BASE_ROLE_CONFIG,
   BRAWL_MISSION_SIZES,
+  RuleError, requireRule, captain, teamOf, isEnded, failuresRequired,
+  ROLE_CONFIG, teamSizeRange,
   missionSizesFor,
   getLiveMissionTeam,
 } from './brawl-types.js';
@@ -83,9 +86,10 @@ import {
   getEligibleSkillTargetPlayers,
   refundArmedMissionSkillsOnProposalAbort,
   resolveMissionSkillEffects,
+  reportFailureCount,
 } from './brawl-skills.js';
 
-export const RULESET_VERSION = 'standard-no-lancelot-v7';
+export const RULESET_VERSION = 'standard-no-lancelot-v8';
 export const GUANYIN_WINDOW_MS = 5_000;
 export const LOYAL_GUARDIAN_POOL: readonly LoyalGuardian[] = ['bailong', 'zhubajie', 'shawujing', 'jingang'];
 const LEGACY_LOYAL_GUARDIAN_POOL: readonly LoyalGuardian[] = ['zhubajie', 'shawujing', 'bailong', 'jingang'];
@@ -134,30 +138,10 @@ export function assignFemaleDemons(
   return Object.fromEntries(sortedMinions.map((p, idx) => [p.id, pool[idx % pool.length]]));
 }
 
-export const MISSION_SIZES: Record<number, number[]> = {
-  5: [2, 3, 2, 3, 3],
-  6: [2, 3, 4, 3, 4],
-  7: [2, 3, 3, 4, 4],
-  8: [3, 4, 4, 5, 5],
-  9: [3, 4, 4, 5, 5],
-  10: [3, 4, 4, 5, 5],
-  11: [3, 4, 5, 5, 5],
-  12: [3, 4, 5, 6, 6],
-};
-
-export const ROLE_CONFIG: Record<number, Role[]> = {
-  5: ['merlin', 'percival', 'loyal', 'morgana', 'assassin'],
-  6: ['merlin', 'percival', 'loyal', 'loyal', 'morgana', 'assassin'],
-  7: ['merlin', 'percival', 'loyal', 'loyal', 'morgana', 'assassin', 'oberon'],
-  8: ['merlin', 'percival', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'],
-  9: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'],
-  10: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'oberon'],
-  11: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
-  12: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
-};
-
-export const teamOf = (role: Role): Team =>
-  ['merlin', 'percival', 'guinevere', 'loyal'].includes(role) ? 'blue' : 'red';
+export {
+  RuleError, requireRule, captain, teamOf, isEnded, failuresRequired, failuresRequiredFor,
+  MISSION_SIZES, ROLE_CONFIG, teamSizeRange,
+} from './brawl-types.js';
 
 export function treasuresEnabledFor(
   settings: Pick<Settings, 'treasuresEnabled' | 'guardianPerksEnabled'>,
@@ -169,11 +153,6 @@ export function treasuresEnabledFor(
   const versionNum = Number(rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0');
   const legacyV6Balance = versionNum === 6 && settings.guardianPerksEnabled;
   return !legacyV6Balance || teamOf(role) !== 'blue';
-}
-
-export class RuleError extends Error {}
-export function requireRule(condition: unknown, code: string): asserts condition {
-  if (!condition) throw new RuleError(code);
 }
 
 export interface GameState {
@@ -465,6 +444,7 @@ export function createGame(
   settings: Settings,
   shuffle: <T>(values: T[]) => T[],
   protection: string[] | RoleProtectionOptions = [],
+  rng: () => number = Math.random,
 ): GameState {
   const sorted = [...players].sort((a, b) => a.seat - b.seat);
   const protectionOpts: RoleProtectionOptions = Array.isArray(protection)
@@ -480,7 +460,7 @@ export function createGame(
     const blueGuaranteed = new Set(protectionOpts.blueGuaranteedUserIds ?? []);
 
     const playerScores = sorted.map(p => {
-      const prefs = settings.rolePreferenceEnabled ? (rawPreferences?.[p.id] ?? []) : [];
+      const prefs = settings.rolePreferenceEnabled && settings.preferenceMode !== 'deduction' ? (rawPreferences?.[p.id] ?? []) : [];
       let redScore = 0;
       let blueScore = 0;
       prefs.slice(0, 5).forEach((roleId, idx) => {
@@ -518,7 +498,7 @@ export function createGame(
       }
 
       const isHardBlue = blueGuaranteed.has(p.id) || redStreak >= 3;
-      const jitter = (Math.random() * 240) - 120;
+      const jitter = (rng() * 240) - 120;
       const redPropensity = isHardBlue ? -999999 : (500 + preferenceDiff + streakAdjustment + jitter);
 
       return {
@@ -568,7 +548,7 @@ export function createGame(
       Boolean(settings.rolePreferenceEnabled),
       protectionOpts,
       shuffle,
-      Math.random,
+      rng,
     );
 
     const redResult = assignCampRolesDirectly(
@@ -580,7 +560,7 @@ export function createGame(
       Boolean(settings.rolePreferenceEnabled),
       protectionOpts,
       shuffle,
-      Math.random,
+      rng,
     );
 
     const roles = { ...blueResult.assignedRoles, ...redResult.assignedRoles };
@@ -590,19 +570,19 @@ export function createGame(
       ...redResult.assignedPlayerStates,
     };
 
-    const bonusGrants = sorted.length <= 8 ? assignCoreBonusSkills(playerStates, Math.random) : [];
+    const bonusGrants = sorted.length <= 8 ? assignCoreBonusSkills(playerStates, rng) : [];
 
     const brawlState = createBrawlGameState(
       playerStates,
       blueResult.nonCoreAssignedRoleIds,
       redResult.nonCoreAssignedRoleIds,
     );
-    brawlState.ordeals = createInitialOrdealState(Boolean(settings.brawlOrdealsEnabled), Math.random);
+    brawlState.ordeals = createInitialOrdealState(Boolean(settings.brawlOrdealsEnabled), rng);
     brawlState.wager = createInitialWagerState();
     const secrets = ensureBrawlSecrets(brawlState);
 
     if (settings.brawlPhantomVisionEnabled) {
-      const phantomId = pickPhantomEvilTarget(playerStates, Math.random);
+      const phantomId = pickPhantomEvilTarget(playerStates, rng);
       if (phantomId) {
         secrets.phantomEvilId = phantomId;
         const phantomP = sorted.find(x => x.id === phantomId);
@@ -671,19 +651,15 @@ export function createGame(
     }
 
     const brawlPeekedMap: Record<string, BrawlPeekedRole[]> = {};
-    const allRedBrawlRoles = Object.values(playerStates)
-      .filter(ps => ps.camp === 'red')
-      .map(ps => ({ roleId: ps.roleId, roleName: BRAWL_ROLE_REGISTRY[ps.roleId]?.name ?? ps.roleId, camp: 'red' as BrawlCamp }));
     const allBlueBrawlRoles = Object.values(playerStates)
       .filter(ps => ps.camp === 'blue')
       .map(ps => ({ roleId: ps.roleId, roleName: BRAWL_ROLE_REGISTRY[ps.roleId]?.name ?? ps.roleId, camp: 'blue' as BrawlCamp }));
 
-    if (allRedBrawlRoles.length > 0) {
-      brawlPeekedMap.erlang_shen = [allRedBrawlRoles[Math.floor(Math.random() * allRedBrawlRoles.length)]];
-    }
+    const clue = erlangClue(Object.values(playerStates), rng);
+    if (clue) brawlPeekedMap.erlang_shen = [clue];
     if (allBlueBrawlRoles.length > 0) {
-      brawlPeekedMap.baiyan_mojun = [allBlueBrawlRoles[Math.floor(Math.random() * allBlueBrawlRoles.length)]];
-      brawlPeekedMap.laoshu_jing = [allBlueBrawlRoles[Math.floor(Math.random() * allBlueBrawlRoles.length)]];
+      brawlPeekedMap.baiyan_mojun = [allBlueBrawlRoles[Math.floor(rng() * allBlueBrawlRoles.length)]];
+      brawlPeekedMap.laoshu_jing = [allBlueBrawlRoles[Math.floor(rng() * allBlueBrawlRoles.length)]];
     }
     secrets.peekedMap = brawlPeekedMap;
 
@@ -692,7 +668,7 @@ export function createGame(
 
     return {
       id,
-      rulesetVersion: 'brawl-v2',
+      rulesetVersion: 'brawl-v3',
       settings: { ...settings },
       players: sorted,
       roles,
@@ -753,20 +729,6 @@ export function createGame(
   };
 }
 
-export const isEnded = (g: GameState) => g.phase === 'finished' || g.phase === 'aborted';
-export const captain = (g: GameState) => g.captainOrder[g.captainIndex];
-export const failuresRequiredFor = (playerCount: number, mission: number, isBrawl = false): number => {
-  if (isBrawl) {
-    if ((playerCount === 11 || playerCount === 12) && mission >= 3) return 2;
-    if (playerCount === 9 && mission >= 4) return 2;
-    if (playerCount >= 7 && mission === 4) return 2;
-    return 1;
-  }
-  return (playerCount >= 7 && mission === 4) || ((playerCount === 11 || playerCount === 12) && mission === 3) ? 2 : 1;
-};
-export const failuresRequired = (g: Pick<GameState, 'players' | 'mission'> & { brawl?: unknown }) =>
-  failuresRequiredFor(g.players.length, g.mission, Boolean(g.brawl));
-
 function heartBellTargets(g: GameState, userId: string): string[] {
   const round = g.rounds.at(-1);
   if (!treasuresEnabledFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion) || g.roles[userId] !== 'minion' ||
@@ -786,9 +748,13 @@ export function finish(g: GameState, result: GameResult): void {
   g.missionVotes = {};
 
   if (g.brawl) {
-    const winnerCamp: BrawlCamp = result.winner === 'blue' ? 'blue' : 'red';
+    clearActiveWager(g, true);
+    const winnerCamp = result.winner;
+    const endRole = winnerCamp === null ? 'game_system' : winnerCamp === 'blue' ? 'tang_seng' : 'hong_haier';
     const isAssassinated = result.reason === 'merlin_found' || result.reason === 'early_merlin_found';
-    const summary = isAssassinated
+    const summary = winnerCamp === null
+      ? `对局已中止（${result.reason === 'offline_timeout' ? '全员离线超时' : result.reason === 'host_ended' ? '房主结束对局' : '玩家同意中止'}），不计胜负。`
+      : isAssassinated
       ? '【红孩儿】祭出三昧真火成功刺杀【孙悟空】！红方妖魔大获全胜！'
       : (result.winner === 'blue'
         ? '取经队伍历经八十一难，成功取得真经！蓝方仙友功德圆满！'
@@ -796,7 +762,7 @@ export function finish(g: GameState, result: GameResult): void {
 
     appendBattleEvent(
       g.brawl,
-      winnerCamp === 'blue' ? 'tang_seng' : 'hong_haier',
+      endRole,
       summary,
       result.reason,
       'anonymous_broadcast',
@@ -809,11 +775,11 @@ export function finish(g: GameState, result: GameResult): void {
       actorId: '',
       actorSeat: 0,
       actorNickname: '终局天道',
-      roleId: winnerCamp === 'blue' ? 'tang_seng' : 'hong_haier',
-      roleName: winnerCamp === 'blue' ? '唐三藏' : '红孩儿',
-      skillName: '乾坤落定',
+      roleId: endRole,
+      roleName: winnerCamp === null ? '系统' : winnerCamp === 'blue' ? '唐三藏' : '红孩儿',
+      skillName: winnerCamp === null ? '对局中止' : '乾坤落定',
       outcome: 'info',
-      detail: `${summary}（胜者：${winnerCamp === 'blue' ? '蓝方仙佛' : '红方妖魔'}，原因：${result.reason}）`,
+      detail: winnerCamp === null ? summary : `${summary}（胜者：${winnerCamp === 'blue' ? '蓝方仙佛' : '红方妖魔'}，原因：${result.reason}）`,
     });
   }
 }
@@ -823,6 +789,9 @@ function rotate(g: GameState): void {
 }
 
 function canUseEarlyAssassination(g: GameState): boolean {
+  // Preserve the wider interrupt window for saved classic games and for brawl.
+  if (!g.brawl && Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1]) >= 8 &&
+      g.phase !== 'proposing' && g.phase !== 'discussion') return false;
   const completed = g.rounds.filter(r => r.result).length;
   return Boolean(
     g.earlyAssassination &&
@@ -837,8 +806,8 @@ function openEarlyWindowOrPropose(g: GameState): void {
   g.phase = 'proposing';
 }
 
-function pickRandom<T>(items: T[]): T {
-  return items[Math.floor(Math.random() * items.length)];
+function pickRandom<T>(items: T[], rng: () => number): T {
+  return items[Math.floor(rng() * items.length)];
 }
 
 function validateTeamMemberBans(g: GameState, playerIds: string[]): void {
@@ -864,8 +833,18 @@ function validateTeamMemberBans(g: GameState, playerIds: string[]): void {
 
 function activeWagerCaptain(g: GameState, round: RoundView): string | undefined {
   const wager = g.brawl?.wager;
-  if (wager?.activeRoundNumber !== round.number) return;
+  if (round.wagerCancelled || round.cancellation || wager?.activeRoundNumber !== round.number) return;
   return wager.activeCaptainId ?? (round.militaryWager ? round.captainId : undefined);
+}
+
+function clearActiveWager(g: GameState, cancelled = false): void {
+  const wager = g.brawl?.wager;
+  if (!wager) return;
+  const round = g.rounds.at(-1);
+  if (cancelled && g.rulesetVersion === 'brawl-v3' && round?.militaryWager &&
+      round.number === wager.activeRoundNumber && !round.result) round.wagerCancelled = true;
+  delete wager.activeRoundNumber;
+  delete wager.activeCaptainId;
 }
 
 function requireWagerCaptainOnTeam(g: GameState, captainId: string, team: string[]): void {
@@ -875,11 +854,9 @@ function requireWagerCaptainOnTeam(g: GameState, captainId: string, team: string
 
 function cancelWager(g: GameState, round: RoundView, reason: string): void {
   if (!g.brawl) return;
-  delete round.militaryWager;
-  if (g.brawl.wager?.activeRoundNumber === round.number) {
-    delete g.brawl.wager.activeRoundNumber;
-    delete g.brawl.wager.activeCaptainId;
-  }
+  if (g.rulesetVersion === 'brawl-v3') round.wagerCancelled = true;
+  else delete round.militaryWager;
+  if (g.brawl.wager?.activeRoundNumber === round.number) clearActiveWager(g);
   appendBattleEvent(g.brawl, 'wager_system', `【📜 军令状取消】${reason}，此车军令状取消，保留本局兑现机会。`,
     '领队无法随车亲征，本轮军令状不参与结算。', 'anonymous_broadcast');
 }
@@ -905,7 +882,7 @@ function clearBrawlVoteEffects(g: GameState, reason: 'accepted' | 'rejected' | '
   g.brawl.zhubajieDaodaArmed = false;
 }
 
-function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now: number }): void {
+function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now: number }, rng: () => number): void {
   if (g.phase !== 'team_vote' || Object.keys(g.teamVotes).length !== g.players.length) return;
   const round = g.rounds.at(-1)!;
   let approves = 0;
@@ -925,7 +902,7 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
   if (g.brawl) {
     if (!approved && g.brawl.shawujingBaozhangArmed) {
       g.brawl.shawujingBaozhangArmed = false;
-      if (Math.random() < BRAWL_SKILL_PROBS.SHA_PASS) {
+      if (rng() < BRAWL_SKILL_PROBS.SHA_PASS) {
         approved = true;
         setBrawlVoteReceipt(g, 'sha_wujing', '🌊 降妖宝杖判定命中，已将本次流局反转为通过，本次蓄力已消耗。');
         appendBattleEvent(
@@ -992,7 +969,7 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
           ? g.treasuresState.humanBag.targetId : undefined;
         const unseatedCandidates = g.players.filter(p => !currentRound.team.includes(p.id) && p.id !== bannedId);
         if (unseatedCandidates.length > 0) {
-          const replacement = pickRandom(unseatedCandidates);
+          const replacement = pickRandom(unseatedCandidates, rng);
           currentRound.team = currentRound.team.map(id => (id === targetId ? replacement.id : id));
           const targetPlayer = g.players.find(p => p.id === targetId);
           const targetName = targetPlayer ? `${String(targetPlayer.seat).padStart(2, '0')}号·${targetPlayer.nickname}` : '指定队员';
@@ -1025,6 +1002,7 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
       return;
     }
     if (g.brawl) {
+      clearActiveWager(g, true);
       refundArmedMissionSkillsOnProposalAbort(g, '表决未过流局');
     }
     rotate(g);
@@ -1039,6 +1017,7 @@ export function transition(
   action: Pick<Command, 'type' | 'payload'>,
   onlineIds: string[],
   context = { hostId: state.players[0].id, now: Date.now() },
+  rng: () => number = Math.random,
 ): GameState {
   const g = structuredClone(state);
   requireRule(g.players.some(p => p.id === userId), 'FORBIDDEN');
@@ -1061,13 +1040,11 @@ export function transition(
     return g;
   }
 
-  if (action.type !== 'confirmRole') {
-    requireRule(g.phase !== 'dealing', 'DEAL_PENDING');
-  }
+  requireRule(g.phase !== 'dealing', 'DEAL_PENDING');
 
   switch (action.type) {
     case 'confirmRole': {
-      requireRule(g.phase === 'dealing' || g.phase === 'role_reveal', 'WRONG_PHASE');
+      requireRule(g.phase === 'role_reveal', 'WRONG_PHASE');
       if (!g.confirmed.includes(userId)) {
         g.confirmed.push(userId);
       }
@@ -1085,8 +1062,7 @@ export function transition(
         throw new RuleError('CANNOT_EDIT_AFTER_CELESTIAL_SWAP');
       }
       const { playerIds, direction } = action.payload as { playerIds: string[]; direction: RoundView['direction'] };
-      const baseReq = missionSizesFor(g.players.length, Boolean(g.brawl))[g.mission - 1];
-      const maxDraft = baseReq + (g.brawl?.extraSeatLimit ?? 0);
+      const { max: maxDraft } = teamSizeRange(g);
       requireRule(
         playerIds.length <= maxDraft &&
         new Set(playerIds).size === playerIds.length &&
@@ -1119,32 +1095,27 @@ export function transition(
       };
 
       const curCaptainId = captain(g);
-      const baseReq = missionSizesFor(g.players.length, Boolean(g.brawl))[g.mission - 1];
-      const reqSize = baseReq + (g.brawl?.extraSeatLimit ?? 0);
+      const { min, max } = teamSizeRange(g);
       requireRule(
-        playerIds.length === reqSize && new Set(playerIds).size === playerIds.length,
+        playerIds.length >= min && playerIds.length <= max && new Set(playerIds).size === playerIds.length,
         'INVALID_TEAM',
       );
+      requireRule(playerIds.every(id => g.players.some(p => p.id === id)), g.brawl ? 'INVALID_PLAYER' : 'INVALID_TEAM');
 
       if (g.brawl) {
+        // Old saves may carry a rejected proposal's captain into a later rotation.
+        clearActiveWager(g);
         if (militaryWager) {
           requireRule(canCaptainStakeWager({ brawlEnabled: Boolean(g.brawl), mission: g.mission, ordeals: g.brawl?.ordeals, wager: g.brawl?.wager }), 'WAGER_UNAVAILABLE');
           requireRule(playerIds.includes(userId), 'WAGER_REQUIRES_CAPTAIN_ON_TEAM');
         }
 
-        const curRoundNum = g.rounds.length + 1;
-        const isWagerActive = g.brawl?.wager?.activeRoundNumber === curRoundNum || g.brawl?.wager?.activeCaptainId === curCaptainId;
-        if (isWagerActive) requireWagerCaptainOnTeam(g, curCaptainId, playerIds);
-
-        for (const pid of playerIds) {
-          requireRule(g.players.some(p => p.id === pid), 'INVALID_PLAYER');
-        }
         validateTeamMemberBans(g, playerIds);
 
         const nextRoundNumber = g.rounds.length + 1;
         let finalTeam = [...playerIds];
 
-        if (getActiveOrdealId(g.brawl.ordeals, g.mission) === 'celestial_swap' && finalTeam.length >= baseReq) {
+        if (getActiveOrdealId(g.brawl.ordeals, g.mission) === 'celestial_swap') {
           const bannedIds = collectMissionBannedPlayerIds({
             mission: g.mission,
             captainId: userId,
@@ -1160,7 +1131,7 @@ export function transition(
             team: finalTeam,
             players: g.players,
             bannedIds,
-            rng: Math.random,
+            rng,
           });
           if (swapped.swapRecord) {
             finalTeam = swapped.newTeam;
@@ -1204,7 +1175,7 @@ export function transition(
         g.rounds.push(round);
         g.draftTeam = { playerIds: [...finalTeam], direction };
 
-        if (round.militaryWager) {
+        if (round.militaryWager && !round.wagerCancelled) {
           if (!g.brawl.wager) g.brawl.wager = createInitialWagerState();
           g.brawl.wager.activeRoundNumber = nextRoundNumber;
           g.brawl.wager.activeCaptainId = userId;
@@ -1251,20 +1222,26 @@ export function transition(
     }
 
     case 'startTeamVote': {
-      requireRule(g.phase === 'discussion' || g.phase === 'proposing', 'WRONG_PHASE');
+      requireRule(g.phase === 'discussion', 'WRONG_PHASE');
       requireRule(userId === captain(g), 'NOT_CAPTAIN');
       const round = g.rounds.at(-1);
-      requireRule(round && round.mission === g.mission, 'NO_PROPOSED_TEAM');
-      const baseTeamSize = missionSizesFor(g.players.length, Boolean(g.brawl))[g.mission - 1];
-      const maxTeamSize = baseTeamSize + (g.brawl?.extraSeatLimit ?? 0);
-      const teamLen = round?.team?.length ?? 0;
-      requireRule(teamLen >= baseTeamSize && teamLen <= maxTeamSize, 'INVALID_TEAM');
+      requireRule(round && round.mission === g.mission && round.captainId === userId && !round.vote && !round.result && !round.cancellation,
+        'NO_PROPOSED_TEAM');
+      const { min, max } = teamSizeRange(g);
+      requireRule(round.team.length >= min && round.team.length <= max &&
+        new Set(round.team).size === round.team.length && round.team.every(id => g.players.some(p => p.id === id)),
+        'INVALID_TEAM');
+      validateTeamMemberBans(g, round.team);
+      if (g.treasuresState?.humanBag?.activeBannedMission === g.mission && g.treasuresState.humanBag.targetId) {
+        requireRule(!round.team.includes(g.treasuresState.humanBag.targetId), 'PLAYER_BANNED_BY_HUMAN_BAG');
+      }
       const wageringCaptain = activeWagerCaptain(g, round);
       if (wageringCaptain && !round.team.includes(wageringCaptain)) {
         requireWagerCaptainOnTeam(g, wageringCaptain, round.team);
         cancelWager(g, round, '领队本难受禁，无法亲征');
       }
 
+      delete g.draftTeam;
       if (g.brawl && g.rejectionCount >= BRAWL_MAX_REJECTIONS_BEFORE_FORCE) {
         round.vote = { approvals: 0, rejections: 0, abstentions: 0, passed: true, forced: true };
         g.teamVotes = {};
@@ -1280,7 +1257,6 @@ export function transition(
         break;
       }
 
-      delete g.draftTeam;
       g.teamVoteStartedAt = new Date(context.now).toISOString();
       g.phase = 'team_vote';
       g.teamVotes = {};
@@ -1305,7 +1281,7 @@ export function transition(
       g.teamVotes[userId] = (action.payload as { approve: TeamBallot }).approve;
 
       if (Object.keys(g.teamVotes).length === g.players.length) {
-        resolveTeamVoteIfComplete(g, context);
+        resolveTeamVoteIfComplete(g, context, rng);
       }
       break;
     }
@@ -1337,11 +1313,16 @@ export function transition(
             g.missionVotes,
             initialFailures,
             initialSuccesses,
+            rng,
           );
 
           const ordealResult = applyMissionOrdealEffects(g, round, failures, successes, passed);
 
+          const reportedFailures = reportFailureCount(g, round, ordealResult);
           round.result = {
+            ...(g.rulesetVersion === 'brawl-v3' ? { settlement: {
+              rawFailures: initialFailures, afterSkills: failures, effectiveFailures: ordealResult.failures, reportedFailures,
+            }} : {}),
             passed: ordealResult.passed,
             failures: ordealResult.failures,
             successes: ordealResult.successes,
@@ -1349,7 +1330,7 @@ export function transition(
             cards: { ...g.missionVotes },
           };
 
-          if (g.brawl?.wager?.activeRoundNumber === round.number && g.brawl.wager.activeCaptainId) {
+          if (!round.wagerCancelled && g.brawl?.wager?.activeRoundNumber === round.number && g.brawl.wager.activeCaptainId) {
             const capId = g.brawl.wager.activeCaptainId;
             const capP = g.players.find(p => p.id === capId);
             if (passed) {
@@ -1399,8 +1380,7 @@ export function transition(
                 detail: `领队【${capP?.seat}号 · ${capP?.nickname}】军令状翻车，第 ${g.mission + 1} 难全程禁止入选出征阵容！`,
               });
             }
-            g.brawl.wager.activeRoundNumber = undefined;
-            g.brawl.wager.activeCaptainId = undefined;
+            clearActiveWager(g);
           }
 
           const activeOrdealId = getActiveOrdealId(g.brawl?.ordeals, g.mission);
@@ -1410,12 +1390,12 @@ export function transition(
               const nonCoreReds = redStates.filter(ps => !BRAWL_ROLE_REGISTRY[ps.roleId]?.isCore);
               let revealedName: string | undefined;
               if (nonCoreReds.length > 0) {
-                const chosen = nonCoreReds[Math.floor(Math.random() * nonCoreReds.length)];
+                const chosen = nonCoreReds[Math.floor(rng() * nonCoreReds.length)];
                 revealedName = BRAWL_ROLE_REGISTRY[chosen.roleId]?.name;
               } else {
                 const bonusRedIds = redStates.map(ps => ps.bonusRoleId).filter((id): id is string => Boolean(id));
                 if (bonusRedIds.length > 0) {
-                  const chosenId = bonusRedIds[Math.floor(Math.random() * bonusRedIds.length)];
+                  const chosenId = bonusRedIds[Math.floor(rng() * bonusRedIds.length)];
                   revealedName = `${BRAWL_ROLE_REGISTRY[chosenId]?.name}（附带妖宝）`;
                 } else if (redStates.length > 0) {
                   revealedName = BRAWL_ROLE_REGISTRY[redStates[0].roleId]?.name;
@@ -1484,8 +1464,8 @@ export function transition(
             g.assassinationMode = 'normal';
             const redAssassin = g.players.find(p => g.roles[p.id] === 'assassin' || g.brawl?.playerStates?.[p.id]?.roleId === 'hong_haier');
             if (redAssassin) {
-              triggerDapengExclude(g);
-              triggerShituolingExclude(g);
+              triggerDapengExclude(g, rng);
+              triggerShituolingExclude(g, rng);
             }
           } else {
             g.mission += 1;
@@ -1501,7 +1481,7 @@ export function transition(
               baseTeamSize: nextBaseSize,
               ordeals: g.brawl.ordeals,
               wager: g.brawl.wager,
-              rng: Math.random,
+              rng,
             });
             if (ordealAdvance.ordealId) {
               const def = BRAWL_ORDEAL_REGISTRY[ordealAdvance.ordealId];
@@ -1533,6 +1513,10 @@ export function transition(
             failures,
             passed: failures < failuresRequired(g),
             ...(savingHairSaved ? { savingHairSaved: true } : {}),
+            ...(g.rulesetVersion === RULESET_VERSION ? { settlement: {
+              rawFailures: savingHairSaved ? 1 : failures, afterSkills: failures,
+              effectiveFailures: failures, reportedFailures: failures,
+            }} : {}),
             cards: { ...g.missionVotes },
           };
           g.missionVotes = {};
@@ -1567,10 +1551,11 @@ export function transition(
       if (attempt) {
         g.earlyAssassination.used = true;
         g.assassinationMode = 'early';
+        clearActiveWager(g, true);
         g.teamVotes = {};
         g.missionVotes = {};
         g.phase = 'assassination';
-        triggerDapengExclude(g);
+        triggerDapengExclude(g, rng);
       } else if (g.phase === 'early_window') {
         g.phase = 'proposing';
       }
@@ -1679,11 +1664,12 @@ export function transition(
           payload.skillId,
           payload.targetPlayerId,
           rotate,
+          rng,
         );
         if (phaseBeforeSkill === 'team_vote' && g.phase === 'proposing') clearBrawlVoteEffects(g, 'cancelled');
         if (shouldCheckTeamVoteComplete && g.phase === 'team_vote') {
           if (Object.keys(g.teamVotes).length === g.players.length) {
-            resolveTeamVoteIfComplete(g, context);
+            resolveTeamVoteIfComplete(g, context, rng);
           }
         }
         break;
@@ -1742,9 +1728,14 @@ export function transition(
           const unseated = g.players.map(p => p.id).filter(id => id !== currentCaptain && !pastCaptainIds.has(id));
           const pool = unseated.length > 0 ? unseated : g.players.map(p => p.id).filter(id => id !== currentCaptain);
           requireRule(pool.length > 0, 'NO_ELIGIBLE_PLAYERS');
-          const newCaptainId = pickRandom(pool);
+          const newCaptainId = pickRandom(pool, rng);
           if (g.phase === 'discussion') {
-            g.rounds.pop();
+            if (Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1]) >= 8) {
+              const round = g.rounds.at(-1);
+              requireRule(round && round.mission === g.mission && round.captainId === currentCaptain &&
+                !round.vote && !round.result && !round.cancellation, 'NO_PROPOSED_TEAM');
+              round.cancellation = 'captain_changed';
+            } else g.rounds.pop();
             g.phase = 'proposing';
           }
           delete g.draftTeam;
@@ -1814,10 +1805,12 @@ export function transition(
           requireRule(g.roles[userId] === 'oberon', 'NOT_OBERON');
           requireRule(!g.treasuresState.bananaFan?.used, 'ALREADY_USED');
           requireRule(!isV7 || g.phase !== 'assassination' || !payload.armed, 'WRONG_PHASE');
+          const isV8 = Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1]) >= 8;
+          requireRule(!isV8 || g.phase !== 'assassination' || g.treasuresState.bananaFan?.armed, 'WRONG_PHASE');
           requireRule(!isV7 || !payload.armed || !payload.targetId || getLiveMissionTeam(g).includes(payload.targetId), 'INVALID_TARGET');
           if (!g.treasuresState.bananaFan) g.treasuresState.bananaFan = { used: false, armed: false };
           g.treasuresState.bananaFan.armed = Boolean(payload.armed);
-          if (payload.targetId) {
+          if (payload.targetId && (!isV8 || payload.armed)) {
             g.treasuresState.bananaFan.targetId = payload.targetId;
           } else if (!payload.armed) {
             delete g.treasuresState.bananaFan.targetId;
@@ -1836,7 +1829,8 @@ export function transition(
   return g;
 }
 
-export function projectGame(g: GameState, userId?: string): GameView {
+export function projectGame(g: GameState, viewerId?: string): GameView {
+  const userId = viewerId && g.players.some(p => p.id === viewerId) ? viewerId : undefined;
   const versionNum = Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0');
   const isV7 = versionNum >= 7;
   const role = userId && g.phase !== 'dealing' ? g.roles[userId] : undefined;
@@ -1874,7 +1868,7 @@ export function projectGame(g: GameState, userId?: string): GameView {
   const brawlSanitized = g.brawl ? projectBrawlGameState(g.brawl, ended) : undefined;
 
   let selfBrawl: SelfBrawlView | undefined;
-  if (userId && g.brawl) {
+  if (userId && g.brawl && g.phase !== 'dealing') {
     const skillControl = computeSkillControl(g, userId);
     selfBrawl = projectSelfBrawlView(
       g.brawl,
@@ -1922,7 +1916,11 @@ export function projectGame(g: GameState, userId?: string): GameView {
       if (res.masked) {
         res = { ...res, successes: -1, failures: -1 };
       }
-      const { cards, ...rest } = res;
+      if (!res.masked && res.settlement) {
+        res.failures = res.settlement.reportedFailures;
+        res.successes = r.team.length - res.failures;
+      }
+      const { cards, settlement, ...rest } = res;
       res = rest;
     }
     const vote = r.vote
@@ -2050,7 +2048,7 @@ export function projectGame(g: GameState, userId?: string): GameView {
             jinguSeal: {
               used: Boolean(g.treasuresState?.jinguSeal?.used),
               available: !g.treasuresState?.jinguSeal?.used && failedMissions >= 2 && !ended,
-              activatedBy: g.treasuresState?.jinguSeal?.activatedBy,
+              ...(g.treasuresState?.jinguSeal?.activatedBy === userId ? { activatedBy: userId } : {}),
             },
           } : {}),
           ...(role === 'oberon' && treasuresEnabled ? {
@@ -2078,5 +2076,8 @@ export * from './brawl-registry.js';
 export * from './brawl-engine.js';
 export * from './brawl-ordeals.js';
 export * from './brawl-skills.js';
+export * from './mission-team.js';
 export type { BrawlRoleDef } from '@avalon/contracts';
 export function hasUnusedGuanyin(): boolean { return false; }
+
+export * from './rejudge.js';

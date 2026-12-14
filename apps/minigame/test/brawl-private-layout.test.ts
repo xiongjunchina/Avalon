@@ -16,8 +16,12 @@ test('creation setup renders selectable brawl mode, rules and correct random lin
   assert.equal(hitTest([b],b.x+b.width/2,b.y+b.height/2)?.id,'gameMode:brawl');
   assert.ok(nodes.some(n=>n.id==='brawlOrdealsEnabled'));
   assert.ok(nodes.some(n=>n.id==='brawlPhantomVisionEnabled'));
-  assert.match(nodes.map(n=>n.text).join('|'),/盲盒/);
-  assert.ok(!nodes.some(n=>n.id==='setupRole:loyal'));
+  assert.ok(nodes.some(n=>n.id==='setupTab:roster'));
+  model.web!.document!.setupTab='roster';
+  const roster=layoutDocument(model,v).nodes;
+  assert.equal(roster.find(n=>n.id==='setupPending:blue')?.text,'待分配');
+  assert.match(roster.find(n=>n.id==='setup-roster-note')!.text,/随机分配/);
+  assert.ok(!roster.some(n=>n.id==='setupRole:loyal'));
 });
 
 test('completed replay shows real roles and bonus alongside opening, round, and assassination actions',()=>{

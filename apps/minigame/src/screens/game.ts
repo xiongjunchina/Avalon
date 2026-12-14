@@ -1,11 +1,13 @@
-import { brawlCommand, brawlPrivateItems, brawlPublicRows, canSelectGamePlayer, canStake, filterTeamSelection, gameTeamSize, privateBrawlOpen, teamDraftLocked, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
+import { guardianSealReceipt } from '../../../web/src/identity-presentation.js';
+import { missionSizeLabel } from '../../../web/src/game-presentation.js';
+import { brawlCommand, brawlPrivateItems, brawlPublicRows, canStake, filterTeamSelection, privateBrawlOpen, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
 export { gameTeamSize, canSelectGamePlayer, filterTeamSelection } from './brawl.js';
-import {BRAWL_ROLE_REGISTRY, GUANYIN_WINDOW_MS, getLiveMissionTeam} from '@avalon/game-core';
+import {BRAWL_ROLE_REGISTRY, GUANYIN_WINDOW_MS, getLiveMissionTeam, missionTeamRules} from '@avalon/game-core';
 import type { Command, GameView, RoomView, User } from '@avalon/contracts';
 import { commandId } from './lobby.js';
 import { formatRoleName } from '../../../web/src/roles.js';
 import type { ScreenModel } from '../ui/widgets.js';
-import { roleDescriptions } from '../../../web/src/role-descriptions.js';
+import { roleDescriptions } from '../../../../packages/contracts/src/role-descriptions.js';
 import { getRoleGalleryItem, WUYUE_MISSIONS } from '../../../web/src/roles.js';
 import { GUARDIAN_TREASURE_DISABLED_REASON } from '../../../web/src/treasure-access.js';
 
@@ -105,7 +107,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   const rows = [
     { id: 'status', text: `第${game.mission}轮 · ${phaseName[game.phase]}` },
     ...(game.phase === 'dealing' && game.dealEndsAt ? [{ id: 'dealCountdown', text: `正在发牌，还需${Math.max(0, Math.ceil((Date.parse(game.dealEndsAt) - now) / 1000))}秒` }] : []),
-    { id: 'progress', text: `流局 ${game.rejectionCount}/${game.brawl?.enabled?'2 · 两流必发':'5'} · 本轮需${gameTeamSize(game)}人 · ${game.failuresRequired}张失败牌才失败` },
+    { id: 'progress', text: `流局 ${game.rejectionCount}/${game.brawl?.enabled?'2 · 两流必发':'5'} · 本轮${missionSizeLabel(game)}人出征 · ${game.failuresRequired}张失败牌才失败` },
     ...game.rounds.filter(value => value.result).map(value => ({ id: `round:${value.number}`, text: `第${value.number}轮任务${value.result!.passed ? '成功' : '失败'} · ${value.result!.masked?'迷雾隐藏牌数':value.result!.failures+'张失败牌'}` })),
     ...(round?.team.length ? [{ id: 'team', text: `出征队伍：${round.team.map(playerLabel).join('、')}` }] : []),
     ...(game.phase === 'team_vote' ? [{ id: 'teamVoteProgress', text: `组队表决 ${game.progress.teamVotes}/${game.players.length}` }] : []),
@@ -140,7 +142,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
       ? `人种袋已禁选：${playerLabel(treasure.humanBag.targetId)}`
       : treasure.humanBag.available ? '人种袋：选一名非队长仙友禁选' : `人种袋：${treasure.humanBag.used ? '已使用' : '第三轮提名前可用'}` });
     if (treasure.jinguSeal) rows.push({ id: 'treasure:jinguSeal', text: treasure.jinguSeal.available ? '紧箍佛印：向圣僧自证身份'
-      : `紧箍佛印：${treasure.jinguSeal.used ? '已使用' : '两次任务失败后可用'}` });
+      : treasure.jinguSeal.used ? guardianSealReceipt(treasure.jinguSeal.activatedBy,user.id).summary : '紧箍佛印：两次任务失败后可用' });
     if (treasure.jinguAllyId) rows.push({ id: 'treasure:ally', text: `紧箍佛印盟友：${playerLabel(treasure.jinguAllyId)}` });
     if (treasure.bananaFan) rows.push({ id: 'treasure:bananaFan', text: treasure.bananaFan.used ? '芭蕉扇：已使用'
       : `芭蕉扇：${treasure.bananaFan.armed ? '已蓄力，点击取消' : '点击蓄力'}` });
@@ -162,7 +164,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   if (game.phase === 'proposing' && game.captainId === user.id) rows.push(
     { id: 'direction', text: `方向：${ui.direction === 'counterclockwise' ? '逆时针' : '顺时针'}` },
     { id: 'draft', text: `同步队伍草稿 ${ui.selectedIds?.length ?? 0}人` },
-    { id: 'propose', text: `提交队伍 ${ui.selectedIds?.length ?? 0}/${gameTeamSize(game)}` },
+    { id: 'propose', text: `提交队伍 ${ui.selectedIds?.length ?? 0}/${missionSizeLabel(game)}` },
   );
   if (game.phase === 'discussion' && game.captainId === user.id) rows.push(
     { id: 'direction', text: `方向：${ui.direction === 'counterclockwise' ? '逆时针' : '顺时针'}` },
@@ -203,8 +205,9 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
       ...(brawl.wager?{wager:{...brawl.wager,inspectResult:undefined,pendingInspectorId:undefined}}:{}),
       ...(brawl.ordeals?{ordeals:{...brawl.ordeals,shituoExcludedPlayerId:undefined}}:{})};
   }
+  const {selfRolePreferences, ...publicRoom}=room;
   const base: ScreenModel = { title: `房间 ${room.code}`, subtitle: `${game.players.length}人 · ${phaseName[game.phase]}`, rows: ordered,
-    web: { page: 'table', room: { ...room, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice,
+    web: { page: 'table', room: { ...publicRoom, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice,
       missionSubmittedId:game.phase==='mission'&&self?.missionVoted?user.id:undefined,
       seatAllyId:!game.result&&self?.role==='percival'?self.treasures?.jinguAllyId:undefined,
       ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded } };
@@ -319,7 +322,7 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
   } else if (ui.overlay === 'mission') {
     title = '取经出征 · 任务牌';
     rows = [{ id: 'team', text: '出征阵容：' + (round?.team.map(name).join('、') ?? '') },
-      { id: 'guide:mission-rule', text: `本轮需${game.failuresRequired}张失败牌才失败；任务牌始终匿名。` },
+      { id: 'guide:mission-rule', text: `本轮需${game.failuresRequired}张失败牌才失败；任务牌局中匿名，终局公开。` },
       ...(!self?.missionVoted ? [{ id: 'mission-choice:success', text: (ui.missionChoice === true ? '✓ ' : '') + '取经成功' },
         { id: 'mission-choice:fail', text: (ui.missionChoice === false ? '✓ ' : '') + '阻断取经' },
         { id: 'submitMission', text: ui.missionChoice === undefined ? '请先选择任务牌' : '确认出牌 · 不可更改' }] : [{ id: 'submitted', text: '任务牌已提交，等待其余队员' }]),
@@ -348,7 +351,7 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     rows = rounds.flatMap(item => [
       { id: 'replay:round:' + item.number, text: `第${item.mission}难 · 第${item.number}次组队\n领队：${name(item.captainId)}\n出征：${item.team.map(name).join('、')}` },
       ...(item.vote ? [{ id: 'replay:vote:' + item.number, text: `准行${item.vote.approvals} · 封驳${item.vote.rejections} · 旁观${item.vote.abstentions ?? 0} · ${item.vote.forced?'两流必发 · 强制出征':item.vote.passed ? '通过' : '流局'}` }] : []),
-      ...(!room.settings.anonymousTeamVote&&item.vote?.ballots?Object.entries(item.vote.ballots).map(([id,ballot])=>({id:'replay:ballot:'+item.number+':'+id,text:name(id)+' · '+(ballot==='abstain'?'旁观':ballot?'准行':'封驳')})):[]),
+      ...((!room.settings.anonymousTeamVote||game.phase==='finished'||game.phase==='aborted')&&item.vote?.ballots?Object.entries(item.vote.ballots).map(([id,ballot])=>({id:'replay:ballot:'+item.number+':'+id,text:name(id)+' · '+(ballot==='abstain'?'旁观':ballot?'准行':'封驳')})):[]),
       ...(item.result ? [{ id: 'replay:mission:' + item.number, text: `任务${item.result.passed ? '成功' : '失败'} · ${item.result.masked?'迷雾隐藏牌数':'成功牌'+item.result.successes+' / 失败牌'+item.result.failures}` }] : []),
     ]);
     if (!rows.length) rows.push({ id: 'empty', text: '这一难尚无组队记录' });
@@ -375,16 +378,15 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   let command: { type: Command['type']; payload: Command['payload'] } | undefined;
   if (action === 'confirmRole' && game.phase === 'role_reveal' && self && !self.confirmed) command = { type: 'confirmRole', payload: {} };
   const selection=filterTeamSelection(game,ui.selectedIds??[]);
-  const validDraft=!teamDraftLocked(game) && new Set(selection).size===selection.length && selection.every(id=>canSelectGamePlayer(game,user.id,id));
-  const activeWager=game.brawl?.wager;
-  const existingWager=activeWager && (activeWager.activeRoundNumber===game.rounds.length+1 || activeWager.activeCaptainId===game.captainId);
-  const validWager=(!ui.stakeWager || canStake(game,user.id) && selection.includes(user.id))
-    && (!existingWager || !canSelectGamePlayer(game,user.id,user.id) || selection.includes(user.id));
+  const team=missionTeamRules(game);
+  const validDraft=!team.locked && selection.length<=team.max && new Set(selection).size===selection.length
+    && (!team.requiredId || selection.includes(team.requiredId));
+  const validWager=!ui.stakeWager || (canStake(game,user.id) && selection.includes(user.id));
   const brawlPayload=action.startsWith('brawl:')?brawlCommand(game,user.id,action,ui):undefined;
   if(brawlPayload)command={type:'brawlCommand',payload:brawlPayload};
-  if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id && selection.length <= gameTeamSize(game)) command = { type: 'updateTeamDraft', payload: { playerIds: selection, direction: ui.direction ?? 'clockwise' } };
-  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && selection.length === gameTeamSize(game)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
-  if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id) command = { type: 'startTeamVote', payload: {} };
+  if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id) command = { type: 'updateTeamDraft', payload: { playerIds: selection, direction: ui.direction ?? 'clockwise' } };
+  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && team.valid(selection)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
+  if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id && round && team.valid(round.team)) command = { type: 'startTeamVote', payload: {} };
   if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id) && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
   if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id) && ['missionSuccess', 'missionFail'].includes(action) && (action !== 'missionFail' || self.team === 'red')) command = { type: 'missionVote', payload: { success: action === 'missionSuccess' } };
   if (ui.privateRoleVisible && self?.canDecideEarly && !['dealing', 'role_reveal', 'assassination', 'finished', 'aborted'].includes(game.phase)

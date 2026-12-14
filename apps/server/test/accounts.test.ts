@@ -75,12 +75,15 @@ test('replay allowlist reveals team ballots and task cards in completed replays,
     await confirm(f);await mission(f);const id=await abort(f);
     const g=(await f.pool.query('SELECT state FROM games WHERE id=$1',[id])).rows[0].state;
     const raw=Object.fromEntries(f.people.map(p=>[p.user.id,true]));
+    g.rounds[0].result.settlement.privateProbe='must-not-leak';
     g.rounds[0].vote.ballots=raw;g.rounds[0].result.cards=raw;g.rounds[0].missionVotes=raw;g.teamVotes=raw;
     g.lady={holderId:f.people[1].user.id,holderIds:f.people.map(p=>p.user.id),inspections:[{afterMission:1,inspectorId:f.people[0].user.id,targetId:f.people[1].user.id,team:'red',secret:'private'}]};
     await f.pool.query('UPDATE games SET state=$2 WHERE id=$1',[id,g]);
     const r=(await f.app.inject({url:`/api/games/${id}/replay`,headers:auth})).json<Replay>();
     assert.deepEqual(r.rounds[0].vote!.ballots,raw);
-    assert.deepEqual(Object.keys(r.rounds[0].result!).sort(),['cards','failures','passed','successes']);
+    assert.deepEqual(Object.keys(r.rounds[0].result!).sort(),['cards','failures','passed','settlement','successes']);
+    assert.deepEqual(Object.keys(r.rounds[0].result!.settlement!).sort(),
+      ['afterSkills','effectiveFailures','rawFailures','reportedFailures']);
     assert.deepEqual(r.rounds[0].result!.cards,Object.fromEntries(r.rounds[0].team.map(id=>[id,true])));
     assert.deepEqual(Object.keys(r.inspections[0]).sort(),['afterMission','inspectorId','targetId']);
     for(const field of ['missionVotes','teamVotes','self.evilIds','token','invite','roomId','connectionId'])assert.ok(!JSON.stringify(r).includes(field),field);

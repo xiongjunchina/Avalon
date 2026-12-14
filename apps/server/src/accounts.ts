@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { BRAWL_ROLE_REGISTRY, teamOf, type GameState } from '@avalon/game-core';
 import { brawlHistorySelfFields, brawlReplayFields } from './replay-brawl.js';
-import { type GameSummary, type HistoryPage, type Replay, type Statistics, type Score, type Role, type Team,
+import { type GameSummary, type HistoryPage, type Replay, type Statistics, type Score, type Role, type Team, type Inspection,
   type User, type SettingPreset, profileSchema, presetSchema } from '@avalon/contracts';
 import { DomainError, type PostgresStore } from './store.js';
 
@@ -25,6 +25,47 @@ const gameSelect=`SELECT g.*,to_char(g.ended_at AT TIME ZONE 'UTC','YYYY-MM-DD"T
   EXISTS(SELECT 1 FROM favorites f WHERE f.game_id=g.id AND f.user_id=$1) AS favorite
   FROM games g JOIN game_participants p ON p.game_id=g.id AND p.user_id=$1
   WHERE g.ended_at IS NOT NULL AND g.state->>'phase' IN ('finished','aborted')`;
+
+// Use the same explicit terminal allowlist for participants and admins. Never
+// synthesize missing effects or expose unfiltered engine state from legacy rows.
+export function replayDetails(g: GameState, endedAt: Date | null) {
+  if (!endedAt || !['finished','aborted'].includes(g.phase)) throw new DomainError('GAME_NOT_FOUND',404);
+  const inspections = (g as GameState & {lady?: {inspections?: Inspection[]}}).lady?.inspections ?? [];
+  return {
+    settings: {...g.settings},
+    players: g.players.map(p=>({id:p.id,nickname:p.nickname,seat:p.seat})),
+    roles: Object.fromEntries(g.players.map(p=>[p.id,g.roles[p.id]])),
+    ...brawlReplayFields(g),
+    rounds: g.rounds.map(r=>{
+      const {vote, result} = r;
+      const s = result?.settlement;
+      return {
+        number:r.number, mission:r.mission, captainId:r.captainId, team:[...r.team], direction:r.direction,
+        ...(r.cancellation ? {cancellation:r.cancellation} : {}),
+        ...(r.wagerCancelled ? {wagerCancelled:true} : {}),
+        ...(typeof r.militaryWager==='boolean' ? {militaryWager:r.militaryWager} : {}),
+        ...(vote ? {vote:{
+          approvals:vote.approvals, rejections:vote.rejections, abstentions:vote.abstentions??0, passed:vote.passed,
+          ...(typeof vote.forced==='boolean' ? {forced:vote.forced} : {}),
+          ...(vote.ballots ? {ballots:Object.fromEntries(g.players
+            .filter(p=>typeof vote.ballots![p.id]==='boolean'||vote.ballots![p.id]==='abstain')
+            .map(p=>[p.id,vote.ballots![p.id]]))} : {}),
+        }} : {}),
+        ...(result ? {result:{
+          successes:result.successes, failures:result.failures, passed:result.passed,
+          ...(typeof result.masked==='boolean' ? {masked:result.masked} : {}),
+          ...(typeof result.savingHairSaved==='boolean' ? {savingHairSaved:result.savingHairSaved} : {}),
+          ...(s ? {settlement:{rawFailures:s.rawFailures, afterSkills:s.afterSkills,
+            effectiveFailures:s.effectiveFailures, reportedFailures:s.reportedFailures}} : {}),
+          ...(result.cards ? {cards:Object.fromEntries(r.team
+            .filter(id=>typeof result.cards![id]==='boolean').map(id=>[id,result.cards![id]]))} : {}),
+        }} : {}),
+      };
+    }),
+    inspections: inspections.map(({afterMission,inspectorId,targetId})=>({afterMission,inspectorId,targetId})),
+    earlyWindows: (g.earlyAssassination?.windows??[]).map(({afterMission,afterProposal,decision})=>({afterMission,afterProposal,decision})),
+  };
+}
 
 // Account queries never depend on current room membership and never return live game state.
 export class Accounts {
@@ -58,19 +99,7 @@ export class Accounts {
       const r=(await c.query<GameRow>(`${gameSelect} AND g.id=$2`,[userId,id])).rows[0];
       // Same answer for missing, unfinished and non-participating games.
       if(!r)throw new DomainError('GAME_NOT_FOUND',404);
-      const g=r.state;
-      // Explicit allowlist: future engine fields and legacy raw ballots must not leak into replays.
-      return {...summary(r,userId),settings:{...g.settings},
-        players:g.players.map(p=>({id:p.id,nickname:p.nickname,seat:p.seat})),
-        roles:Object.fromEntries(g.players.map(p=>[p.id,g.roles[p.id]])),
-        ...brawlReplayFields(g),
-        rounds:g.rounds.map(r=>({number:r.number,mission:r.mission,captainId:r.captainId,team:[...r.team],direction:r.direction,
-          ...(r.vote?{vote:{approvals:r.vote.approvals,rejections:r.vote.rejections,abstentions:r.vote.abstentions??0,passed:r.vote.passed,
-            ...(r.vote.ballots?{ballots:Object.fromEntries(g.players.filter(p=>(typeof r.vote!.ballots![p.id]==='boolean'||r.vote!.ballots![p.id]==='abstain')).map(p=>[p.id,r.vote!.ballots![p.id]]))}:{})}}:{}),
-          ...(r.result?{result:{successes:r.result.successes,failures:r.result.failures,passed:r.result.passed,
-            ...(r.result.cards?{cards:Object.fromEntries(r.team.filter(id=>typeof r.result!.cards![id]==='boolean').map(id=>[id,r.result!.cards![id]]))}:{})}}:{})})),
-        inspections:((g as any).lady?.inspections??[]).map((i:any)=>({afterMission:i.afterMission,inspectorId:i.inspectorId,targetId:i.targetId})),
-        earlyWindows:(g.earlyAssassination?.windows??[]).map(w=>({afterMission:w.afterMission,afterProposal:w.afterProposal,decision:w.decision}))};
+      return {...summary(r,userId), ...replayDetails(r.state,r.ended_at)};
     });
   }
   async statistics(userId:string):Promise<Statistics> {

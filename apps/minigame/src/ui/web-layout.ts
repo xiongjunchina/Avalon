@@ -1,14 +1,14 @@
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { treasureAccess } from '../../../web/src/treasure-access.js';
-import { TABLE_ENTITY_FOOTPRINT,type TableRect } from '../../../web/src/round-table-layout.js';
-import { fitTiltedTableScene,type TiltedTableScene } from '../../../web/src/tilted-table-layout.js';
-import {fitStableTableScene} from '../../../web/src/stable-table-layout.js';
-import { reasons } from '../../../web/src/game-presentation.js';
+import {
+  TABLE_ENTITY_FOOTPRINT, fitStableTableScene, fitTiltedTableScene, type TableRect, type TiltedTableScene,
+} from '../../../../packages/contracts/src/table-layout/index.js';
+import { missionSizeLabel, reasons } from '../../../web/src/game-presentation.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
 import type { RoomView, Settings, User } from '@avalon/contracts';
-import { missionSizesFor,getActiveOrdealId, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
-import { canSelectGamePlayer, gameTeamSize } from '../screens/game.js';
+import { missionSizesFor,missionTeamRules,getActiveOrdealId, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
+import { canSelectGamePlayer } from '../screens/game.js';
 import { teamDraftLocked } from '../screens/brawl.js';
 import { defaultRoleArtPrefix, roleNames, roleMottos, WUYUE_MISSIONS, getRoleGalleryItem, formatRoleName } from '../../../web/src/roles.js';
 import { wrapText, textGraphemes, type HitRegion, type SafeViewport } from './layout.js';
@@ -226,9 +226,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const questH = 67.3 + cssClamp(36, availableH * .055, 44);
     const drawQuests = (atY: number) => {
       (game?.missionSizes ?? missionSizesFor(count,room.settings.brawlModeEnabled)).forEach((size, index) => {
-      const result = game?.rounds.find(round => round.mission === index + 1 && round.result)?.result;
+      const settled = game?.rounds.find(round => round.mission === index + 1 && round.result);
       add('quest', 'mission:' + (index + 1), WUYUE_MISSIONS[index]?.title ?? '', boardX + index * (questW + 6), atY, questW, questH,
-        { count: size, passed: result?.passed, selected: game?.mission === index + 1 && !game.result,
+        { count: settled?.team.length ?? size, passed: settled?.result?.passed, selected: game?.mission === index + 1 && !game.result,
           detail: failuresRequiredFor(count, index + 1,room.settings.brawlModeEnabled) >= 2 ? '需2败' : game?.mission === index + 1 ? '进行中' : '第' + (index + 1) + '难' });
     });
     };
@@ -246,6 +246,8 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const aw=(w-48)/2;
       add('button','ready',me?.ready?'取消准备':'准备取经',18,y+8,aw,44,{skin:'setup-submit',fontSize:14,fontFace:'sans',selected:!!me?.ready});
       add('button',canStart?'start':'practice',canStart?'敕令发牌 · 开始':'幻境试玩 · '+count+'人',26+aw,y+8,aw,44,{skin:canStart?'setup-submit':'waiting-secondary',fontSize:13,fontFace:'sans',primary:canStart});y+=66;
+      const preferences=model.rows.find(row=>row.id==='rolePreferences');
+      if(preferences){add('button',preferences.id,preferences.text,12,y,w-24,44,{skin:'waiting-secondary',fontSize:13,fontFace:'sans'});y+=52;}
       add('label','waiting-missions-heading','五难人数与本局配置',12,y,w-24,28,{skin:'setup-caption',fontSize:15,fontFace:'display'});y+=32;
       drawQuests(y);y+=questH+8;drawVoiceControls();
       const maxScroll=Math.max(0,y-bottom),scroll=Math.min(model.scroll??0,maxScroll);
@@ -258,7 +260,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const drawScore=(at:number)=>add('label','score',scoreParts.join('  '),12,at,w-24,28,{skin:'waiting-summary',fontSize:11,align:'center',lines:[scoreParts.join('  ')]});
     const stage=game.phase,proposing=stage==='proposing'||stage==='discussion',captain=game.players.find(p=>p.id===game.captainId);
     const selected=['discussion','team_vote','guanyin_window','mission'].includes(stage)?game.rounds.at(-1)?.team??[]:web.selectedIds??game.draftTeam?.playerIds??[];
-    const baseSize=game.missionSizes[game.mission-1]??0,size=gameTeamSize(game),sizeLabel=stage==='discussion'&&size>baseSize?baseSize+'–'+size:String(size),validTeamSize=stage==='discussion'?selected.length>=baseSize&&selected.length<=size:selected.length===size;
+    const sizeLabel=missionSizeLabel(game),validTeamSize=missionTeamRules(game).valid(selected);
     const assassin=stage==='assassination'?game.players.find(p=>p.id===game.assassinId):undefined;
     const phaseText=proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
     const narrowArena=w<360,phoneArena=w<560,roundHeight=phoneArena?18:24,roundGap=phoneArena?2:4;

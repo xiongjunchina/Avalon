@@ -59,6 +59,32 @@ worktree_status="$(git status --porcelain)"
 python3 scripts/configure-ecs-source.py --repo "$PWD"
 
 state_file=deploy/runtime/last-successful-deploy
+
+# Optional for hosts with a separately provisioned, read-only GitHub CLI.
+# Verify the fetched commit before running any code from that revision.
+check_release_ci() {
+  local repo="${AVALON_CI_REPOSITORY:-}" sha="$1" workflow
+  [[ -n "$repo" ]] || return 0
+  [[ "$repo" =~ ^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$ && "$sha" =~ ^[a-f0-9]{40}$ ]] || fail '自动发布 CI 仓库或提交编号无效。'
+  command -v gh >/dev/null || fail '已启用 CI 核验，但缺少 gh。'
+  for workflow in repo-hygiene.yml behavior.yml; do
+    if ! GH_PROMPT_DISABLED=1 gh api --hostname github.com \
+      "repos/$repo/actions/workflows/$workflow/runs?event=push&branch=main&head_sha=$sha" 2>/dev/null |
+      python3 -c '
+import json, sys
+repo, sha = sys.argv[1:]
+runs = json.load(sys.stdin)["workflow_runs"]
+latest = max(runs, key=lambda r: r["run_number"], default=None)
+ok = (latest and latest["event"] == "push" and latest["head_branch"] == "main"
+      and latest["head_sha"] == sha and latest["head_repository"]["full_name"].lower() == repo.lower()
+      and latest["status"] == "completed" and latest["conclusion"] == "success")
+sys.exit(0 if ok else 1)
+' "$repo" "$sha" 2>/dev/null; then
+      fail "无法确认 $sha 的 $workflow 已通过，停止本次自动发布。"
+    fi
+  done
+}
+
 if "$automatic"; then
   [[ "$(git symbolic-ref --short HEAD)" == main ]] || fail '自动发布只允许在 main 分支运行。'
   export GIT_TERMINAL_PROMPT=0
@@ -73,12 +99,14 @@ if "$automatic"; then
     printf '没有待发布的新版本，本次检查结束。\n'
     exit 0
   fi
+  check_release_ci "$target_revision"
   git merge --ff-only "$target_revision"
 else
   printf '拉取当前分支代码……\n'
   git pull --ipv4 --ff-only
 fi
 revision="$(git rev-parse HEAD)"
+if "$automatic" && [[ "$revision" != "$target_revision" ]]; then fail '合并后提交与自动发布目标不一致。'; fi
 if "$automatic" && [[ -n "$deployed_revision" ]]; then
   # Rename detection can lazily download removed media blobs in a partial clone.
   changed_files="$(git diff --no-renames --name-only "$deployed_revision" "$revision")"
@@ -155,26 +183,26 @@ dc() {
   fi
 }
 
-automatic_release_is_idle() {
-  if ! "$automatic"; then return 0; fi
+release_is_idle() {
   local active_games
   # PostgreSQL applies these options before the SELECT's implicit transaction.
   # Only the aggregate count is returned; no player or game details are read.
   if ! active_games="$(dc exec -T -e 'PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000' postgres psql -U avalon -d avalon -X -A -t -w -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM rooms WHERE phase='playing';")"; then
-    fail '无法核对进行中对局，停止自动发布。'
+    fail '无法核对进行中对局，停止发布。'
   fi
-  [[ "$active_games" =~ ^(0|[1-9][0-9]*)$ ]] || fail '进行中对局核验结果无效，停止自动发布。'
+  [[ "$active_games" =~ ^(0|[1-9][0-9]*)$ ]] || fail '进行中对局核验结果无效，停止发布。'
   if [[ "$active_games" != 0 ]]; then
+    if ! "$automatic"; then fail "当前有 $active_games 局进行中，请在对局结束后重试手动发布。"; fi
     printf '当前有 %s 局进行中，自动发布延后至下次检查。\n' "$active_games"
     return 1
   fi
 }
 
 dc config --quiet
-if ! automatic_release_is_idle; then exit 0; fi
+if ! release_is_idle; then exit 0; fi
 printf '发布版本：%s；入口：%s（%s）\n' "$IMAGE_TAG" "$app_origin" "$mode"
 dc build server gateway
-if ! automatic_release_is_idle; then exit 0; fi
+if ! release_is_idle; then exit 0; fi
 
 # Persist the new tag only after both images have built successfully.
 # Keep the previous private configuration and replace the env file atomically.

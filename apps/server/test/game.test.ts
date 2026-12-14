@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Command, RoomView, ServerMessage } from '@avalon/contracts';
 import type { WebSocket } from 'ws';
+import type { PoolClient } from 'pg';
 import { headers, origin, localSocket } from './helpers.js';
-import { ROOM_TTL_MS } from '../src/store.js';
+import { DomainError, ROOM_TTL_MS } from '../src/store.js';
 import { gameFixture, confirm, propose, mission } from './game-helpers.js';
 test('start gating, locked seats/settings, private HTTP projection and restart mid-vote preserve original deal',async t=>{
   const f=await gameFixture(t,false),host=f.people[0];
@@ -36,15 +37,21 @@ test('start gating, locked seats/settings, private HTTP projection and restart m
 });
 test('concurrent last cards settle once; completed game persists; same room next game retains history and clears secrets',async t=>{
   const f=await gameFixture(t);await confirm(f);const team=await propose(f);
-  for(const p of f.people)await f.command(p.user.id,'teamVote',{approve:true});
+  const proposalVersion=(await f.state()).version;
+  await Promise.all(f.people.map(p=>f.store.execute(p.user.id,f.room.id,{
+    type:'teamVote',payload:{approve:true},commandId:randomUUID(),expectedVersion:proposalVersion,
+  })));
   const version=(await f.state()).version;
+  assert.equal(version,proposalVersion+f.people.length);
   const cards=team.map(id=>({id,action:{type:'missionVote',payload:{success:true},commandId:randomUUID(),expectedVersion:version} as Command}));
-  const outcomes=await Promise.allSettled(cards.map(c=>f.store.execute(c.id,f.room.id,c.action)));
-  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
-  const loser=outcomes.findIndex(r=>r.status==='rejected');assert.match(String((outcomes[loser] as PromiseRejectedResult).reason),/VERSION_CONFLICT/);
-  await f.restart();assert.equal((await f.state()).game!.progress.missionVotes,1);
-  await f.command(cards[loser].id,'missionVote',{success:true});
-  const accepted=cards[outcomes.findIndex(r=>r.status==='fulfilled')];await f.store.execute(accepted.id,f.room.id,accepted.action);
+  for (const stale of [proposalVersion,version+1]) {
+    await assert.rejects(f.store.execute(team[0],f.room.id,{...cards[0].action,expectedVersion:stale}),/VERSION_CONFLICT/);
+  }
+  await Promise.all(cards.map(c=>f.store.execute(c.id,f.room.id,c.action)));
+  assert.equal((await f.state()).version,version+team.length);
+  await f.restart();
+  for (const card of cards) await f.store.execute(card.id,f.room.id,card.action);
+  assert.equal((await f.state()).version,version+team.length);
   assert.equal((await f.state()).game!.rounds.filter(r=>r.result).length,1);
   await mission(f);await mission(f);assert.equal((await f.state()).game!.phase,'assassination');
   const views=await Promise.all(f.people.map(p=>f.state(p.user.id))),assassin=f.people[views.findIndex(v=>v.game!.self!.role==='assassin')],merlin=f.people[views.findIndex(v=>v.game!.self!.role==='merlin')];
@@ -59,6 +66,97 @@ test('concurrent last cards settle once; completed game persists; same room next
   for(const p of f.people)await f.command(p.user.id,'setReady',{ready:true});await f.command(f.people[0].user.id,'startGame');
   assert.notEqual((await f.state()).game!.id,ended.game!.id);assert.equal((await f.state()).game!.rounds.length,0);
   assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM games WHERE room_id=$1',[f.room.id])).rows[0].n,2);
+});
+test('stale ballots are valid only for uninterrupted peer votes in the same proposal',async t=>{
+  const f=await gameFixture(t);await confirm(f);await propose(f);
+  const [a,b,c,d,e]=f.people.map(p=>p.user.id);
+  const vote=(id:string,version:number)=>f.store.execute(id,f.room.id,{
+    type:'teamVote',payload:{approve:false},commandId:randomUUID(),expectedVersion:version,
+  });
+  const original=(await f.state()).version;
+  await vote(a,original);
+  await assert.rejects(vote(a,original),/ALREADY_SUBMITTED/);
+  await f.command(b,'requestAbort');
+  await f.command(a,'voteAbort',{approve:false});
+  const revised=(await f.state()).version;
+  await vote(b,revised);
+  await assert.rejects(vote(c,original),/VERSION_CONFLICT/);
+  await f.restart();
+  await Promise.all([c,d,e].map(id=>vote(id,revised)));
+  const first=(await f.state()).game!;
+  assert.equal(first.rounds[0].vote!.rejections,5);
+  assert.equal(first.phase,'proposing');
+  await propose(f);
+  await vote(a,(await f.state()).version);
+  await assert.rejects(vote(c,revised),/VERSION_CONFLICT/);
+  assert.equal((await f.state()).game!.progress.teamVotes,1);
+});
+test('one broadcast uses a consistent room version and checks each recipient even without a version bump',async t=>{
+  const f=await gameFixture(t), [a,b,c,d,e]=f.people;
+  const recipients=f.people.map(p=>({userId:p.user.id,token:p.token}));
+  const first=await f.store.broadcastViews(f.room.id,recipients);
+  for(const [index,person] of f.people.entries())assert.deepEqual(first[index],await f.state(person.user.id));
+  await f.store.revokeSession(a.token);
+  recipients[1].token=c.token;
+  await f.pool.query('INSERT INTO user_memberships(user_id,is_banned) VALUES($1,true) ON CONFLICT(user_id) DO UPDATE SET is_banned=true',[d.user.id]);
+  const views=await f.store.broadcastViews(f.room.id,recipients);
+  for(const [index,code] of [[0,'UNAUTHENTICATED'],[1,'UNAUTHENTICATED'],[3,'USER_BANNED']] as const){
+    const error=views[index];assert.ok(error instanceof DomainError);assert.equal(error.code,code);
+  }
+  assert.deepEqual(views[2],await f.state(c.user.id));
+  assert.deepEqual(views[4],await f.state(e.user.id));
+});
+test('12-seat broadcast batches authorization and private projections with a constant SQL budget', async t => {
+  const f = await gameFixture(t, true, { playerCount: 12 });
+  const recipients = f.people.map(p => ({ userId: p.user.id, token: p.token }));
+  const originals = new Map<PoolClient, PoolClient['query']>();
+  let statements = 0, selects = 0;
+  const count = (client: PoolClient) => {
+    if (originals.has(client)) return;
+    originals.set(client, client.query);
+    client.query = new Proxy(client.query, { apply(query, receiver, args) {
+      statements++;
+      if (/^\s*SELECT\b/i.test(args[0])) selects++;
+      return Reflect.apply(query, receiver, args);
+    } });
+  };
+  // Compare both paths on the same local fixture. SQL counts are deterministic,
+  // latency is diagnostic only and does not include encoding or network delivery.
+  const samples = { sequential: [] as number[], batched: [] as number[] };
+  f.pool.on('acquire', count);
+  try {
+    for (let i = 0; i <= 20; i++) {
+      statements = selects = 0;
+      const expected = [];
+      const t0 = performance.now();
+      for (const recipient of recipients) {
+        await f.store.authenticate(recipient.token);
+        expected.push(await f.store.snapshot(f.room.id, recipient.userId));
+      }
+      const t1 = performance.now();
+      assert.equal(selects, 60);
+      assert.equal(statements, 108);
+      statements = selects = 0;
+      const t2 = performance.now();
+      const views = await f.store.broadcastViews(f.room.id, recipients);
+      const t3 = performance.now();
+      assert.equal(selects, 4);
+      assert.equal(statements, 6);
+      assert.deepEqual(views, expected);
+      if (i > 0) { samples.sequential.push(t1 - t0); samples.batched.push(t3 - t2); }
+    }
+  } finally {
+    f.pool.off('acquire', count);
+    for (const [client, query] of originals) client.query = query;
+  }
+  const timings = (values: number[]) => {
+    values.sort((a, b) => a - b);
+    return { p50ms: +values[9].toFixed(3), p95ms: +values[18].toFixed(3) };
+  };
+  t.diagnostic(JSON.stringify({ seats: 12, samples: 20,
+    sequential: { selects: 60, statements: 108, ...timings(samples.sequential) },
+    batched: { selects: 4, statements: 6, ...timings(samples.batched) },
+  }));
 });
 test('game transaction failure rolls back state, version and receipt; retry succeeds once',async t=>{
   const f=await gameFixture(t);await confirm(f);const team=await propose(f);

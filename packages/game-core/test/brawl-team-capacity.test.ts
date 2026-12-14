@@ -233,7 +233,9 @@ test('the celestial swap cancels the wager when it replaces the captain', () => 
   assert.equal(secondMission.brawl?.ordeals?.currentOrdealId, 'celestial_swap');
   const swapped = withRandom(() => 0, () => proposeRoster(secondMission, ['p1', 'p0', 'p2'], true));
   assert.equal(swapped.brawl?.ordeals?.lastSwap?.removedId, 'p1');
-  assert.equal(swapped.rounds.at(-1)?.militaryWager, undefined);
+  assert.equal(swapped.rounds.at(-1)?.militaryWager, true);
+  assert.equal(swapped.rounds.at(-1)?.wagerCancelled, true);
+  assert.equal(swapped.brawl?.wager?.activeRoundNumber, undefined);
   assert.ok(swapped.brawl?.events.some(event => event.visibility === 'anonymous_broadcast' && event.summary.includes('军令状取消')));
   const after = resolveMission(swapped);
   assert.equal(after.brawl?.wager?.pendingInspectorId, undefined);

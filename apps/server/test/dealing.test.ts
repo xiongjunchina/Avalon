@@ -16,7 +16,8 @@ test('five-second deal hides every identity over HTTP; repeat starts, early comm
   assert.equal(game.phase,'dealing');assert.equal(Date.parse(game.dealEndsAt!)-Date.parse(room.serverTime!),DEAL_MS);
   for(const p of f.people) {
     const res=await f.app.inject({url:`/api/rooms/${room.id}`,headers:{cookie:`avalon_session=${p.token}`}});
-    assert.equal(res.statusCode,200);assert.deepEqual(res.json().room.game,game);
+    // Compare the entire HTTP representation. JSON omits absent optional fields.
+    assert.equal(res.statusCode,200);assert.deepEqual(res.json().room.game,JSON.parse(JSON.stringify(game)));
     assert.equal(res.json().room.game.self,undefined);assert.equal(res.json().room.game.roles,undefined);
     const joined=await f.store.join(p.user,room.code);assert.equal(joined.game!.self,undefined);
     await assert.rejects(f.command(p.user.id,'confirmRole'),/DEAL_PENDING/);

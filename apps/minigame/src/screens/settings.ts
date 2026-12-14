@@ -1,3 +1,4 @@
+import { preferenceModeInfo, preferenceModeOptions } from '../../../../packages/contracts/src/preference-mode.js';
 import { defaultAnonymousTeamVote, type Settings } from '@avalon/contracts';
 import type { ScreenModel } from '../ui/widgets.js';
 import { gameModeOptions, normalizedModeSettings, selectGameMode } from './modes.js';
@@ -12,6 +13,7 @@ export function settingsScreen(input: Settings): ScreenModel {
     ...(brawl ? [
       { id: 'brawlOrdealsEnabled', text: `八十一难奇劫：${settings.brawlOrdealsEnabled ? '开' : '关'}` },
       { id: 'rolePreferenceEnabled', text: `心仪选角：${settings.rolePreferenceEnabled ? '开' : '关'}` },
+      ...(settings.rolePreferenceEnabled ? [{ id: 'preferenceMode', text: '选角方式 · '+preferenceModeInfo(settings.preferenceMode).label }] : []),
       { id: 'brawlPhantomVisionEnabled', text: `画皮惑眼：${settings.brawlPhantomVisionEnabled ? '开' : '关'}` },
     ] : [{ id: 'rejectionScope', text: `流局：${settings.rejectionScope === 'game' ? '全局累计' : '每轮累计'}` }]),
     { id: 'anonymousTeamVote', text: `匿名投票：${settings.anonymousTeamVote ? '开' : '关'}` },
@@ -27,6 +29,8 @@ export function settingsScreen(input: Settings): ScreenModel {
 
 export function toggleSetting(settings: Settings, key: keyof Settings): Settings {
   if (key === 'brawlModeEnabled') return selectGameMode(settings, !settings.brawlModeEnabled);
+  if (key === 'preferenceMode') return settings.brawlModeEnabled && settings.rolePreferenceEnabled
+    ? { ...settings, preferenceMode: settings.preferenceMode === 'deduction' ? 'friends' : 'deduction' } : settings;
   if (key === 'brawlOrdealsEnabled' || key === 'brawlPhantomVisionEnabled' || key === 'rolePreferenceEnabled')
     return settings.brawlModeEnabled ? { ...settings, [key]: !settings[key] } : settings;
   if (settings.brawlModeEnabled && ['rejectionScope', 'ladyEnabled', 'treasuresEnabled'].includes(key)) return settings;
@@ -42,6 +46,7 @@ export function toggleSetting(settings: Settings, key: keyof Settings): Settings
 }
 
 export const settingOptions = {
+ preferenceMode:preferenceModeOptions,
  captainMode:[['seat_order','按座位循环'],['random_order','开局打乱一次，整局循环']],
  rejectionScope:[['game','全局累计，5 次判负'],['mission','单次任务累计，5 次判负']],
  voiceChatEnabled:[['false','关闭（不影响微信语音）'],['true','开启（仅网页声网）']],
@@ -49,7 +54,7 @@ export const settingOptions = {
 export type SettingChoiceKey=keyof typeof settingOptions;
 export class SettingsChoice {
  current?:{id:string;key:SettingChoiceKey;value:string};
- open(id:string,settings:Settings){const key=id.split(':').at(-1) as SettingChoiceKey;if(!(key in settingOptions))return false;this.current={id,key,value:String(settings[key])};return true;}
+ open(id:string,settings:Settings){const key=id.split(':').at(-1) as SettingChoiceKey;if(!(key in settingOptions))return false;this.current={id,key,value:String(settings[key]??(key==='preferenceMode'?'friends':''))};return true;}
  choose(value:string){const current=this.current;this.current=undefined;if(!current||!settingOptions[current.key].some(o=>o[0]===value)||value===current.value)return;return current.id;}
  close(){this.current=undefined;}
 }

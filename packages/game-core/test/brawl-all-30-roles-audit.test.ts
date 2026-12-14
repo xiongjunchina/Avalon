@@ -305,7 +305,8 @@ test('bugfix audit: Yinjiao and Rulai suppressing last unvoted player in team_vo
     payload: { action: 'useSkill', skillId: 'pansi_jiejian', targetPlayerId: 'p2' },
   }, onlineIds);
   assert.equal(g3.phase, 'proposing', 'Cocooning on-team member mid-vote rolls back to proposing');
-  assert.equal(g3.rounds.at(-1)?.team.includes('p2'), false);
+  assert.deepEqual(g3.rounds.at(-1)?.team, ['p1', 'p2']);
+  assert.equal(g3.rounds.at(-1)?.cancellation, 'member_banned');
   assert.deepEqual(g3.teamVotes, {});
 });
 

@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {layoutDocument} from '../src/ui/web-document-layout.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
@@ -72,4 +73,33 @@ test('dedicated selection remains available in the access modal and carries save
   await f.app.select('auxiliaryClose');assert.equal(f.app.model().web.document.settings.playerCount,8);
   await f.app.select('setupTab:roster');await f.app.select('setupTab:rules');await f.app.select('createRoom');
   const request=f.calls.find(c=>c.path.endsWith('/rooms'))!;assert.equal(request.data.dedicatedRoomId,'00000000-0000-4000-8000-000000000043');assert.equal(request.data.password,undefined);assert.equal(request.data.settings.playerCount,8);
+});
+
+test('rejudge allows only local decisions and preserves the setup draft on exit',async t=>{
+  const f=await fixture();t.after(f.dispose);
+  await f.app.select('create');
+  await f.app.select('count:11');
+  const requests=f.calls.length;
+  await f.app.select('drill:open');
+  const doc=()=>f.app.model().web.document;
+  assert.equal(doc().kind,'rejudge');
+  assert.equal(doc().drill.reveal,undefined);
+  const assertReachable=(id:string)=>{
+    for (const width of [320,393,1280]){
+      const v={width,height:568,top:24,bottom:18};
+      const model=f.app.model();
+      const last=layoutDocument({...model,scroll:layoutDocument(model,v).maxScroll},v);
+      const target=last.nodes.find(n=>n.id===id)!;
+      assert.ok(target.y+target.height<=last.contentBottom && target.y>=last.contentTop,id);
+    }
+  };
+  assertReachable('drill:submit');
+  for(const id of ['seat:1','seat:2','seat:3','vote:true','submit'])await f.app.select('drill:'+id);
+  assert.match(doc().drill.reveal.join(''),/原局队伍/);
+  assertReachable('drill:next');
+  await f.app.select('drill:next');
+  assert.equal(doc().drill.seats.length,6);
+  await f.app.select('auxiliaryClose');
+  assert.equal(doc().settings.playerCount,11);
+  assert.equal(f.calls.length,requests);
 });

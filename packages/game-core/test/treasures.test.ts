@@ -739,12 +739,16 @@ test('treasures: v7 Guanyin bambooLots reverts discussion to proposing and clear
   assert.equal(g.phase, 'discussion');
   assert.equal(g.rounds.length, 2);
 
+  const previous = structuredClone(g.rounds[1]);
+  const legacy = transition({ ...g, rulesetVersion:'standard-no-lancelot-v7' }, guanyinId, { type:'useTreasure', payload:{action:'bambooLots'} }, online);
+  assert.equal(legacy.rounds.length, 1);
   // Guanyin triggers bambooLots during discussion
   g = transition(g, guanyinId, { type: 'useTreasure', payload: { action: 'bambooLots' } }, online);
 
   // Must cancel the discussion round, revert to proposing, and assign new captain!
   assert.equal(g.phase, 'proposing');
-  assert.equal(g.rounds.length, 1);
+  assert.equal(g.rounds.length, 2);
+  assert.deepEqual(g.rounds[1], { ...previous, cancellation:'captain_changed' });
   assert.notEqual(captain(g), cap2);
   assert.equal(g.draftTeam, undefined);
 });

@@ -44,7 +44,7 @@ test('brawl public table uses expanded team limits and keeps skill entry availab
   assert.equal(nodes.find(n => n.id === 'treasures')?.disabled, false);
   assert.doesNotMatch(nodes.find(n => n.id === 'score')!.text, /流局.*\/5/);
   const partial=gameScreen(r,user,{privateRoleVisible:false,ballotVisible:false,selectedIds:r.game!.players.slice(0,6).map(p=>p.id)});
-  assert.equal(layoutWebScreen(partial,{width:393,height:844,top:24,bottom:24}).nodes.find(n=>n.id==='propose')?.disabled,true,'engine requires the expanded seat to be filled');
+  assert.equal(layoutWebScreen(partial,{width:393,height:844,top:24,bottom:24}).nodes.find(n=>n.id==='propose')?.disabled,false,'Longma permits but does not require the extra seat');
 });
 
 test('brawl public prompts and wager control become real layout nodes and remain scroll reachable', () => {

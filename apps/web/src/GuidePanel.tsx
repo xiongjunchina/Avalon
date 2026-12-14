@@ -18,7 +18,7 @@ import { RolePortrait } from './RolePortrait';
 import { ALL_GALLERY_ROLES, FEMALE_DEMONS, LOYAL_GUARDIANS, WUYUE_MISSIONS, roleNames, roleMottos, roleTitles, type RoleGalleryItem } from './roles';
 import { RoleViewerModal } from './RoleViewerModal';
 
-import { roleDescriptions, roleTreasures } from './role-descriptions';
+import { roleDescriptions, roleTreasures } from '../../../packages/contracts/src/role-descriptions.js';
 export { roleDescriptions, roleTreasures };
 
 const allRoles = Object.keys(roleNames) as Role[];
@@ -224,11 +224,11 @@ export function BrawlGuideRules() {
         <h2>独立大乱斗配置、高阶信息迷雾与 30 角色独立战绩</h2>
         <dl className="guide-options">
           <dt>精简专属大乱斗选项（无经典版冗余项）</dt>
-          <dd>本作已全面独立演进为《嘻游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>、<strong>心仪选角</strong>、<strong>八十一难奇劫</strong>与<strong>画皮惑眼</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
+          <dd>本作已全面独立演进为《嘻游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>（匿名仅限局中，终局复盘公开组队票和任务牌）、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>、<strong>心仪选角</strong>、<strong>八十一难奇劫</strong>与<strong>画皮惑眼</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
           <dt>画皮惑眼（高阶可选开关）</dt>
           <dd>开启后，系统开局从除孙悟空、唐三藏外的蓝方仙友中随机选定 1 人笼罩虚幻妖气，在孙悟空的火眼金睛中误显红光！打破“大圣全知上帝视角”，迫使双方深化推理博弈，终局复盘将揭晓假红真身。</dd>
           <dt>心仪神魔选角（最多 5 位志愿）</dt>
-          <dd>房主开启后，每位玩家可在等待区从 30 位全明星神魔中私密预选最多 <strong>5 位心仪志愿</strong>（第 1→5 志愿依次优先纳入盲盒并按阵营分配，同时兼顾首领防连庄与近期角色防重复保护）。选角志愿对其他玩家全程保密。</dd>
+          <dd>房主开启后，每人在等待区按意愿顺序私选最多 5 位神魔，不保证命中。<strong>好友欢乐局</strong>中志愿会影响阵营概率。<strong>认真推理局</strong>先随机分阵营并保留连色保护，再在同阵营内匹配志愿。其他玩家看不到你的选择。</dd>
           <dt>30 位神魔独立建档战绩</dt>
           <dd>每局结束后，桌面全员直接亮明 30 位神魔真实法相与名号；个人中心「我的战绩」按 30 位神魔角色各自独立统计出场与胜率，绝不混归为传统护法或女妖精。</dd>
         </dl>
@@ -240,9 +240,9 @@ export function BrawlGuideRules() {
         <p>所有 30 位神魔弱技能均严格脱离现场实体排座与顺逆时针依赖，所有封禁技能内置防死锁人数护栏：</p>
         <ul>
           <li><strong>投票权重与反制型</strong>：哪吒三太子【三头六臂】与牛魔王【平天撼地】投票计 2 票；银角大王【移山压顶】强制压制 1 人弃权；猪八戒【倒打一耙】流局反转 1 张反对票；沙悟净【降妖宝杖】流局 {pct(BRAWL_SKILL_PROBS.SHA_PASS)} 概率强行反转为发车通过；</li>
-          <li><strong>组队资格与换队型</strong>：如来佛祖【五行山掌】禁锢 1 人当轮禁止上车与投票；蜘蛛精【盘丝结茧】与青毛狮子怪【大口吞天】封禁或吞走剔除 1 名非队长队员；白龙马【龙马负重】队伍名额上限临时 +1；镇元大仙【袖里乾坤】收队换下任队长重选且不增加本难流局计数；</li>
-          <li><strong>任务增减与保底翻盘型</strong>：王母娘娘【九转仙桃】任意车队出征前均可赐桃，若出现失败牌有 {pct(BRAWL_SKILL_PROBS.WANGMU_PARDON)} 概率当场化解赦免 1 张失败牌；玉皇大帝【天尊玉旨】出征结算前提前降旨蓄力，本轮失败时 1 败 {pct(BRAWL_SKILL_PROBS.YUHUANG_ONE_FAIL)} 概率逆转为胜、2 败 {pct(BRAWL_SKILL_PROBS.YUHUANG_TWO_FAIL)} 概率逆转为胜；白骨精【画皮离间】失败时静默虚增 1 败；金角大王【紫金葫芦】{pct(BRAWL_SKILL_PROBS.JINJIAO_ABSORB)}、玉兔精【捣药迷魂】{pct(BRAWL_SKILL_PROBS.YUTU_DISCARD)}、百眼魔君【黄花毒茶】大车 {pct(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM)}/小车 {pct(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM)} 暗中破坏目标成功牌；</li>
-          <li><strong>盲盒侦测、查验与收缴型</strong>：二郎神、老鼠精、百眼魔君开局窥探盲盒；观音菩萨【净瓶甘露】无论成败 100% 验明随队目标真实出牌；托塔李天王【照妖宝镜】待领队点出队员后举镜查验车队是否含妖魔（队伍未选人时不消耗法宝）；菩提祖师【道法点化】与黄眉老怪【假设雷音】上演真假密信博弈；太上老君【金刚琢】提前悬空自动套走下一次红方主动法宝；金翅大鹏雕【云程万里】提前蓄力于终局为红孩儿排除 1 个非大圣席位！</li>
+          <li><strong>组队资格与换队型</strong>：如来佛祖【五行山掌】禁锢 1 人当轮禁止上车与投票；蜘蛛精【盘丝结茧】与青毛狮子怪【大口吞天】封禁或吞走剔除 1 名非队长队员；白龙马【龙马负重】让队长可额外选 1 人，也可按原人数出征；镇元大仙【袖里乾坤】收队换下任队长重选且不增加本难流局计数；</li>
+          <li><strong>任务增减与保底翻盘型</strong>：王母娘娘【九转仙桃】任意车队出征前均可赐桃，若出现失败牌有 {pct(BRAWL_SKILL_PROBS.WANGMU_PARDON)} 概率当场化解赦免 1 张失败牌；玉皇大帝【天尊玉旨】出征结算前提前降旨蓄力，本轮失败时 1 败 {pct(BRAWL_SKILL_PROBS.YUHUANG_ONE_FAIL)} 概率逆转为胜、2 败 {pct(BRAWL_SKILL_PROBS.YUHUANG_TWO_FAIL)} 概率逆转为胜；白骨精【画皮离间】只在救援后仍失败时干扰战报，最多显示全败，迷雾下无效；金角大王【紫金葫芦】{pct(BRAWL_SKILL_PROBS.JINJIAO_ABSORB)}、百眼魔君【黄花毒茶】大车 {pct(BRAWL_SKILL_PROBS.BAIYAN_BIG_TEAM)}/小车 {pct(BRAWL_SKILL_PROBS.BAIYAN_SMALL_TEAM)} 暗中破坏目标成功牌；玉兔精【捣药迷魂】有 {pct(BRAWL_SKILL_PROBS.YUTU_DISCARD)} 概率将目标成功牌按失败牌结算；</li>
+          <li><strong>盲盒侦测、查验与收缴型</strong>：二郎神、老鼠精、百眼魔君开局窥探盲盒；观音菩萨【净瓶甘露】无论成败 100% 验明随队目标真实出牌；托塔李天王【照妖宝镜】待领队点出队员后举镜查验车队是否含妖魔（队伍未选人时不消耗法宝）；菩提祖师【道法点化】与黄眉老怪【假设雷音】从第 2 难起可在挑人或论道时私发同样格式的双人密信，真信所指的两人中至少有一位属妖；太上老君【金刚琢】提前悬空自动套走下一次红方主动法宝；金翅大鹏雕【云程万里】提前蓄力于终局为红孩儿排除 1 个非大圣席位！</li>
           <li><strong>流局自动退还 &amp; 永久私密回执</strong>：王母娘娘、玉皇大帝、观音菩萨、白骨精、金角大王、玉兔精、百眼魔君等在出征前提前蓄力/锁人的任务型法宝，若本轮组队表决流局或被镇元大仙收队，<strong>法宝次数自动全额退还</strong>；且所有法宝施展后的探查结论、生效结果、0 失败未触发或被金刚琢收缴的反馈，均<strong>永久保留在【真身】底牌</strong>中，跨轮随时可回看。</li>
         </ul>
       </section>
@@ -426,10 +426,10 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
               <Emblem kind="blue" />
               <div className="guide-step-title-wrap">
                 <strong>护法出征执行取经</strong>
-                <small>任务出牌始终匿名</small>
+                <small>任务出牌局中匿名</small>
               </div>
             </div>
-            <p>只有入选队员提交任务牌。蓝方取经人只能提交成功；红方群妖可以提交成功或失败。任务牌始终匿名，只公布成功、失败的数量。</p>
+            <p>只有入选队员提交任务牌。蓝方取经人只能提交成功；红方群妖可以提交成功或失败。局中只公布成败票数，终局复盘公开每人的任务牌。</p>
             <p>通常出现一张失败牌即取经受阻失败。唯独7–12人局的第四难（4·真假雷音），以及11人、12人局的第三难（3·三打白骨），需要至少两张失败牌才算失败。</p>
           </li>
           <li className="guide-step-card">
@@ -476,7 +476,7 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
           <dt>队长顺序</dt>
           <dd>默认按座位循环；也可开局打乱一次，此后整局按该顺序循环。房主与当轮队长是两个概念。</dd>
           <dt>组队投票是否匿名</dt>
-          <dd>5–7人默认匿名，8–12人默认公开；房主开局前可修改。公开模式实时显示已提交的赞成、反对或弃权；匿名模式只展示是否已投和最终总票数。任务出牌在两种设置下都始终匿名。</dd>
+          <dd>5–7人默认匿名，8–12人默认公开；房主开局前可修改。公开模式实时显示已提交的赞成、反对或弃权；匿名模式只展示是否已投和最终总票数。两种设置下任务牌均在局中匿名。终局复盘公开每人的组队投票和任务牌。</dd>
           <dt>五次流局</dt>
           <dd>默认全局累计，达到五次红方胜；也可只累计当前任务，实际任务结束后清零。一次组队表决未通过记一次流局。</dd>
           <dt>实时语音房与麦克风指示</dt>
@@ -490,14 +490,14 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
         <p className="eyebrow">05 / 终局与刺杀</p>
         <h2>提前刺杀与终局刺杀</h2>
         <h3 className="guide-sub-heading">提前刺杀</h3>
-        <p>可选开启。完成第二个实际任务起，在轮间确认窗口由红孩儿（刺客）私下决定发起或跳过；此后的任务结束或组队流局也可能再出现窗口，流局本身不计实际任务。</p>
+        <p>房主开启后，完成两次实际任务，红孩儿即可在点将或论道阶段私下发起提前刺杀。组队流局不算完成任务。</p>
         <ul>
-          <li>每局最多发起一次。跳过本次窗口不会消耗机会。</li>
+          <li>每局最多发起一次。暂不发动不会消耗机会，也不会暂停对局。</li>
           <li>发起后不能撤回，红孩儿必须选人；命中孙悟空红方胜，刺错则立即蓝方胜。</li>
           <li>不能在投票或任务出牌过程中随时打断。</li>
-          <li>其他玩家只看到“轮间确认中”，不会获知谁是红孩儿。</li>
+          <li>发动后，全场会看到执行刺杀的红孩儿。</li>
         </ul>
-        <p className="notice">判定顺序：先判断终局；未终局时进入提前刺杀窗口。三次任务成功走正常刺杀，三次失败或五次流局直接结束。</p>
+        <p className="notice">三次任务成功后进入正常刺杀。三次任务失败或流局达到判负条件时，对局直接结束。</p>
       </section>
 
       <section id="guide-rule-6" className="panel guide-section">
@@ -508,7 +508,7 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
           <li><strong>大唐圣僧 ·【九环锡杖】</strong>：第 2 轮任务完成后，私密查验 1 位盲区仙友气息（排除自己与真假猴王，查验黄眉老怪仍显蓝方）。整局限用 1 次。</li>
           <li><strong>南海观音 ·【紫竹灵签】</strong>：第 2 轮起队长发起表决前可用。摇动灵签，随机钦点一位本局尚未担任过队长的仙友接替出任车队队长（若全员均已担任过，则从除当前队长外的其他仙友中随机抽取）。整局限用 1 次。</li>
           <li><strong>小雷音寺黄眉 ·【后天人种袋】</strong>：第 3/4 轮提名前，禁锢 1 名仙友本轮不可被选入车队（当轮队长不可被禁，打破好人抱团车）。整局限用 1 次。</li>
-          <li><strong>取经护法 ·【紧箍信物】</strong>：当好人阵营输掉 2 轮任务（0:2 或 1:2 绝境）时激活，可消耗信物向唐三藏自证，唐三藏将收到全屏【金箍显圣 · 护法归位】弹窗并点亮护法神座角标。整局限用 1 次。</li>
+          <li><strong>取经护法 ·【紧箍信物】</strong>：任务失败两次后可用，所有护法每局共用一次。仅唐三藏会收到【金箍显圣 · 护法归位】提醒并看见发动者的座次，其他护法只知道信物已使用。</li>
           <li><strong>平天大圣牛魔王 ·【芭蕉神扇】</strong>：发车表决通过后掀起狂风吹飞车上 1 名指定队员，并从场下未上车的仙友中随机卷入 1 人替补进车执行任务！整局限用 1 次。</li>
           <li><strong>女妖精 ·【同心铃】</strong>：11–12人局中，整局一次，向同车且已相认的同伙发送「建议护经」或「建议作祟」。仅限一张失败牌即失败的任务，双方都须未出牌，不含牛魔王。私密传音不透露发送者座位、不要求回复、不改动任务牌。</li>
           <li><strong>圣婴大王红孩儿 ·【火尖枪】</strong>：刺客专属神兵，终局刺杀选定真大圣一击定乾坤。未开启法宝模式时全局亦通用此入口。</li>

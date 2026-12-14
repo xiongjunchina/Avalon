@@ -22,6 +22,17 @@ type RoomRow = { dedicated_room_id?: string | null; password_hash?: string | nul
 type MemberRow = { user_id: string; nickname: string; avatar: User['avatar']; avatar_url?: string | null; wechat_avatar_url?: string | null; player_code?: string | null;
 seat: number; ready: boolean;
   connection_id: string | null; last_seen_at: Date; disconnected_at: Date | null; joined_at: Date; join_order: string; role_preferences?: string[] };
+// Private persistence metadata, never projected to a client. Only a consecutive
+// run of ballots for this exact proposal can share a room version.
+type StoredGame = GameState & {
+  ballotWindow?: { phase: 'team_vote' | 'mission'; round: number; firstVersion: number; lastVersion: number };
+};
+type SessionAccess = { is_banned?: boolean | null; must_change_passphrase?: boolean };
+function sessionError(user: SessionAccess | undefined, allowPending = false) {
+  if (!user) return new DomainError('UNAUTHENTICATED', 401);
+  if (user.is_banned) return new DomainError('USER_BANNED', 403);
+  if (user.must_change_passphrase && !allowPending) return new DomainError('PASSPHRASE_CHANGE_REQUIRED', 403);
+}
 export class PostgresStore {
   private restartGraceUntil = 0;
   constructor(public pool: Pool, public now: () => number = Date.now) {}
@@ -47,10 +58,16 @@ export class PostgresStore {
     return (await c.query<MemberRow>(`SELECT m.*,u.nickname,u.avatar,u.avatar_url,u.wechat_avatar_url,u.player_code FROM room_members m JOIN users u ON u.id=m.user_id
       WHERE room_id=$1 ORDER BY joined_at,join_order`, [id])).rows;
   }
-  private async view(c: PoolClient, r: RoomRow, members: MemberRow[], userId?: string): Promise<RoomView> {
+  private async viewSource(c: PoolClient, r: RoomRow, members: MemberRow[]) {
     const game = await this.game(c,r);
-    const selfMember = userId ? members.find(m => m.user_id === userId) : undefined;
     const dedicatedName = r.dedicated_room_id ? (await c.query('SELECT name FROM dedicated_rooms WHERE id=$1', [r.dedicated_room_id])).rows[0]?.name : undefined;
+    return { r, members, game, dedicatedName };
+  }
+  private async view(c: PoolClient, r: RoomRow, members: MemberRow[], userId?: string): Promise<RoomView> {
+    return this.projectRoom(await this.viewSource(c,r,members), userId);
+  }
+  private projectRoom({ r, members, game, dedicatedName }: Awaited<ReturnType<PostgresStore['viewSource']>>, userId?: string): RoomView {
+    const selfMember = userId ? members.find(m => m.user_id === userId) : undefined;
     return { id: r.id, code: r.code, hostId: r.host_id, version: r.version, settings: r.settings,
       ...(userId ? { viewerId: userId } : {}),
       hasPassword: Boolean(r.password_hash), inviteKey: r.invite,
@@ -71,7 +88,7 @@ export class PostgresStore {
         seat: m.seat,
         ready: m.ready,
         online: m.connection_id !== null,
-        ...(r.settings.rolePreferenceEnabled && m.role_preferences && (m.role_preferences as Role[]).length > 0 ? {
+        ...(r.settings.rolePreferenceEnabled && (!r.settings.brawlModeEnabled || m.user_id === userId) && m.role_preferences?.length ? {
           hasRolePreference: true,
         } : {}),
       })).sort((a,b) => a.seat-b.seat) };
@@ -339,9 +356,8 @@ export class PostgresStore {
        WHERE u.id=$1`,
       [userId]
     )).rows[0];
-    if (!u) throw new DomainError('UNAUTHENTICATED', 401);
-    if (u.is_banned) throw new DomainError('USER_BANNED', 403);
-    if (u.must_change_passphrase && !allowPending) throw new DomainError('PASSPHRASE_CHANGE_REQUIRED',403);
+    const error = sessionError(u, allowPending);
+    if (error) throw error;
     const isVip = Boolean(u.vip_until && u.vip_until.getTime() > this.now());
     return {
       id: u.id,
@@ -449,7 +465,31 @@ export class PostgresStore {
       return r.phase==='closed' || (userId && !members.some(m=>m.user_id===userId)) ? null : this.view(c,r,members,userId);
     });
   }
-  private async game(c: PoolClient, r: RoomRow): Promise<GameState | null> {
+  // One locked read per broadcast. Never cache by version alone: presence and
+  // session revocation may change without advancing the game version.
+  async broadcastViews(roomId: string, recipients: {userId: string; token: string}[]) {
+    const hashes = recipients.map(recipient => digest(recipient.token));
+    const {source, sessions} = await this.tx(async c => {
+      const r = await this.lock(c,roomId);
+      const source = r.phase === 'closed' ? null : await this.viewSource(c,r,await this.members(c,roomId));
+      const sessions = await c.query<SessionAccess & {token_hash:string;user_id:string}>(`
+        SELECT s.token_hash,s.user_id,u.must_change_passphrase,m.is_banned
+        FROM sessions s JOIN users u ON u.id=s.user_id
+        LEFT JOIN user_memberships m ON m.user_id=s.user_id
+        WHERE s.token_hash=ANY($1::text[]) AND s.expires_at>$2`, [hashes,this.date()]);
+      return {source, sessions:new Map(sessions.rows.map(row => [row.token_hash,row]))};
+    });
+    // Compute private views after releasing the row lock, independently per viewer.
+    return recipients.map(({userId}, i): RoomView | DomainError | null => {
+      const session = sessions.get(hashes[i]);
+      const error = sessionError(session?.user_id === userId ? session : undefined);
+      if (error) return error;
+      if (!source?.members.some(member => member.user_id === userId)) return null;
+      try { return this.projectRoom(source,userId); }
+      catch { return new DomainError('SERVICE_UNAVAILABLE',503); }
+    });
+  }
+  private async game(c: PoolClient, r: RoomRow): Promise<StoredGame | null> {
     if (!r.current_game_id) return null;
     return (await c.query('SELECT state FROM games WHERE id=$1',[r.current_game_id])).rows[0].state;
   }
@@ -496,7 +536,13 @@ export class PostgresStore {
       const members=await this.assertMember(c,r,userId);
       const self=members.find(m=>m.user_id===userId)!;
       if (connectionId && self.connection_id!==connectionId) throw new DomainError('CONNECTION_REPLACED',409);
-      if (r.version!==command.expectedVersion) throw new DomainError('VERSION_CONFLICT',409);
+      const ballotPhase = command.type === 'teamVote' ? 'team_vote' : command.type === 'missionVote' ? 'mission' : undefined;
+      const ballotGame = ballotPhase && r.phase === 'playing' ? await this.game(c,r) : null;
+      const window = ballotGame?.ballotWindow;
+      const firstVersion = window && window.lastVersion === r.version && window.phase === ballotPhase
+        && ballotGame.phase === ballotPhase && window.round === ballotGame.rounds.at(-1)?.number
+        ? window.firstVersion : r.version;
+      if (command.expectedVersion < firstVersion || command.expectedVersion > r.version) throw new DomainError('VERSION_CONFLICT',409);
       if (['setReady','updateSettings','setAdmission','startGame'].includes(command.type) && r.phase!=='waiting') throw new DomainError('GAME_IN_PROGRESS',409);
       if (command.type==='setReady') {
         await c.query('UPDATE room_members SET ready=$3 WHERE room_id=$1 AND user_id=$2',[roomId,userId,command.payload.ready]);
@@ -521,6 +567,7 @@ export class PostgresStore {
         await c.query('UPDATE rooms SET accepting_new_members=$2 WHERE id=$1',[roomId,command.payload.acceptingNewMembers]);
       } else if (command.type==='setRolePreferences') {
         if (r.phase!=='waiting') throw new DomainError('WRONG_PHASE',409);
+        if (!r.settings.rolePreferenceEnabled) throw new DomainError('ROLE_PREFERENCE_DISABLED', 409);
         const isBrawl = Boolean(r.settings.brawlModeEnabled);
         const validRoles = isBrawl
           ? new Set(Object.keys(BRAWL_ROLE_REGISTRY))
@@ -600,7 +647,7 @@ export class PostgresStore {
           recentRoles: recentRoleHistory,
           randomBelow: secureRandomBelow,
           rolePreferences: r.settings.rolePreferenceEnabled ? rolePreferences : undefined,
-        });
+        },secureFraction);
         dealEndsAt=new Date(this.now()+DEAL_MS).toISOString();
         game.phase='dealing';game.dealEndsAt=dealEndsAt;
         await c.query('INSERT INTO games(id,room_id,ruleset_version,state,created_at) VALUES($1,$2,$3,$4,$5)',[game.id,roomId,game.rulesetVersion,game,this.date()]);
@@ -612,9 +659,17 @@ export class PostgresStore {
         await c.query("UPDATE rooms SET phase='waiting',current_game_id=NULL WHERE id=$1",[roomId]);
         await c.query('UPDATE room_members SET ready=false WHERE room_id=$1',[roomId]);
       } else if(!['setReady','updateSettings','setAdmission','leaveRoom','kickMember','setRolePreferences'].includes(command.type)) {
-        const game=await this.game(c,r);
+        const game=ballotGame ?? await this.game(c,r);
         if(!game) throw new DomainError('WRONG_PHASE',409);
-        const next = transition(game,userId,command,members.filter(m=>m.connection_id).map(m=>m.user_id), { hostId: r.host_id, now: this.now() });
+        // The engine still checks eligibility, ballot type and duplicate votes
+        // against the current locked state. Skills and any other action reset the window.
+        const next: StoredGame = transition(game,userId,command,members.filter(m=>m.connection_id).map(m=>m.user_id), { hostId: r.host_id, now: this.now() }, secureFraction);
+        const round = next.rounds.at(-1);
+        if (ballotPhase && next.phase === ballotPhase && round && game.rounds.at(-1)?.number === round.number) {
+          next.ballotWindow = {phase:ballotPhase, round:round.number, firstVersion, lastVersion:r.version+1};
+        } else {
+          delete next.ballotWindow;
+        }
         await this.saveGame(c,roomId,next);
         if (next.guanyinEndsAt) dealEndsAt = next.guanyinEndsAt;
         if (next.result?.reason === 'host_ended') await this.closeRoom(c,roomId);
@@ -699,6 +754,11 @@ export class PostgresStore {
     });
     return changed;
   }
+}
+
+// Supply the server's own source to camp, skill and ordeal draws. No seed enters a snapshot.
+function secureFraction(): number {
+  return randomInt(2 ** 32) / 2 ** 32;
 }
 
 // Fisher-Yates with crypto.randomInt (unbiased), never Math.random for identities.

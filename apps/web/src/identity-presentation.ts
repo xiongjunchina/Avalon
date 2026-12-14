@@ -21,7 +21,14 @@ export function identityKnowledge(self: NonNullable<GameView['self']>, count: nu
   return { candidates, title, description };
 }
 
-export function identityTreasure(self: NonNullable<GameView['self']>, count: number, treasuresEnabled: boolean, game?: GameView) {
+/** Only the activating guardian receives activatedBy. Never infer a seat from used alone. */
+export function guardianSealReceipt(activatedBy?: string, viewerId?: string) {
+  return activatedBy && activatedBy === viewerId
+    ? { title: '【佛印已传达】', summary: '紧箍信物（你已亮明）', body: '你已向唐三藏亮明护法真身。', hint: '唐三藏已私下获知你的座次。' }
+    : { title: '【信物已使用】', summary: '紧箍信物（本局已使用）', body: '本局紧箍信物已使用。', hint: '所有护法每局共用一次。' };
+}
+
+export function identityTreasure(self: NonNullable<GameView['self']>, count: number, treasuresEnabled: boolean, game?: GameView, userId?: string) {
   if (self.treasures?.disabledReason === 'guardian_perks') return { enabled: false, description: GUARDIAN_TREASURE_DISABLED_REASON };
   const is8Plus = count >= 8;
   const isTreasureModeActive = Boolean(treasuresEnabled && is8Plus && self.treasures?.enabled);
@@ -67,7 +74,7 @@ export function identityTreasure(self: NonNullable<GameView['self']>, count: num
           : '后天人种袋（第3/4轮提名前解锁）';
     } else if (self.role === 'loyal') {
       treasureSub = self.treasures?.jinguSeal?.used
-        ? '紧箍信物（已通灵）'
+        ? guardianSealReceipt(self.treasures.jinguSeal.activatedBy, userId).summary
         : self.treasures?.jinguSeal?.available
           ? '✨ 绝境信物已激活！'
           : '紧箍信物（好人绝境时激活）';

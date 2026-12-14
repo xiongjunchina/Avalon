@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings } from '@avalon/contracts';
 import { createGame, projectGame } from '@avalon/game-core';
+import { TreasureModal } from '../src/TreasureModal';
 import { IdentityDetails } from '../src/IdentityDetails';
 import { roleNames } from '../src/roles';
 
@@ -167,3 +168,21 @@ test('IdentityDetails treasure button supports 8-player game with treasuresEnabl
 });
 
 
+
+test('shared guardian seal only tells the activating guardian that they revealed their identity', () => {
+  const players = Array.from({ length: 12 }, (_, i) => ({ id: 'p'+i, seat: i+1, nickname: '仙友'+i }));
+  const state = createGame('seal-ui', players, { ...defaultSettings, playerCount:12, treasuresEnabled:true }, a=>a);
+  state.phase = 'proposing';
+  const [owner, other] = players.filter(p => state.roles[p.id] === 'loyal');
+  state.treasuresState = { jinguSeal: { used:true, activatedBy:owner!.id } };
+  const render = (userId:string) => {
+    const game = projectGame(state, userId);
+    return renderToStaticMarkup(createElement(TreasureModal, { open:true, onClose:()=>{}, self:game.self!,
+      players, game, treasuresEnabled:true, userId }));
+  };
+  assert.match(render(owner!.id), /你已向唐三藏亮明护法真身/);
+  const html = render(other!.id);
+  assert.match(html, /本局紧箍信物已使用/);
+  assert.doesNotMatch(html, /你已向唐三藏亮明护法真身/);
+  assert.ok(!html.includes(owner!.nickname));
+});

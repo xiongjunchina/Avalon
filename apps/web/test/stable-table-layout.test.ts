@@ -47,9 +47,11 @@ test('desktop tables retain the existing tilted solver and readable natural tabl
 });
 
 test('narrow phones keep a real readable ellipse and report overflow instead of losing the table',()=>{
-  for(const width of [296,312]){
+  for(const width of [296,312,320,324,328,329]){
     const fit=fitStableTableScene(12,{width});assert.ok(fit);
     const {scene}=fit;assert.equal(fit.avatarSize,44);assert.equal(scene.positions.length,12);
+    if(width===329)assert.equal(scene.ellipse.rotation,35);
+    assert.equal(fitStableTableScene(12,{width})!.scene,scene);
     assert.equal(scene.table.rotation,scene.ellipse.rotation-45);
     assert.equal(scene.overflow,scene.height>380);
     const angle=scene.ellipse.rotation*Math.PI/180;

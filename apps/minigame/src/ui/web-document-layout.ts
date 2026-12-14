@@ -1,3 +1,6 @@
+import { settlementText, adjustedVoteText, proposalNotice } from '@avalon/contracts';
+import {drillSeatPosition} from '@avalon/game-core';
+import { preferenceModeInfo } from '../../../../packages/contracts/src/preference-mode.js';
 import {layoutPracticeSeats} from './practice-seats.js';
 import { theme } from './theme.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
@@ -17,10 +20,9 @@ import type { GameView, Player, Role, Score, RoundView } from '@avalon/contracts
 import { BRAWL_PLAYER_CONFIG, BRAWL_ROLE_REGISTRY, assignFemaleDemons, assignLoyalGuardians, failuresRequiredFor, GUANYIN_WINDOW_MS, ROLE_CONFIG, teamOf } from '@avalon/game-core';
 import { defaultRoleArtPrefix, ALL_GALLERY_ROLES, formatRoleName, getRoleGalleryItem, roleMottos, roleNames, roleTitles, WUYUE_MISSIONS } from '../../../web/src/roles.js';
 import { webGuideSections } from './web-guide-sections.js';
-import { roleTreasures } from '../../../web/src/role-descriptions.js';
-import { reasons } from '../../../web/src/game-presentation.js';
-import { identityKnowledge, identityTreasure } from '../../../web/src/identity-presentation.js';
-import { roleDescriptions } from '../../../web/src/role-descriptions.js';
+import { roleDescriptions, roleTreasures } from '../../../../packages/contracts/src/role-descriptions.js';
+import { missionSizeLabel, reasons } from '../../../web/src/game-presentation.js';
+import { guardianSealReceipt, identityKnowledge, identityTreasure } from '../../../web/src/identity-presentation.js';
 import { wrapText, textGraphemes, type SafeViewport } from './layout.js';
 import type { ScreenModel } from './widgets.js';
 import type { WebLayout, WebNode } from './web-layout.js';
@@ -69,7 +71,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     headerH=doc.profileEditing?47:sound?48:social?socialTitleH+15:doc.kind==='report'?52.78125:doc.kind==='vote'?28.390625+clamp(14,v.width*.043,19)*1.4:subtitle?51.9:39;
     add('label','dialog-title',title,x,y,social||doc.kind==='treasures'?w-56:w-96,subtitle?18:social?socialTitleH:32,{lines:socialLines,lineHeight:social?36:undefined,fontSize:doc.profileEditing?18:sound?25:social?24:subtitle?11:17,fontFace:sound?'home':'display',weight:sound?'600':undefined,tone:'gold',align:'left',fixed:true});
     if(subtitle)add('label','dialog-subtitle',subtitle,x,y+(doc.kind==='report'||doc.kind==='vote'?17.390625:20),doc.kind==='vote'?w-87.25:w-92,doc.kind==='vote'?clamp(14,v.width*.043,19)*1.4:26,{letterSpacing:doc.kind==='vote'?.5:undefined,fontSize:doc.kind==='report'?22:clamp(14,v.width*.043,19),fontFace:'calligraphy',weight:'700',align:'left',fixed:true});
-    button(model.web!.backId??'back',doc.kind==='identity'?'返回对局':doc.kind==='art'?'✕ 关闭':doc.kind==='presets'&&doc.presetEditing?'取消':social||doc.kind==='treasures'||doc.profileEditing||['friends','sound','special-editor','treasures'].includes(doc.kind)?'关闭':'返回法坛',y+(doc.kind==='report'?5.890625:doc.kind==='vote'?4.421875:0),{skin:doc.kind==='vote'||doc.kind==='report'?'modal-return':'pill',fixed:true,fontSize:doc.kind==='identity'?12:13},x+w-(sound?66:social||doc.profileEditing||doc.kind==='treasures'||doc.kind==='presets'?42:doc.kind==='identity'?66:doc.kind==='vote'?79.25:doc.kind==='report'?75.25:84),sound?66:social||doc.profileEditing||doc.kind==='treasures'||doc.kind==='presets'?42:doc.kind==='identity'?66:doc.kind==='vote'?79.25:doc.kind==='report'?75.25:84,sound?48:32);
+    button(model.web!.backId??'back',doc.kind==='identity'?'返回对局':doc.kind==='art'?'✕ 关闭':doc.kind==='presets'&&doc.presetEditing?'取消':social||doc.kind==='treasures'||doc.profileEditing||['friends','sound','special-editor','treasures','rejudge','preferences'].includes(doc.kind)?'关闭':'返回法坛',y+(doc.kind==='report'?5.890625:doc.kind==='vote'?4.421875:0),{skin:doc.kind==='vote'||doc.kind==='report'?'modal-return':'pill',fixed:true,fontSize:doc.kind==='identity'?12:13},x+w-(sound?66:social||doc.profileEditing||doc.kind==='treasures'||doc.kind==='presets'?42:doc.kind==='identity'?66:doc.kind==='vote'?79.25:doc.kind==='report'?75.25:84),sound?66:social||doc.profileEditing||doc.kind==='treasures'||doc.kind==='presets'?42:doc.kind==='identity'?66:doc.kind==='vote'?79.25:doc.kind==='report'?75.25:84,sound?48:32);
     if(!sound)add('label','dialog-rule','',x,y+headerH-1,w,1,{skin:'rule',fixed:true});
     if(doc.profileEditing){for(const n of nodes.filter(n=>n.fixed)){if(n.id==='dialog-title'||n.id==='dialog-rule'){n.x-=2;n.width+=4;}else if(n.kind==='button')n.x+=2;}}
     if(doc.kind==='presets'&&doc.presetEditing){for(const n of nodes.filter(n=>n.fixed)){n.y+=n.id==='dialog-rule'?12:4;if(n.id==='dialog-title'||n.id==='dialog-rule'){n.x-=4;n.width+=8;}else if(n.kind==='button')n.x+=4;}}
@@ -119,7 +121,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         add('label','round-direction:'+r.number,(r.direction==='clockwise'?'↻ 顺时针':'↺ 逆时针')+'发言',captainInline?x+w-sectionPad-13-directionWidth:x+sectionPad+13,y+captainTop+(captainInline?(60-22.25)/2:63),captainInline?directionWidth:w-sectionPad*2-26,22.25,{skin:'replay-direction',fontFace:roundFace});
         for(const [i,id] of r.team.entries()){const p=players.find(p=>p.id===id);if(p){const cell=(w-sectionPad*2+6)/cols;token('round-team:'+r.number+':'+id,p,x+sectionPad+i%cols*cell,y+(compact?113.25:117.25)-(94.25-captainH)+Math.floor(i/cols)*rowStep,cell-6,rowStep,'replay');nodes.at(-1)!.fontSize=portrait;nodes.at(-1)!.fontFace=roundFace;}}y+=partyH+sectionGap;
         const voteFrame=panel('round-vote-frame:'+r.number,y,1,'battle-section');y+=compact?9:13;
-        add('label','round-vote-title:'+r.number,'组队表决',x+sectionPad,y,w-sectionPad*2,27,{skin:'battle-heading'});y+=37.5;
+        add('label','round-vote-title:'+r.number,r.militaryWager?'组队表决 · 已立军令状':'组队表决',x+sectionPad,y,w-sectionPad*2,27,{skin:'battle-heading'});y+=37.5;
+        if(proposalNotice(r))para('round-cancellation:'+r.number,proposalNotice(r));
         if(r.vote?.forced){para('round-forced:'+r.number,'两流必发 · 本轮免表决直接出征');}
         else if(r.vote){
           const totals=[{text:'✓ '+r.vote.approvals+' 赞成',tone:'green',weight:'600'},{text:'× '+r.vote.rejections+' 反对',tone:'red',weight:'600'},{text:'− '+(r.vote.abstentions??0)+' 弃权',tone:'gold',weight:'600'},{text:r.vote.passed?'组队通过':'组队未通过（流局）',weight:'700'}] as const;
@@ -127,19 +130,22 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           totals.forEach((item,index)=>{const tw=measure(item.text,13.5,roundFace,item.weight);if(used&&used+12+tw>inner){rows.push([]);used=0;}rows.at(-1)!.push({index,width:tw});used+=tw+(used?12:0);});
           const totalHeight=18+rows.length*20.25+(rows.length-1)*6;panel('round-vote:'+r.number,y,totalHeight,'battle-vote-totals',x+sectionPad,totalWidth);
           rows.forEach((row,ri)=>{const rw=row.reduce((sum,item)=>sum+item.width,0)+(row.length-1)*12;let tx=x+sectionPad+(totalWidth-rw)/2;for(const {index,width:tw} of row){const item=totals[index]!;txt(index===3?'round-vote-outcome:'+r.number:'round-vote-total:'+r.number+':'+index,item.text,y+9+ri*26.25,13.5,{tone:'tone' in item?item.tone:undefined,weight:item.weight,lineHeight:20.25,lines:[item.text],align:'center'},tx,tw+.1);tx+=tw+12;}});y+=totalHeight+6;
-          const showBallots=(!anonymous||doc.kind==='replay'||adminReplay)&&Boolean(r.vote.ballots);
+          if((doc.kind==='replay'||adminReplay||doc.game?.phase==='finished'||doc.game?.phase==='aborted') && adjustedVoteText(r.vote)){
+            y+=txt('round-original-votes:'+r.number,adjustedVoteText(r.vote),y,13,{fontFace:'sans'},x+sectionPad,totalWidth).height+6;
+          }
+          const showBallots=(!anonymous||doc.kind==='replay'||adminReplay||doc.game?.phase==='finished'||doc.game?.phase==='aborted')&&Boolean(r.vote.ballots);
           if(showBallots){
             const gap=compact?3:6,columns=gridColumns(players.length,gap),cw=(w-sectionPad*2-gap*(columns-1))/columns,labelH=stateLabelHeight(['准行','封驳','旁观'],cw),rowH=portrait+28.875+labelH,rowGap=compact?6:10;
             y+=compact?2:6;
             players.forEach((p,i)=>{const ballot=r.vote!.ballots![p.id];add('portrait','public-ballot:'+r.number+':'+p.id,p.nickname,x+sectionPad+i%columns*(cw+gap),y+Math.floor(i/columns)*(rowH+rowGap),cw,rowH,{skin:'battle-token',fontSize:portrait,image:p.avatarUrl??p.wechatAvatarUrl??'emblems/'+(p.avatar??'cards')+'.png',count:p.seat,badge:ballot===true?'✓':ballot===false?'×':ballot==='abstain'?'−':undefined,selected:p.id===doc.user?.id,detail:ballot===true?'准行':ballot===false?'封驳':ballot==='abstain'?'旁观':'',tone:ballot===true?'green':ballot===false?'red':'gold'});});y+=Math.ceil(players.length/columns)*rowH+(Math.ceil(players.length/columns)-1)*rowGap+(compact?8:6);
             const hint=txt('round-vote-privacy:'+r.number,(doc.kind==='replay'||adminReplay)?'复盘已解密各仙友当时所投真实票型。':'图标表示组队投票，不代表任务出牌。',y,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+sectionPad,w-sectionPad*2);y+=hint.height+(compact?9:13);
           }else{const hint=txt('round-vote-privacy:'+r.number,anonymous?'匿名组队投票，仅展示总票数。':'本次未记录个人票型，仅展示总票数。',y,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+sectionPad,w-sectionPad*2);y+=hint.height+(compact?9:13);}
-        }else{const hint=txt('round-vote-pending:'+r.number,'本次表决未完成，不展示未收齐的个人选择。',y,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+sectionPad,w-sectionPad*2);y+=hint.height+(compact?9:13);}
+        }else if(!r.cancellation){const hint=txt('round-vote-pending:'+r.number,'本次表决未完成，不展示未收齐的个人选择。',y,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+sectionPad,w-sectionPad*2);y+=hint.height+(compact?9:13);}
         voteFrame.height=y-voteFrame.y;y+=sectionGap;
         if(r.result){
           const revealed=doc.kind==='replay' || doc.game?.phase==='finished' || doc.game?.phase==='aborted';
           const masked=r.result.masked && (!revealed || r.result.successes<0 || r.result.failures<0);
-          const showCards=!masked && Boolean(r.result.cards);
+          const showCards=revealed && !masked && Boolean(r.result.cards);
           const cardGap=compact?3:6,cardCols=gridColumns(r.team.length,cardGap),cardCw=(w-sectionPad*2-cardGap*(cardCols-1))/cardCols;
           const cardDetail=(id:string)=>r.result!.cards?.[id]===true?'护经':r.result!.cards?.[id]===false?'作祟':'无记录';
           const cardLabelH=stateLabelHeight(r.team.map(cardDetail),cardCw),cardRowH=portrait+28.875+cardLabelH,cardRowGap=compact?6:10;
@@ -166,6 +172,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             txt('round-result-privacy:'+r.number,'任务牌未记录个人出牌，仅展示总数。',y+(compact?78.640625:82.640625),12.5,{align:'center',tone:'muted',lineHeight:17.5},x+14,w-28);
           }
           y=frame.y+frame.height+(adminReplay?8:doc.kind==='replay'?22:10);
+          if(revealed && r.result.settlement)para('round-settlement:'+r.number,settlementText(r.result));
         }
         if(doc.kind==='replay'){const actions=(doc.replay?.brawlReplayTimeline??[]).filter(action=>action.roundNumber===r.number&&action.roundNumber!==0&&action.phase!=='game_start'&&action.phase!=='assassination');if(actions.length){heading('round-brawl-title:'+r.number,'本轮仙魔法宝');for(const action of actions)para('round-brawl:'+action.id,brawlTimelineText(action));}}
         // Replay inspection and early-window records are rendered once in the shared disclosure sections below.
@@ -381,7 +388,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   } else if(doc.kind==='presets'&&doc.presetEditing){
     modalHeader(doc.roomPreset?'保存房间预设':'编辑常用设置');y+=22;
     txt('preset-name-label','预设名称',y+12,16);y+=42;button('preset:name',doc.presetName||'例如：八人法宝局',y,{skin:'input',fontSize:14},x,w,50);y+=60;
-    if(doc.roomPreset)para('preset-room-summary','将保存当前房间：'+doc.settings?.playerCount+' 人 · '+(doc.settings?.anonymousTeamVote?'匿名':'公开')+'组队表决。玩法修改请返回房间设置。');else settingsForm(doc.settings);
+    if(doc.roomPreset&&doc.settings)para('preset-room-summary','将保存当前房间 · '+settingsText(doc.settings)+'。玩法修改请返回房间设置。');else settingsForm(doc.settings);
     bodyEnd=y;footerH=88;
   } else if(doc.kind==='account'&&doc.profileEditing&&doc.user){
     y=11;modalHeader('修改昵称与头像');y+=6;
@@ -410,6 +417,24 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(doc.expanded?.includes('profile-vip')){const vipCard=panel('profile-vip-card',y,1,'vip-card',x+13,w-26);y+=13;txt('vip-title',user.isVip?'⭐ 尊享 VIP 仙友':'🎉 公测全员畅玩阶段',y,14,{weight:'700',tone:'gold'},x+28,w-56);y+=24;
       const hint=txt('vip-description',user.isVip?'VIP 到期时间：'+new Date(user.vipUntil!).toLocaleDateString():'当前处于公测体验期，全员零门槛免费畅享战绩复盘与高级板子！',y,12,{lineHeight:21,tone:'muted'},x+28,w-56);y+=hint.height+10;
       button('redeem:input',doc.redeemCode||'输入 8 位 VIP 授权兑换码…',y,{skin:'vip-input',selected:!!doc.redeemCode,fontSize:13},x+28,w-162,40);button('redeem:submit','核销兑换',y,{skin:'vip-redeem',disabled:!doc.redeemCode?.trim(),fontSize:13.5},x+w-124,96,40);y+=53;vipCard.height=y-vipCard.y;y+=24;vipFrame.height=y-vipFrame.y;}bodyEnd=y;footerH=60;
+  } else if(doc.kind==='preferences'){
+    modalHeader('心仪选角');
+    const mode=preferenceModeInfo(doc.settings?.preferenceMode),selected=doc.preferences??[];
+    const note=txt('wish:note',mode.label+' · '+mode.detail+' 按顺序选择，最多 5 位，不保证命中。仅自己可见。',y,12,{lineHeight:18,tone:'muted'});
+    y+=note.height+8;
+    const cols=w>=328?3:2,gap=6,tile=(w-gap*(cols-1))/cols;
+    for(const camp of ['blue','red'] as const){
+      txt('wish:camp:'+camp,camp==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道',y,14,{tone:camp==='blue'?'blue':'red',weight:'700'});y+=28;
+      const roles=Object.values(BRAWL_ROLE_REGISTRY).filter(role=>role.camp===camp);
+      roles.forEach((role,index)=>{
+        const order=selected.indexOf(role.id)+1;
+        button('wish:role:'+role.id,(order?order+' · ':'')+role.name,y+Math.floor(index/cols)*50,
+          {skin:'setup-c-tab',fontFace:'sans',fontSize:12,selected:order>0,disabled:!order&&selected.length>=5},
+          x+(index%cols)*(tile+gap),tile,44);
+      });
+      y+=Math.ceil(roles.length/cols)*50+6;
+    }
+    footerH=48;
   } else if(doc.kind==='sound'){
     modalHeader('声音设置');
     const voiceRows=model.rows.filter(r=>r.id.startsWith('voice:')||r.id.startsWith('guide:voice'));
@@ -533,7 +558,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     const tip=roleDescriptions[self.role].tip,tipLines=wrapText(tip,bw-110,t=>measure(t,11)),tipH=Math.max(48,tipLines.length*15.390625+14);
     panel('identity-tip',y,tipH,'tip',bx,bw);add('label','identity-tip-badge','💡 玩法心法',bx+10,y+8,72,20,{skin:'badge',fontSize:10.5,tone:'gold'});
     txt('role-tip',tip,y+7,11,{lineHeight:15.390625},bx+88,bw-98);y+=tipH+9;
-    const treasure=identityTreasure(self,game.players.length,model.web!.underlay?.web?.room?.settings.treasuresEnabled??false,{...game,self});
+    const treasure=identityTreasure(self,game.players.length,model.web!.underlay?.web?.room?.settings.treasuresEnabled??false,{...game,self},doc.user?.id);
     button('treasures','本命法宝 · 仙家神兵',y,{skin:'treasure-entry',detail:treasure.description,disabled:!treasure.enabled},bx,bw,43.53125);y+=48.53125;
     for(const row of model.rows.filter(r=>r.id.startsWith('inspection:')||['confirmInspection','confirmRole','earlyAttempt','earlySkip'].includes(r.id))) {
       if(row.id.startsWith('inspection:')){const n=txt(row.id,row.text,y,11,{},bx,bw);y+=n.height+6;}else{button(row.id,row.text,y,{primary:true},bx,bw,36);y+=42;}
@@ -612,7 +637,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('report-success-total','🪷 成功牌 '+r.result.successes+' 张',y+65,14,{skin:'report-stat-copy',count:r.result.successes,tone:'green',align:'center'},x+12,(w-30)/2);
       txt('report-fail-total','🔥 失败牌 '+r.result.failures+' 张',y+65,14,{skin:'report-stat-copy',count:r.result.failures,tone:'red',align:'center'},x+18+(w-30)/2,(w-30)/2);
       }
-      txt('report-rule',(failuresRequiredFor(game.players.length,doc.reportMission??game.mission,!!game.brawl)===2?'本难规则：需 2 张及以上失败牌方判定失败':'本难规则：只要出现 1 张失败牌即判定失败')+'，出牌过程始终匿名。',y+100,11,{align:'center',lineHeight:15.4},x+12,w-24);y+=150;
+      txt('report-rule',(failuresRequiredFor(game.players.length,doc.reportMission??game.mission,!!game.brawl)===2?'本难规则：需 2 张及以上失败牌方判定失败':'本难规则：只要出现 1 张失败牌即判定失败')+'，局中匿名，终局公开。',y+100,11,{align:'center',lineHeight:15.4},x+12,w-24);y+=150;
       const party=r.team.map(id=>game.players.find(p=>p.id===id)).filter((p):p is Player=>!!p),ph=82+Math.ceil(party.length/2)*34+8;
       panel('report-party',y,ph,'report-section');txt('report-party-title','出征领队与执行阵容',y+10,13,{tone:'gold',fontFace:'calligraphy'},x+38,w-48);
       add('label','report-crown','',x+10,y+8,22,22,{skin:'guide-emblem',image:'emblems/crown.png'});
@@ -620,7 +645,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('report-captain','领队：'+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+(r.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',y+36,12,{tone:'gold',weight:'600',lineHeight:16.8},x+10,w-20);
       txt('report-party-label','同行出征仙众（'+party.length+'人）：',y+59,12,{},x+10,w-20);
       party.forEach((p,i)=>add('label','report-player:'+p.id,p.seat+'号 '+(p.id===doc.user?.id?'（你） ':'')+p.nickname,x+10+i%2*(w-14)/2,y+82+Math.floor(i/2)*34,(w-26)/2,34,{skin:'report-person',fontSize:12,image:p.avatarUrl??p.wechatAvatarUrl??'emblems/'+(p.avatar??'cards')+'.png'}));y+=ph+10;
-      const publicBallots=!model.web?.underlay?.web?.room?.settings.anonymousTeamVote&&r.vote?.ballots;
+      const anonymous=game.phase!=='finished' && game.phase!=='aborted' && (model.web?.underlay?.web?.room?.settings.anonymousTeamVote??true);
+      const publicBallots=!anonymous&&r.vote?.ballots;
       const reportColumns=game.players.length===6?3:game.players.length===7||game.players.length===8?4:5;
       const voteHeight=publicBallots?96+Math.ceil(game.players.length/reportColumns)*122:146;
       panel('report-vote',y,voteHeight,'report-section');txt('report-vote-title','全员组队表决记录',y+10,13,{tone:'gold',fontFace:'calligraphy'},x+38,w-48);
@@ -628,13 +654,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(!r.vote?.forced)for(const [i,total,label,tone] of [[0,r.vote?.approvals??0,'准行','green'],[1,r.vote?.rejections??0,'封驳','red'],[2,r.vote?.abstentions??0,'旁观','gold']] as const){add('label','report-vote-total:'+i,['✓','×','−'][i]+' '+total+' '+label,x+10+i*71,y+37,63,24,{skin:'report-vote-chip',tone,fontSize:12});}
       txt('report-vote-pass',r.vote?.forced?'两流必发 · 本轮免表决直接出征':'【组队表决通过 · 准予启程】',y+72,13,{tone:'green',align:'right'},x+10,w-20);
       if(publicBallots){const cw=(w-14)/reportColumns;game.players.forEach((p,i)=>{const ballot=publicBallots[p.id];add('portrait','report-ballot:'+p.id,p.nickname,x+10+i%reportColumns*cw,y+96+Math.floor(i/reportColumns)*122,cw-6,104,{skin:'report-ballot',fontSize:Math.min(46,Math.max(40,v.width*.105)),image:p.avatarUrl??p.wechatAvatarUrl??'emblems/'+(p.avatar??'cards')+'.png',count:p.seat,badge:ballot===true?'✓':ballot===false?'×':ballot==='abstain'?'−':'?',selected:p.id===doc.user?.id,detail:ballot===true?'准行':ballot===false?'封驳':ballot==='abstain'?'旁观':'未记录',tone:ballot===true?'green':ballot===false?'red':'gold'});});}
-      else if(!r.vote?.forced)txt('report-vote-privacy',model.web?.underlay?.web?.room?.settings.anonymousTeamVote?'🛡️ 本局开启了「匿名组队表决」，仅展示总票数，不公开个人选票。':'本次未记录全员公开票型。',y+102,12,{align:'center',lineHeight:21},x+12,w-24);y+=voteHeight+10;
+      else if(!r.vote?.forced)txt('report-vote-privacy',anonymous?'🛡️ 匿名组队表决 · 局中仅显示总票数，终局公开个人选票。':'本次未记录全员公开票型。',y+102,12,{align:'center',lineHeight:21},x+12,w-24);y+=voteHeight+10;
     }
     for(const n of nodes)if(!n.fixed){n.x=x+2+(n.x-x)*(w-4)/w;n.width*= (w-4)/w;}
     bodyEnd=y;footerH=60;
   } else if(doc.kind==='history'&&game){
     const rounds=doc.reportMission?game.rounds.filter(r=>r.mission===doc.reportMission):game.rounds;
-    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 详情（需 '+game.missionSizes[doc.reportMission-1]+' 人 · '+failuresRequiredFor(game.players.length,doc.reportMission,!!game.brawl)+'张失败牌'+(failuresRequiredFor(game.players.length,doc.reportMission,!!game.brawl)===1?'即':'才')+'失败）':'取经劫难全录（共 '+rounds.length+' 次提案）';
+    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 详情（需 '+missionSizeLabel(game,doc.reportMission)+' 人 · '+failuresRequiredFor(game.players.length,doc.reportMission,!!game.brawl)+'张失败牌'+(failuresRequiredFor(game.players.length,doc.reportMission,!!game.brawl)===1?'即':'才')+'失败）':'取经劫难全录（共 '+rounds.length+' 次提案）';
     const title=txt('dialog-title',heading,y,20,{fontFace:'display',weight:'700',letterSpacing:1,lineHeight:27,tone:'gold',fixed:true},x,w-76);
     headerH=Math.max(32,title.height)+11;
     button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,32);
@@ -712,7 +738,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(t?.bambooLots?.used)treasureResult('treasure:bambooLots','【紫竹灵签显圣】',t.bambooLots.swappedLeaderId?'✨ 紫竹灵签已摇动显圣！天机移位，已将队长令移交至【'+treasureName(t.bambooLots.swappedLeaderId)+'】。':'✅ 紫竹灵签本局已使用完毕。');
       if(t?.savingHair?.used)treasureResult('treasure:savingHair','【救命毫毛显圣】',t.savingHair.armed?'✨ 救命毫毛已在此轮车队祭起！若本轮仅有 1 张失败牌，将被毫毛化险为夷。':'✅ 救命毫毛本局已使用完毕。');
       if(t?.humanBag?.used)treasureResult('treasure:humanBag','【袋中乾坤】','已在本局祭出后天人种袋！\n禁锢仙友：'+treasureName(t.humanBag.targetId??''));
-      if(t?.jinguSeal?.used)treasureResult('treasure:jinguSeal','【佛印已传达】','你已捏动金箍向大唐圣僧亮明护法真身！\n圣僧已在暗中锁定你的座次，请全力辅佐圣僧逆转战局！');
+      if(t?.jinguSeal?.used){
+        const receipt=guardianSealReceipt(t.jinguSeal.activatedBy,doc.user?.id);
+        treasureResult('treasure:jinguSeal',receipt.title,receipt.body+'\n'+receipt.hint);
+      }
       if(t?.bananaFan?.used)treasureResult('treasure:bananaFan','【芭蕉扇已出】','神扇妖风已在先前轮次席卷车队替补出征，本局法宝已消耗完毕。');
       if(t?.jinguAllyId)treasureResult('treasure:ally','👑【紧箍佛印 · 同修来投】',treasureName(t.jinguAllyId)+'\n此仙友确系忠良取经护法同修，绝非妖魔！可全力倚重！');
       const rows=model.rows.filter(r=>!resultRows.has(r.id)&&!r.id.startsWith('player:')&&!['back','overlayClose','empty','treasure:heartProtect','treasure:heartSabotage'].includes(r.id));
@@ -757,6 +786,33 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     button('joinSubmit',doc.joinSubmitting?'正在加入…':'确认加入房间',y,{skin:'gold-button',fontSize:16,weight:'700',primary:true,disabled:doc.joinSubmitting||!draft.trim()},x,w,48);y+=62;
     button(model.web!.backId??'auxiliaryClose','返回首页',y,{skin:'pill',fontSize:14},x,w,44);y+=44;
     bodyEnd=y;
+  } else if(doc.kind==='rejudge' && doc.drill){
+    const d=doc.drill;
+    modalHeader('重判这一难');
+    const line=(id:string,text:string,size=14)=>{y+=txt('drill-'+id,text,y,size,{fontFace:'sans',weight:size>14?'700':'500'}).height+7;};
+    line('meta',d.meta+' · 练习不计战绩',12);
+    line('name',d.title,17);
+    const half=(w-8)/2;
+    if(d.reveal){
+      d.reveal.forEach((text,i)=>i===2?para('drill-result',text,14):line('response'+i,text));
+      button('drill:retry','重试本题',y,{skin:'setup-c-practice'},x,half,44);
+      button('drill:next',d.nextLabel,y,{skin:'setup-c-submit'},x+half+8,half,44);
+    }else{
+      line('prompt',d.prompt);
+      para('drill-clue',d.clue,14);
+      line('progress',d.progress);
+      const width=Math.min(360,w);
+      add('panel','drill-table','',x+w/2-width*.21,y+45,width*.42,90,{skin:'pantao-table',image:'scenes/pantao-table-perspective.png'});
+      d.seats.forEach((seat,i)=>{
+        const pos=drillSeatPosition(i,d.seats.length);
+        button(seat.id,seat.label,y+pos.y*1.8-22,{skin:'setup-c-tab',fontSize:13,selected:seat.selected,disabled:seat.disabled},x+w/2+(pos.x-50)*width/100-29,58,44);
+      });
+      y+=188;
+      d.votes.forEach((v,i)=>button(v.id,v.label,y,{skin:'setup-c-tab',fontSize:14,selected:v.selected},x+i*(half+8),half,44));
+      y+=52;
+      button('drill:submit','提交判断，查看原局',y,{skin:d.ready?'setup-c-submit':'setup-c-practice',disabled:!d.ready,fontSize:14},x,w,44);
+    }
+    y+=52;bodyEnd=y;
   } else if(doc.kind==='public-status'){
     modalHeader(model.title);
     for(const [index,row] of model.rows.entries()){const line=txt(row.id,row.text,y,index===2?12:14,{fontFace:'sans',weight:index===0?'600':'400',tone:index===2?'muted':undefined,lineHeight:21});y+=line.height+12;}
@@ -765,8 +821,20 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     modalHeader(model.title);
     const ignored=new Set(['back','overlayClose',model.web!.backId??'back','result','rematch','report-result']);
     if(doc.kind==='confirm'){
-      for(const r of model.rows){if(r.id.startsWith('confirm:'))continue;para(r.id,r.text);}
-      rowButtons([{id:'confirm:no',text:'取消'},{id:'confirm:yes',text:'确认执行',primary:true}],y);y+=50;
+      const cleanup=doc.adminCleanup,excluded=new Set(cleanup?.excludedIds);
+      for(const r of model.rows){
+        if(r.id.startsWith('confirm:'))continue;
+        if(!r.id.startsWith('cleanupItem:')){para(r.id,r.text);continue;}
+        const lines=wrapText(r.text,w-28,t=>measure(t,14,'sans','600')),height=Math.max(44,lines.length*21+16);
+        const marked=!excluded.has(r.id.slice('cleanupItem:'.length));
+        button(r.id,r.text,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'600',lineHeight:21,lines,tone:marked?'red':undefined},x,w,height);
+        y+=height+8;
+      }
+      if(cleanup){
+        button('confirm:no','取消',y,{},x,w/3,44);
+        button('confirm:yes',`确认删除 ${cleanup.selectedCount} 个`,y,{skin:'tool-action',tone:'red',disabled:!cleanup.selectedCount},x+w/3+8,w*2/3-8,44);
+      }else rowButtons([{id:'confirm:no',text:'取消'},{id:'confirm:yes',text:'确认执行',primary:true}],y);
+      y+=50;
     }else{
       const rows=model.rows.filter(r=>!ignored.has(r.id)&&!feedback.includes(r));
       const roomTools=rows.some(r=>r.id.startsWith('member:'));
@@ -1046,10 +1114,12 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           if(!settings.brawlModeEnabled){button('rejectionScope','流局计数',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'},x+12,w-24,42);y+=42;}
           const choices:[keyof typeof settings,string,string?][]=[['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['rolePreferenceEnabled','心仪选角'],['brawlOrdealsEnabled','八十一难奇劫'],['brawlPhantomVisionEnabled','画皮惑眼']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
           const toggleW=(w-34)/2;
-          choices.forEach(([id,title,detail],i)=>button(String(id),title,y+Math.floor(i/2)*46,{skin:'setup-c-toggle',fontFace:'sans',fontSize:13,weight:'500',detail,selected:Boolean(settings[id])&&(id!=='treasuresEnabled'||settings.playerCount>=8),disabled:id==='treasuresEnabled'&&settings.playerCount<8},x+12+i%2*(toggleW+10),toggleW,46));y+=Math.ceil(choices.length/2)*46+8;frame.height=y-frame.y;y+=9;
+          choices.forEach(([id,title,detail],i)=>button(String(id),title,y+Math.floor(i/2)*46,{skin:'setup-c-toggle',fontFace:'sans',fontSize:13,weight:'500',detail,selected:Boolean(settings[id])&&(id!=='treasuresEnabled'||settings.playerCount>=8),disabled:id==='treasuresEnabled'&&settings.playerCount<8},x+12+i%2*(toggleW+10),toggleW,46));y+=Math.ceil(choices.length/2)*46+8;
+          preferenceField(settings,'',12);frame.height=y-frame.y;y+=9;
           if(settings.brawlModeEnabled){const note=txt('brawl-rejections','两流必发：每难两次流局后，第三轮强制出征。',y+8,12,{lineHeight:19,tone:'muted'},x+12,w-24);const frame=panel('brawl-rejections:panel',y,note.height+16,'setup-c-frame');nodes.splice(nodes.indexOf(frame),1);nodes.splice(nodes.indexOf(note),0,frame);y+=frame.height+8;}
           const accessRows=model.rows.filter(r=>['chooseDedicated','creationPassword'].includes(r.id));
           if(accessRows.length){const room=accessRows.find(r=>r.id==='chooseDedicated'),password=accessRows.find(r=>r.id==='creationPassword');button('setupAccessToggle','房号与密码',y,{skin:'setup-c-access',fontFace:'sans',fontSize:13,weight:'600',detail:(room?.text.startsWith('普通房')?'随机房号':room?.text??'普通房')+' · '+(password?.text.includes('已设置')?'已设密码':password?.text.includes('沿用')?'沿用密码':'无密码')},x,w,66);y+=74;}
+          button('drill:open','重判这一难 · 3 道推理题  ›',y,{skin:'setup-c-practice',fontSize:14},x,w,44);y+=52;
           const voiceConstraint=settings.voiceChatEnabled?'网页语音需全员使用网页版，与微信语音不互通。':MINI_GAME_VOICE_ENABLED&&settings.playerCount>10?'微信语音最多10人；'+settings.playerCount+'人局请自行通话。':'';
           if(voiceConstraint){const lines=wrapText(voiceConstraint,w-24,t=>measure(t,12,'sans')),height=lines.length*18+16;panel('setup-voice-constraint:panel',y,height,'setup-c-frame');txt('setup-voice-constraint',voiceConstraint,y+8,12,{fontFace:'sans',lineHeight:18,lines,tone:'muted'},x+12,w-24);y+=height+8;}
         }
@@ -1128,15 +1198,19 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(!bodyEnd)bodyEnd=y;
   if(modal) {
     const identity=doc.kind==='identity',brawlPrivate=(identity||doc.kind==='treasures')&&!!doc.brawlIdentity&&!!doc.brawlItems,profile=doc.kind==='account'&&doc.profileEditing,preset=doc.kind==='presets'&&doc.presetEditing,report=doc.kind==='report';
-    const intrinsic=doc.kind==='art'?bodyEnd:profile?bodyEnd+94:identity||brawlPrivate?bodyEnd+footerH+17:preset||report?bodyEnd+footerH+23:y+(doc.kind==='code-editor'||adminFriends?19:sound?13:social?socialPad:13);
+    const intrinsic=doc.kind==='art'?bodyEnd:profile?bodyEnd+94:identity||brawlPrivate?bodyEnd+footerH+17:preset||report||doc.kind==='preferences'?bodyEnd+footerH+23:y+(doc.kind==='code-editor'||adminFriends?19:sound?13:social?socialPad:13);
     const h=brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(Math.min(available*.82,760),intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
     const frame=add('panel','dialog-frame','',ox,fy,width,h,{team:doc.roleItem?.team,skin:doc.kind==='guanyin-window'?'mirror-frame':doc.kind==='private-notice'?(doc.noticeKind==='jingu'?'jingu-frame':'notice-frame'):profile?'profile-frame':doc.kind==='art'?'art-frame':adminFriends?'admin-card':auth?'auth-frame':sound?'sound-frame':doc.kind==='treasures'?'treasure-frame':doc.kind==='special-editor'||doc.kind==='code-editor'?'admin-card':doc.kind==='vote'?'vote-frame':'dialog-frame',fixed:true});
     nodes.splice(nodes.indexOf(frame),1);nodes.unshift(frame);
     const maxScroll=Math.max(0,intrinsic-h),scroll=Math.min(model.scroll??0,maxScroll);
-    const clipTop=fy+(doc.kind==='special-editor'?1:(bodyStart||12)+(preset?16:0)),clipBottom=fy+h-(brawlPrivate?footerH+8:profile?94:identity||preset||report?footerH+17:doc.kind==='treasures'?17:12);
+    const clipTop=fy+(doc.kind==='special-editor'?1:(bodyStart||12)+(preset?16:0)),clipBottom=fy+h-(brawlPrivate?footerH+8:profile?94:identity||preset||report||doc.kind==='preferences'?footerH+17:doc.kind==='treasures'?17:12);
     for(const node of nodes){if(node===frame)continue;node.y+=fy;if(node.fixed||identity&&node.y<fy+bodyStart){node.fixed=true;}else {node.y-=scroll;node.clipTop=clipTop;node.clipBottom=clipBottom;}}
     if(doc.kind==='history'){const nav=nodes.find(n=>n.id==='round-navigation');if(nav){const delta=Math.max(clipTop,nav.y)-nav.y;nav.y+=delta;nav.fixed=true;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.y+=delta;n.fixed=true;}}}
     if(report)button(model.web!.backId??'overlayClose','📜 知道了 · 继续取经',fy+h-67,{skin:'report-ack',fontSize:17,fontFace:'calligraphy',fixed:true,primary:true},x,w,48);
+    if(doc.kind==='preferences'){
+      button('wish:clear','清空',fy+h-57,{skin:'waiting-secondary',fixed:true,disabled:!doc.preferences?.length},x,72,44);
+      button('wish:save','保存志愿 ('+(doc.preferences?.length??0)+'/5)',fy+h-57,{skin:'setup-c-submit',fontSize:14,fixed:true,primary:true},x+80,w-80,44);
+    }
     if(preset)button('preset:save',doc.roomPreset?'保存当前房间设置':'保存预设',fy+h-82,{skin:'gold-button',fixed:true,primary:true,disabled:!doc.presetName?.trim()},x-4,w+8,47);
     if(profile){add('label','profile-footer-rule','',x,fy+h-84,w,1,{skin:'rule',fixed:true});button('profile:save','保存资料',fy+h-76,{skin:'gold-button',fontSize:15,weight:'700',fixed:true,primary:true},x-2,w+4,47);}
     if(brawlPrivate){
@@ -1163,7 +1237,15 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   appendSettingChoices();
   return {nodes,maxScroll,contentTop:top,contentBottom:bottom};
 
+  function preferenceField(settings:NonNullable<typeof doc.settings>,prefix='',inset=0){
+    if(!settings.brawlModeEnabled || !settings.rolePreferenceEnabled)return;
+    const mode=preferenceModeInfo(settings.preferenceMode);
+    button(prefix+'preferenceMode','选角方式',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:mode.label},x+inset,w-2*inset,44);y+=48;
+    const hint=txt('preference-help',mode.detail,y,12,{lineHeight:18,tone:'muted'},x+inset,w-2*inset);y+=hint.height+10;
+  }
   function brawlSettings(settings:NonNullable<typeof doc.settings>,prefix='',compact=false){
+    settingRow(prefix+'rolePreferenceEnabled','心仪选角','在等待区私选最多 5 位神魔，不保证命中。',settings.rolePreferenceEnabled);
+    preferenceField(settings,prefix);
     for(const [id,label,detail] of [['brawlOrdealsEnabled','八十一难','每难一劫，按奇劫规则展开取经。'],['brawlPhantomVisionEnabled','画皮惑眼','大圣视野混入一位仙友，增加辨认难度。']] as const){
       settingRow(prefix+id,label,compact?(id==='brawlOrdealsEnabled'?'每难触发一项奇劫。':'大圣视野混入一位仙友。'):detail,settings[id]);
     }
@@ -1187,7 +1269,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const captain=settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环';
         button('captainMode','队长分配 · '+captain,y,{skin:'admin-select',fontFace:'sans',fontSize:13.5},x,w,40);y+=46;
         if(!settings.brawlModeEnabled){button('rejectionScope','流局计数 · '+(settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'),y,{skin:'admin-select',fontFace:'sans',fontSize:13.5},x,w,40);y+=46;}
-        for(const [id,title,detail] of [['anonymousTeamVote','匿名组队投票','进行中仅公开总票数和进度。'],['earlyAssassinationEnabled','提前刺杀','允许红孩儿在轮间发起刺杀。'],['autoRevealRoleEnabled','自动展示真身','倒计时后打开本人的身份牌。'],['treasuresEnabled','专属法宝 · 8–12人',settings.playerCount>=8?'双方按角色保留专属法宝。':'本局不足8人，升至8人后生效。']] as const){
+        for(const [id,title,detail] of [['anonymousTeamVote','匿名组队投票','进行中仅公开总票数和进度。'],['earlyAssassinationEnabled','提前刺杀',settings.brawlModeEnabled?'完成两次任务后，红孩儿可提前发起刺杀。':'完成两次任务后，红孩儿可在点将或论道时发起。'],['autoRevealRoleEnabled','自动展示真身','倒计时后打开本人的身份牌。'],['treasuresEnabled','专属法宝 · 8–12人',settings.playerCount>=8?'双方按角色保留专属法宝。':'本局不足8人，升至8人后生效。']] as const){
           if(settings.brawlModeEnabled&&['treasuresEnabled','autoRevealRoleEnabled'].includes(id))continue;
           settingRow(id,title,detail,settings[id]);
         }
@@ -1208,12 +1290,16 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         button(id!,value!,y,{skin:'web-select',fontFace:'sans',fontSize:13},x,w,40);y+=48;
         if(id==='voiceChatEnabled'){const copy=roomVoiceGuidance({settings}),lines=wrapText(copy,w-24,t=>measure(t,11,'sans')),height=lines.length*17+16;panel('settings-voice-note',y,height,'setup-note');txt('settings-voice-guide',copy,y+8,11,{fontFace:'sans',lines,lineHeight:17,tone:'muted'},x+12,w-24);y+=height+12;}
       }
-      for(const [id,title,detail] of [['anonymousTeamVote','匿名组队投票','开启后，进行中只公开落印进度。'],['earlyAssassinationEnabled','提前刺杀','允许红孩儿在轮间提前做出刺杀选择。'],['autoRevealRoleEnabled','自动展示真身','倒计时结束后自动打开本人的身份牌。'],['treasuresEnabled','专属法宝','8–12人局按角色保留双方专属法宝。']] as const){
+      for(const [id,title,detail] of [['anonymousTeamVote','匿名组队投票','开启后，进行中只公开落印进度。'],['earlyAssassinationEnabled','提前刺杀',settings.brawlModeEnabled?'完成两次任务后，红孩儿可提前发起刺杀。':'完成两次任务后，红孩儿可在点将或论道时发起。'],['autoRevealRoleEnabled','自动展示真身','倒计时结束后自动打开本人的身份牌。'],['treasuresEnabled','专属法宝','8–12人局按角色保留双方专属法宝。']] as const){
         if(settings.brawlModeEnabled&&['treasuresEnabled','autoRevealRoleEnabled'].includes(id))continue;
         settingRow(id,title,detail,settings[id]);
       }
       if(settings.treasuresEnabled&&settings.playerCount>=8){const n=txt('settings-treasure-rule','8–12人局开启法宝模式时，双方按角色保留专属法宝。',y,11.5,{fontFace:'sans',lineHeight:18,tone:'muted'});y+=n.height+12;}
       y+=8;return;
+    }
+    if(doc.kind==='presets'){
+      settingRow(prefix+'brawlModeEnabled','仙魔大乱斗','关闭为经典模式。',settings.brawlModeEnabled);
+      if(settings.brawlModeEnabled)brawlSettings(settings,prefix);
     }
     txt('settings-count-title','对局人数',y,16);y+=42;
     for(let count=5;count<=12;count++)button(prefix+'count:'+count,String(count),y+Math.floor((count-5)/4)*58,{skin:doc.kind==='presets'?'preset-count':'count',fontSize:18,selected:settings.playerCount===count},x+((count-5)%4+.5)*(w+12)/4-29,46,48);y+=130;

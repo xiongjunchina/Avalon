@@ -120,7 +120,7 @@ export function MissionReportDialog({
           <p className="mission-report-rule-note">
             {result.masked && result.successes < 0
               ? '本难触发【混沌迷雾】：无论成败均隐去具体出牌张数，终局复盘揭晓真实牌底。'
-              : `${twoFailsRequired ? '本难规则：需 2 张及以上失败牌方判定失败' : '本难规则：只要出现 1 张失败牌即判定失败'}，出牌过程始终匿名。`}
+              : `${twoFailsRequired ? '本难规则：需 2 张及以上失败牌方判定失败' : '本难规则：只要出现 1 张失败牌即判定失败'}，局中匿名，终局公开。`}
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export function MissionReportDialog({
                 ) : (
                   <p className="mission-report-anon-hint">
                     {anonymous
-                      ? '🛡️ 本局开启了「匿名组队表决」，仅展示总票数，不公开个人选票。'
+                      ? '🛡️ 匿名组队表决 · 局中仅显示总票数，终局公开个人选票。'
                       : '本次未记录全员公开票型。'}
                   </p>
                 )}

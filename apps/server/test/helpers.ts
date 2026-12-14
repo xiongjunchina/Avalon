@@ -3,6 +3,7 @@ import { Socket } from 'node:net';
 import { Pool } from 'pg';
 import { migrate } from '../src/db.js';
 import { requireIsolatedTestDatabase, assertConnectedTestDatabase } from './test-database-guard.js';
+import { installJobLedger, jobDatabase, logJobResources } from './ci-fixture.js';
 import { PostgresStore } from '../src/store.js';
 import { buildApp } from '../src/app.js';
 
@@ -18,16 +19,25 @@ function fixturePool(connectionString:string,schema?:string) {
   return pool;
 }
 export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
-  const target=requireIsolatedTestDatabase(process.env);
+  const inActions = process.env.GITHUB_ACTIONS === 'true';
+  const target=inActions ? jobDatabase(process.env) : requireIsolatedTestDatabase(process.env);
   const schema=`avalon_test_${randomBytes(8).toString('hex')}`;
   const admin=fixturePool(target.connectionString);
-  let pool:Pool|undefined,created=false,disposed=false;
+  let pool:Pool|undefined,created=false,disposed=false,ledger=false;
   const cleanup=async()=>{
     if(disposed)return;disposed=true;
     const failures:unknown[]=[];
     try{await pool?.end();}catch(error){failures.push(error);}
     if(created){
-      try{await admin.query(`DROP SCHEMA "${schema}" CASCADE`);}catch(error){failures.push(error);}
+      try{
+        if(ledger)await logJobResources(admin,schema);
+        await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+        if(inActions){
+          const removed=(await admin.query('SELECT to_regnamespace($1) IS NULL AS removed',[schema])).rows[0].removed;
+          console.log(JSON.stringify({runId:process.env.AVALON_TEST_RUN_ID,schema,removed}));
+          if(!removed)throw new Error(`Fixture schema remains: ${schema}`);
+        }
+      }catch(error){failures.push(error);}
     }
     try{await admin.end();}catch(error){failures.push(error);}
     if(failures.length)throw new AggregateError(failures,'Isolated test fixture cleanup failed.');
@@ -38,6 +48,7 @@ export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
     assertConnectedTestDatabase(target.database,actual);
     await admin.query(`CREATE SCHEMA "${schema}"`);created=true;
     pool=fixturePool(target.connectionString,schema);await migrate(pool);
+    if(inActions){await installJobLedger(pool);ledger=true;}
     let timestamp=Date.now();
     const store=new PostgresStore(pool,()=>timestamp);
     return {pool,store,admin,schema,advance:(ms:number)=>{timestamp+=ms;},now:()=>timestamp};
@@ -58,7 +69,7 @@ export async function service(t:{after:(fn:()=>Promise<void>)=>void}) {
   t.after(cleanup);
   try{current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();}
   catch(error){try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Isolated test service initialization and cleanup failed.');}throw error;}
-  return {...db,get app(){return current!.app;},restart:async()=>{
+  return {...db,get app(){return current!.app;},get ownershipLost(){return current!.ownershipLost;},restart:async()=>{
     await current!.app.close();current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();
   }};
 }

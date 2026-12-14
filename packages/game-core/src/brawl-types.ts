@@ -1,61 +1,12 @@
-import type {
-  BrawlGameState,
-  EarlyWindow,
-  GameResult,
-  GameView,
-  Player,
-  Role,
-  RoleAssignmentAudit,
-  RoundView,
-  Settings,
-  Team,
-  TeamBallot,
-} from '@avalon/contracts';
-
-export const RULESET_VERSION = 'brawl-v2';
+import type { Role, Team } from '@avalon/contracts';
+import type { GameState } from './index.js';
+export type { GameState } from './index.js';
+export type { RoleProtectionOptions } from './role-assignment.js';
 
 export class RuleError extends Error {}
 
 export function requireRule(condition: unknown, code: string): asserts condition {
   if (!condition) throw new RuleError(code);
-}
-
-export interface RoleProtectionOptions {
-  visionGuaranteedUserIds?: string[];
-  blueGuaranteedUserIds?: string[];
-  bossCooldownUserIds?: string[];
-  /** Newest first, up to five recent dealt roles per player. */
-  recentRoles?: Record<string, Role[]>;
-  /** Role preference list per player (up to 5 brawl role IDs). */
-  rolePreferences?: Record<string, string[]>;
-  randomBelow?: (bound: bigint) => bigint;
-}
-
-export interface GameState {
-  id: string;
-  rulesetVersion: string;
-  settings: Settings;
-  players: Player[];
-  roles: Record<string, Role>;
-  roleAssignmentAudit?: RoleAssignmentAudit;
-  dealEndsAt?: string;
-  phase: GameView['phase'];
-  mission: number;
-  rejectionCount: number;
-  captainOrder: string[];
-  captainIndex: number;
-  confirmed: string[];
-  teamVotes: Record<string, TeamBallot>;
-  missionVotes: Record<string, boolean>;
-  rounds: RoundView[];
-  draftTeam?: { playerIds: string[]; direction: RoundView['direction'] };
-  teamVoteStartedAt?: string;
-  earlyAssassination?: { used: boolean; windows: EarlyWindow[] };
-  assassinationMode?: 'normal' | 'early';
-  result?: GameResult;
-  abortPoll?: { requestedBy: string; electorate: string[]; approvals: string[] };
-  brawl?: BrawlGameState;
-  brawlRoles?: Record<string, string>;
 }
 
 /** 5~12 人大乱斗各难出征人数表 */
@@ -104,8 +55,20 @@ export const ROLE_CONFIG: Record<number, Role[]> = {
   12: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
 };
 
-export const missionSizesFor = (playerCount: number, isBrawl = true): number[] =>
+export const missionSizesFor = (playerCount: number, isBrawl = false): number[] =>
   (isBrawl ? BRAWL_MISSION_SIZES[playerCount] : MISSION_SIZES[playerCount]) ?? [2, 3, 2, 3, 3];
+
+/** Both the authoritative state and its public view allow, but never require, Longma's extra seat. */
+export function teamSizeRange(game: {
+  players: readonly unknown[];
+  mission: number;
+  missionSizes?: readonly number[];
+  brawl?: { enabled?: boolean; extraSeatLimit?: number };
+}): { min: number; max: number } {
+  const sizes = game.missionSizes ?? missionSizesFor(game.players.length, Boolean(game.brawl?.enabled));
+  const min = sizes[game.mission - 1];
+  return { min, max: min + (game.brawl?.extraSeatLimit ?? 0) };
+}
 
 export const teamOf = (role: Role): Team =>
   ['merlin', 'percival', 'guinevere', 'loyal'].includes(role) ? 'blue' : 'red';
@@ -116,7 +79,7 @@ export const isEnded = (g: Pick<GameState, 'phase'>) =>
 export const captain = (g: Pick<GameState, 'captainOrder' | 'captainIndex'>) =>
   g.captainOrder[g.captainIndex];
 
-export const failuresRequiredFor = (playerCount: number, mission: number, isBrawl = true): number => {
+export const failuresRequiredFor = (playerCount: number, mission: number, isBrawl = false): number => {
   if (isBrawl) {
     // 11、12人局（6蓝5红 / 7蓝5红）：第3、4、5难均需2败
     if ((playerCount === 11 || playerCount === 12) && mission >= 3) return 2;

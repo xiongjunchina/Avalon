@@ -121,7 +121,7 @@ export function BrawlPanel({
               {/* 盲盒窥视情报（二郎神、百眼魔君、老鼠精） */}
               {selfBrawl.peekedRoles && selfBrawl.peekedRoles.length > 0 && (
                 <div style={{ marginTop: '6px', fontSize: '12px', color: '#0369a1' }}>
-                  🔍 盲盒天机：本局敌对潜伏底牌包含【{selfBrawl.peekedRoles.map(r => r.roleName).join('、')}】
+                  🔍 盲盒天机 · 【{selfBrawl.peekedRoles.map(r => r.roleName).join('、')}】
                 </div>
               )}
 

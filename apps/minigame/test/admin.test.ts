@@ -51,7 +51,11 @@ test('admin can load further users and requires confirmation before batch cleanu
   let cleaned = 0;
   const api = {
     users: async (_query: string, offset: number) => { offsets.push(offset); return { users: Array.from({ length: offset ? 1 : 50 }, (_, index) => ({ id: `${offset + index}`, nickname: `用户${offset + index}` })), total: 51 }; },
-    deleteEmptyUsers: async () => { cleaned++; return { ok: true, deletedCount: 1 }; },
+    previewEmptyUsers: async () => ({ batchId: 'batch', candidates: [{id:'a',nickname:'甲',playerCode:'123456',risks:[]}, {id:'b',nickname:'乙',playerCode:'654321',risks:['friends','messages']}] }),
+    deleteEmptyUsers: async (request: unknown) => {
+      assert.deepEqual(request, { batchId:'batch', excludedIds:['a'], acceptedRiskIds:['b'], selectedCount:1 });
+      cleaned++; return { ok: true, deletedCount: 1 };
+    },
   } as any;
   const panel = new AdminPanel(api);
   await panel.load('users');
@@ -61,7 +65,14 @@ test('admin can load further users and requires confirmation before batch cleanu
   assert.ok(panel.model().rows.some(row => row.id === 'user:50'));
   await panel.handle('cleanup', async () => undefined);
   assert.equal(cleaned, 0);
-  assert.ok(panel.model().rows.some(row => row.id === 'confirm:yes'));
+  assert.ok(panel.model().rows.some(row => row.id === 'cleanupItem:a' && row.text.includes('123456  甲')));
+  assert.ok(panel.model().rows.some(row => row.id === 'cleanupItem:b' && row.text.includes('保留') && row.text.includes('好友关系、私信')));
+  assert.ok(panel.model().rows.some(row => row.id === 'confirm:yes' && row.text === '确认删除 1 个'));
+  await panel.handle('cleanupItem:a', async () => undefined);
+  await panel.handle('confirm:yes', async () => undefined);
+  assert.equal(cleaned, 0);
+  await panel.handle('cleanupItem:b', async () => undefined);
+  assert.ok(panel.model().rows.some(row => row.id === 'confirm:yes' && row.text === '确认删除 1 个'));
   await panel.handle('confirm:yes', async () => undefined);
   assert.equal(cleaned, 1);
   assert.ok(panel.model().rows.some(row => row.id === 'search'));

@@ -32,10 +32,13 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   const app=Fastify({logger:false,bodyLimit:131072,trustProxy:options.trustProxy ? (_address, hop) => hop === 0 : false});
   // One active server per database schema. Never rebuild presence underneath another server.
   const owner=await store.pool.connect();
-  const lock=(await owner.query("SELECT pg_try_advisory_lock(hashtext(current_schema() || ':server')) AS acquired")).rows[0].acquired;
+  const lock=(await owner.query("SELECT pg_try_advisory_lock(hashtext(current_schema() || ':server')) AS acquired")
+    .catch(err=>{owner.release(true);throw err;})).rows[0].acquired;
   if(!lock) { owner.release(); throw new Error('Another Avalon server owns this database.'); }
   let storageHealthy=true,closing=false;
-  type Connection={socket:WebSocket;roomId:string;id:string;alive:boolean;token?:string; userId:string};
+  let signalOwnershipLoss!:()=>void;
+  const ownershipLost = new Promise<void>(resolve=>{signalOwnershipLoss=resolve;});
+  type Connection={socket:WebSocket;roomId:string;id:string;alive:boolean;token:string; userId:string};
   const connections=new Map<string,Connection>();
   const miniGameTickets=new MiniGameTickets(store.now);
   const webHandoffs=new WebHandoffs(store.now);
@@ -51,33 +54,46 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   }
   const send=(socket:WebSocket,data:ServerMessage)=>{if(socket.readyState===1) socket.send(JSON.stringify(safety.sanitize(data)));};
   function storageFailure() {
+    if(!storageHealthy || closing)return;
     storageHealthy=false;
+    signalOwnershipLoss();
     for(const c of connections.values()) {send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});c.socket.close(1013,'Service unavailable');}
   }
   owner.on('error',storageFailure);
+  owner.on('end',storageFailure);
   try { await store.recoverPresence(); await store.maintain(); }
   catch(err) { owner.release(true); throw err; }
-  const broadcast=(roomId:string)=>serial(`broadcast:${roomId}`,async()=>{
-    for(const c of connections.values()) if(c.roomId===roomId) {
-      // Revocation applies to passive recipients too, not only their next command.
-      // A failed recipient must never prevent the rest of the room from updating.
-      if(c.socket.readyState!==1)continue;
-      try {
-        await store.authenticate(c.token);
-        const room=await store.snapshot(roomId,c.userId);
-        if(connections.get(c.userId)!==c)continue;
-        send(c.socket,room?{type:'snapshot',room}:{type:'roomClosed'});
-        if(!room)c.socket.close(1000,'Room closed');
-      } catch(err) {
-        const error=err instanceof DomainError?err.code:'SERVICE_UNAVAILABLE';
-        send(c.socket,{type:'error',error});
-        if(error==='UNAUTHENTICATED'||error==='USER_BANNED'||error==='PASSPHRASE_CHANGE_REQUIRED')c.socket.close(4003,'Session expired');
+  const queuedBroadcasts = new Set<string>();
+  const publish=(roomId:string)=>{
+    // Collapse waiting broadcasts, never drop a change committed during a read.
+    if(closing||!storageHealthy||queuedBroadcasts.has(roomId))return;
+    queuedBroadcasts.add(roomId);
+    void serial(`broadcast:${roomId}`,async()=>{
+      queuedBroadcasts.delete(roomId);
+      if(closing||!storageHealthy)return;
+      const recipients=[...connections.values()].filter(c=>c.roomId===roomId&&c.socket.readyState===1);
+      if(!recipients.length)return;
+      const views=await store.broadcastViews(roomId,recipients);
+      if(closing||!storageHealthy)return;
+      for(const [i,c] of recipients.entries()) {
+        // Revocation applies to passive recipients too, not only their next command.
+        // A failed recipient must never prevent the rest of the room from updating.
+        if(connections.get(c.userId)!==c||c.socket.readyState!==1)continue;
+        try {
+          const room=views[i];
+          if(room instanceof DomainError)throw room;
+          send(c.socket,room?{type:'snapshot',room}:{type:'roomClosed'});
+          if(!room)c.socket.close(1000,'Room closed');
+        } catch(err) {
+          const error=err instanceof DomainError?err.code:'SERVICE_UNAVAILABLE';
+          send(c.socket,{type:'error',error});
+          if(error==='UNAUTHENTICATED'||error==='USER_BANNED'||error==='PASSPHRASE_CHANGE_REQUIRED')c.socket.close(4003,'Session expired');
+        }
       }
-    }
-  });
-  const publish=(id:string)=>{void broadcast(id).catch(()=>{
-    for(const c of connections.values())if(c.roomId===id)send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});
-  });};
+    }).catch(()=>{
+      for(const c of connections.values())if(c.roomId===roomId)send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});
+    });
+  };
   // Deadlines are durable; timers are only wake-ups and are reconstructed after restart.
   const dealTimers=new Map<string,ReturnType<typeof setTimeout>>();
   function scheduleDeal(roomId:string,deadline:string,retry=false) {
@@ -598,10 +614,27 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return { ok: true };
   });
 
+  app.post('/api/admin/users/batch-delete-empty/preview', async (req, reply) => {
+    requireAdmin(req, reply);
+    reply.header('Cache-Control', 'no-store');
+    return adminService.previewEmptyUsers();
+  });
+
   app.post('/api/admin/users/batch-delete-empty', async (req, reply) => {
     requireAdmin(req, reply);
-    const deletedCount = await adminService.deleteEmptyUsers();
-    return { ok: true, deletedCount };
+    const confirmation = z.object({
+      batchId: z.string().uuid(), excludedIds: z.array(z.string().uuid()), selectedCount: z.number().int().positive(),
+      acceptedRiskIds: z.array(z.string().uuid()).default([]),
+    }).strict().parse(req.body);
+    const deleted = await adminService.deleteEmptyUsers(confirmation);
+    for (const id of deleted) {
+      const conn = connections.get(id);
+      if (!conn) continue;
+      send(conn.socket, { type: 'error', error: 'USER_NOT_FOUND' });
+      conn.socket.close(4004, 'User deleted');
+      connections.delete(id);
+    }
+    return { ok: true, deletedCount: deleted.length };
   });
 
   app.get<{ Params: { id: string } }>('/api/admin/users/:id/friends', async (req, reply) => {
@@ -701,7 +734,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const c:Connection={socket,roomId:req.params.id,id:randomUUID(),alive:true,token,userId:user.id};
     let count=0,windowStart=Date.now();
     const ready=serial(`user:${user.id}`,async()=>{
-      if(closing||socket.readyState!==1)return;
+      if(closing||!storageHealthy||socket.readyState!==1)return;
       await store.connect(user.id,c.roomId,c.id);
       const old=connections.get(user.id); connections.set(user.id,c);
       if(old){send(old.socket,{type:'takenOver'});old.socket.close(4001,'Taken over');}
@@ -715,10 +748,11 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       if(++count>50){socket.close(4008,'Rate limit');return;}
       void serial(`user:${user.id}`,async()=>{
         await ready;
-        if(closing||connections.get(user.id)!==c)return;
+        if(closing||!storageHealthy||connections.get(user.id)!==c)return;
         let commandId='';
         try{
           await store.authenticate(c.token);
+          if(closing||!storageHealthy||connections.get(user.id)!==c)return;
           const message=JSON.parse(raw.toString());
           if(message.type==='sync'){
             const {room}=await store.roomFor(user.id,c.roomId);
@@ -747,6 +781,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
         await ready.catch(()=>{});
         if(connections.get(user.id)!==c)return;
         connections.delete(user.id);
+        if(!storageHealthy)return;
         await store.disconnect(user.id,c.roomId,c.id);
         if(!closing)publish(c.roomId);
       }).catch(()=>{});
@@ -762,11 +797,13 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       for(const c of connections.values()) {
         if(!c.alive){c.socket.terminate();continue;}
         try{await store.authenticate(c.token);}catch(err){
-          if(err instanceof DomainError && (err.code==='UNAUTHENTICATED'||err.code==='PASSPHRASE_CHANGE_REQUIRED')){send(c.socket,{type:'error',error:err.code});c.socket.close(4003,'Session expired');continue;}throw err;
+          if(err instanceof DomainError && ['UNAUTHENTICATED','PASSPHRASE_CHANGE_REQUIRED','USER_BANNED'].includes(err.code)){send(c.socket,{type:'error',error:err.code});c.socket.close(4003,'Session expired');continue;}throw err;
         }
         ids.push(c.id);c.alive=false;c.socket.ping();
       }
+      if(closing||!storageHealthy)return;
       await store.touch(ids);
+      if(closing||!storageHealthy)return;
       for(const roomId of await store.maintain())publish(roomId);
     }catch{
       for(const c of connections.values()){send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});c.socket.close(1013,'Service unavailable');}
@@ -782,8 +819,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     await new Promise(resolve=>setImmediate(resolve));
     while(tasks.size)await Promise.allSettled([...tasks]);
     connections.clear();
-    await owner.query("SELECT pg_advisory_unlock(hashtext(current_schema() || ':server'))").catch(()=>{});
-    owner.release();
+    if(storageHealthy)await owner.query("SELECT pg_advisory_unlock(hashtext(current_schema() || ':server'))").catch(()=>{});
+    owner.release(true);
   });
-  return {app,store};
+  return {app,store,ownershipLost};
 }

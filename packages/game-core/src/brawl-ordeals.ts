@@ -346,7 +346,7 @@ export function shouldHideFailureCountInReport(ordeals?: BrawlOrdealState): bool
   return ordeals?.currentOrdealId === 'chaotic_fog';
 }
 
-export function triggerDapengExclude(g: any): void {
+export function triggerDapengExclude(g: any, rng: () => number = Math.random): void {
   if (!g.brawl) return;
   const secrets = g.brawl.secrets;
   if (!secrets || !secrets.dapengArmed || secrets.dapengExcludedPlayerId) return;
@@ -355,12 +355,12 @@ export function triggerDapengExclude(g: any): void {
     return ps?.roleId !== 'sun_wukong' && ps?.roleId !== 'hong_haier' && p.id !== g.brawl?.ordeals?.shituoExcludedPlayerId;
   });
   if (candidatePlayers.length > 0) {
-    const excluded = candidatePlayers[Math.floor(Math.random() * candidatePlayers.length)];
+    const excluded = candidatePlayers[Math.floor(rng() * candidatePlayers.length)];
     secrets.dapengExcludedPlayerId = excluded.id;
   }
 }
 
-export function triggerShituolingExclude(g: any): void {
+export function triggerShituolingExclude(g: any, rng: () => number = Math.random): void {
   if (!g.brawl?.ordeals?.shituoRedBountyArmed) return;
   const secrets = g.brawl.secrets;
   const candidatePlayers = g.players.filter((p: any) => {
@@ -368,7 +368,7 @@ export function triggerShituolingExclude(g: any): void {
     return ps?.roleId !== 'sun_wukong' && ps?.roleId !== 'hong_haier' && p.id !== secrets?.dapengExcludedPlayerId;
   });
   if (candidatePlayers.length > 0) {
-    const excluded = candidatePlayers[Math.floor(Math.random() * candidatePlayers.length)];
+    const excluded = candidatePlayers[Math.floor(rng() * candidatePlayers.length)];
     g.brawl.ordeals.shituoExcludedPlayerId = excluded.id;
   }
 }

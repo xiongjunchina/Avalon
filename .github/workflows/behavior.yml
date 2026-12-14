@@ -1,0 +1,91 @@
+name: Game behavior
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  affected-behavior:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      postgres: ${{ steps.scope.outputs.postgres }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Determine affected packages
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test scripts/ci/behavior.test.mjs
+          node scripts/ci/behavior.mjs >> "$GITHUB_OUTPUT"
+      - name: Typecheck workspace
+        if: steps.scope.outputs.typecheck == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+      - name: Game rules and public projections
+        if: steps.scope.outputs.core == 'true'
+        run: node --import tsx --test packages/game-core/test/*.test.ts
+      - name: Web table, privacy and game flow
+        if: steps.scope.outputs.web == 'true'
+        run: |
+          node --import tsx --test apps/web/test/{stable-table-layout,tilted-table-layout,table-footprint,web-arena-emphasis,role-privacy,brawl-history-display,guide-countdown,identity-details,role-preference-ui,setup-c,battle-ui}.test.ts
+      - name: WeChat table, private reports and game flow
+        if: steps.scope.outputs.mini == 'true'
+        run: |
+          node --import tsx --test apps/minigame/test/{practice-arena-regression,arena-viewport,brawl-game,brawl-flow,document-restoration,role-preference,setup-c-main,brawl-private-layout,admin}.test.ts
+      - name: Server projections and database guard (in-memory fixtures only)
+        if: steps.scope.outputs.server == 'true'
+        run: node --import tsx --test apps/server/test/{brawl-account-summary,test-database-guard}.test.ts
+      - name: Release checks with mock services and disposable Git repositories
+        if: steps.scope.outputs.deploy == 'true'
+        run: node --test scripts/deploy/{update-ecs,ecs-source}.test.mjs
+
+  persistence:
+    needs: affected-behavior
+    if: needs.affected-behavior.outputs.postgres == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: node:24-bookworm
+    # Service DNS and credentials belong to this job only. No host port,
+    # persistent volume, repository secret or deployment environment is used.
+    services:
+      postgres:
+        image: postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+        env:
+          POSTGRES_USER: avalon_ci
+          POSTGRES_PASSWORD: disposable
+          POSTGRES_DB: avalon_test_0000000000${{ github.run_id }}${{ github.run_attempt }}
+        options: >-
+          --health-cmd "pg_isready -U avalon_ci -d postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      AVALON_TEST_DATABASE: '1'
+      AVALON_TEST_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      DATABASE_URL: postgresql://avalon_ci:disposable@postgres:5432/avalon_test_0000000000${{ github.run_id }}${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install dependencies in the isolated job
+        run: npm ci --no-audit --no-fund
+      - name: Verify empty job database
+        id: preflight
+        run: node --import tsx apps/server/test/ci-fixture.ts
+      - name: Check concurrent commands, durable receipts, broadcasts and reconnect
+        run: >-
+          node --import tsx --test --test-concurrency=1
+          --test-name-pattern='^(migrations, server restart|concurrent last-seat|host timeout|ownership loss|start gating|concurrent last cards|stale ballots|one broadcast|12-seat broadcast|admin cleanup|game transaction failure|WebSocket broadcasts)'
+          apps/server/test/persistence.test.ts apps/server/test/game.test.ts apps/server/test/admin-cleanup.test.ts
+      - name: Verify fixture cleanup even when tests fail
+        if: always() && steps.preflight.outcome == 'success'
+        run: node --import tsx apps/server/test/ci-fixture.ts

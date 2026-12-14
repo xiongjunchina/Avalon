@@ -2,8 +2,8 @@ import {getRoleGalleryItem} from '../../../web/src/roles.js';
 import {PRACTICE_AVATARS} from '../../../web/src/avatar-catalog.js';
 import type { Command, Player, RoomView, Settings, User } from '@avalon/contracts';
 import {
-  assignLoyalGuardians,assignFemaleDemons,BRAWL_ROLE_REGISTRY, canCaptainStakeWager, captain, collectMissionBannedPlayerIds, computeSkillControl,
-  createGame, getEffectiveSkillRole, isEnded, missionSizesFor, projectGame, roleHistoryAfterDeal,
+  assignLoyalGuardians,assignFemaleDemons,BRAWL_ROLE_REGISTRY, captain, computeSkillControl,
+  createGame, getEffectiveSkillRole, isEnded, practiceTeamCommands, projectGame, roleHistoryAfterDeal,
   randomBigIntBelow, teamOf, transition, type GameState,
 } from '@avalon/game-core';
 import { ensureGameClone } from '../platform/clone.js';
@@ -17,22 +17,6 @@ function shuffle<T>(items: T[]): T[] {
     [result[index], result[other]] = [result[other]!, result[index]!];
   }
   return result;
-}
-
-function missionBans(game: GameState): Set<string> {
-  const banned = collectMissionBannedPlayerIds({ ...game.brawl, mission: game.mission, captainId: captain(game) });
-  const humanBag = game.treasuresState?.humanBag;
-  if (humanBag?.activeBannedMission === game.mission && humanBag.targetId) banned.add(humanBag.targetId);
-  return banned;
-}
-
-function completeTeam(game: GameState, preferred: string[], size: number, banned: Set<string>): string[] {
-  const captainId = captain(game);
-  const wager = game.brawl?.wager;
-  const required = wager?.activeCaptainId === captainId || wager?.activeRoundNumber === game.rounds.length + 1
-    ? [captainId] : [];
-  return [...new Set([...required, ...preferred, ...game.players.map(player => player.id)])]
-    .filter(id => !banned.has(id)).slice(0, size);
 }
 
 export class PracticeSession {
@@ -102,37 +86,15 @@ export class PracticeSession {
     }
     if (game.phase === 'role_reveal' || game.phase === 'dealing') {
       for (const player of game.players) if ((player.id !== this.user.id || autoSelf) && !this.game.confirmed.includes(player.id)) apply(player.id, { type: 'confirmRole', payload: {} });
-    } else if (game.phase === 'proposing') {
+    } else if (game.phase === 'proposing' || game.phase === 'discussion') {
       const id = captain(game);
       if (!automated(id)) return false;
-      const baseSize = missionSizesFor(game.players.length, Boolean(game.brawl))[game.mission - 1];
-      if (autoSelf) {
+      if (autoSelf && game.phase === 'proposing') {
         const skill = this.captainSkill(game, id);
         if (skill) apply(id, skill);
       }
-      const current = this.game;
-      if (captain(current) !== id || current.phase !== 'proposing') return true;
-      const size = baseSize + (current.brawl?.extraSeatLimit ?? 0);
-      const banned = missionBans(current);
-      const playerIds = completeTeam(current, current.draftTeam?.playerIds ?? [], size, banned);
-      if (playerIds.length < size) return current !== game;
-      const militaryWager = playerIds.includes(id) && canCaptainStakeWager({
-        brawlEnabled: Boolean(current.brawl), mission: current.mission, ordeals: current.brawl?.ordeals, wager: current.brawl?.wager,
-      });
-      apply(id, { type: 'proposeTeam', payload: { playerIds, direction: current.draftTeam?.direction ?? 'clockwise', ...(militaryWager ? { militaryWager } : {}) } });
-    } else if (game.phase === 'discussion') {
-      const id = captain(game);
-      if (!automated(id)) return false;
-      const round = game.rounds.at(-1)!;
-      const banned = missionBans(game);
-      const baseSize = missionSizesFor(game.players.length, Boolean(game.brawl))[game.mission - 1];
-      if (game.brawl?.ordeals?.lastSwap?.roundNumber !== round.number &&
-           (round.team.length < baseSize || round.team.some(playerId => banned.has(playerId)))) {
-        const playerIds = completeTeam(game, round.team, baseSize + (game.brawl?.extraSeatLimit ?? 0), banned);
-        if (playerIds.length < baseSize) return false;
-        apply(id, { type: 'updateTeamDraft', payload: { playerIds, direction: round.direction } });
-      }
-      apply(id, { type: 'startTeamVote', payload: {} });
+      if (captain(this.game) !== id || this.game.phase !== game.phase) return true;
+      for (const command of practiceTeamCommands(this.game)) apply(id, command);
     } else if (game.phase === 'team_vote') {
       for (const player of game.players) {
         if (this.game.phase !== 'team_vote') break;

@@ -149,11 +149,11 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
     skill: {
       skillId: 'daofa_dianhua',
       skillName: '道法点化',
-      triggerPhase: 'mission_resolved',
+      triggerPhase: 'team_building',
       actionType: 'single_button',
       maxUses: 1,
       awakeningChance: 0.5,
-      description: '第 2 轮任务后，50% 概率让除孙悟空外的 1 名随机蓝方私密得知 1 位红方真名。',
+      description: '第2难起点将或论道时，50%概率给非悟空蓝方传信，两席中至少一妖。',
     },
   },
   guanyin_pusa: {
@@ -207,7 +207,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'game_start',
       actionType: 'passive',
       maxUses: 1,
-      description: '天眼洞开，开局私密得知本局红方随机盲盒中抽中的 1 位妖魔名号。',
+      description: '开局查一位非必出妖魔。仅一位时查技能类别，没有时查一件妖方副法宝的类别。',
     },
   },
   nezha: {
@@ -354,7 +354,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'team_building',
       actionType: 'single_button',
       maxUses: 1,
-      description: '出征前暗埋离间：本轮若失败，静默虚增1张失败牌（流局自动退还）！',
+      description: '最终失败时，战报多显一败，不超人数。迷雾下无效，不影响救援。流局退还。',
     },
   },
   zhizhu_jing: {
@@ -391,7 +391,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       actionType: 'target_player',
       maxUses: 1,
       awakeningChance: BRAWL_SKILL_PROBS.YUTU_DISCARD,
-      description: `选定车上1名队员迷魂，随队投成功${Math.round(BRAWL_SKILL_PROBS.YUTU_DISCARD * 100)}%概率被封印弃权（流局自动退还）。`,
+      description: `选定车上1名队员迷魂，随队投成功${Math.round(BRAWL_SKILL_PROBS.YUTU_DISCARD * 100)}%概率转为失败牌（流局自动退还）。`,
     },
   },
   laoshu_jing: {
@@ -446,7 +446,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       actionType: 'single_button',
       maxUses: 1,
       awakeningChance: 0.5,
-      description: '刺探蓝方底细：100% 探明是大能还是散仙，50%概率觉醒 1 位具体仙号！',
+      description: '查浮动仙位有无大能，50%探得一位仙号。仅一席时只提示技能类别。',
     },
   },
   huangmei_laoguai: {
@@ -464,7 +464,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'team_building',
       actionType: 'target_player',
       maxUses: 1,
-      description: '佛相匿形；挑人时向1名随机蓝方私密点化选定之人为妖魔！',
+      description: '佛相匿形。第2难起点将或论道时，指定一人混入“两席至少一妖”的假信。',
     },
   },
   jinjiao_dawang: {

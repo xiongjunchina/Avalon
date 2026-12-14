@@ -1,6 +1,6 @@
 import {applicationUrl} from '../../net/urls.js';
 import { networkCode } from '../../net/api.js';
-import type { AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay } from '@avalon/contracts';
+import type { AdminCleanupConfirmation, AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay } from '@avalon/contracts';
 import type { WechatPlatform } from '../../platform/wechat.js';
 
 export class AdminApi {
@@ -55,5 +55,9 @@ export class AdminApi {
   userFriends(id: string) { this.guard(); return this.request(`/users/${encodeURIComponent(id)}/friends`); }
   killRoom(id: string, confirmed: boolean) { this.guard(); if (!confirmed) throw new Error('CONFIRM_REQUIRED'); return this.request<{ ok: boolean }>(`/rooms/${encodeURIComponent(id)}/kill`, {}); }
   deleteUser(id: string, confirmed: boolean) { this.guard(); if (!confirmed) throw new Error('CONFIRM_REQUIRED'); return this.request<{ ok: boolean }>(`/users/${encodeURIComponent(id)}`, undefined, 'DELETE'); }
-  deleteEmptyUsers(confirmed: boolean) { this.guard(); if (!confirmed) throw new Error('CONFIRM_REQUIRED'); return this.request<{ ok: boolean; deletedCount: number }>('/users/batch-delete-empty', {}); }
+  previewEmptyUsers() { this.guard(); return this.request<AdminCleanupPreview>('/users/batch-delete-empty/preview', {}); }
+  deleteEmptyUsers(confirmation: AdminCleanupConfirmation) {
+    this.guard();
+    return this.request<{ ok: boolean; deletedCount: number }>('/users/batch-delete-empty', confirmation);
+  }
 }

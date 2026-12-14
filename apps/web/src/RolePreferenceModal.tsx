@@ -1,6 +1,7 @@
+import { preferenceModeInfo } from '../../../packages/contracts/src/preference-mode.js';
 import { useState, useEffect } from 'react';
 import { ROLE_CONFIG, BRAWL_ROLE_REGISTRY, type BrawlRoleDef } from '@avalon/game-core';
-import type { Role } from '@avalon/contracts';
+import type { Role, Settings } from '@avalon/contracts';
 import { roleTeam } from './Heraldry';
 import { RolePortrait } from './RolePortrait';
 import { roleMottos, roleNames, roleTitles } from './roles';
@@ -13,6 +14,7 @@ type RolePreferenceProps = {
   currentPreferences: string[];
   playerCount: number;
   brawlMode?: boolean;
+  preferenceMode?: Settings['preferenceMode'];
   disabled?: boolean;
   disabledReason?: string;
   onSave: (preferences: string[]) => Promise<void>;
@@ -27,17 +29,19 @@ function RolePreferenceForm({
   currentPreferences,
   playerCount,
   brawlMode = false,
+  preferenceMode,
   disabled = false,
   disabledReason,
   onSave,
 }: RolePreferenceProps) {
+  const mode = preferenceModeInfo(preferenceMode);
   const maxPreferences = brawlMode ? 5 : 3;
   const validRoles = brawlMode
     ? Object.keys(BRAWL_ROLE_REGISTRY)
     : Array.from(new Set(ROLE_CONFIG[playerCount] ?? []));
 
   const [selected, setSelected] = useState<string[]>(() =>
-    currentPreferences.filter(role => validRoles.includes(role)).slice(0, maxPreferences)
+    [...new Set(currentPreferences)].filter(role => validRoles.includes(role)).slice(0, maxPreferences)
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +101,7 @@ function RolePreferenceForm({
   };
 
   const slotLabels = ['第一志愿', '第二志愿', '第三志愿', '第四志愿', '第五志愿'].slice(0, maxPreferences);
-  const slotTags = ['① 志愿', '② 志愿', '③ 志愿', '④ 志愿', '⑤ 志愿'].slice(0, maxPreferences);
+  const slotTags = brawlMode ? ['①', '②', '③', '④', '⑤'] : ['① 志愿', '② 志愿', '③ 志愿'];
 
   const getRoleDisplayName = (roleId: string): string => {
     if (brawlMode && BRAWL_ROLE_REGISTRY[roleId]) {
@@ -108,7 +112,7 @@ function RolePreferenceForm({
 
   return (
     <Modal label="心仪选角" scene="library" onClose={() => { if (!saving) onClose(); }}>
-      <div className="table-modal-sheet role-pref-sheet">
+      <div className="table-modal-sheet role-pref-sheet" data-brawl={brawlMode}>
         {/* Header */}
         <div className="table-modal-head role-pref-head">
           <div className="role-pref-head-left">
@@ -116,7 +120,7 @@ function RolePreferenceForm({
               {brawlMode ? '⚔️ 仙魔大乱斗 · 心仪选角' : '🎭 心仪选角 · 偏好匹配'}
             </strong>
             <span className="role-pref-sub">
-              {brawlMode ? '支持预选 5 位心仪神魔 · 优先入池与分配' : '志愿提高机会 · 不保证命中'}
+              {brawlMode ? mode.label + ' · 最多预选 5 位' : '志愿提高机会 · 不保证命中'}
             </span>
           </div>
           <button
@@ -161,6 +165,12 @@ function RolePreferenceForm({
                   key={slotIdx}
                   className={`role-pref-slot-card ${roleId ? 'is-filled' : 'is-empty'} slot-rank-${slotIdx + 1}`}
                   onClick={() => roleId && handleRemoveSlot(slotIdx)}
+                  onKeyDown={event => {
+                    if (roleId && (event.key === 'Enter' || event.key === ' ')) {
+                      event.preventDefault();
+                      handleRemoveSlot(slotIdx);
+                    }
+                  }}
                   title={roleId ? `第${slotIdx + 1}志愿：${getRoleDisplayName(roleId)}（点击移除）` : `第${slotIdx + 1}志愿：待点选下方角色`}
                   role={roleId ? 'button' : undefined}
                   tabIndex={roleId ? 0 : undefined}
@@ -298,7 +308,7 @@ function RolePreferenceForm({
               <strong>心仪角色匹配说明：</strong>
               <span>
                 {brawlMode
-                  ? '大乱斗模式支持从 30 位神魔中预选最多 5 位心仪角色。选定后系统将优先将心仪神魔抽取至本局盲盒角色池，并根据出战阵营优先分配给仙友。心仪志愿全程对其他玩家保密。'
+                  ? mode.detail + '按志愿顺序匹配，不保证命中。其他玩家看不到你的选择。'
                   : '第一、第二、第三志愿及其他角色的基础权重为 8 / 4 / 2 / 1。近期重复角色会降低权重，系统结合本局角色数量与保护条件随机发牌，不保证命中志愿。选角意向不向其他玩家公开。'}
               </span>
             </div>
@@ -341,6 +351,7 @@ function RolePreferenceForm({
         key={r.id}
         type="button"
         className={`role-choice-card ${teamClass} ${isSelected ? 'is-selected' : ''}`}
+        aria-pressed={isSelected}
         onClick={() => handleToggleRole(r.id)}
         disabled={disabled || saving}
       >

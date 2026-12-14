@@ -24,6 +24,8 @@ function fixture(t){
  git(source,'remote','add','origin',remote);git(source,'push','origin','main');git(remote,'symbolic-ref','HEAD','refs/heads/main');
  git(dir,'clone','--no-local','file://'+remote,consumer);
  git(source,'rm','docs/old.png');put(source,'apps/web/src/main.ts','export const version="target";\n');put(source,'docs/new-large.png',randomBytes(2*1024*1024));
+ put(source,'packages/contracts/src/table-layout/perspective-table-footprint.json','{"version":1}');
+ put(source,'packages/contracts/src/role-descriptions.ts','export const roles = [];');
  git(source,'add','.');git(source,'commit','-m','target with generated screenshot');git(source,'push','origin','main');
  const target=git(source,'rev-parse','HEAD'),newBlob=git(source,'rev-parse','HEAD:docs/new-large.png');
  const locals={'deploy/.env.ecs':'SECRET_LOCAL_ENV\n','deploy/runtime/state':'live-runtime\n','deploy/backups/history.dump':'preserve-backup\n','deploy/certs/key.pem':'private-local-cert\n','docs/local.log':'ignored-local-log\n','docs/personal.txt':'untracked-note\n'};
@@ -43,6 +45,8 @@ for(const explicit of [true,false])test('minimal source '+(explicit?'explicit fi
  git(f.consumer,'merge','--ff-only','FETCH_HEAD');
  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);assert.equal(readFileSync(join(f.consumer,'apps/web/src/main.ts'),'utf8'),'export const version="target";\n');
  assert.equal(git(f.consumer,'config','--get','remote.origin.url'),origin);
+ assert.ok(existsSync(join(f.consumer,'packages/contracts/src/table-layout/perspective-table-footprint.json')));
+ assert.ok(existsSync(join(f.consumer,'packages/contracts/src/role-descriptions.ts')));
  assert.equal(existsSync(join(f.consumer,'docs/new-large.png')),false);assert.equal(existsSync(join(f.consumer,'docs/old.png')),false);
  assert.equal(existsSync(join(f.consumer,'apps/web/src/unused.test.ts')),false);assert.equal(existsSync(join(f.consumer,'apps/minigame/assets/unused.png')),false);
  assert.ok(existsSync(join(f.consumer,'apps/web/public/needed.webp')));assert.ok(existsSync(join(f.consumer,'apps/server/migrations/001.sql')));

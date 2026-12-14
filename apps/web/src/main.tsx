@@ -19,7 +19,7 @@ import {
 } from '@avalon/contracts';
 import {
   BRAWL_PLAYER_CONFIG,
-  MISSION_SIZES,
+  practiceTeamCommands,
   ROLE_CONFIG,
   captain as getCaptainId,
   createGame,
@@ -61,6 +61,7 @@ import { knownAccountsList, rememberAccount } from './known-accounts';
 import { RoomPasswordSettings, type CreationAccess } from './RoomAccess';
 import {SetupPage,type SetupTab} from './SetupPage';
 import './setup-c.css';
+import './rejudge.css';
 import { LobbyHome } from './LobbyHome';
 import { EntryDialog, type EntryIntent, type KnownAccount } from './EntryDialog';
 import { SoundProvider, SoundButton, useSound, useGameSound, useNavigationSound } from './SoundSettings';
@@ -550,6 +551,10 @@ function App() {
     };
   }, [roomId,user?.id,user?.mustChangePassphrase,identityEpoch]);
 
+  useEffect(() => {
+    setRolePrefModalOpen(false);
+  }, [room?.id, room?.phase, room?.settings.brawlModeEnabled, room?.settings.rolePreferenceEnabled]);
+
   // Apply pre-room setup settings once connected as host
   useEffect(() => {
     if (
@@ -564,6 +569,10 @@ function App() {
       pendingSettingsRef.current = null;
       const needsSync =
         room.settings.playerCount !== target.playerCount ||
+        room.settings.brawlModeEnabled !== target.brawlModeEnabled ||
+        room.settings.rolePreferenceEnabled !== target.rolePreferenceEnabled ||
+        (target.brawlModeEnabled && target.rolePreferenceEnabled &&
+          (room.settings.preferenceMode ?? 'friends') !== (target.preferenceMode ?? 'friends')) ||
         room.settings.earlyAssassinationEnabled !== target.earlyAssassinationEnabled ||
         room.settings.guardianPerksEnabled !== target.guardianPerksEnabled ||
         room.settings.autoRevealRoleEnabled !== target.autoRevealRoleEnabled ||
@@ -752,25 +761,19 @@ function App() {
     const onlineIds = practiceGame.players.map(p => p.id);
     let next = structuredClone(practiceGame);
     try {
-      if (next.phase === 'role_reveal') {
+      const inspector = next.brawl?.wager?.pendingInspectorId;
+      if (inspector) {
+        const target = next.players.find(player => player.id !== inspector)!;
+        next = transition(next, inspector, { type: 'brawlCommand', payload: { action: 'wagerInspect', targetPlayerId: target.id } }, onlineIds);
+      } else if (next.phase === 'role_reveal') {
         for (const p of next.players) {
           if (!next.confirmed.includes(p.id)) {
             next = transition(next, p.id, { type: 'confirmRole', payload: {} }, onlineIds);
           }
         }
-      } else if (next.phase === 'proposing') {
+      } else if (next.phase === 'proposing' || next.phase === 'discussion') {
         const cap = getCaptainId(next);
-        const size = MISSION_SIZES[next.players.length][next.mission - 1];
-        const teamIds = next.players.slice(0, size).map(p => p.id);
-        next = transition(
-          next,
-          cap,
-          { type: 'proposeTeam', payload: { playerIds: teamIds, direction: 'clockwise' } },
-          onlineIds
-        );
-      } else if (next.phase === 'discussion') {
-        const cap = getCaptainId(next);
-        next = transition(next, cap, { type: 'startTeamVote', payload: {} }, onlineIds);
+        for (const command of practiceTeamCommands(next)) next = transition(next, cap, command, onlineIds);
       } else if (next.phase === 'team_vote') {
         for (const p of next.players) {
           if (next.phase !== 'team_vote') break;
@@ -813,9 +816,12 @@ function App() {
         );
       } else if (next.phase === 'assassination') {
         const assassin = next.players.find(p => next.roles[p.id] === 'assassin')!.id;
-        const target = next.players.find(p => p.id !== assassin)!;
-        next = transition(next, assassin, { type: 'assassinate', payload: { targetId: target.id } }, onlineIds);
+        const privateBrawl = next.brawl ? projectGame(next, assassin).selfBrawl : undefined;
+        const target = next.players.find(p => p.id !== assassin &&
+          p.id !== privateBrawl?.dapengExcludedPlayerId && p.id !== privateBrawl?.shituoExcludedPlayerId);
+        if (target) next = transition(next, assassin, { type: 'assassinate', payload: { targetId: target.id } }, onlineIds);
       }
+      practiceGameRef.current = next;
       setPracticeGame(next);
     } catch (err) {
       setError(describe(err));
@@ -1444,10 +1450,10 @@ function App() {
                       type="button"
                       className="secondary tool-pill waiting-role-pref-btn"
                       onClick={() => setRolePrefModalOpen(true)}
-                      title={room.settings.brawlModeEnabled ? "设置心仪出战角色（最多可预选 5 位神魔）" : "设置心仪出战角色（第1/2/3志愿）"}
+                      title="设置心仪出战角色（最多可预选 5 位神魔）"
                     >
                       <span className="waiting-btn-text">
-                        🎭 心仪角色 {room.selfRolePreferences && room.selfRolePreferences.length > 0 ? `(${room.selfRolePreferences.length}/${room.settings.brawlModeEnabled ? 5 : 3})` : '(未设)'}
+                        🎭 心仪角色 {room.selfRolePreferences && room.selfRolePreferences.length > 0 ? `(${room.selfRolePreferences.length}/5)` : '(未设)'}
                       </span>
                     </button>
                   )}
@@ -1621,7 +1627,7 @@ function App() {
                         currentSettings={settings!}
                         disabled={disabled}
                         canApply={!!host}
-                        onApply={s => command({ type: 'updateSettings', payload: normalizeBrawlSettings(s) })}
+                        onApply={s => command({ type: 'updateSettings', payload: s.brawlModeEnabled ? normalizeBrawlSettings(s) : s })}
                       />
                     </details>
                   )}
@@ -1692,7 +1698,8 @@ function App() {
           {room && room.settings.brawlModeEnabled && (
             <RolePreferenceModal
               key={room.id}
-              open={rolePrefModalOpen}
+              open={rolePrefModalOpen && room.phase === 'waiting' && room.settings.brawlModeEnabled && room.settings.rolePreferenceEnabled}
+              preferenceMode={room.settings.preferenceMode}
               onClose={() => setRolePrefModalOpen(false)}
               currentPreferences={room.selfRolePreferences ?? []}
               playerCount={room.settings.playerCount}

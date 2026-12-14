@@ -1,6 +1,8 @@
-import { createHash, timingSafeEqual, randomBytes } from 'node:crypto';
+import { createHash, timingSafeEqual, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type {
+  AdminCleanupConfirmation,
+  AdminCleanupPreview,
   AdminGameSummary,
   AdminOverview,
   AdminRoomSummary,
@@ -10,10 +12,42 @@ import type {
   SystemAnnouncement,
 } from '@avalon/contracts';
 import { teamOf } from '@avalon/game-core';
-import { brawlHistorySelfFields, brawlReplayFields } from './replay-brawl.js';
+import { brawlHistorySelfFields } from './replay-brawl.js';
+import { replayDetails } from './accounts.js';
 import { DomainError, PostgresStore } from './store.js';
 
+// A passphrase is independent of participation. Include both new and password-protected
+// accounts, but never users with game history or a current room responsibility.
+const cleanupCandidatesSql = `
+  SELECT u.id, u.player_code AS "playerCode", u.nickname,
+    array_remove(ARRAY[
+      CASE WHEN EXISTS (SELECT 1 FROM friends WHERE user_id=u.id OR friend_id=u.id) THEN 'friends' END,
+      CASE WHEN EXISTS (SELECT 1 FROM direct_messages WHERE sender_id=u.id OR receiver_id=u.id) THEN 'messages' END,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM rooms r WHERE r.host_id=u.id AND r.phase='closed' AND (
+          EXISTS (SELECT 1 FROM command_receipts WHERE room_id=r.id AND user_id<>u.id)
+          OR EXISTS (SELECT 1 FROM room_members WHERE room_id=r.id AND user_id<>u.id)
+        )
+      ) THEN 'sharedRoom' END
+    ], NULL) AS risks
+  FROM users u
+  WHERE NOT EXISTS (SELECT 1 FROM game_participants WHERE user_id = u.id)
+    AND NOT EXISTS (SELECT 1 FROM dedicated_rooms WHERE manager_id = u.id)
+    AND NOT EXISTS (
+      SELECT 1 FROM room_members rm JOIN rooms r ON r.id = rm.room_id
+      WHERE rm.user_id = u.id AND r.phase <> 'closed'
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM rooms r WHERE r.host_id = u.id
+        AND (r.phase <> 'closed' OR EXISTS (SELECT 1 FROM games WHERE room_id = r.id))
+    )`;
+
 export class AdminService {
+  private readonly cleanupBatches = new Map<string, {
+    expiresAt: number;
+    candidates: AdminCleanupPreview['candidates'];
+  }>();
+
   constructor(private readonly store: PostgresStore) {}
 
   get pool(): Pool {
@@ -227,7 +261,7 @@ export class AdminService {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const uRes = await client.query<{ id: string; nickname: string }>('SELECT id, nickname FROM users WHERE id = $1', [userId]);
+      const uRes = await client.query<{ id: string; nickname: string }>('SELECT id, nickname FROM users WHERE id = $1 FOR UPDATE', [userId]);
       if (uRes.rowCount === 0) {
         throw new DomainError('USER_NOT_FOUND');
       }
@@ -241,7 +275,7 @@ export class AdminService {
       const rRes = await client.query<{ count: string }>(
         `SELECT count(*) FROM room_members rm
          JOIN rooms r ON r.id = rm.room_id
-         WHERE rm.user_id = $1 AND r.phase IN ('waiting', 'playing')`,
+         WHERE rm.user_id = $1 AND r.phase <> 'closed'`,
         [userId]
       );
       if (Number(rRes.rows[0]?.count || 0) > 0) {
@@ -249,7 +283,8 @@ export class AdminService {
       }
 
       const hRes = await client.query<{ count: string }>(
-        `SELECT count(*) FROM rooms WHERE host_id = $1 AND phase IN ('waiting', 'playing')`,
+        `SELECT count(*) FROM rooms r WHERE r.host_id = $1
+          AND (r.phase <> 'closed' OR EXISTS (SELECT 1 FROM games WHERE room_id = r.id))`,
         [userId]
       );
       if (Number(hRes.rows[0]?.count || 0) > 0) {
@@ -289,30 +324,49 @@ export class AdminService {
     }
   }
 
-  async deleteEmptyUsers(): Promise<number> {
+  async previewEmptyUsers(): Promise<AdminCleanupPreview> {
+    const { rows: candidates } = await this.pool.query<AdminCleanupPreview['candidates'][number]>(
+      cleanupCandidatesSql + ' ORDER BY u.player_code, u.id'
+    );
+    const batchId = randomUUID();
+    const now = Date.now();
+    // The single server owner keeps only a few short-lived previews. A restart
+    // invalidates them, and confirming a batch consumes it even on failure.
+    for (const [id, batch] of this.cleanupBatches) {
+      if (batch.expiresAt <= now || this.cleanupBatches.size >= 4) this.cleanupBatches.delete(id);
+    }
+    this.cleanupBatches.set(batchId, { expiresAt: now + 5 * 60_000, candidates });
+    return { batchId, candidates };
+  }
+
+  async deleteEmptyUsers({ batchId, excludedIds, acceptedRiskIds, selectedCount }: AdminCleanupConfirmation): Promise<string[]> {
+    const batch = this.cleanupBatches.get(batchId);
+    this.cleanupBatches.delete(batchId);
+    if (!batch || batch.expiresAt <= Date.now()) throw new DomainError('CLEANUP_PREVIEW_STALE', 409);
+    const excluded = new Set(excludedIds);
+    const selected = batch.candidates.filter(user => !excluded.has(user.id));
+    const accepted = new Set(acceptedRiskIds);
+    const affected = selected.filter(user => user.risks.length);
+    if (!selected.length || selected.length !== selectedCount || excluded.size !== excludedIds.length ||
+        accepted.size !== acceptedRiskIds.length || affected.length !== accepted.size || affected.some(user => !accepted.has(user.id)) ||
+        selected.length + excluded.size !== batch.candidates.length) {
+      throw new DomainError('CLEANUP_SELECTION_INVALID', 400);
+    }
+    const userIds = selected.map(user => user.id);
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const candidateSql = `
-        SELECT u.id FROM users u
-        WHERE u.id NOT IN (SELECT user_id FROM game_participants)
-          AND u.id NOT IN (SELECT manager_id FROM dedicated_rooms)
-          AND u.id NOT IN (
-            SELECT rm.user_id FROM room_members rm
-            JOIN rooms r ON r.id = rm.room_id
-            WHERE r.phase IN ('waiting', 'playing')
-          )
-          AND u.id NOT IN (
-            SELECT host_id FROM rooms WHERE phase IN ('waiting', 'playing')
-          )
-      `;
-      const candRes = await client.query<{ id: string }>(candidateSql);
-      const userIds = candRes.rows.map(r => r.id);
-
-      if (userIds.length === 0) {
-        await client.query('COMMIT');
-        return 0;
-      }
+      // FK inserts (join, host, game, manager) take a key-share lock. Acquire
+      // user locks first, then recheck on a fresh READ COMMITTED snapshot.
+      await client.query('SELECT id FROM users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [userIds]);
+      const { rows: current } = await client.query<AdminCleanupPreview['candidates'][number]>(
+        cleanupCandidatesSql + ' AND u.id = ANY($1::uuid[]) ORDER BY u.player_code, u.id', [userIds]
+      );
+      if (current.length !== selected.length || current.some((user, index) => {
+        const prior = selected[index]!;
+        return user.id !== prior.id || user.playerCode !== prior.playerCode || user.nickname !== prior.nickname ||
+          user.risks.join() !== prior.risks.join();
+      })) throw new DomainError('CLEANUP_PREVIEW_STALE', 409);
 
       await client.query('DELETE FROM sessions WHERE user_id = ANY($1::uuid[])', [userIds]);
       await client.query('DELETE FROM command_receipts WHERE user_id = ANY($1::uuid[])', [userIds]);
@@ -338,8 +392,9 @@ export class AdminService {
       );
 
       const delRes = await client.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
+      if (delRes.rowCount !== selectedCount) throw new DomainError('CLEANUP_PREVIEW_STALE', 409);
       await client.query('COMMIT');
-      return delRes.rowCount || 0;
+      return userIds;
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;
@@ -412,10 +467,9 @@ export class AdminService {
     const client = await this.pool.connect();
     try {
       const res = await client.query<any>(`
-        SELECT g.*,
-               to_char(g.ended_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+        SELECT g.id,g.created_at,g.ended_at,g.state
         FROM games g
-        WHERE g.id = $1
+        WHERE g.id = $1 AND g.ended_at IS NOT NULL AND g.state->>'phase' IN ('finished','aborted')
       `, [id]);
       const r = res.rows[0];
       if (!r) throw new DomainError('GAME_NOT_FOUND', 404);
@@ -428,7 +482,7 @@ export class AdminService {
       return {
         id: r.id,
         startedAt: new Date(r.created_at).toISOString(),
-        endedAt: r.ended_at ? new Date(r.ended_at).toISOString() : new Date().toISOString(),
+        endedAt: new Date(r.ended_at).toISOString(),
         rulesetVersion: g.rulesetVersion,
         playerCount: g.players?.length || 0,
         self,
@@ -438,57 +492,7 @@ export class AdminService {
           ...(g.result?.targetId ? { targetId: g.result.targetId } : {}),
         },
         favorite: false,
-        settings: { ...g.settings },
-        players: (g.players || []).map((p: any) => ({ id: p.id, nickname: p.nickname, seat: p.seat })),
-        roles: Object.fromEntries((g.players || []).map((p: any) => [p.id, g.roles[p.id]])),
-        ...brawlReplayFields(g),
-        rounds: (g.rounds || []).map((rnd: any) => ({
-          number: rnd.number,
-          mission: rnd.mission,
-          captainId: rnd.captainId,
-          team: [...rnd.team],
-          direction: rnd.direction,
-          ...(rnd.vote ? {
-            vote: {
-              approvals: rnd.vote.approvals,
-              rejections: rnd.vote.rejections,
-              abstentions: rnd.vote.abstentions ?? 0,
-              passed: rnd.vote.passed,
-              ...(rnd.vote.ballots ? {
-                ballots: Object.fromEntries(
-                  g.players
-                    .filter((p: any) => typeof rnd.vote.ballots[p.id] === 'boolean' || rnd.vote.ballots[p.id] === 'abstain')
-                    .map((p: any) => [p.id, rnd.vote.ballots[p.id]])
-                ),
-              } : {}),
-            },
-          } : {}),
-          ...(rnd.result ? {
-            result: {
-              successes: rnd.result.successes,
-              failures: rnd.result.failures,
-              passed: rnd.result.passed,
-              ...(rnd.result.masked ? { masked: true } : {}),
-              ...(rnd.result.cards ? {
-                cards: Object.fromEntries(
-                  rnd.team
-                    .filter((id: any) => typeof rnd.result.cards[id] === 'boolean')
-                    .map((id: any) => [id, rnd.result.cards[id]])
-                ),
-              } : {}),
-            },
-          } : {}),
-        })),
-        inspections: (g.lady?.inspections ?? []).map((i: any) => ({
-          afterMission: i.afterMission,
-          inspectorId: i.inspectorId,
-          targetId: i.targetId,
-        })),
-        earlyWindows: (g.earlyAssassination?.windows ?? []).map((w: any) => ({
-          afterMission: w.afterMission,
-          afterProposal: w.afterProposal,
-          decision: w.decision,
-        })),
+        ...replayDetails(g,r.ended_at),
         ...(r.ended_at && ['finished', 'aborted'].includes(g.phase) && g.roleAssignmentAudit
           ? { roleAssignmentAudit: g.roleAssignmentAudit } : {}),
       };

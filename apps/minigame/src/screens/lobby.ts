@@ -2,6 +2,8 @@ import { defaultSettings, type Command, type RoomView, type Settings, type User 
 import type { MiniGameApi } from '../net/api.js';
 import type { MiniGameRoomConnection } from '../net/socket.js';
 import type { ScreenModel } from '../ui/widgets.js';
+import { BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
+import { preferenceModeInfo } from '../../../../packages/contracts/src/preference-mode.js';
 
 export function commandId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
@@ -47,11 +49,30 @@ export class LobbyController {
   leave() { return this.send('leaveRoom', {}); }
 }
 
+export function canChooseRoles(room: RoomView, userId: string): boolean {
+  return room.phase === 'waiting' && room.settings.brawlModeEnabled && room.settings.rolePreferenceEnabled
+    && (!room.viewerId || room.viewerId === userId) && room.members.some(member => member.id === userId);
+}
+
+export function preferenceList(ids: readonly string[] = []): string[] {
+  return [...new Set(ids)].filter(id => Object.prototype.hasOwnProperty.call(BRAWL_ROLE_REGISTRY, id)).slice(0, 5);
+}
+
+export function rolePreferenceScreen(room: RoomView, user: User, draft: string[]): ScreenModel {
+  if (!canChooseRoles(room, user.id)) return lobbyScreen(room, user);
+  return { title: '心仪选角', rows: [], web: {
+    page: 'sheet', background: 'pavilion', backId: 'auxiliaryClose', underlay: lobbyScreen(room, user),
+    document: { kind: 'preferences', modal: true, preferences: preferenceList(draft), settings: room.settings },
+  } };
+}
+
 export function lobbyScreen(room: RoomView, user: User, status = ''): ScreenModel {
   const me = room.members.find(member => member.id === user.id);
-  return { title: `房间 ${room.code}`, web: { page: 'table', room, user }, subtitle: `${room.settings.playerCount}人 · ${status}`, rows: [
+  const {selfRolePreferences, ...publicRoom} = room;
+  return { title: `房间 ${room.code}`, web: { page: 'table', room: publicRoom, user }, subtitle: `${room.settings.playerCount}人 · ${status}`, rows: [
     ...room.members.map(member => ({ id: `member:${member.id}`, text: `${member.seat}号 ${member.nickname} · ${member.ready ? '已准备' : '未准备'} · ${member.online ? '在线' : '离线'}` })),
     { id: 'ready', text: me?.ready ? '取消准备' : '准备' },
+    ...(canChooseRoles(room,user.id) ? [{ id:'rolePreferences', text:'心仪选角 · '+preferenceModeInfo(room.settings.preferenceMode).label+' · '+preferenceList(selfRolePreferences).length+'/5' }] : []),
     ...(room.hostId === user.id ? [
       { id: 'start', text: '开始游戏' },
       { id: 'settings', text: '房间玩法设置' },

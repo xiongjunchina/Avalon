@@ -1,3 +1,4 @@
+import { guardianSealReceipt } from './identity-presentation';
 import { useState } from 'react';
 import type { Command, GameView, Player } from '@avalon/contracts';
 import { ROLE_CONFIG } from '@avalon/game-core';
@@ -137,7 +138,7 @@ export function IdentityDetails({
           : '后天人种袋（第3/4轮提名前解锁）';
     } else if (self.role === 'loyal') {
       treasureSub = self.treasures?.jinguSeal?.used
-        ? '紧箍信物（已通灵）'
+        ? guardianSealReceipt(self.treasures.jinguSeal.activatedBy, userId).summary
         : self.treasures?.jinguSeal?.available
           ? '✨ 绝境信物已激活！'
           : '紧箍信物（好人绝境时激活）';
@@ -331,7 +332,7 @@ export function IdentityDetails({
           {/* 私密天机与状态反馈通知 */}
           {selfBrawl.peekedRoles && selfBrawl.peekedRoles.length > 0 && (
             <div style={{ fontSize: '11px', color: '#78350f', background: 'rgba(245, 158, 11, 0.12)', border: '1px dashed #d4af37', borderRadius: '6px', padding: '4px 8px' }}>
-              🔍 <strong>盲盒天机：</strong>侦察到本局潜伏敌手包含【{selfBrawl.peekedRoles.map(r => r.roleName).join('、')}】
+              🔍 <strong>盲盒天机</strong> · 【{selfBrawl.peekedRoles.map(r => r.roleName).join('、')}】
             </div>
           )}
           {selfBrawl.zhaoyaoResult !== undefined && (

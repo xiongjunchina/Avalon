@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gameFixture } from './game-helpers.js';
+import { defaultBrawlSettings } from '@avalon/contracts';
+
+test('brawl preferences and even their presence stay private to the choosing player', async t => {
+  const f = await gameFixture(t, false, { ...defaultBrawlSettings, rolePreferenceEnabled: true });
+  const self = f.people[0].user.id, peer = f.people[1].user.id;
+  await f.command(self, 'setRolePreferences', { preferences: ['sun_wukong'] });
+  const own = await f.state(self);
+  assert.deepEqual(own.selfRolePreferences, ['sun_wukong']);
+  assert.equal(own.members.find(m => m.id === self)?.hasRolePreference, true);
+  for (const view of [await f.state(peer), await f.state()]) {
+    assert.equal(view.selfRolePreferences?.length ?? 0, 0);
+    assert.ok(view.members.every(m => !('hasRolePreference' in m)));
+  }
+});
 
 test('role preference: setting preferences stores to db, enforces privacy, and marks hasRolePreference', async t => {
   const f = await gameFixture(t, false, { rolePreferenceEnabled: true });

@@ -1,3 +1,17 @@
+import type { GameView } from '@avalon/contracts';
+import { teamSizeRange } from '@avalon/game-core';
+
+/** Display the permitted range during selection, and the actual party size once committed. */
+export function missionSizeLabel(game: GameView, mission = game.mission): string {
+  const settled = game.rounds.find(round => round.mission === mission && round.result);
+  if (settled) return String(settled.team.length);
+  if (mission !== game.mission) return String(game.missionSizes[mission - 1]);
+  const round = game.rounds.at(-1);
+  if (round?.mission === mission && ['team_vote', 'guanyin_window', 'mission'].includes(game.phase)) return String(round.team.length);
+  const { min, max } = teamSizeRange(game);
+  return min === max ? String(min) : min + '–' + max;
+}
+
 export const reasons: Record<string, string> = {
   three_failures: '三次取经任务失败',
   five_rejections: '累计五次组队未通过',

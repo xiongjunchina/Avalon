@@ -1,5 +1,6 @@
 import {SpecialPanel} from './special.js';
-import type { AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay, SystemAnnouncement } from '@avalon/contracts';
+import { cleanupRiskLabel, confirmCleanup, defaultCleanupExclusions } from '@avalon/contracts';
+import type { AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay, SystemAnnouncement } from '@avalon/contracts';
 import type { ScreenModel } from '../../ui/widgets.js';
 import { AdminApi } from './auth.js';
 import {PassphraseForm,type PrivateInput} from '../passphrase.js';
@@ -26,6 +27,7 @@ export class AdminPanel {
   private replayExpanded=new Set<string>();
   private friendNames: string[] = [];private friendDetails:{nickname:string;player_code:string;status:string}[]=[];
   private query = '';
+  private cleanup?: { preview: AdminCleanupPreview; excluded: Set<string> };
   private pending?: { label: string; action: () => Promise<unknown> };
   private feedback = '';
   private loadEpoch = 0;
@@ -41,6 +43,7 @@ export class AdminPanel {
   onHide() {
     this.passphraseForm?.clear();this.passphraseForm=undefined;
     this.special.clear();
+    this.cleanup = undefined;
     this.loadEpoch++;
     this.api.onHide(); this.pending = undefined; this.page = 'overview'; this.overviewData = undefined;
     this.usersData = []; this.userTotal = 0; this.roomsData = []; this.gamesData = []; this.moreGames = false;
@@ -51,15 +54,32 @@ export class AdminPanel {
   inputValue(id:string):string {if(id.startsWith('special:')||id.startsWith('codeEditor:'))return this.special.inputValue(id);if(id==='broadcast:input')return this.announcementDraft.text;if(id==='reward:input')return String(this.rewardDraft);if(id==='search:input')return this.query;if(id.startsWith('codeDraft:'))return this.codeDraft[id.slice(10) as keyof typeof this.codeDraft]??'';return '';}
   model(includePending=true): ScreenModel {
     if(this.passphraseForm)return this.passphraseForm.model({...adminUsersScreen(this.usersData),web:{page:'sheet',activeTab:'page:users',document:{kind:'admin',adminUsers:this.usersData,adminUserTotal:this.userTotal}}});
-    const pending=includePending&&this.pending;
+    const pending=includePending&&(this.pending || this.cleanup);
     const result = this.pageModel(includePending);
     result.web ??= { page:'sheet',background:'library',activeTab:'page:'+this.page,backId:pending?'confirm:no':'back',document:{kind:pending?'confirm':'admin',modal:!!pending} };
+    if (pending && this.cleanup && result.web.document) result.web.document.adminCleanup = {
+      selectedCount: this.cleanup.preview.candidates.length - this.cleanup.excluded.size,
+      excludedIds: [...this.cleanup.excluded],
+    };
     if(result.web.document?.kind==='admin'){result.web.document.adminOverview=this.overviewData;if(this.page==='special')result.web.document.adminSpecial=this.special.data();result.web.document.adminUsers=this.usersData;result.web.document.adminUserTotal=this.userTotal;result.web.document.adminUserQuery=this.query;result.web.document.adminRooms=this.roomsData;result.web.document.adminGames=this.gamesData;result.web.document.adminCodes=this.codesData;result.web.document.adminCodeDraft=this.codeDraft;if(this.settingsData)result.web.document.adminSettings={...this.settingsData,adRewardHours:this.rewardDraft,announcement:this.announcementDraft};}
     if(this.page==='codes'&&!pending){result.rows=result.rows.filter(r=>r.id!=='generate');result.rows.splice(6,0,{id:'codeDraft:count',text:'生成数量：'+this.codeDraft.count},{id:'codeDraft:days',text:'有效天数：'+this.codeDraft.days},{id:'codeDraft:note',text:'备注：'+(this.codeDraft.note||'未填写')},{id:'generateDraft',text:'生成兑换码'});}
     if(pending)result.web.underlay=this.model(false);
     return result;
   }
   private pageModel(includePending=true): ScreenModel {
+    if (includePending && this.cleanup) {
+      const { preview: { candidates }, excluded } = this.cleanup;
+      return { title: '批量清理无战绩账号', rows: [
+        { id: 'notice', text: candidates.length
+          ? `全站共 ${candidates.length} 个候选账号。已设口令的账号和真实新玩家也可能在内。删除不可恢复，可能同时清除他人的关联记录。有标注的账号默认保留。`
+          : '当前没有可清理的账号。' },
+        ...candidates.map(({ id, nickname, playerCode, risks }) => ({
+          id: 'cleanupItem:' + id, text: `${excluded.has(id) ? '□ 保留' : '☑ 删除'}  ${playerCode}  ${nickname}${risks.length ? '（涉及'+cleanupRiskLabel(risks)+'）' : ''}`,
+        })),
+        { id: 'confirm:no', text: '取消' },
+        { id: 'confirm:yes', text: `确认删除 ${candidates.length - excluded.size} 个` },
+      ] };
+    }
     if (includePending&&this.pending) return { title: '确认管理操作', rows: [{ id: 'notice', text: this.pending.label }, { id: 'confirm:yes', text: '确认执行' }, { id: 'confirm:no', text: '取消' }] };
     const codeEditor=this.special.codeEditorModel();if(codeEditor)return codeEditor;
     if(this.page==='special')return this.special.model();
@@ -90,6 +110,31 @@ export class AdminPanel {
   async handle(id: string, input: Input): Promise<'back' | void> {
     if(this.passphraseForm){const form=this.passphraseForm;const outcome=await form.handle(id,input,async phrase=>{await this.api.resetPassphrase(form.target.id,form.target.playerCode!,phrase);});if(outcome==='cancel'){this.passphraseForm=undefined;return;}if(outcome==='saved'){this.passphraseForm=undefined;await this.load('users');this.feedback='临时口令已重置，旧登录已退出；请线下告知本人，登录后须设置自己的私密口令。';}return;}
     if(this.page==='replay'&&id.startsWith('details:')){const key=id.slice(8);if(this.replayExpanded.has(key))this.replayExpanded.delete(key);else this.replayExpanded.add(key);return;}
+    if (this.cleanup) {
+      const { preview, excluded } = this.cleanup;
+      if (id === 'back' || id === 'confirm:no') this.cleanup = undefined;
+      if (id.startsWith('cleanupItem:')) {
+        const userId = id.slice('cleanupItem:'.length);
+        if (!preview.candidates.some(user => user.id === userId)) return;
+        if (excluded.has(userId)) excluded.delete(userId); else excluded.add(userId);
+      }
+      const selectedCount = preview.candidates.length - excluded.size;
+      if (id === 'confirm:yes' && selectedCount > 0) {
+        this.cleanup = undefined;
+        const epoch = this.loadEpoch;
+        const result = await this.api.deleteEmptyUsers(confirmCleanup(preview, excluded));
+        if (epoch !== this.loadEpoch) return;
+        await this.load('users');
+        if (this.loadEpoch === epoch + 1) this.feedback = `已清理 ${result.deletedCount} 个无战绩账号。`;
+      }
+      return;
+    }
+    if (id === 'cleanup' && this.page === 'users') {
+      const epoch = this.loadEpoch;
+      const preview = await this.api.previewEmptyUsers();
+      if (epoch === this.loadEpoch) this.cleanup = { preview, excluded: defaultCleanupExclusions(preview) };
+      return;
+    }
     if (id === 'back'||id==='admin:logout') {if(id==='admin:logout')this.onHide();return 'back';}
     if(id==='admin:refresh'){await this.load(this.page);return;}
     if(id==='admin:mode'){await this.load('settings');await this.handle('mode',input);return;}
@@ -97,7 +142,6 @@ export class AdminPanel {
     if (id === 'confirm:yes' && this.pending) { const action = this.pending.action; this.pending = undefined; await action(); this.user = undefined; await this.load(this.page === 'user' ? 'users' : this.page); return; }
     if (id === 'more:users' && this.page === 'users' && this.usersData.length < this.userTotal) { const epoch = this.loadEpoch; const result = await this.api.users(this.query, this.usersData.length); if (epoch === this.loadEpoch) { this.usersData.push(...result.users); this.userTotal = result.total; } return; }
     if (id === 'more:games' && this.page === 'games' && this.moreGames) { const epoch = this.loadEpoch; const result = await this.api.games(this.gamesData.length); if (epoch === this.loadEpoch) { this.gamesData.push(...result.games); this.moreGames = result.games.length === 20; } return; }
-    if (id === 'cleanup' && this.page === 'users') { this.pending = { label: '确定要清理所有无对局战绩的账户吗？有对局记录的玩家不会删除；无战绩账户将被清理并释放，此操作不可恢复。', action: () => this.api.deleteEmptyUsers(true) }; return; }
     if (id === 'copy:unused' && this.page === 'codes') {
       const unused = this.codesData.filter(code => !code.redeemedAt).map(code => `${code.code} (${code.days}天 - ${code.note || '无备注'})`);
       if (!unused.length) { this.feedback = '当前没有未使用兑换码'; return; }

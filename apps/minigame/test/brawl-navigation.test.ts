@@ -31,7 +31,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
       },
     }],
   });
-  const me = { id: '11111111-1111-4111-8111-111111111111', nickname: '行者', playerCode: '123456' };
+  const me = { id: '11111111-1111-4111-8111-111111111111', nickname: '行者', playerCode: '123456', hasPassphrase: true };
   const host = { id: '22222222-2222-4222-8222-222222222222', nickname: '洞主' };
   const storage = new Map<string, unknown>();
   const created: Settings[] = [];
@@ -47,7 +47,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
   let room: RoomView;
   let liveGame: GameState | undefined;
   const waitingRoom = (settings: Settings, hostId: string): RoomView => ({
-    id: '33333333-3333-4333-8333-333333333333', code: '123456', hostId, version: 1,
+    id: '33333333-3333-4333-8333-333333333333', code: '123456', hostId, viewerId:me.id, version: 1,
     phase: 'waiting', settings, members: [{ ...me, seat: 1, ready: false, online: true }], acceptingNewMembers: true,
   });
   const ctx = new Proxy<Record<string, unknown>>({}, { get(target, key) {
@@ -121,7 +121,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
       await settle();
     }
     const hit = visibleHit(id);
-    assert.ok(hit, 'visible control missing: ' + id);
+    assert.ok(hit, 'visible control missing: ' + id+' in '+frame.title+' '+hits.map(n=>n.id).join(','));
     const x = hit.x + hit.width / 2;
     const y = (Math.max(hit.clipTop ?? 44, hit.y) + Math.min(hit.clipBottom ?? 810, hit.y + hit.height)) / 2;
     touchStart({ touches: [{ clientX: x, clientY: y }] });
@@ -147,16 +147,25 @@ test('touch navigation preserves the game mode and sends versioned public draft 
 
   await tap('create');
   assert.equal(frame.web?.document?.settings?.brawlModeEnabled, true);
-  assert.equal(frame.web?.setupDetailsExpanded,false);
+  assert.equal(frame.web?.document?.setupTab,'rules');
   assert.ok(!visibleHit('setupDetailsToggle'),'frequent setup controls do not require a disclosure');
   await tap('brawlOrdealsEnabled', true);
   await tap('brawlPhantomVisionEnabled', true);
+  await tap('rolePreferenceEnabled',true);
+  await tap('preferenceMode',true);
+  await tap('settingChoice:value:deduction');
   await tap('createRoom', true,'up');
   assert.equal(created.length, 1);
   assert.equal(created[0]?.brawlModeEnabled, true);
   assert.equal(created[0]?.brawlOrdealsEnabled, false);
   assert.equal(created[0]?.brawlPhantomVisionEnabled, true);
   assert.equal(created[0]?.rejectionScope, 'mission');
+  assert.equal(created[0]?.preferenceMode,'deduction');
+  await tap('rolePreferences',true);
+  await tap('wish:role:sun_wukong',true);
+  await tap('wish:save');
+  assert.equal(commands.at(-1)?.type,'setRolePreferences');
+  assert.deepEqual(commands.at(-1)?.payload,{preferences:['sun_wukong']});
   await tap('leave');
 
   await tap('gameMode:classic');

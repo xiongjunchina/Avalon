@@ -23,6 +23,12 @@ if (tool === 'git') {
   if (args[0] === 'rev-parse') console.log(args.includes('--short') ? 'abc1234' : args.includes('FETCH_HEAD') ? process.env.MOCK_REMOTE : fs.readFileSync(process.env.MOCK_HEAD_FILE, 'utf8'));
   if (args[0] === 'merge' || args[0] === 'pull') fs.writeFileSync(process.env.MOCK_HEAD_FILE, process.env.MOCK_REMOTE);
 }
+if (tool === 'gh') {
+  if (process.env.MOCK_FAIL === 'api') process.exit(1);
+  const good = {event:'push', head_branch:'main', head_sha:process.env.MOCK_REMOTE, head_repository:{full_name:'team/Avalon'}, status:'completed', conclusion:'success', run_number:1};
+  const override = args.at(-1).includes('behavior.yml') ? JSON.parse(process.env.MOCK_CI) : {};
+  console.log(JSON.stringify({workflow_runs:override === null ? [] : [good, {...good,run_number:2,...override}]}));
+}
 if (tool === 'sha256sum') {
   const record = 'deploy/runtime/mafia-caddy-source.sha256';
   if (!fs.existsSync(record)) process.exit(1);
@@ -67,14 +73,14 @@ with open(os.environ['MOCK_LOG'], 'a') as log:
 sys.exit(1 if os.environ.get('MOCK_FAIL') == 'source-config' else 0)
 `;
 
-function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '', activeGames = ['0'] } = {}) {
+function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '', activeGames = ['0'], ci } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'avalon-ecs-update-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'deploy'));
   mkdirSync(join(dir, 'bin'));
   mkdirSync(join(dir, 'scripts'));
   writeFileSync(join(dir, 'scripts/configure-ecs-source.py'), sourceConfigurator);
-  for (const tool of ['git', 'docker', 'flock', 'sha256sum', 'curl']) {
+  for (const tool of ['git', 'docker', 'flock', 'sha256sum', 'curl', 'gh']) {
     writeFileSync(join(dir, 'bin', tool), fakeTool, { mode: 0o700 });
   }
   const envFile = join(dir, 'deploy/.env.ecs');
@@ -99,7 +105,7 @@ function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', aut
     writeFileSync(log + '.active-count', '0');
     const result = spawnSync('bash', [script, ...(automatic ? ['--if-changed'] : [])], {
       encoding: 'utf8',
-      env: { ...process.env, AVALON_DIR: dir, MOCK_LOG: log, MOCK_FAIL: failure, MOCK_QUOTE: quote, MOCK_BRANCH: branch, MOCK_HEAD_FILE: headFile, MOCK_REMOTE: remote, MOCK_CHANGED: changed, MOCK_ACTIVE_COUNTS: JSON.stringify(activeGames), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...overrides },
+      env: { ...process.env, AVALON_CI_REPOSITORY: ci === undefined ? '' : 'team/Avalon', MOCK_CI: JSON.stringify(ci), AVALON_DIR: dir, MOCK_LOG: log, MOCK_FAIL: failure, MOCK_QUOTE: quote, MOCK_BRANCH: branch, MOCK_HEAD_FILE: headFile, MOCK_REMOTE: remote, MOCK_CHANGED: changed, MOCK_ACTIVE_COUNTS: JSON.stringify(activeGames), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...overrides },
     });
     const commands = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
     assert.ok(!`${result.stdout}${result.stderr}`.includes('private-test-value'), 'private config must not appear in output');
@@ -241,7 +247,7 @@ test('scheduled updates with a real Git remote retry failed releases and reject 
   const dir = mkdtempSync(join(tmpdir(), 'avalon-auto-real-git-'));
   t.after(() => rmSync(dir, {recursive:true, force:true}));
   const source = join(dir,'source'), remote = join(dir,'origin.git'), checkout = join(dir,'checkout'), bin = join(dir,'bin');
-  const gitEnv = {...process.env, GIT_CONFIG_GLOBAL:'/dev/null', GIT_CONFIG_NOSYSTEM:'1'};
+  const gitEnv = {...process.env, AVALON_CI_REPOSITORY:'', GIT_CONFIG_GLOBAL:'/dev/null', GIT_CONFIG_NOSYSTEM:'1'};
   function git(cwd, ...args) {
     const result = spawnSync('git', args, {cwd, encoding:'utf8', env:gitEnv});
     assert.equal(result.status, 0, result.stderr);
@@ -356,40 +362,64 @@ test('portal mode restores the previous private configuration after failed publi
 });
 
 
-test('scheduled release defers active games before build without changing config or success record',t=>{
-  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['2']});
-  assert.equal(f.result.status,0,f.result.stderr);assert.match(f.result.stdout,/延后/);
-  assert.ok(!f.commands.some(c=>c.tool==='docker'&&(c.args.includes('build')||c.args.includes('up'))));
-  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
-  assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,1);
-  assert.doesNotMatch(f.result.stdout,/容器更新及健康等待已完成/);
+test('optional CI gate requires both workflows for the fetched SHA before merge', t => {
+  const {result, commands} = run(t, {automatic:true, deployed:oldRevision, ci:{}});
+  assert.equal(result.status, 0, result.stderr);
+  const queries = commands.filter(c => c.tool === 'gh');
+  assert.deepEqual(queries.map(c => c.args), ['repo-hygiene.yml','behavior.yml'].map(name =>
+    ['api','--hostname','github.com', `repos/team/Avalon/actions/workflows/${name}/runs?event=push&branch=main&head_sha=${newRevision}`]));
+  assert.ok(commands.indexOf(queries[1]) < commands.findIndex(c => c.args[0] === 'merge'));
 });
-test('scheduled release rechecks games started during build and defers before replacing apps',t=>{
-  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['0','1']});
-  assert.equal(f.result.status,0,f.result.stderr);assert.match(f.result.stdout,/延后/);
-  assert.ok(f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
-  assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
-  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
-  assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,2);
+for (const [reason, ci] of Object.entries({
+  missing:null, api:{}, stale:{head_sha:oldRevision}, failed:{conclusion:'failure'}, pending:{status:'queued'},
+  branch:{head_branch:'topic'}, fork:{head_repository:{full_name:'external/Avalon'}}, trigger:{event:'pull_request'},
+})) test('optional CI gate stops before merge for ' + reason, t => {
+  const f = run(t, {automatic:true, deployed:oldRevision, ci, failure:reason === 'api' ? 'api' : ''});
+  assert.notEqual(f.result.status, 0);
+  assert.match(f.result.stderr, /停止本次自动发布/);
+  assert.ok(!f.commands.some(c => c.args[0] === 'merge' || c.tool === 'docker'));
+  assert.equal(readFileSync(f.stateFile,'utf8').trim(), oldRevision);
 });
-for(const counts of [['ERROR'],['0','ERROR'],['not-a-count']])test('scheduled release fails closed for invalid active-game verification '+counts.join('/'),t=>{
-  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:counts});
-  assert.notEqual(f.result.status,0);assert.match(f.result.stderr,/进行中对局/);
-  assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
-  assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
-  if(counts[0]!=='0')assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
-});
-test('scheduled release uses short read-only game checks before and after build when idle',t=>{
-  const f=run(t,{automatic:true,deployed:oldRevision,activeGames:['0','0']});
-  assert.equal(f.result.status,0,f.result.stderr);
-  const checks=f.commands.map((c,i)=>({c,i})).filter(({c})=>c.tool==='docker'&&c.args.includes('psql'));
-  assert.equal(checks.length,2);
-  const build=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('build')),up=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('up'));
-  assert.ok(checks[0].i<build&&build<checks[1].i&&checks[1].i<up);
-  for(const {c}of checks){
-    assert.ok(c.args.includes('PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000'));
-    assert.ok(c.args.includes("SELECT count(*) FROM rooms WHERE phase='playing';"));
-    assert.ok(c.args.includes('ON_ERROR_STOP=1'));
-  }
-  assert.equal(readFileSync(f.stateFile,'utf8').trim(),newRevision);
-});
+
+for (const automatic of [true, false]) {
+  const label = automatic ? 'scheduled' : 'manual';
+  test(label+' release blocks active games before build without changing config or success record',t=>{
+    const f=run(t,{automatic,deployed:oldRevision,activeGames:['2']});
+    assert.equal(f.result.status,automatic ? 0 : 1,f.result.stderr);
+    assert.match(automatic ? f.result.stdout : f.result.stderr,automatic ? /延后/ : /重试手动发布/);
+    assert.ok(!f.commands.some(c=>c.tool==='docker'&&(c.args.includes('build')||c.args.includes('up'))));
+    assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+    assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,1);
+    assert.doesNotMatch(f.result.stdout,/容器更新及健康等待已完成/);
+  });
+  test(label+' release rechecks games started during build and stops before replacing apps',t=>{
+    const f=run(t,{automatic,deployed:oldRevision,activeGames:['0','1']});
+    assert.equal(f.result.status,automatic ? 0 : 1,f.result.stderr);
+    assert.match(automatic ? f.result.stdout : f.result.stderr,automatic ? /延后/ : /重试手动发布/);
+    assert.ok(f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
+    assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
+    assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+    assert.equal(f.commands.filter(c=>c.tool==='docker'&&c.args.includes('psql')).length,2);
+  });
+  for(const counts of [['ERROR'],['0','ERROR'],['not-a-count']])test(label+' release fails closed for invalid active-game verification '+counts.join('/'),t=>{
+    const f=run(t,{automatic,deployed:oldRevision,activeGames:counts});
+    assert.notEqual(f.result.status,0);assert.match(f.result.stderr,/进行中对局/);
+    assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('up')));
+    assert.equal(readFileSync(f.envFile,'utf8'),f.original);assert.equal(readFileSync(f.stateFile,'utf8').trim(),oldRevision);
+    if(counts[0]!=='0')assert.ok(!f.commands.some(c=>c.tool==='docker'&&c.args.includes('build')));
+  });
+  test(label+' release uses short read-only game checks before and after build when idle',t=>{
+    const f=run(t,{automatic,deployed:oldRevision,activeGames:['0','0']});
+    assert.equal(f.result.status,0,f.result.stderr);
+    const checks=f.commands.map((c,i)=>({c,i})).filter(({c})=>c.tool==='docker'&&c.args.includes('psql'));
+    assert.equal(checks.length,2);
+    const build=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('build')),up=f.commands.findIndex(c=>c.tool==='docker'&&c.args.includes('up'));
+    assert.ok(checks[0].i<build&&build<checks[1].i&&checks[1].i<up);
+    for(const {c}of checks){
+      assert.ok(c.args.includes('PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=5000'));
+      assert.ok(c.args.includes("SELECT count(*) FROM rooms WHERE phase='playing';"));
+      assert.ok(c.args.includes('ON_ERROR_STOP=1'));
+    }
+    assert.equal(readFileSync(f.stateFile,'utf8').trim(),newRevision);
+  });
+}

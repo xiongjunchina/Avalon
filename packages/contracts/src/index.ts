@@ -13,6 +13,8 @@ export const settingsSchema = z.object({
   autoRevealRoleEnabled: z.boolean().default(false),
   treasuresEnabled: z.boolean().default(false),
   rolePreferenceEnabled: z.boolean().default(false),
+  // Omitted by existing clients and presets. Wishes keep their original weight.
+  preferenceMode: z.enum(['friends', 'deduction']).optional(),
   brawlModeEnabled: z.boolean().default(false),
   brawlOrdealsEnabled: z.boolean().default(false),
   brawlPhantomVisionEnabled: z.boolean().default(false),
@@ -179,7 +181,7 @@ export interface RoomView {
   phase: 'waiting' | 'playing' | 'finished';
   acceptingNewMembers: boolean;
   game?: GameView;
-  selfRolePreferences?: Role[];
+  selfRolePreferences?: string[];
   hasPassword?: boolean;
   dedicatedRoomId?: string;
   dedicatedRoomName?: string;
@@ -236,6 +238,37 @@ export interface AdminUserSummary {
   friendsCount: number;
   createdAt: string;
   mustChangePassphrase?: boolean;
+}
+
+export interface AdminCleanupPreview {
+  batchId: string;
+  candidates: (Pick<AdminUserSummary, 'id' | 'playerCode' | 'nickname'> & {
+    risks: ('friends' | 'messages' | 'sharedRoom')[];
+  })[];
+}
+
+export interface AdminCleanupConfirmation {
+  batchId: string;
+  excludedIds: string[];
+  acceptedRiskIds: string[];
+  selectedCount: number;
+}
+
+export function cleanupRiskLabel(risks: AdminCleanupPreview['candidates'][number]['risks']) {
+  return risks.map(key => ({friends:'好友关系', messages:'私信', sharedRoom:'他人房间记录'})[key]).join('、');
+}
+
+export function defaultCleanupExclusions(preview: AdminCleanupPreview) {
+  return new Set(preview.candidates.filter(c => c.risks.length).map(c => c.id));
+}
+
+export function confirmCleanup(preview: AdminCleanupPreview, excluded: Set<string>): AdminCleanupConfirmation {
+  return {
+    batchId: preview.batchId,
+    excludedIds: [...excluded],
+    acceptedRiskIds: preview.candidates.filter(c => c.risks.length && !excluded.has(c.id)).map(c => c.id),
+    selectedCount: preview.candidates.length - excluded.size,
+  };
 }
 
 export interface AdminRoomSummary {
@@ -316,9 +349,39 @@ export interface RoundView {
   number: number; mission: number; captainId: string; team: string[];
   direction: 'clockwise' | 'counterclockwise';
   militaryWager?: boolean;
+  wagerCancelled?: boolean;
+  cancellation?: 'captain_changed' | 'team_disbanded' | 'member_banned';
   vote?: { approvals: number; rejections: number; abstentions?: number; passed: boolean; forced?: boolean; ballots?: Record<string, TeamBallot> };
-  result?: { successes: number; failures: number; passed: boolean; savingHairSaved?: boolean; cards?: Record<string, boolean>; masked?: boolean };
+  result?: { successes: number; failures: number; passed: boolean; savingHairSaved?: boolean; cards?: Record<string, boolean>; masked?: boolean;
+    /** End-only. An active player's report must never expose the real tally. */
+    settlement?: { rawFailures: number; afterSkills: number; effectiveFailures: number; reportedFailures: number };
+  };
 }
+export function proposalNotice(round: RoundView) {
+  const reason = round.cancellation && {
+    captain_changed: '领队更换，原提案已撤回。',
+    team_disbanded: '队伍解散，本次提案取消。',
+    member_banned: '队员受限，本次提案取消。',
+  }[round.cancellation];
+  return (reason ?? '') + (round.wagerCancelled ? '本轮军令状已取消。' : '');
+}
+
+// For terminal replays only. Never reconstruct missing historical effects.
+export function settlementText(result: NonNullable<RoundView['result']>) {
+  const s=result.settlement;
+  if(!s) return '';
+  const report=result.masked ? '迷雾隐藏' : s.reportedFailures+'败';
+  return '原牌 '+s.rawFailures+'败 → 法宝后 '+s.afterSkills+'败 → 判定 '+s.effectiveFailures+'败 · 局中战报 '+report;
+}
+
+export function adjustedVoteText(vote: NonNullable<RoundView['vote']>) {
+  if(!vote.ballots || vote.forced) return '';
+  const raw=Object.values(vote.ballots);
+  const yes=raw.filter(b=>b===true).length, no=raw.filter(b=>b===false).length, held=raw.length-yes-no;
+  if(yes===vote.approvals && no===vote.rejections && held===(vote.abstentions??0)) return '';
+  return '原票 '+yes+' 赞成、'+no+' 反对、'+held+' 弃权，以上为结算后票数。';
+}
+
 export interface GameResult {
   winner: Team | null;
   reason: 'three_failures' | 'five_rejections' | 'merlin_found' | 'merlin_survived' | 'early_merlin_found' | 'early_merlin_survived' | 'unanimous_abort' | 'host_ended' | 'offline_timeout';

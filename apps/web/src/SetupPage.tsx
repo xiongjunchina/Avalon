@@ -1,3 +1,5 @@
+import { Rejudge } from './Rejudge';
+import { PreferenceModeField } from './PreferenceModeField';
 import {useState,type CSSProperties,type ReactNode} from 'react';
 import {defaultAnonymousTeamVote,type Settings} from '@avalon/contracts';
 import {BRAWL_ROLE_REGISTRY} from '@avalon/game-core';
@@ -5,7 +7,7 @@ import {assetUrl} from './deployment';
 import {Modal} from './Modal';
 import {RoomCreationAccess,type CreationAccess} from './RoomAccess';
 import {buildSetupRoster,type SetupRosterItem} from './setup-roster';
-import {roleDescriptions,roleTreasures} from './role-descriptions';
+import {roleDescriptions,roleTreasures} from '../../../packages/contracts/src/role-descriptions.js';
 
 export type SetupTab='rules'|'roster';
 export interface SetupPageProps {
@@ -25,6 +27,7 @@ function SetupRoleDetail({item,onClose}:{item:SetupRosterItem;onClose:()=>void})
   </Modal>;
 }
 export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onChange,onReplaceSettings,onAccessChange,onCreate,onPractice,onBack,onGuide}:SetupPageProps){
+  const [drilling,setDrilling]=useState(false);
   const [inspected,setInspected]=useState<SetupRosterItem|null>(null);
   const roster=buildSetupRoster(settings),brawl=Boolean(settings.brawlModeEnabled);
   const invalidPassword=typeof access.password==='string'&&(access.password.length<4||access.password.length>8);
@@ -52,9 +55,11 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
         <div className="setup-c-select"><label htmlFor="setup-c-captain">队长分配</label><span className="setup-c-select-field"><select id="setup-c-captain" value={settings.captainMode} onChange={e=>onChange({captainMode:e.target.value as Settings['captainMode']})}><option value="seat_order">按座位循环</option><option value="random_order">开局打乱一次，整局循环</option></select></span></div>
         {!brawl&&<div className="setup-c-select"><label htmlFor="setup-c-rejections">流局计数</label><span className="setup-c-select-field"><select id="setup-c-rejections" value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5次判负</option><option value="mission">单次任务累计，5次判负</option></select></span></div>}
         <div className="setup-c-switches">{controls.map(c=><label className="setup-c-toggle" key={c.key}><span>{c.short??c.label}{c.note&&<small>{c.note}</small>}</span><input type="checkbox" role="switch" aria-label={c.label} checked={c.available!==false&&Boolean(settings[c.key])} disabled={c.available===false} onChange={e=>onChange({[c.key]:e.target.checked})}/></label>)}</div>
-        {brawl&&<p className="setup-c-rule-note">每难两流必发；第2—4难队长亲征可立军令状。心仪选角按偏好匹配；奇劫每难随机1张；画皮会混入1名假红。</p>}
+        <PreferenceModeField compact id="setup-c-preference" settings={settings} onChange={onChange}/>
+        {brawl&&<p className="setup-c-rule-note">每难两流必发；第2—4难队长亲征可立军令状。奇劫每难随机1张；画皮会混入1名假红。</p>}
       </section>
       <RoomCreationAccess compact value={access} onChange={onAccessChange} onSettings={onReplaceSettings}/>
+      <button type="button" className="setup-c-guide" onClick={()=>setDrilling(true)}>重判这一难 · 3 道推理题 <span>›</span></button>
       <p className="setup-c-voice-note">{settings.voiceChatEnabled?'网页语音需全员使用网页版，与微信语音不互通。':'普通房不启用内置语音，可同桌交流或自行通话。'}</p>
     </div>
     {tab==='roster'&&<section className="setup-c-tabpanel setup-c-roster" id="setup-c-roster" role="tabpanel" aria-labelledby="setup-c-roster-tab">
@@ -62,6 +67,7 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
       <div className="setup-c-roster-notes"><p className="setup-c-roster-note">{roster.note}</p>{roster.bonusNote&&<p className="setup-c-roster-note">{roster.bonusNote}</p>}</div>
       <button type="button" className="setup-c-guide" onClick={onGuide}>{brawl?'查看30位仙魔图鉴与规则':'查看角色图鉴与规则'} <span>›</span></button>
     </section>}
+    {drilling&&<Rejudge onClose={()=>setDrilling(false)}/>}
     {inspected&&<SetupRoleDetail item={inspected} onClose={()=>setInspected(null)}/>}
   </section>;
 }

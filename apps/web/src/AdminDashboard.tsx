@@ -1,6 +1,9 @@
 import { deployment } from './deployment';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { cleanupRiskLabel, confirmCleanup, defaultCleanupExclusions } from '@avalon/contracts';
 import type {
+  AdminCleanupConfirmation,
+  AdminCleanupPreview,
   AdminGameSummary,
   AdminOverview,
   AdminRoomSummary,
@@ -17,6 +20,53 @@ import { SpecialAdmin, PlayerCodeEditor } from './SpecialAdmin';
 import { adminRoomPhaseLabel } from './admin-room-state';
 import {AdminPassphraseReset} from './AdminPassphraseReset';
 
+function CleanupDialog({ preview, onCancel, onConfirm, busy }: {
+  preview: AdminCleanupPreview;
+  onCancel: () => void;
+  onConfirm: (confirmation: AdminCleanupConfirmation) => void;
+  busy: boolean;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [excluded, setExcluded] = useState(() => defaultCleanupExclusions(preview));
+  const selectedCount = preview.candidates.length - excluded.size;
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return (
+    <dialog ref={dialog} className="admin-cleanup" aria-labelledby="cleanup-title"
+      onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}>
+      <h2 id="cleanup-title">批量清理无战绩账号</h2>
+      <p>全站共 <b>{preview.candidates.length}</b> 个候选账号。已设口令的账号和真实新玩家也可能在内。</p>
+      <p className="admin-cleanup-risk">删除不可恢复，可能同时清除他人的关联记录。有标注的账号默认保留。</p>
+      <div className="admin-cleanup-list">
+        {preview.candidates.map(({ id, playerCode, nickname, risks }) => (
+          <label key={id}>
+            <input type="checkbox" checked={!excluded.has(id)} disabled={busy} onChange={() => setExcluded(old => {
+              const next = new Set(old);
+              if (next.has(id)) next.delete(id); else next.add(id);
+              return next;
+            })} />
+            <strong>{playerCode}</strong>
+            <bdi>{nickname}</bdi>
+            {!!risks.length && <small>涉及{cleanupRiskLabel(risks)}</small>}
+          </label>
+        ))}
+        {!preview.candidates.length && <p>当前没有可清理的账号。</p>}
+      </div>
+      {!!preview.candidates.length && <small>{preview.candidates.length > 4 ? '滚动核对名单' : '核对名单'}，取消勾选即可保留。</small>}
+      <footer>
+        <button type="button" disabled={busy} onClick={onCancel}>取消</button>
+        <button type="button" disabled={busy || !selectedCount}
+          onClick={() => onConfirm(confirmCleanup(preview, excluded))}>
+          {busy ? '清理中…' : `确认删除 ${selectedCount} 个`}
+        </button>
+      </footer>
+    </dialog>
+  );
+}
+
 interface AdminDashboardProps {
   onBackToGame: () => void;
 }
@@ -27,6 +77,8 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [loginInput, setLoginInput] = useState('');
   const [loginError, setLoginError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cleanup, setCleanup] = useState<AdminCleanupPreview>();
+  const [cleanupBusy, setCleanupBusy] = useState(false);
 
   // Tabs: 'overview' | 'strategy' | 'users' | 'rooms' | 'codes'
   const [activeTab, setActiveTab] = useState<'overview' | 'strategy' | 'users' | 'rooms' | 'codes' | 'special' | 'content'>('overview');
@@ -84,6 +136,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       if (res.status === 401) {
         sessionStorage.removeItem('avalon_admin_key');
         setIsAuthenticated(false);
+        setCleanup(undefined);
         throw new Error('口令失效，请重新登录');
       }
       const data = await res.json().catch(() => ({}));
@@ -133,6 +186,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const handleLogout = () => {
     sessionStorage.removeItem('avalon_admin_key');
     setAdminKey('');
+    setCleanup(undefined);
     setIsAuthenticated(false);
   };
 
@@ -299,17 +353,31 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     }
   };
 
-  const handleBatchDeleteEmptyUsers = async () => {
-    if (!confirm('⚠️ 批量清理确认：\n\n确定要一键清理系统中所有【无对局战绩（0局）】的仙籍与测试账号吗？\n\n· 有对局记录（哪怕1局）的仙友将受到严格保护，绝不删除。\n· 无战绩游离账号将被彻底清理并释放。\n\n是否继续执行批量清理？')) {
-      return;
-    }
+  const previewCleanup = async () => {
+    setCleanupBusy(true);
     try {
-      const res = await adminApi<{ deletedCount: number }>('/users/batch-delete-empty', {}, 'POST');
-      alert(`批量清理完成！共彻底删除了 ${res.deletedCount} 个无对局战绩的账号。`);
+      setCleanup(await adminApi<AdminCleanupPreview>('/users/batch-delete-empty/preview', {}));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '无法获取清理名单');
+    } finally {
+      setCleanupBusy(false);
+    }
+  };
+
+  const handleBatchDeleteEmptyUsers = async (confirmation: AdminCleanupConfirmation) => {
+    setCleanupBusy(true);
+    try {
+      const res = await adminApi<{ deletedCount: number }>('/users/batch-delete-empty', confirmation);
+      alert(`已清理 ${res.deletedCount} 个无战绩账号。`);
       void loadUsers(userSearchQuery);
       void loadOverview();
-    } catch (err: any) {
-      alert(err.message || '批量清理失败，请重试');
+    } catch (err) {
+      alert(err instanceof Error && err.message === 'CLEANUP_PREVIEW_STALE'
+        ? '名单已过期或账号状态有变，本次未删除。请重新预览。'
+        : '未能确认清理结果，请刷新用户列表后重新核对。');
+    } finally {
+      setCleanup(undefined);
+      setCleanupBusy(false);
     }
   };
 
@@ -712,12 +780,15 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   fontWeight: 600,
                   fontSize: '13px',
                 }}
-                onClick={handleBatchDeleteEmptyUsers}
-                title="一键清理所有0对局记录的游离或测试账号"
+                disabled={cleanupBusy}
+                onClick={previewCleanup}
+                title="预览全站可清理的无战绩账号"
               >
                 🗑️ 批量清理无战绩账号
               </button>
             </div>
+
+            {cleanup && <CleanupDialog preview={cleanup} busy={cleanupBusy} onCancel={() => setCleanup(undefined)} onConfirm={handleBatchDeleteEmptyUsers} />}
 
             {/* Desktop User Table */}
             <div className="admin-desktop-table admin-table-wrap">
