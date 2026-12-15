@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { defaultBrawlSettings, type Player, type RoomView, type RoundView } from '@avalon/contracts';
+import { defaultBrawlSettings, type GameResult, type Player, type RoomView, type RoundView } from '@avalon/contracts';
 import { createGame, projectGame } from '@avalon/game-core';
 import { BattleRound } from '../src/BattleRound.js';
 import { GamePanel } from '../src/GamePanel.js';
@@ -12,25 +12,48 @@ const players: Player[] = Array.from({ length: 12 }, (_, i) => ({ id: `p${i + 1}
 const round: RoundView = { number: 3, mission: 3, captainId: 'p5', team: ['p1', 'p2', 'p3', 'p4'], direction: 'clockwise', vote: { approvals: 4, rejections: 2, passed: true, ballots: {p1:true,p2:true,p3:false,p4:true,p5:false,p6:true} }, result: {successes:2,failures:2,passed:false} };
 const render = (r: RoundView, anonymous: boolean) => renderToStaticMarkup(createElement(BattleRound, { round:r, players:players.slice(0,6), anonymous }));
 
-test('a missed assassination keeps Tang Sanzang’s blue seat styling and identifies the target in details', () => {
+test('assassination names the revealed seats and marks only the settled target without changing camp styles', () => {
   const members = players.slice(0, 11).map(p => ({...p, ready:true, online:true}));
   const settings = {...defaultBrawlSettings, playerCount:11, rolePreferenceEnabled:true};
   const game = createGame('result-colors', members, settings, a => a, {
-    rolePreferences: {p1:['tang_seng'], p2:['nezha']},
+    rolePreferences: {p1:['tang_seng'], p2:['nezha'], p3:['hong_haier'], p5:['sun_wukong'], p7:['huangmei_laoguai']},
   }, () => 0.45);
   game.phase = 'finished';
-  function tangSeat(targetId:string) {
-    game.result = {winner:'blue', reason:'merlin_survived', targetId};
+  function resultPage(result:GameResult) {
+    game.result = result;
     const room:RoomView = {id:'room', code:'123456', hostId:'p1', version:1, phase:'finished', settings,
       acceptingNewMembers:false, members, game:projectGame(game, 'p1')};
-    const html = renderToStaticMarkup(createElement(GamePanel, {room, userId:'p1', disabled:false, connected:true, send:()=>{}}));
-    return html.split('data-player-id="p1"')[1]!.split('data-player-id="')[0]!;
+    return renderToStaticMarkup(createElement(GamePanel, {room, userId:'p1', disabled:false, connected:true, send:()=>{}}));
   }
-  const target = tangSeat('p1');
+  const seat = (html:string,id:string) => html.split(`data-player-id="${id}"`)[1]!.split('data-player-id="')[0]!;
+  const miss = resultPage({winner:'blue', reason:'merlin_survived', targetId:'p1'});
+  const target = seat(miss,'p1');
   assert.match(target, /is-revealed-blue/);
   assert.match(target, /唐三藏/);
   assert.match(target, /被刺/);
-  assert.equal(target.split('>')[0], tangSeat('p2').split('>')[0], 'being targeted must not change the seat classes');
+  const other = resultPage({winner:'blue', reason:'merlin_survived', targetId:'p2'});
+  assert.equal(target.split('>')[0], seat(other,'p1').split('>')[0], 'being targeted must not change the seat classes');
+  for (const [html,id,line,camp] of [
+    [miss,'p1','3号红孩儿 误刺 1号唐三藏','blue'],
+    [other,'p2','3号红孩儿 误刺 2号哪吒三太子','blue'],
+    [resultPage({winner:'blue', reason:'early_merlin_survived', targetId:'p7'}),'p7','3号红孩儿 误刺 7号黄眉老怪','red'],
+    [resultPage({winner:'red', reason:'merlin_found', targetId:'p5'}),'p5','3号红孩儿 命中 5号孙悟空','blue'],
+    [resultPage({winner:'red', reason:'early_merlin_found', targetId:'p5'}),'p5','3号红孩儿 命中 5号孙悟空','blue'],
+  ] as const) {
+    const summary = html.match(/<p class="ended-verdict-reason assassination-verdict">(.*?)<\/p>/)?.[1];
+    assert.equal(summary?.replace(/<[^>]*>/g,''),line);
+    assert.ok(summary?.includes(`data-team="${camp}"`));
+    assert.equal(html.match(/class="assassination-sword"/g)?.length,1);
+    const sword = seat(html,id).match(/<svg class="assassination-sword".*?<\/svg>/)?.[0];
+    assert.ok(sword);
+    assert.doesNotMatch(sword, /<(circle|ellipse|rect)\b/);
+  }
+  for (const result of [
+    {winner:'red',reason:'three_failures',targetId:'p1'},
+    {winner:'blue',reason:'merlin_survived',targetId:'unknown'},
+    {winner:'blue',reason:'merlin_survived',targetId:'p3'},
+    {winner:'blue',reason:'merlin_survived'},
+  ] as const) assert.doesNotMatch(resultPage(result), /assassination-sword|assassination-verdict/);
 });
 
 test('public votes cover the whole room; party has neutral portraits and task cards remain aggregate', () => {

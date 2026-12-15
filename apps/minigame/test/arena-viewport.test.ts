@@ -37,7 +37,9 @@ test('finished brawl seats show revealed teams even with a stale assassination t
  const target=seats().find(n=>n.id==='player:'+tang.id)!;
  assert.equal(target.selected,true);
  assert.ok(target.auxiliaryStatuses?.includes('锁定'));
+ assert.ok(seats().every(n=>!n.assassinationTarget));
  game.phase='finished';
+ game.assassinId=undefined;
  game.result={winner:'blue',reason:'merlin_survived',targetId:tang.id};
  game.revealedRoles={[tang.id]:'percival',[assassin.id]:'assassin'};
  game.revealedBrawlRoles={[tang.id]:'tang_seng',[assassin.id]:'hong_haier'};
@@ -46,6 +48,23 @@ test('finished brawl seats show revealed teams even with a stale assassination t
  assert.equal(blue.team,'blue');
  assert.equal(red.team,'red');
  assert.ok(result.every(n=>!n.selected));
+ assert.deepEqual(result.filter(n=>n.assassinationTarget).map(n=>n.id),[blue.id]);
+ const verdict=layoutWebScreen(f.model(),viewport).nodes.find(n=>n.id==='result-hero')!.assassination!;
+ assert.deepEqual([verdict.actor,verdict.verb,verdict.target,verdict.targetTeam],['2号红孩儿','误刺','1号唐三藏','blue']);
+});
+test('classic conclusion uses only the settled assassination and preserves the original reason',()=>{
+ const f=fixture(10),game=f.room.game!,merlin=game.players[4]!,assassin=game.players[2]!;
+ f.ui.targetId=game.players[0]!.id;
+ game.phase='finished';
+ game.revealedRoles={[merlin.id]:'merlin',[assassin.id]:'assassin'};
+ game.result={winner:'red',reason:'early_merlin_found',targetId:merlin.id};
+ const nodes=()=>layoutWebScreen(f.model(),viewport).nodes;
+ const result=nodes(),hero=result.find(n=>n.id==='result-hero')!,verdict=hero.assassination!;
+ assert.deepEqual([verdict.actor,verdict.verb,verdict.target],['3号红孩儿','命中','5号孙悟空']);
+ assert.equal(JSON.parse(hero.detail!).reason,'提前刺杀命中孙悟空');
+ assert.deepEqual(result.filter(n=>n.assassinationTarget).map(n=>n.id),['player:'+merlin.id]);
+ game.result={winner:'red',reason:'three_failures',targetId:merlin.id};
+ assert.ok(nodes().every(n=>!n.assassinationTarget&&!n.assassination));
 });
 test('compact mission button group fits with the established player list and five menus unchanged',()=>{
  for(const [width,height]of [[360,640],[360,650],[393,650],[393,700],[1280,800]])for(const brawl of [false,true]){

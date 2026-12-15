@@ -4,6 +4,7 @@ import {
   TABLE_ENTITY_FOOTPRINT, fitStableTableScene, fitTiltedTableScene, type TableRect, type TiltedTableScene,
 } from '../../../../packages/contracts/src/table-layout/index.js';
 import { missionSizeLabel, reasons } from '../../../web/src/game-presentation.js';
+import { assassinationResult, type AssassinationResult } from '../../../web/src/assassination-result.js';
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
 import type { RoomView, Settings, User } from '@avalon/contracts';
@@ -60,6 +61,8 @@ export interface WebNode extends HitRegion {
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
   roleText?: string;
+  assassination?: AssassinationResult;
+  assassinationTarget?: boolean;
   criticalStatuses?:string[];auxiliaryStatuses?:string[];metadataPinned?:string;
   avatarSize?:number; roleFontSize?:number; statusHeight?:number; metadataOffset?:number; metadataWidth?:number; metadataPage?:number; metadataKey?:string; rotation?:number; collisionRegions?:TableRect[];
   micState?: 'live' | 'speaking' | 'muted' | 'unjoined';
@@ -268,11 +271,12 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const shortPhase=proposing?(captain?.seat??'?')+'号'+(stage==='proposing'?'点将':'论道')+' '+selected.length+'/'+sizeLabel:stage==='mission'?'已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0):(model.rows.find(r=>r.id==='status')?.text.split(' · ').at(-1)??'等待操作');
     add('label','current-round','第'+game.mission+'难 · '+sizeLabel+(tightView?'人':' 人出征')+(game.failuresRequired>=2?' · 需2败':'')+' · '+(tightView&&!ended?shortPhase:wins+':'+losses),81,y,w-93,roundHeight,{skin:'current-summary',fontSize:11});y+=roundHeight+roundGap;
     const guardian=ended&&game.revealedRoles?assignLoyalGuardians(game.id,game.players,game.revealedRoles,game.rulesetVersion):{},demons=ended&&game.revealedRoles?assignFemaleDemons(game.id,game.players,game.revealedRoles):{};
+    const assassination=ended?assassinationResult(game,guardian,demons):undefined;
     const revealedName=(id:string)=>{const b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''],r=game.revealedRoles?.[id];return b?.name??(r?formatRoleName(r,guardian[id],demons[id]):'未知身份');};
     const phaseTop=y,phaseHeight=phoneArena?34:48;
     if(ended){const own=game.revealedRoles?.[web.user?.id??''],ownTeam=own?teamOf(own):web.ownTeam,headline=game.result!.winner===null?'本局不计胜负':game.result!.winner===ownTeam?'本局胜利！':'本局失败';
       const heroH=phoneArena?34:44;
-      add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=heroH+4;
+      add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',assassination,team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});y+=heroH+4;
     }else {
       const phaseW=w-24,lines=wrapText(phaseText,phaseW-8,t=>measureWebText(t,12,'sans','600'));
       if(stage==='mission'&&web.warning){
@@ -311,6 +315,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         ...(stage==='assassination'&&web.targetId===member.id?['锁定']:[]),
       ]:[];
       add('seat','player:'+member.id,member.nickname,cx-nodeW/2,py,nodeW,nodeH,{skin:'orbit-seat',criticalStatuses,auxiliaryStatuses,count:member.seat,avatarSize:stable.avatarSize,statusHeight:0,collisionRegions:orbit.cardRegions?.[index],fontSize:12,roleFontSize:11,selected:!ended&&(selected.includes(member.id)||web.targetId===member.id),selfPlayer:member.id===web.user?.id,online:m?.online,micState:playerMicState(web,member.id),team,roleText:ended?revealedName(member.id):undefined,
+        assassinationTarget:assassination?.targetId===member.id,
         badge:!ended&&stage!=='assassination'&&member.id===game.captainId?'👑 队长':undefined,teamStatus:!ended&&selected.includes(member.id)?(['mission','guanyin_window'].includes(stage)?'出征':'已选'):undefined,
         disabled:proposing&&game.captainId===web.user?.id&&!canSelectGamePlayer(game,web.user!.id,member.id),detail:voteDetail(member.id),
         image:b?'roles/'+b.artPrefix+'-160.webp':revealed?'roles/'+getRoleGalleryItem(revealed,guardian[member.id],demons[member.id]).artPrefix+'-160.webp':m?.avatarUrl??m?.wechatAvatarUrl??'emblems/'+(m?.avatar??'cards')+'.png'});

@@ -1,4 +1,5 @@
-import {type KeyboardEvent} from 'react';
+import {useId, type KeyboardEvent} from 'react';
+import {swordBadge, swordGradients, swordParts} from './assassination-sword';
 import {compactSeatRestrictions,seatCornerBadgeLayout} from './seat-status-layout';
 
 export interface SeatMetadataItem {
@@ -7,6 +8,30 @@ export interface SeatMetadataItem {
   className:string;
   title?:string;
   critical?:boolean;
+}
+
+export function AssassinationSword() {
+  const id = useId();
+  const { left, top, percent, viewBox, scale } = swordBadge;
+  const size = `${percent}%`;
+  return (
+    <svg className="assassination-sword" aria-hidden="true" viewBox={`0 0 ${viewBox} ${viewBox}`}
+      style={{ position:'absolute', left, top, width:size, height:size, pointerEvents:'none', zIndex:8 }}>
+      <defs>
+        {Object.entries(swordGradients).map(([name, {line:[x1,y1,x2,y2], stops}]) => (
+          <linearGradient key={name} id={id+name} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}>
+            {stops.map(([offset,color]) => <stop key={offset} offset={offset} stopColor={color}/>)}
+          </linearGradient>
+        ))}
+      </defs>
+      <g transform={`scale(${scale})`} strokeLinejoin="round">
+        {swordParts.map(({points,fill,stroke,width},i) => (
+          <polygon key={i} points={points.join(' ')} stroke={stroke} strokeWidth={width}
+            fill={fill.startsWith('#') ? fill : `url(#${id}${fill})`}/>
+        ))}
+      </g>
+    </svg>
+  );
 }
 
 /** Fixed B edge anchors, independent of captain, vote, phase and other badges. */

@@ -36,7 +36,8 @@ import { PartyBanner } from './PlayerToken';
 import { Modal } from './Modal';
 import { IdentityDetails } from './IdentityDetails';
 import { SeatMicBadge } from './SeatMicBadge';
-import { SeatCornerBadges, SeatMetadataStrip } from './SeatMetadataStrip';
+import { AssassinationSword, SeatCornerBadges, SeatMetadataStrip } from './SeatMetadataStrip';
+import { assassinationResult } from './assassination-result';
 import type { VoiceState } from './agora-voice';
 import type { EffectCue } from './audio-events';
 import { assetUrl } from './deployment';
@@ -421,6 +422,14 @@ export function GamePanel({
     voteStatusMap[userId] = {className:'chip-submitted',label:'任务牌已提交',icon:'▣',text:'任务牌已提交（牌型保密）'};
   }
 
+  const revealedLoyalGuardians = g.revealedRoles
+    ? assignLoyalGuardians(g.id, g.players, g.revealedRoles, g.rulesetVersion)
+    : {};
+  const revealedFemaleDemons = g.revealedRoles
+    ? assignFemaleDemons(g.id, g.players, g.revealedRoles)
+    : {};
+  const assassination = assassinationResult(g, revealedLoyalGuardians, revealedFemaleDemons);
+
   // Count precisely the rows that are actually rendered. Status text belongs
   // to the complete horizontal card footprint, never over a neighbour's face.
   const arenaBadges=new Map(arenaPlayers.map(p=>{
@@ -444,7 +453,7 @@ export function GamePanel({
     add(!ended&&activeOrdealId==='selfless_captain'&&isCaptain&&['proposing','discussion'].includes(effectivePhase),'badge-banned','避嫌','触发舍己为公奇劫，队长本难不可自选上车');
     add(g.phase==='assassination'&&self?.role==='assassin'&&(g.selfBrawl?.dapengExcludedPlayerId===p.id||g.selfBrawl?.shituoExcludedPlayerId===p.id),'badge-banned','排除','已排除此人非齐天大圣');
     add(g.phase==='assassination'&&target===p.id,'badge-assassinated','锁定');
-    add(ended&&g.result?.targetId===p.id,'badge-assassinated','被刺');
+    add(assassination?.targetId===p.id,'badge-assassinated','被刺');
     const vote=voteStatusMap[p.id];
     if(vote)badges.push({className:vote.className,text:vote.label,title:vote.text});
     return [p.id,badges] as const;
@@ -492,13 +501,6 @@ export function GamePanel({
   const missionRounds = inspectMission
     ? g.rounds.filter(r => r.mission === inspectMission)
     : [];
-  const revealedLoyalGuardians = g.revealedRoles
-    ? assignLoyalGuardians(g.id, g.players, g.revealedRoles, g.rulesetVersion)
-    : {};
-  const revealedFemaleDemons = g.revealedRoles
-    ? assignFemaleDemons(g.id, g.players, g.revealedRoles)
-    : {};
-
   const missionBallot = (
     <form
       className="mission-vote-form"
@@ -588,15 +590,9 @@ export function GamePanel({
           const myTeam = myBrawlRole?.camp ?? (myRevealedRole ? roleTeam(myRevealedRole) : self?.team);
           const winnerTeam = g.result.winner;
           const isPersonalWin = winnerTeam && myTeam ? winnerTeam === myTeam : null;
-          const targetRole =
-            g.result.targetId && g.revealedRoles ? g.revealedRoles[g.result.targetId] : undefined;
-          const targetLoyalGuardian = g.result.targetId ? revealedLoyalGuardians[g.result.targetId] : undefined;
-          const targetBrawlId = g.result.targetId ? g.revealedBrawlRoles?.[g.result.targetId] : undefined;
-          const targetRoleName = targetBrawlId ? BRAWL_ROLE_REGISTRY[targetBrawlId]?.name
-            : targetRole ? formatRoleName(targetRole, targetLoyalGuardian,
-                g.result.targetId ? revealedFemaleDemons[g.result.targetId] : undefined) : undefined;
-          const fullReason = `${reasons[g.result.reason]}${g.result.targetId
-            ? `，刺杀目标为 ${name(g.result.targetId)}${targetRoleName ? `（${targetRoleName}）` : ''}` : ''}。`;
+          const targetRoleName = assassination?.targetRoleName;
+          const fullReason = `${reasons[g.result.reason]}${assassination
+            ? `，刺杀目标为 ${name(assassination.targetId)}${targetRoleName ? `（${targetRoleName}）` : ''}` : ''}。`;
           return (
             <section
               className={[
@@ -662,10 +658,14 @@ export function GamePanel({
                       : '🗡️ 红方获胜'
                     : '⚖️ 未分胜负'}
                 </span>
-                <p className="ended-verdict-reason">
-                  {reasons[g.result.reason]}。
-                </p>
-                {g.result.targetId && <button type="button" className="ended-result-details-trigger"
+                {assassination ? (
+                  <p className="ended-verdict-reason assassination-verdict">
+                    <span>{assassination.actor}</span>{' '}
+                    <b>{assassination.verb}</b>{' '}
+                    <span data-team={assassination.targetTeam}>{assassination.target}</span>
+                  </p>
+                ) : <p className="ended-verdict-reason">{reasons[g.result.reason]}。</p>}
+                {assassination && <button type="button" className="ended-result-details-trigger"
                   aria-label="查看结局详情" onClick={()=>setResultDetails(fullReason)}>详情 ›</button>}
               </div>
 
@@ -889,6 +889,7 @@ export function GamePanel({
                   title={member?.online === false ? '离线' : '在线'}
                 />
                 <SeatCornerBadges items={arenaBadges.get(p.id)!.map((badge,index)=>({...badge,key:String(index)}))} avatarSize={fittedArena?.avatarSize??44}/>
+                {assassination?.targetId === p.id && <AssassinationSword/>}
                 <SeatMicBadge
                   playerId={p.id}
                   userId={userId}

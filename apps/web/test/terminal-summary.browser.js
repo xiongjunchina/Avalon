@@ -21,12 +21,14 @@ async (page, artifacts) => {
         const rolePreferences=count===11?{[players[0].id]:['tang_seng'],[players[4].id]:['sun_wukong']}:undefined;
         const state=createGame('terminal-preview',players,settings,a=>a,{randomBelow:()=>0n,rolePreferences},()=>0.45);state.phase='proposing';state.confirmed=players.map(x=>x.id);state.captainIndex=2;
         const user={...players[0],playerCode:'246813',hasPassphrase:true},proposing=projectGame(state,user.id),cases={};
-        const scenarios=[['three_failures','red'],['merlin_survived','blue',players[count===11?0:2].id],['unanimous_abort',null]];
+        const miss=players.find(p=>state.brawlRoles[p.id]==='tang_seng').id;
+        const hit=players.find(p=>state.brawlRoles[p.id]==='sun_wukong').id;
+        const scenarios=[['three_failures','red'],['merlin_survived','blue',miss],['unanimous_abort',null]];
         if(count===11){
           if(state.brawlRoles[user.id]!=='tang_seng'||state.brawlRoles[players[4].id]!=='sun_wukong')throw Error('Incorrect Tang Sanzang / Wukong fixture');
           scenarios.push(['early_merlin_found','red',players[4].id]);
         }
-        if(count===10)scenarios.push(['early_merlin_survived','blue',players[2].id],['five_rejections','red'],['early_merlin_found','red',players[2].id],['merlin_found','red',players[2].id],['host_ended',null],['offline_timeout',null]);
+        if(count===10)scenarios.push(['early_merlin_survived','blue',players[2].id],['five_rejections','red'],['early_merlin_found','red',hit],['merlin_found','red',hit],['host_ended',null],['offline_timeout',null]);
         for(const [key,winner,target] of scenarios){
           state.phase=winner?'finished':'aborted';state.result={winner,reason:key,...(target?{targetId:target}:{})};cases[key]=projectGame(state,user.id);
         }
@@ -69,17 +71,30 @@ async (page, artifacts) => {
         }
         await p.screenshot({path:out+'/'+v.width+'-'+reason+'.png'});
         if(v.width===637&&reason==='three_failures')await p.locator('.arena-phase-slot').screenshot({path:out+'/637-result-banner.png'});
+        const swords=await p.locator('.assassination-sword').count();
+        if(swords!==(game.result.targetId?1:0))failures.push('Wrong number of swords');
         if(game.result.targetId){
+          const actor=game.players.find(x=>game.revealedRoles[x.id]==='assassin');
+          const target=game.players.find(x=>x.id===game.result.targetId);
+          const label=await p.locator('[data-player-id="'+target.id+'"] .ended-seat-role-pill').textContent();
+          const expected=actor.seat+'号红孩儿 '+(game.result.reason.endsWith('_found')?'命中':'误刺')+' '+target.seat+'号'+label;
+          if(await p.locator('.assassination-verdict').textContent()!==expected)failures.push('Expected visible verdict '+expected);
           const colors=await p.locator('[data-player-id="'+game.result.targetId+'"]').evaluate(seat=>{
+            const mark=seat.querySelector('.assassination-sword'),rect=mark?.getBoundingClientRect();
+            const anchor=seat.querySelector('.flank-avatar-wrap').getBoundingClientRect();
+            const swordOK=rect&&Math.abs(rect.x-anchor.x+1)<.1&&Math.abs(rect.y-anchor.y+2)<.1
+              &&Math.abs(rect.width-anchor.width*.43)<.1&&Math.abs(rect.height-anchor.height*.43)<.1
+              &&getComputedStyle(mark).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(mark).boxShadow==='none';
             const avatar=getComputedStyle(seat.querySelector('.seat-card-avatar'));
             const name=getComputedStyle(seat.querySelector('.flank-nameplate'));
             const camp=seat.classList.contains('is-revealed-blue')?'blue':seat.classList.contains('is-revealed-red')?'red':null;
             const peer=[...document.querySelectorAll('.is-ended-card.is-revealed-'+camp)].find(s=>s!==seat);
-            return {camp,avatar:avatar.borderTopColor,name:name.borderTopColor,glow:avatar.boxShadow,
+            return {camp,swordOK,avatar:avatar.borderTopColor,name:name.borderTopColor,glow:avatar.boxShadow,
               peerGlow:getComputedStyle(peer.querySelector('.seat-card-avatar')).boxShadow,
               targetDetail:seat.querySelector('.arena-seat-meta').getAttribute('aria-label')};
           });
           sample.targetColors=colors;
+          if(!colors.swordOK)failures.push('Expected transparent upper-left sword on target only');
           if(colors.avatar!==colors.name||colors.glow!==colors.peerGlow)failures.push('Assassination overrode revealed camp styling');
           if(v.count===11&&colors.camp!=='blue')failures.push('Tang Sanzang and Wukong must stay blue');
           if(reason==='classic_female_target'&&colors.camp!=='red')failures.push('Red target must stay red');

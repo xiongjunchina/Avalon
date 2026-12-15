@@ -1,4 +1,5 @@
 import {CORE_ACTION_STYLE as actionStyle} from '../../../web/src/core-action-style.js';
+import {paintAssassinationSword} from '../../../web/src/assassination-sword.js';
 import {compactSeatRestrictions,seatCornerBadgeLayout} from '../../../web/src/seat-status-layout.js';
 import {theme, paper, blueCard, redCard, greenCard, goldButton} from './theme.js';
 import {ScrollRasterCache} from './scroll-raster-cache.js';
@@ -383,6 +384,23 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     fill(ctx,n,gradient(ctx,n,n.team==='red'?redCard:n.team==='blue'?greenCard:paper),14,theme.border);
     const tight=n.height<45;
     write(n.text,n.x+12,n.y+(tight?11:17),n.width-24,tight?16:20,'left',display,'700',info.won?theme.success:theme.danger);
+    if(n.assassination){
+      const {actor,verb,target,targetTeam}=n.assassination;
+      const targetInk=targetTeam==='blue'?'#075c91':targetTeam==='red'?'#a00e24':theme.text;
+      const parts=[[actor,theme.text],[verb,'#773360'],[target,targetInk]] as const;
+      ctx.save();
+      ctx.font=resolvedFont(sans,n.height<40?11:12,'700').font;
+      ctx.textAlign='left';ctx.textBaseline='middle';
+      const widths=parts.map(([label])=>ctx.measureText(label).width);
+      const total=widths.reduce((a,b)=>a+b,0),available=n.width-24;
+      const gap=clamp(2,(available-total)/2,5);
+      // Fit the whole sentence together so the target never gets an ellipsis.
+      ctx.translate(n.x+12,n.y+(tight?27:42));
+      if(total+2*gap>available)ctx.scale(available/(total+2*gap),1);
+      let x=0;
+      parts.forEach(([label,color],i)=>{ctx.fillStyle=color;ctx.fillText(label,x,0);x+=widths[i]!+gap;});
+      ctx.restore();return;
+    }
     write(info.reason??'',n.x+12,n.y+(tight?27:42),n.width-24,tight?10:12,'left',sans,'500',theme.text);return;
   }
   if(n.skin==='orbit-seat'){
@@ -403,6 +421,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
       ctx.beginPath();ctx.arc(cx,py+d/2,d/2-1,0,Math.PI*2);ctx.strokeStyle='#6d28d9';ctx.lineWidth=3;strokeFrame(ctx);ctx.restore();
     }
     const corners=seatCornerBadgeLayout(d),avatarX=cx-d/2;
+    if(n.assassinationTarget)paintAssassinationSword(ctx,avatarX,py,d);
     const corner=(kind:'captain'|'vote',symbol:string,surface:string,foreground:string)=>{
       const anchor=corners[kind],x=avatarX+anchor.x,y=py+anchor.y,size=corners.size;
       circle(ctx,x+size/2,y+size/2,size/2,surface,kind==='captain'?'#fefcf5':'#fff8df');

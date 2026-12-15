@@ -874,6 +874,12 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   flex:1 1 auto; min-width:0; margin:0 !important; white-space:nowrap;
   font:700 12px/16px var(--sans) !important;
 }
+.is-live-table .game-play-priority .arena-phase-slot .assassination-verdict {
+  display:flex; align-items:center; gap:4px; font-weight:800 !important;
+}
+.assassination-verdict b { color:#773360; font-weight:900; }
+.assassination-verdict [data-team="blue"] { color:#075c91; }
+.assassination-verdict [data-team="red"] { color:#a00e24; }
 .is-live-table .game-play-priority .arena-phase-slot .ended-result-details-trigger {
   flex:0 0 auto; width:auto !important; height:16px !important; min-height:0 !important; min-width:0 !important;
   padding:0 2px !important; margin:0 !important; border:0 !important; border-radius:0;
