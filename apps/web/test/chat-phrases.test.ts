@@ -11,13 +11,14 @@ const friendsPhrases = [
   '这把我如果是坏人，我把火机吃了。',
   '你这个发言显然没有逻辑啊；',
   '我觉得陈欣的发言很正啊。',
+  '稳啦！！',
 ];
 
-test('shared room-chat phrases prepend the seven friends phrases and retain the existing shortcuts', async () => {
-  assert.deepEqual(ROOM_CHAT_PHRASES.slice(0, 7), friendsPhrases);
-  assert.equal(ROOM_CHAT_PHRASES.length, 17);
-  assert.equal(new Set(ROOM_CHAT_PHRASES).size, 17);
-  assert.equal(ROOM_CHAT_PHRASES[7], '我是取经好人');
+test('shared room-chat phrases prepend the friends phrases and retain the existing shortcuts', async () => {
+  assert.deepEqual(ROOM_CHAT_PHRASES.slice(0, friendsPhrases.length), friendsPhrases);
+  assert.equal(ROOM_CHAT_PHRASES.length, 18);
+  assert.equal(new Set(ROOM_CHAT_PHRASES).size, 18);
+  assert.equal(ROOM_CHAT_PHRASES[friendsPhrases.length], '我是取经好人');
   assert.equal(ROOM_CHAT_PHRASES.at(-1), '相信我，我带飞');
   const panel = new PlayerPanel({} as any, { id: 'local-user', nickname: '行者' });
   await panel.open('roomchat', { roomId: 'local-fixture' });
@@ -34,5 +35,5 @@ test('WeChat sends each new phrase unchanged through the existing room-chat API'
     assert.equal(await panel.handle(`quick:${i}`, async () => undefined), 'back');
     assert.deepEqual(calls.at(-1), { roomId: 'local-fixture', text });
   }
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, friendsPhrases.length);
 });

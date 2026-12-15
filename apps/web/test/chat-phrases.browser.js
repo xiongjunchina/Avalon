@@ -32,7 +32,7 @@ async (page, { outputDir }) => {
         globalThis.openChatReview = () => root.render(createElement(ChatDrawer, { roomId: 'local-chat-room', messages: [], onClose: () => root.render(null) }));
       });
       const expected = await p.evaluate(async () => (await import('/@id/@avalon/contracts')).ROOM_CHAT_PHRASES);
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         await p.evaluate(() => globalThis.openChatReview());
         const chips = p.locator('.chat-tactical-chip'); await chips.first().waitFor();
         check(JSON.stringify(await chips.allTextContents()) === JSON.stringify(expected), 'Web phrase order differs');
@@ -41,6 +41,10 @@ async (page, { outputDir }) => {
           await p.screenshot({ path: `${outputDir}/web-${width}-first.png` });
           await chips.last().scrollIntoViewIfNeeded();
           await p.screenshot({ path: `${outputDir}/web-${width}-last.png` });
+        }
+        if (expected[i] === '稳啦！！') {
+          await chips.nth(i).scrollIntoViewIfNeeded();
+          await p.screenshot({ path: `${outputDir}/web-${width}-new-phrase.png` });
         }
         await chips.nth(i).click();
         await p.locator('.chat-drawer-sheet').waitFor({ state: 'hidden' });
@@ -77,9 +81,17 @@ async (page, { outputDir }) => {
         return { count: first.length, rows: new Set(first.map(n => n.y)).size, first: first[0].text, last: first.at(-1).text,
           longest: Math.max(...first.map(n => n.width)), clipWidth: first[0].clipRight - first[0].clipLeft };
       });
-      check(canvas.count === 17 && canvas.rows === 1 && canvas.first === expected[0] && canvas.last === expected.at(-1), 'WeChat phrase order or row layout differs');
+      check(canvas.count === expected.length && canvas.rows === 1 && canvas.first === expected[0] && canvas.last === expected.at(-1), 'WeChat phrase order or row layout differs');
       check(canvas.longest <= canvas.clipWidth, 'A new phrase cannot fit when scrolled into view');
       await p.screenshot({ path: `${outputDir}/canvas-${width}-first.png` });
+      const newPhraseVisible = await p.evaluate(() => {
+        const review = globalThis.chatReviewCanvas, target = review.first.find(n => n.text === '稳啦！！');
+        if (!target) return false;
+        const node = review.draw(target.x - target.clipLeft).find(n => n.id === target.id);
+        return node.x >= node.clipLeft && node.x + node.width <= node.clipRight;
+      });
+      check(newPhraseVisible, 'The new phrase is clipped');
+      await p.screenshot({ path: `${outputDir}/canvas-${width}-new-phrase.png` });
       const lastVisible = await p.evaluate(() => {
         const chips = globalThis.chatReviewCanvas.draw(1e6), last = chips.at(-1);
         return last.x >= last.clipLeft && last.x + last.width <= last.clipRight + .1;
