@@ -84,28 +84,36 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     for(const [i,[id,label]] of jumps.entries()){const bw=widths[i]!;button(id!,label!,y+7,{skin:'round-jump',fontSize:12,weight:'600',lines:[label!],selected:i>0&&model.activeRound===Number(id!.slice(11)),clipLeft:x+7,clipRight:x+w-7,scrollMaxX:max},px,bw,adminReplay?28.796875:36);px+=bw+6;}
   };
   if(drawer){
+    const quick=model.rows.filter(r=>r.id.startsWith('quick:')),quickWidth=v.width-28;
+    let qx=14,qy=32,rowHeight=0;
+    const quickRows=quick.map(r=>{
+      const width=Math.min(quickWidth,measure(r.text,12,'sans','500')+24),lines=wrapText(r.text,width-24,t=>measure(t,12,'sans','500')),height=Math.max(28,lines.length*18+10);
+      if(qx>14&&qx+width>v.width-14){qx=14;qy+=rowHeight+6;rowHeight=0;}
+      const item={...r,x:qx,y:qy,width,height,lines};qx+=width+6;rowHeight=Math.max(rowHeight,height);return item;
+    });
+    const quickHeight=qy+rowHeight+12;
     const messages=doc.messages??[], streamRows=messages.map(msg=>{const split=msg.name.indexOf(' '),seat=split<0?'旁观':msg.name.slice(0,split),name=(split<0?msg.name:msg.name.slice(split+1))+'：',seatWidth=measure(seat,11,'sans','700'),nw=measure(name,13,'sans','600'),textWidth=measure(msg.text,13),free=v.width-28-nw-32,sw=Math.max(11,Math.min(seatWidth,free*seatWidth/(seatWidth+textWidth))),mw=Math.max(30,v.width-28-sw-nw-16),lines=wrapText(msg.text,mw-16,t=>measure(t,13));return {msg,seat,name,sw,nw,mw,lines,h:lines.length*18.2+6};});
     const emptyLines=wrapText('暂无法坛发言，点击上方密语或输入打字传音',v.width-28,t=>measure(t,12)),streamNatural=messages.length?Math.max(70,20+streamRows.reduce((sum,r)=>sum+r.h+8,0)):52+emptyLines.length*25;
     const noticeLines=wrapText(CHAT_CONTENT_SAFETY_NOTICE,v.width-28,t=>measure(t,11)),noticeH=noticeLines.length*16.5+12;
-    const h=Math.min(available*.6,195+streamNatural+noticeH),fy=bottom-h,streamTop=fy+140,streamBottom=bottom-55-noticeH,streamH=streamBottom-streamTop,maxScroll=Math.max(0,streamNatural-streamH),scroll=Math.min(maxScroll,Math.max(0,model.scroll??0));
+    const bodyNatural=quickHeight+streamNatural,h=Math.min(available*.9,67+bodyNatural+noticeH+55),fy=bottom-h,bodyTop=fy+67,bodyBottom=bottom-55-noticeH,maxScroll=Math.max(0,bodyNatural-(bodyBottom-bodyTop)),scroll=Math.min(maxScroll,Math.max(0,model.scroll??0)),clip={clipTop:bodyTop,clipBottom:bodyBottom};
     add('panel','dialog-frame','',0,fy,v.width,h,{skin:'chat-sheet',fixed:true});
     button(model.web!.backId??'back','',fy+10,{skin:'chat-handle',fixed:true},v.width/2-20,40,4);
     txt('chat-title','💬 法坛传音',fy+30,15,{skin:'chat-copy',weight:'700',tone:'gold',fixed:true,lineHeight:22.5},16,111);
     txt('chat-hint','（实时全场冒泡）',fy+33,11,{skin:'chat-copy',tone:'muted',fixed:true,lineHeight:16.5},114,110);
     button(model.web!.backId??'back','✕ 关闭',fy+26,{skin:'chat-close',fontSize:12.5,weight:'600',fixed:true},v.width-80.05,64.05,30);
-    add('panel','chat-tactical-section','',0,fy+67,v.width,73,{skin:'chat-tactical',fixed:true});
-    txt('chat-tactical-label','⚡ 常用密语（横滑浏览 · 点击直接秒发）：',fy+75,11,{skin:'chat-copy',weight:'600',tone:'muted',fixed:true,lineHeight:16},14,v.width-28);
-    const quick=model.rows.filter(r=>r.id.startsWith('quick:')),widths=quick.map(r=>measure(r.text,12,'sans','500')+24),maxX=Math.max(0,widths.reduce((sum,n)=>sum+n+6,0)-6-v.width+28);let qx=14-Math.min(maxX,Math.max(0,model.horizontalScroll??0));
-    quick.forEach((r,i)=>{button(r.id,r.text,fy+99,{skin:'chat-quick',fontSize:12,weight:'500',fixed:true,clipLeft:14,clipRight:v.width-14,scrollMaxX:maxX},qx,widths[i]!,28);qx+=widths[i]!+6;});
+    add('panel','chat-tactical-section','',0,bodyTop-scroll,v.width,quickHeight,{skin:'chat-tactical',...clip});
+    txt('chat-tactical-label','⚡ 常用密语（点击直接发送）：',bodyTop+8-scroll,11,{skin:'chat-copy',weight:'600',tone:'muted',lineHeight:16,...clip},14,quickWidth);
+    for(const r of quickRows)button(r.id,r.text,bodyTop+r.y-scroll,{skin:'chat-quick',fontSize:12,weight:'500',lines:r.lines,lineHeight:18,clipLeft:14,clipRight:v.width-14,...clip},r.x,r.width,r.height);
+    const streamTop=bodyTop+quickHeight;
     let my=streamTop+10-scroll;
-    for(const r of streamRows){const clip={clipTop:streamTop,clipBottom:streamBottom};txt('chat-seat:'+r.msg.id,r.seat,my+5,11,{skin:'chat-copy',weight:'700',tone:'blue',lineHeight:15.4,...clip},14,r.sw);txt('chat-name:'+r.msg.id,r.name,my+3,13,{skin:'chat-copy',weight:'600',tone:'gold',lineHeight:18.2,...clip},22+r.sw,r.nw);add('label','chat:'+r.msg.id,r.msg.text,30+r.sw+r.nw,my,Math.min(r.mw,Math.max(...r.lines.map(t=>measure(t,13)))+16),r.h,{skin:'chat-bubble',lines:r.lines,fontSize:13,lineHeight:18.2,...clip});my+=r.h+8;}
-    if(!messages.length)add('label','chat-empty','暂无法坛发言，点击上方密语或输入打字传音',14,streamTop+26-scroll,v.width-28,emptyLines.length*25,{skin:'chat-copy',tone:'muted',fontSize:12,lines:emptyLines,lineHeight:25,align:'center',clipTop:streamTop,clipBottom:streamBottom});
-    txt('chat-content-safety',CHAT_CONTENT_SAFETY_NOTICE,streamBottom+6,11,{skin:'chat-copy',tone:'muted',fixed:true,lines:noticeLines,lineHeight:16.5},14,v.width-28);
+    for(const r of streamRows){txt('chat-seat:'+r.msg.id,r.seat,my+5,11,{skin:'chat-copy',weight:'700',tone:'blue',lineHeight:15.4,...clip},14,r.sw);txt('chat-name:'+r.msg.id,r.name,my+3,13,{skin:'chat-copy',weight:'600',tone:'gold',lineHeight:18.2,...clip},22+r.sw,r.nw);add('label','chat:'+r.msg.id,r.msg.text,30+r.sw+r.nw,my,Math.min(r.mw,Math.max(...r.lines.map(t=>measure(t,13)))+16),r.h,{skin:'chat-bubble',lines:r.lines,fontSize:13,lineHeight:18.2,...clip});my+=r.h+8;}
+    if(!messages.length)add('label','chat-empty','暂无法坛发言，点击上方密语或输入打字传音',14,streamTop+26-scroll,v.width-28,emptyLines.length*25,{skin:'chat-copy',tone:'muted',fontSize:12,lines:emptyLines,lineHeight:25,align:'center',...clip});
+    txt('chat-content-safety',CHAT_CONTENT_SAFETY_NOTICE,bodyBottom+6,11,{skin:'chat-copy',tone:'muted',fixed:true,lines:noticeLines,lineHeight:16.5},14,v.width-28);
     add('panel','chat-input-bar','',0,bottom-55,v.width,55,{skin:'chat-input-bar',fixed:true});
     button('chat:input','🎙️',bottom-46,{skin:'chat-mic',fontSize:18,fixed:true},12,38,38);
     button('chat:input',doc.chatDraft||'输入传音，或用手机键盘语音输入…',bottom-46,{skin:'chat-input',fontSize:13.5,fixed:true,muted:!doc.chatDraft},58,v.width-136,38);
     button('chat:sendroom','发送',bottom-46,{skin:'chat-send',fontSize:14,weight:'700',fixed:true,disabled:!doc.chatDraft?.trim()},v.width-70,58,38);
-    return {nodes,maxScroll,contentTop:streamTop,contentBottom:streamBottom};
+    return {nodes,maxScroll,contentTop:bodyTop,contentBottom:bodyBottom};
   }
   const renderRounds=(rounds:RoundView[],players:Player[],anonymous:boolean)=>{
       const roundFace=adminReplay?'system':'sans';

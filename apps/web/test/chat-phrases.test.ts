@@ -4,18 +4,19 @@ import { ROOM_CHAT_PHRASES } from '@avalon/contracts';
 import { PlayerPanel } from '../../minigame/src/screens/player-panel';
 
 const friendsPhrases = [
-  '菊肆已经很明朗了；',
-  '我肯定是好人呐，我是好人体质；',
-  '你们要这样的话，我这把就当坏人玩；',
-  '你踩我，那你就是坏人；',
+  '菊肆已经很明朗了。',
+  '我肯定是好人呐，我是好人体质！',
+  '你们要这样的话，我这把就当坏人玩！',
+  '你踩我，那你就是坏人！',
   '这把我如果是坏人，我把火机吃了。',
-  '你这个发言显然没有逻辑啊；',
+  '你这个发言显然没有逻辑啊！',
   '我觉得陈欣的发言很正啊。',
   '稳啦！！',
 ];
 
 test('shared room-chat phrases prepend the friends phrases and retain the existing shortcuts', async () => {
   assert.deepEqual(ROOM_CHAT_PHRASES.slice(0, friendsPhrases.length), friendsPhrases);
+  assert.ok(ROOM_CHAT_PHRASES.every(phrase => !/[;；]/.test(phrase)));
   assert.equal(ROOM_CHAT_PHRASES.length, 18);
   assert.equal(new Set(ROOM_CHAT_PHRASES).size, 18);
   assert.equal(ROOM_CHAT_PHRASES[friendsPhrases.length], '我是取经好人');

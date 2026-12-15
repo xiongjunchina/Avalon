@@ -316,10 +316,24 @@ test('populated battle history keeps public ballots inside its frame and anonymo
  }
 });
 
-test('room chat pins composer and tactical strip while long messages scroll',async()=>{
+test('room chat wraps quick phrases and pins composer while the body scrolls',async()=>{
  const {user,room}=parityFixture('game');const panel=new PlayerPanel({} as any,user);await panel.open('roomchat',{roomId:room.id});
  for(let i=0;i<30;i++)panel.onRoomChat({messageId:'m'+i,fromUserId:user.id,nickname:'行者',seat:1,text:'这是用于验证窄屏长消息换行和滚动的文字。'.repeat(3),timestamp:'2026-10-22T00:00:00Z'});
- for(const width of [320,390,430]){const model=panel.model(),v={...viewport,width};const first=layoutWebScreen(model,v);assert.ok(first.maxScroll>0);model.scroll=first.maxScroll;model.horizontalScroll=100;const last=layoutWebScreen(model,v);assert.equal(last.nodes.find(n=>n.id==='chat:sendroom')!.y,first.nodes.find(n=>n.id==='chat:sendroom')!.y);assert.equal(last.nodes.find(n=>n.id==='chat:m29')!.clipBottom,last.contentBottom);assert.ok(last.nodes.find(n=>n.id==='quick:0')!.scrollMaxX!>0);assert.equal(last.nodes.find(n=>n.id==='dialog-frame')!.fixed,true);assert.ok(last.nodes.find(n=>n.id==='chat:sendroom')!.disabled);}
+ for(const width of [320,390,430]){
+  const model=panel.model(),v={...viewport,width},first=layoutWebScreen(model,v),quick=first.nodes.filter(n=>n.id.startsWith('quick:'));
+  assert.ok(first.maxScroll>0);
+  assert.ok(new Set(quick.map(n=>n.y)).size>1);
+  for(const n of quick){assert.equal(n.scrollMaxX,undefined);assert.ok(n.x>=14&&n.x+n.width<=width-14+.1);}
+  model.scroll=first.maxScroll;model.horizontalScroll=100;
+  const last=layoutWebScreen(model,v);
+  for(const id of ['chat:sendroom','chat-title','chat-input-bar'])assert.equal(last.nodes.find(n=>n.id===id)!.y,first.nodes.find(n=>n.id===id)!.y);
+  const lastMessage=last.nodes.find(n=>n.id==='chat:m29')!;
+  assert.equal(lastMessage.clipBottom,last.contentBottom);
+  assert.ok(lastMessage.y>=last.contentTop&&lastMessage.y+lastMessage.height<=last.contentBottom);
+  assert.ok(last.nodes.find(n=>n.id==='quick:0')!.y<first.nodes.find(n=>n.id==='quick:0')!.y);
+  assert.equal(last.nodes.find(n=>n.id==='dialog-frame')!.fixed,true);
+  assert.ok(last.nodes.find(n=>n.id==='chat:sendroom')!.disabled);
+ }
  let limit=0;await panel.handle('chat:input',async(_prompt,max)=>{limit=max??0;return '测试';});assert.equal(limit,100);assert.equal(layoutWebScreen(panel.model(),viewport).nodes.find(n=>n.id==='chat:sendroom')!.disabled,false);
 });
 

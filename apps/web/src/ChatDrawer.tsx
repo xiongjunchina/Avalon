@@ -17,11 +17,16 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
   const [isRecording, setIsRecording] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
   const streamEndRef = useRef<HTMLDivElement | null>(null);
+  const previousMessageCount = useRef(messages.length);
   const recognitionRef = useRef<any>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    streamEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Opening starts at the shortcuts; only incoming messages move to the stream.
+    if (messages.length > previousMessageCount.current) {
+      streamEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+    previousMessageCount.current = messages.length;
   }, [messages.length]);
 
   // Setup Web Speech Recognition if available
@@ -123,39 +128,41 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
           </button>
         </div>
 
-        {/* Tactical Quick Phrases */}
-        <div className="chat-tactical-section">
-          <div className="chat-tactical-label">⚡ 常用密语（横滑浏览 · 点击直接秒发）：</div>
-          <div className="chat-tactical-grid">
-            {ROOM_CHAT_PHRASES.map(phrase => (
-              <button
-                key={phrase}
-                type="button"
-                className="chat-tactical-chip"
-                onClick={() => void handleSend(phrase)}
-              >
-                {phrase}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Chat Stream History */}
-        <div className="chat-drawer-stream">
-          {messages.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#64748b', fontSize: '12px', padding: '16px' }}>
-              暂无法坛发言，点击上方密语或输入打字传音
+        <div className="chat-drawer-content">
+          {/* Tactical Quick Phrases */}
+          <div className="chat-tactical-section">
+            <div className="chat-tactical-label">⚡ 常用密语（点击直接发送）：</div>
+            <div className="chat-tactical-grid">
+              {ROOM_CHAT_PHRASES.map(phrase => (
+                <button
+                  key={phrase}
+                  type="button"
+                  className="chat-tactical-chip"
+                  onClick={() => void handleSend(phrase)}
+                >
+                  {phrase}
+                </button>
+              ))}
             </div>
-          ) : (
-            messages.map(m => (
-              <div key={m.messageId} className="chat-stream-item">
-                <span className="chat-stream-seat">{m.seat > 0 ? `${m.seat}号` : '旁观'}</span>
-                <span className="chat-stream-name">{m.nickname}：</span>
-                <span className="chat-stream-text">{m.text}</span>
+          </div>
+
+          {/* Chat Stream History */}
+          <div className="chat-drawer-stream">
+            {messages.length === 0 ? (
+              <div style={{ textAlign: 'center', color: '#64748b', fontSize: '12px', padding: '16px' }}>
+                暂无法坛发言，点击上方密语或输入打字传音
               </div>
-            ))
-          )}
-          <div ref={streamEndRef} />
+            ) : (
+              messages.map(m => (
+                <div key={m.messageId} className="chat-stream-item">
+                  <span className="chat-stream-seat">{m.seat > 0 ? `${m.seat}号` : '旁观'}</span>
+                  <span className="chat-stream-name">{m.nickname}：</span>
+                  <span className="chat-stream-text">{m.text}</span>
+                </div>
+              ))
+            )}
+            <div ref={streamEndRef} />
+          </div>
         </div>
 
         {/* Voice recording notice */}

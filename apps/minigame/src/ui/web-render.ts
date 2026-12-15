@@ -342,6 +342,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     ctx.save();if(n.disabled)ctx.globalAlpha*=.58;
     const bg=skin==='chat-send'?(n.disabled?theme.inset:gradient(ctx,n,[theme.gold,'#e6a728'],135)):skin==='chat-quick'?'#ffd8751a':skin==='chat-input'?theme.field:theme.panel;
     fill(ctx,n,bg,skin==='chat-close'?15:skin==='chat-quick'?14:19,skin==='chat-send'?'transparent':theme.rule);
+    if(skin==='chat-quick'&&n.lines){const lineHeight=n.lineHeight??18;n.lines.forEach((line,i)=>write(line,cx,cy+(i-(n.lines!.length-1)/2)*lineHeight,n.width-24,n.fontSize,'center',sans,n.weight,theme.goldInk));ctx.restore();return;}
     write(n.text,skin==='chat-input'?n.x+12:cx,cy,skin==='chat-input'?n.width-24:n.width-12,n.fontSize,skin==='chat-input'?'left':'center',sans,n.weight,skin==='chat-send'?(n.disabled?theme.muted:'#2b0e01'):n.muted?theme.muted:theme.goldInk);ctx.restore();return;
   }
   const playerCaption=(seat:number|undefined,name:string,px:number,py:number,pw:number,size:number)=>{
