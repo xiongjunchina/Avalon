@@ -1,21 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RoomChatMessage } from '@avalon/contracts';
+import { ROOM_CHAT_PHRASES, type RoomChatMessage } from '@avalon/contracts';
 import { api, describe } from './api';
 import { CHAT_CONTENT_SAFETY_NOTICE } from './content-safety-copy';
 import './chat.css';
-
-const TACTICAL_PHRASES = [
-  '我是取经好人',
-  '建议本轮流局',
-  '队长选我，必是红心',
-  '我看见假猴了！',
-  '刺客别急，听我一言',
-  '全票准行，即刻出征',
-  '有人在浑水摸鱼',
-  '这局必须查验他！',
-  '平票也算流局，谨慎投！',
-  '相信我，我带飞',
-];
 
 interface ChatDrawerProps {
   roomId: string;
@@ -140,7 +127,7 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
         <div className="chat-tactical-section">
           <div className="chat-tactical-label">⚡ 常用密语（横滑浏览 · 点击直接秒发）：</div>
           <div className="chat-tactical-grid">
-            {TACTICAL_PHRASES.map(phrase => (
+            {ROOM_CHAT_PHRASES.map(phrase => (
               <button
                 key={phrase}
                 type="button"

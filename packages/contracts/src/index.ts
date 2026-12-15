@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export { ROOM_CHAT_PHRASES } from './chat-phrases.js';
 import { brawlCommandPayloadSchema, type BrawlGameState, type BrawlReplayAction, type SelfBrawlView } from './brawl.js';
 
 export const settingsSchema = z.object({

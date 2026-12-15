@@ -1,4 +1,4 @@
-import { defaultSettings, defaultAnonymousTeamVote } from '@avalon/contracts';
+import { defaultSettings, defaultAnonymousTeamVote, ROOM_CHAT_PHRASES } from '@avalon/contracts';
 import { toggleSetting } from './settings.js';
 import {AVATAR_CATEGORIES, BUILTIN_AVATARS, type AvatarCategoryId} from '../../../web/src/avatar-catalog.js';
 import type { Avatar, DirectMessage, FriendSummary, GameSummary, Replay, RoomChatMessage, ServerMessage, SettingPreset, Settings, Statistics, User } from '@avalon/contracts';
@@ -113,7 +113,7 @@ export class PlayerPanel {
         profileEditing:this.profileEditing,profileAvatarCategory:this.profileAvatarCategory,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,roomCode:this.roomId?this.roomCode:undefined,
         chatDraft:this.chatDraft,chatFriend:this.selectedFriend,quickExpanded:this.quickExpanded,replay:this.replay,
         messages:this.page==='direct'?this.direct.map(m=>({id:m.id,text:m.message,name:m.isSelf?'我':this.selectedFriend?.nickname??'',self:Boolean(m.isSelf),timestamp:m.createdAt})):this.roomMessages.map(m=>({id:m.messageId,text:m.text,name:m.seat+'号 '+m.nickname,self:m.fromUserId===this.user.id,timestamp:m.timestamp}))}};
-      if(['direct','roomchat'].includes(this.page))result.rows.push(...(this.page==='direct'?['来开一局？','马上上线！','稍等我两分钟','今晚几点开战？','速来，三缺一！','上局打得漂亮！']:['我是取经好人','建议本轮流局','队长选我，必是红心','我看见假猴了！','刺客别急，听我一言','全票准行，即刻出征','有人在浑水摸鱼','这局必须查验他！','平票也算流局，谨慎投！','相信我，我带飞']).map((text,i)=>({id:'quick:'+i,text})));
+      if(['direct','roomchat'].includes(this.page))result.rows.push(...(this.page==='direct'?['来开一局？','马上上线！','稍等我两分钟','今晚几点开战？','速来，三缺一！','上局打得漂亮！']:ROOM_CHAT_PHRASES).map((text,i)=>({id:'quick:'+i,text})));
     }
     if(this.profileEditing&&result.web?.document&&!this.pending){
       const underlay={...result,web:{...result.web,document:{...result.web.document,profileEditing:false}}};
