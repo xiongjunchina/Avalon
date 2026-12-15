@@ -32,7 +32,9 @@ async (page, { outputDir }) => {
         globalThis.openChatReview = (messages = []) => root.render(createElement(ChatDrawer, { roomId: 'local-chat-room', messages, onClose: () => root.render(null) }));
       });
       const expected = await p.evaluate(async () => (await import('/@id/@avalon/contracts')).ROOM_CHAT_PHRASES);
-      for (let i = 0; i < 8; i++) {
+      const friendsCount = expected.indexOf('我是取经好人');
+      check(friendsCount > 0, 'Friends phrases are missing');
+      for (let i = 0; i < friendsCount; i++) {
         await p.evaluate(() => globalThis.openChatReview());
         const chips = p.locator('.chat-tactical-chip'); await chips.first().waitFor();
         check(JSON.stringify(await chips.allTextContents()) === JSON.stringify(expected), 'Web phrase order differs');
@@ -60,6 +62,10 @@ async (page, { outputDir }) => {
         if (expected[i] === '稳啦！！') {
           await chips.nth(i).scrollIntoViewIfNeeded();
           await p.screenshot({ path: `${outputDir}/web-${width}x${height}-new-phrase.png` });
+        }
+        if (i === friendsCount - 1) {
+          await chips.nth(i).scrollIntoViewIfNeeded();
+          await p.screenshot({ path: `${outputDir}/web-${width}x${height}-friends.png` });
         }
         await chips.nth(i).click();
         await p.locator('.chat-drawer-sheet').waitFor({ state: 'hidden' });
