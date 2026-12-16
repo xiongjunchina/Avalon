@@ -37,6 +37,7 @@ export class PlayerPanel {
   private favoritesOnly = false;
   private feedback = '';
   private replay?: Replay;
+  private readonly expandedReplays = new Map<string, Replay>();
   private presets: SettingPreset[] = [];
   private friends: FriendSummary[] = [];
   private selectedFriend?: FriendSummary;
@@ -86,7 +87,13 @@ export class PlayerPanel {
       this.canApplyPreset = options.canApplyPreset ?? this.canApplyPreset;
     }
     if (page === 'stats' || page === 'account') this.stats = await this.api.statistics();
-    if (page === 'history') { const result = await this.api.history(undefined, this.favoritesOnly); this.games = result.games; this.cursor = result.nextCursor; }
+    if (page === 'history') { const result = await this.api.history(undefined, this.favoritesOnly); this.games = result.games; this.cursor = result.nextCursor;
+      for (const [id, replay] of this.expandedReplays) {
+        const summary = this.games.find(game => game.id === id);
+        if (summary) replay.favorite = summary.favorite;
+        else { this.expandedReplays.delete(id); this.expanded.delete(id); }
+      }
+    }
     if (page === 'presets') this.presets = (await this.api.presets()).presets;
     if (page === 'friends') this.friends = (await this.api.friends()).friends;
   }
@@ -109,6 +116,8 @@ export class PlayerPanel {
     else if(kind){
       result.web={...result.web!,backId:this.page==='direct'?'page:friends':this.page==='replay'?this.replayBack:'back',document:{kind,modal:['friends','chat'].includes(kind),
         user:this.user,expanded:[...this.expanded],activeTab:this.page==='account'||this.page==='stats'?'stats':this.page==='history'&&this.favoritesOnly?'favorites':this.page,
+        historyRosters:this.page==='history'?Object.fromEntries(Array.from(this.expandedReplays,
+          ([id,{players,brawlRoles,brawlBonusRoles}])=>[id,{players,brawlRoles,brawlBonusRoles}])):undefined,
         stats:this.stats,games:this.games,presets:this.presets,settings:this.roomSettings??this.presetSettings,presetName:this.presetName,presetEditing:this.presetEditing,canApplyPreset:this.canApplyPreset,roomPreset:!!this.roomSettings,
         profileEditing:this.profileEditing,profileAvatarCategory:this.profileAvatarCategory,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,roomCode:this.roomId?this.roomCode:undefined,
         chatDraft:this.chatDraft,chatFriend:this.selectedFriend,quickExpanded:this.quickExpanded,replay:this.replay,
@@ -122,7 +131,7 @@ export class PlayerPanel {
     if(this.presetEditing&&result.web?.document&&!this.pending){const underlay={...result,web:{...result.web,document:{...result.web.document,presetEditing:false}}};result.web={...result.web,underlay,backId:'preset:cancel',document:{...result.web.document,modal:true}};}
     return result;
   }
-  async openReplay(id:string, backId='page:history') {this.replay=await this.api.replay(id);this.replayBack=backId;this.page='replay';}
+  async openReplay(id:string, backId='page:history') {this.replay=this.expandedReplays.get(id)??await this.api.replay(id);this.replayBack=backId;this.page='replay';}
   setRoomCode(code:string){this.roomCode=code;}
   private pageModel(): ScreenModel {
     if (this.pending) return { title: '确认操作', rows: [{ id: 'notice', text: this.pending.label }, { id: 'confirm:yes', text: '确认执行' }, { id: 'confirm:no', text: '取消' }] };
@@ -181,7 +190,18 @@ export class PlayerPanel {
   }
 
   async handle(id: string, input: Input): Promise<'back' | {joinCode:string} | void> {
-    if(id.startsWith('details:')){const key=id.slice(8);if(this.expanded.has(key))this.expanded.delete(key);else this.expanded.add(key);return;}
+    if (id.startsWith('details:')) {
+      const key = id.slice(8);
+      if (this.expanded.delete(key)) { this.expandedReplays.delete(key); return; }
+      const summary = this.page === 'history' && this.games.find(game => game.id === key);
+      if (summary && (summary.self.brawlRoleId || summary.rulesetVersion.startsWith('brawl-'))) {
+        const replay = this.replay?.id === key ? this.replay : await this.api.replay(key);
+        replay.favorite = summary.favorite;
+        this.expandedReplays.set(key, replay);
+      }
+      this.expanded.add(key);
+      return;
+    }
     if(id==='dismissFeedback'){this.feedback='';return;}
     if(id.startsWith('friendTab:')){this.friendTab=id.slice(10) as typeof this.friendTab;if(this.friendTab==='friends')await this.refreshFriends();return;}
     if(id==='input:friend'){const text=await input('仙友码或尊号',50);if(text!==undefined)this.friendQuery=text;return;}

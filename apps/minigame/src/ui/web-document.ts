@@ -53,6 +53,7 @@ export interface WebDocument {
   guideChaptersOpen?:boolean;
   stats?: Statistics;
   games?: GameSummary[];
+  historyRosters?: Record<string, Pick<Replay,'players'|'brawlRoles'|'brawlBonusRoles'>>;
   presets?: SettingPreset[];
   settings?: Settings;
   presetName?: string;

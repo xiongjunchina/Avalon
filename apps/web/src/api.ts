@@ -21,7 +21,7 @@ export const errors: Record<string, string> = {
   INVALID_TREASURE_ACTION: '当前对局规则不支持此法宝操作，请重新进入游戏后查看。',
   BLUE_TREASURES_DISABLED: '已开启护法天机，蓝方法宝本局禁用；红方法宝保留。',
   HEART_BELL_TWO_FAILURES: '本轮需两张失败牌才会失败，不可使用同心铃。',
-  HEART_BELL_UNAVAILABLE: '传音条件已变化：双方须同车、已相认且都未出牌，请重新选择。',
+  HEART_BELL_UNAVAILABLE: '同心铃仅限 11–12 人局，双方须同车、已相认且都未出牌。',
   DEAL_PENDING: '正在发牌倒计时，请稍候，身份尚未开放查看。',
   GAME_NOT_FOUND: '这局尚未结束，或你没有查看权限。只有参与过的对局才会出现在历史中。', PRESET_LIMIT: '最多保存 10 个预设，请先删除不用的预设。',
   ROOM_PASSWORD_REQUIRED: '请输入房间密码。', ROOM_PASSWORD_INVALID: '房间密码不正确。',

@@ -1655,7 +1655,7 @@ function App() {
                   </div>
                   <fieldset disabled={!host || disabled || room.phase !== 'waiting'}>
                     <legend className="sr-only">房间规则设置</legend>
-                    <SettingsFields settings={settings!} onChange={updateSettings} />
+                    <SettingsFields settings={settings!} onChange={updateSettings} gameStarted={room.phase !== 'waiting'} />
                   </fieldset>
                   {host && room.phase !== 'playing' && room.members.some(m => m.id !== user.id) && (
                     <details className="settings-member-list flow-details">

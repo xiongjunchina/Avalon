@@ -2,6 +2,7 @@ import {PlayerPanel} from '../src/screens/player-panel.js';
 import {parityFixture,parityPlayerData} from '../scripts/parity-fixture.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {ROLE_CONFIG,teamOf} from '@avalon/game-core';
 import {webGuideSections} from '../src/ui/web-guide-sections.js';
 import {guideScreen} from '../src/screens/guide.js';
 import {renderScreen} from '../src/ui/widgets.js';
@@ -59,7 +60,10 @@ test('public guide preserves every chapter, five steps and eight player-count co
  const blocks:Block[]=[];for(const section of webGuideSections)blocks.push(...section.blocks);
  assert.equal(blocks.find(b=>b.kind==='steps')?.items.length,5);
  const configurations=blocks.find(b=>b.kind==='configs');
- assert.deepEqual(configurations?.items.map(i=>i.title),Array.from({length:8},(_,i)=>(i+5)+' 人局'));
+ assert.deepEqual(configurations?.items.map(i=>i.title),Array.from({length:8},(_,i)=>{
+  const count=i+5,blue=ROLE_CONFIG[count].filter(role=>teamOf(role)==='blue').length;
+  return `${count} 人局（${blue}蓝 ${count-blue}红）`;
+ }));
  assert.ok(configurations?.items.every(i=>i.missions.length===5));
  for(const width of [320,390,430]){
   const layout=layoutWebScreen(guideScreen(undefined,'rules'),{width,height:844,top:0,bottom:0});

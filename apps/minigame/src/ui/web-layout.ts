@@ -8,7 +8,7 @@ import { assassinationResult, type AssassinationResult } from '../../../web/src/
 import type { WebDocument } from './web-document.js';
 import { layoutDocument, measureWebText } from './web-document-layout.js';
 import type { RoomView, Settings, User } from '@avalon/contracts';
-import { missionSizesFor,missionTeamRules,getActiveOrdealId, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
+import { missionSizesFor,missionTeamRules,getActiveOrdealId, BRAWL_ROLE_REGISTRY, BRAWL_BASE_ROLE_CONFIG, classicRolesFor, ROLE_CONFIG, failuresRequiredFor, teamOf, assignLoyalGuardians, assignFemaleDemons } from '@avalon/game-core';
 import { canSelectGamePlayer } from '../screens/game.js';
 import { teamDraftLocked } from '../screens/brawl.js';
 import { defaultRoleArtPrefix, roleNames, roleMottos, WUYUE_MISSIONS, getRoleGalleryItem, formatRoleName } from '../../../web/src/roles.js';
@@ -232,7 +232,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const settled = game?.rounds.find(round => round.mission === index + 1 && round.result);
       add('quest', 'mission:' + (index + 1), WUYUE_MISSIONS[index]?.title ?? '', boardX + index * (questW + 6), atY, questW, questH,
         { count: settled?.team.length ?? size, passed: settled?.result?.passed, selected: game?.mission === index + 1 && !game.result,
-          detail: failuresRequiredFor(count, index + 1,room.settings.brawlModeEnabled) >= 2 ? '需2败' : game?.mission === index + 1 ? '进行中' : '第' + (index + 1) + '难' });
+          detail: failuresRequiredFor(count, index + 1,room.settings.brawlModeEnabled,game?.rulesetVersion) >= 2 ? '需2败' : game?.mission === index + 1 ? '进行中' : '第' + (index + 1) + '难' });
     });
     };
     if(!game){
@@ -258,7 +258,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:bottom};
     }
     const ended=Boolean(game.result),wins=game.rounds.filter(r=>r.result?.passed).length,losses=game.rounds.filter(r=>r.result&&!r.result.passed).length;
-    const blue=(game.brawl?BRAWL_BASE_ROLE_CONFIG:ROLE_CONFIG)[count]!.filter(role=>teamOf(role)==='blue').length;
+    const blue=(game.brawl?BRAWL_BASE_ROLE_CONFIG[count]!:classicRolesFor(count,game.rulesetVersion)).filter(role=>teamOf(role)==='blue').length;
     const scoreParts=['护经 '+wins+':'+losses+' 群妖','◇','流局 '+game.rejectionCount+'/'+(game.brawl?2:5),'◇',count+'人','◇','仙'+blue+' 妖'+(count-blue)];
     const drawScore=(at:number)=>add('label','score',scoreParts.join('  '),12,at,w-24,28,{skin:'waiting-summary',fontSize:11,align:'center',lines:[scoreParts.join('  ')]});
     const stage=game.phase,proposing=stage==='proposing'||stage==='discussion',captain=game.players.find(p=>p.id===game.captainId);

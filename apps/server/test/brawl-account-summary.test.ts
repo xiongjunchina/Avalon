@@ -50,6 +50,23 @@ test('legacy completed brawl rows retain their actual recorded role even without
   assert.equal(replay.brawlRoles![id], 'guanyin_pusa');
 });
 
+test('only recorded legacy grants appear in finished personal and admin replays', async () => {
+  const f = fixture(), id = 'fixture-hong_haier';
+  assert.equal(brawlReplayFields(f.state).brawlBonusRoles, undefined);
+  f.state.brawl!.playerStates = {
+    [id]: { userId: id, seat: f.state.players.find(p => p.id === id)!.seat, roleId: 'hong_haier',
+      camp: 'red', skillUsed: true, bonusRoleId: 'zhizhu_jing' },
+  };
+  const before = JSON.stringify(f.state);
+  const personal = await f.accounts.replay(id, f.state.id);
+  const admin = await new AdminService(f.store).getGameReplay(f.state.id);
+  for (const replay of [personal, admin]) {
+    assert.equal(replay.brawlRoles![id], 'hong_haier');
+    assert.deepEqual(replay.brawlBonusRoles, { [id]: 'zhizhu_jing' });
+  }
+  assert.equal(JSON.stringify(f.state), before);
+});
+
 test('classic history keeps its classic contract and ignores unrecorded brawl identity', async () => {
   const f = fixture(), id = f.state.players[0].id;
   delete f.state.brawl;

@@ -2,12 +2,14 @@ import { PreferenceModeField } from './PreferenceModeField';
 import { useEffect, useState } from 'react';
 import { defaultSettings, defaultBrawlSettings, defaultAnonymousTeamVote, type Settings, type SettingPreset } from '@avalon/contracts';
 import { settingsText } from './settings-summary';
+import { brawlOrdealNote } from './setup-roster';
+import { classicNineMinionNote } from '../../../packages/contracts/src/role-descriptions.js';
 export { settingsText } from './settings-summary';
 import { api, describe } from './api';
 import { Modal } from './Modal';
 import { RoomVoiceHint } from './RoomVoiceHint';
 
-export function SettingsFields({settings,onChange,prefix='room',setupDetails=false}:{settings:Settings;onChange:(patch:Partial<Settings>)=>void;prefix?:string;setupDetails?:boolean}) {
+export function SettingsFields({settings,onChange,prefix='room',setupDetails=false,gameStarted=false}:{settings:Settings;onChange:(patch:Partial<Settings>)=>void;prefix?:string;setupDetails?:boolean;gameStarted?:boolean}) {
   const isBrawl = Boolean(settings.brawlModeEnabled);
   return <>
     {!setupDetails && <>
@@ -53,7 +55,7 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
       <>
         <label htmlFor={`${prefix}-rejections`}>流局计数</label><select id={`${prefix}-rejections`} value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5 次判负</option><option value="mission">单次任务累计，5 次判负</option></select>
         {([['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时后亮明真身'],['treasuresEnabled','专属法宝（8-12人专属）']] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={Boolean(settings[key])} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
-        {settings.treasuresEnabled && <p className="hint">{settings.playerCount < 8 ? '专属法宝仅在 8–12 人局生效。' : '8–12 人局中双方按角色保留专属法宝。'}</p>}
+        {settings.treasuresEnabled && <p className="hint">{settings.playerCount < 8 ? '专属法宝仅在 8–12 人局生效。' : settings.playerCount===9 && !gameStarted ? classicNineMinionNote : '8–12 人局中双方按角色保留专属法宝。'}</p>}
       </>
     ) : (
       <>
@@ -62,11 +64,13 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
           ['earlyAssassinationEnabled', '提前刺杀'],
           ['autoRevealRoleEnabled', '倒计时后亮明真身'],
           ['rolePreferenceEnabled', '心仪选角（最多预选 5 位神魔）'],
-          ['brawlOrdealsEnabled', '八十一难奇劫（每难随机 1 张法则卡）'],
+          ['brawlOrdealsEnabled', '八十一难奇劫'],
           ['brawlPhantomVisionEnabled', '画皮惑眼（高阶：孙悟空眼中混入 1 位无辜假红）'],
         ] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={Boolean(settings[key])} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
         <PreferenceModeField id={prefix+'-preference'} settings={settings} onChange={onChange}/>
-        <p className="hint" style={{ color: '#92400e', fontWeight: 600 }}>★ 仙魔大乱斗固定规则：每难流局 2 次后第 3 轮跳过表决强制发车（两流必发）；5~8 人局固定 4 核心各附随机副法宝，9~12 人局固定 6 领军；第 2~4 难队长亲征可立军令状！</p>
+        <p className="hint" style={{ color: '#92400e', fontWeight: 600 }}>每难两流必发，流局 2 次后第 3 轮跳过表决，强制发车。第 2~4 难队长亲征可立军令状。5–8 人局固定 4 位核心，9–12 人局固定 6 位核心。
+          {!gameStarted && <>每位角色只使用自己的本命技能。{settings.playerCount<=6&&'5–6 人局不抽二郎神。'}{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}</>}
+        </p>
       </>
     )}
   </>;

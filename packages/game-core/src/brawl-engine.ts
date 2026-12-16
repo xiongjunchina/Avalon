@@ -11,7 +11,7 @@ import type {
   BrawlPeekedRole,
   SelfBrawlView,
 } from '@avalon/contracts';
-import { BRAWL_ROLE_REGISTRY, BRAWL_SKILL_PROBS, sampleWithoutReplacement } from './brawl-registry.js';
+import { BRAWL_ROLE_REGISTRY, BRAWL_SKILL_PROBS } from './brawl-registry.js';
 
 /**
  * 显性公法不公人战报白名单：
@@ -51,60 +51,15 @@ export function doubleVotePlayerIds(state: { doubleVoteUserIds?: string[]; doubl
   return [...new Set([...(state.doubleVoteUserIds ?? []), ...(state.doubleVoteUserId ? [state.doubleVoteUserId] : [])])];
 }
 
-/**
- * 获取玩家当前可发动主动技能所对应的角色定义（若 5~8 人局核心配发了副法宝，则返回副法宝来源角色）
- */
+/** Only pre-change saved games can carry a granted skill in addition to the real identity. */
 export function getEffectiveSkillRole(ps: BrawlPlayerState | undefined): BrawlRoleDef | undefined {
   if (!ps) return undefined;
   return BRAWL_ROLE_REGISTRY[ps.bonusRoleId ?? ps.roleId];
 }
 
-/**
- * 判断玩家自身身份或 5~8 人局附加副法宝是否包含指定角色技能
- */
+/** Include a saved grant when resolving an existing game's effects and private receipts. */
 export function hasBrawlSkillRole(ps: BrawlPlayerState | undefined, roleId: string): boolean {
   return Boolean(ps && (ps.roleId === roleId || ps.bonusRoleId === roleId));
-}
-
-/**
- * 5~8 人局乱斗提纯：为 4 名固定核心（孙悟空、唐三藏、红孩儿、六耳猕猴）
- * 从本局未出场的同阵营主动乱斗池中各无放回配发 1 个兼容副法宝，消除小局白板感。
- */
-export function assignCoreBonusSkills(
-  playerStates: Record<string, BrawlPlayerState>,
-  rng: () => number = Math.random,
-): Array<{ userId: string; coreRoleId: string; bonusRoleId: string }> {
-  const assignedIds = new Set(Object.values(playerStates).map(ps => ps.roleId));
-  const blueCores = Object.values(playerStates).filter(ps => ps.roleId === 'sun_wukong' || ps.roleId === 'tang_seng');
-  const redCores = Object.values(playerStates).filter(ps => ps.roleId === 'hong_haier' || ps.roleId === 'liuer_mihou');
-
-  const blueCandidates = Object.values(BRAWL_ROLE_REGISTRY).filter(
-    r => r.camp === 'blue' && !r.isCore && r.skill.actionType !== 'passive' && !assignedIds.has(r.id),
-  );
-  // 排除牛魔王（孤狼描述会与固定核心互认语义冲突）
-  const redCandidates = Object.values(BRAWL_ROLE_REGISTRY).filter(
-    r => r.camp === 'red' && !r.isCore && r.skill.actionType !== 'passive' && r.id !== 'niu_mowang' && !assignedIds.has(r.id),
-  );
-
-  const pickedBlue = sampleWithoutReplacement(blueCandidates, Math.min(blueCores.length, blueCandidates.length), rng);
-  const pickedRed = sampleWithoutReplacement(redCandidates, Math.min(redCores.length, redCandidates.length), rng);
-
-  const grants: Array<{ userId: string; coreRoleId: string; bonusRoleId: string }> = [];
-  blueCores.forEach((ps, idx) => {
-    const bonus = pickedBlue[idx];
-    if (bonus) {
-      ps.bonusRoleId = bonus.id;
-      grants.push({ userId: ps.userId, coreRoleId: ps.roleId, bonusRoleId: bonus.id });
-    }
-  });
-  redCores.forEach((ps, idx) => {
-    const bonus = pickedRed[idx];
-    if (bonus) {
-      ps.bonusRoleId = bonus.id;
-      grants.push({ userId: ps.userId, coreRoleId: ps.roleId, bonusRoleId: bonus.id });
-    }
-  });
-  return grants;
 }
 
 /**

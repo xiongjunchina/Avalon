@@ -1,10 +1,10 @@
 // Development only: keep the public rule text identical to the web source.
 import { build } from 'esbuild';
-import { mkdir,writeFile } from 'node:fs/promises';
+import { artifactRunDirectory } from '../../../scripts/lib/artifact-output.mjs';
+import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
-const root=resolve(import.meta.dirname,'../../..'),out=resolve(root,'dist/minigame-guide-source.cjs');
-await mkdir(resolve(root,'dist'),{recursive:true});
+const root=resolve(import.meta.dirname,'../../..'),out=resolve(await artifactRunDirectory('minigame-guide'),'source.cjs');
 await build({stdin:{contents:"import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import{GuideRules}from'./apps/web/src/GuidePanel.tsx';export const html=renderToStaticMarkup(React.createElement(GuideRules));",resolveDir:root},bundle:true,platform:'node',format:'cjs',outfile:out});
 const {html}=createRequire(import.meta.url)(out);
 const clean=s=>s.replace(/<svg[\s\S]*?<\/svg>/g,'').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#x27;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>');

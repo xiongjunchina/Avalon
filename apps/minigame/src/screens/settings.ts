@@ -1,3 +1,4 @@
+import { classicNineMinionNote } from '../../../../packages/contracts/src/role-descriptions.js';
 import { preferenceModeInfo, preferenceModeOptions } from '../../../../packages/contracts/src/preference-mode.js';
 import { defaultAnonymousTeamVote, type Settings } from '@avalon/contracts';
 import type { ScreenModel } from '../ui/widgets.js';
@@ -22,7 +23,7 @@ export function settingsScreen(input: Settings): ScreenModel {
     { id: 'voiceChatEnabled', text: `网页端声网兼容：${settings.voiceChatEnabled ? '开启' : '关闭'}（不影响微信语音）` },
     { id: 'autoRevealRoleEnabled', text: `自动亮身份：${settings.autoRevealRoleEnabled ? '开' : '关'}` },
     ...(!brawl ? [{ id: 'treasuresEnabled', text: `8–12人法宝：${settings.treasuresEnabled ? '开' : '关'}（仅8人以上生效）` }] : []),
-    ...(settings.treasuresEnabled && settings.playerCount >= 8 ? [{ id: 'treasureRule', text: '新局法宝：8–12人双方按角色保留专属法宝' }] : []),
+    ...(!brawl && settings.treasuresEnabled && settings.playerCount >= 8 ? [{ id: 'treasureRule', text: '新局法宝：8–12人双方按角色保留专属法宝。'+(settings.playerCount===9?classicNineMinionNote:'') }] : []),
     { id: 'apply', text: '应用设置并返回' },
   ] };
 }

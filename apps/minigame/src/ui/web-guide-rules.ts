@@ -50,7 +50,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "护法出征执行取经任务出牌局中匿名只有入选队员提交任务牌。蓝方取经人只能提交成功；红方群妖可以提交成功或失败。局中只公布成败票数，终局复盘公开每人的任务牌。通常出现一张失败牌即取经受阻失败。唯独7–12人局的第四难（4·真假雷音），以及11人、12人局的第三难（3·三打白骨），需要至少两张失败牌才算失败。"
+    "text": "护法出征执行取经任务出牌局中匿名只有入选队员提交任务牌。蓝方取经人只能提交成功；红方群妖可以提交成功或失败。局中只公布成败票数，终局复盘公开每人的任务牌。通常一张失败牌就会导致任务失败。下方人数配置中标有“需2败”的劫难，至少要有两张失败牌才算失败。"
   },
   {
     "heading": false,
@@ -70,7 +70,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "5 人局"
+    "text": "5 人局（3蓝 2红）"
   },
   {
     "heading": false,
@@ -82,7 +82,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 五难均1败即失败"
   },
   {
     "heading": false,
@@ -106,7 +106,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "6 人局"
+    "text": "6 人局（4蓝 2红）"
   },
   {
     "heading": false,
@@ -118,7 +118,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 五难均1败即失败"
   },
   {
     "heading": false,
@@ -142,7 +142,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "7 人局"
+    "text": "7 人局（4蓝 3红）"
   },
   {
     "heading": false,
@@ -154,7 +154,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第4难需2败"
   },
   {
     "heading": false,
@@ -170,7 +170,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "4·真假雷音4人"
+    "text": "4·真假雷音4人需2败"
   },
   {
     "heading": false,
@@ -178,7 +178,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "8 人局"
+    "text": "8 人局（5蓝 3红）"
   },
   {
     "heading": false,
@@ -190,7 +190,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第4难需2败"
   },
   {
     "heading": false,
@@ -206,7 +206,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "4·真假雷音5人"
+    "text": "4·真假雷音5人需2败"
   },
   {
     "heading": false,
@@ -214,19 +214,19 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "9 人局"
+    "text": "9 人局（5蓝 4红）"
   },
   {
     "heading": false,
-    "text": "蓝方 孙悟空、唐三藏、观音菩萨、取经护法 ×3"
+    "text": "蓝方 孙悟空、唐三藏、观音菩萨、取经护法 ×2"
   },
   {
     "heading": false,
-    "text": "红方 六耳猕猴、红孩儿、黄眉老怪"
+    "text": "红方 六耳猕猴、红孩儿、黄眉老怪、女妖精"
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第4、5难需2败"
   },
   {
     "heading": false,
@@ -242,15 +242,15 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "4·真假雷音5人"
+    "text": "4·真假雷音5人需2败"
   },
   {
     "heading": false,
-    "text": "5·灵山取经5人"
+    "text": "5·灵山取经5人需2败"
   },
   {
     "heading": true,
-    "text": "10 人局"
+    "text": "10 人局（6蓝 4红）"
   },
   {
     "heading": false,
@@ -262,7 +262,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第4难需2败"
   },
   {
     "heading": false,
@@ -278,7 +278,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "4·真假雷音5人"
+    "text": "4·真假雷音5人需2败"
   },
   {
     "heading": false,
@@ -286,7 +286,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "11 人局"
+    "text": "11 人局（6蓝 5红）"
   },
   {
     "heading": false,
@@ -298,7 +298,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第3、4难需2败"
   },
   {
     "heading": false,
@@ -310,11 +310,11 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "3·三打白骨5人"
+    "text": "3·三打白骨5人需2败"
   },
   {
     "heading": false,
-    "text": "4·真假雷音5人"
+    "text": "4·真假雷音5人需2败"
   },
   {
     "heading": false,
@@ -322,7 +322,7 @@ export const webGuideRules = [
   },
   {
     "heading": true,
-    "text": "12 人局"
+    "text": "12 人局（7蓝 5红）"
   },
   {
     "heading": false,
@@ -334,7 +334,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "取经五难（1–5）出征人数"
+    "text": "五难出征人数 · 第3、4难需2败"
   },
   {
     "heading": false,
@@ -346,11 +346,11 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "3·三打白骨5人"
+    "text": "3·三打白骨5人需2败"
   },
   {
     "heading": false,
-    "text": "4·真假雷音6人"
+    "text": "4·真假雷音6人需2败"
   },
   {
     "heading": false,
@@ -474,7 +474,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "女妖精 ·【同心铃】：11–12人局中，整局一次，向同车且已相认的同伙发送「建议护经」或「建议作祟」。仅限一张失败牌即失败的任务，双方都须未出牌，不含牛魔王。私密传音不透露发送者座位、不要求回复、不改动任务牌。"
+    "text": "女妖精 · 9人局的女妖精没有专属法宝。【同心铃】仅限开启专属法宝的11–12人局，整局一次。在一张失败牌即失败的任务中，可向同车且已相认的一名同伙私密发送「建议护经」或「建议作祟」。双方都须未出牌，不含牛魔王。传音不透露发送者座位，不改变出牌，无需回复。"
   },
   {
     "heading": false,

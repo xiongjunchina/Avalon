@@ -5,7 +5,7 @@ import { getLiveMissionTeam } from '@avalon/game-core';
 import { Modal } from './Modal';
 import { PlayerToken } from './PlayerToken';
 import { HeartBellControls, HeartBellMessageCard } from './HeartBell';
-import { GUARDIAN_TREASURE_DISABLED_REASON } from './treasure-access';
+import { treasureRestriction } from './treasure-access';
 
 interface TreasureModalProps {
   open: boolean;
@@ -37,8 +37,8 @@ export function TreasureModal({
   if (!open) return null;
 
   const is8Plus = players.length >= 8;
-  const guardianRestricted = self.treasures?.disabledReason === 'guardian_perks';
-  const isTreasureModeActive = Boolean(treasuresEnabled && is8Plus && self.treasures?.enabled && !guardianRestricted);
+  const restriction = treasureRestriction(self);
+  const isTreasureModeActive = Boolean(treasuresEnabled && is8Plus && self.treasures?.enabled && !restriction);
   const nameOf = (id: string) => {
     const p = players.find(x => x.id === id);
     return p ? `${String(p.seat).padStart(2, '0')}号 · ${p.nickname}` : '未知仙友';
@@ -97,7 +97,7 @@ export function TreasureModal({
               <span className="treasure-icon-large">🏮</span>
               <h4>仙家法宝 · 隐而不出</h4>
               <p className="hint">
-                {guardianRestricted ? GUARDIAN_TREASURE_DISABLED_REASON : players.length < 8
+                {restriction ? restriction.reason : players.length < 8
                   ? '专属法宝需至少 8 人且房间开启法宝模式。红孩儿仍可使用刺客神兵。'
                   : '当前房间未开启【8-12人专属法宝模式】。唯有红孩儿可在终局刺杀阶段祭出火尖枪。'}
               </p>

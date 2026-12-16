@@ -89,6 +89,19 @@
 .history-roster > .is-self { border-color: #ba9551; background: #f8e7bb; }
 .history-roster .role-portrait { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 6px; }
 .history-roster li > div { min-width: 0; }
+.history-roster > li[data-with-skills] {
+  display:grid;
+  grid-template-columns:36px minmax(0,1fr);
+  align-content:start;
+  row-gap:3px;
+}
+.roster-skills { grid-column:1/-1; color:#61401f; }
+.roster-skills small { display:block; font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+.roster-skills small + small { color:#92400e; }
+@media (min-width: 600px) {
+  .history-roster > li[data-with-skills] > .role-portrait { grid-row:1 / 3; }
+  .roster-skills { grid-column:2; }
+}
 .roster-player { display: flex; align-items: baseline; gap: 4px; font-size: 13px; line-height: 1.5; }
 .roster-player b { font-size: 11px; color: #6c5a48; }
 .roster-player > span { min-width: 0; overflow-wrap: anywhere; }

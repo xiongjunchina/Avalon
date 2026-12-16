@@ -1,14 +1,21 @@
 import type { GameView } from '@avalon/contracts';
 
 export const GUARDIAN_TREASURE_DISABLED_REASON = '已开启护法天机，蓝方法宝本局禁用；红方法宝保留。';
+export const HEART_BELL_DISABLED_REASON = '同心铃仅限 11–12 人局，9 人局女妖精无专属法宝。';
+
+export function treasureRestriction(self: NonNullable<GameView['self']>) {
+  switch (self.treasures?.disabledReason) {
+    case 'guardian_perks': return { reason: GUARDIAN_TREASURE_DISABLED_REASON, status: '天机限制' };
+    case 'heart_bell_player_count': return { reason: HEART_BELL_DISABLED_REASON, status: '人数限制' };
+  }
+}
 
 /** Entry visibility is shared by all seats; permissions come from the private self view. */
 export function treasureAccess(game: Pick<GameView, 'self' | 'players'>, enabled: boolean) {
   const self = game.self;
   if (!self) return { canOpen: false, reason: '身份尚未发放', status: '待发牌' };
-  if (self.treasures?.disabledReason === 'guardian_perks') {
-    return { canOpen: false, reason: GUARDIAN_TREASURE_DISABLED_REASON, status: '天机限制' };
-  }
+  const restriction = treasureRestriction(self);
+  if (restriction) return { canOpen: false, ...restriction };
   if (enabled && self.treasures?.enabled && self.treasures.incomingHeartBell) {
     return { canOpen: true, reason: '查看同心铃私密传音与本命法宝', status: '私密传音' };
   }

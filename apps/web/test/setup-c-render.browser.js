@@ -34,12 +34,18 @@ async (page, artifacts = {}) => {
         if(width===320){await p.getByRole('tab',{name:'规则设置',exact:true}).click();await capture(mode+'11-rules');}
       }
       if(width===393){
-        for(const mode of ['classic','brawl'])for(const count of [5,12]){
+        for(const mode of ['classic','brawl'])for(const count of [5,9,12]){
           await p.getByRole('radio',{name:mode==='classic'?'经典模式':'仙魔大乱斗',exact:true}).click();await p.getByRole('radio',{name:String(count),exact:true}).click();await p.getByRole('tab',{name:/阵容配置/}).click();
           const selected=await p.getByRole('radio',{name:String(count),exact:true}).evaluate(b=>({selected:b.getAttribute('aria-checked'),color:getComputedStyle(b).color,background:getComputedStyle(b).backgroundImage}));
           check(selected.selected==='true'&&selected.background.includes('linear-gradient'),'selected number lost contrast');
           const text=await p.locator('.setup-c-roster').innerText();
-          if(mode==='brawl'&&count===5){check(text.includes('4名固定核心各附1个随机副法宝'),'small brawl bonus omitted');check(await p.locator('.is-red .is-pending').count()===0,'5p red has extra pending place');}
+          if(mode==='classic'&&count===9){
+            await p.getByRole('button',{name:'女妖精，查看技能'}).click();
+            const detail=p.getByRole('dialog',{name:'女妖精技能说明'}),description=await detail.innerText();
+            check(description.includes('没有专属法宝')&&!description.includes('同心铃'),'9p minion incorrectly offered a bell');
+            await detail.getByRole('button',{name:'关闭'}).click();
+          }
+          if(mode==='brawl'&&count===5){check(!text.includes('副法宝')&&text.includes('不抽二郎神'),'wrong five-player role rules');check(await p.locator('.is-red .is-pending').count()===0,'5p red has extra pending place');}
           if(mode==='brawl'&&count===12)check(text.includes('待分配 ×4')&&text.includes('待分配 ×2'),'12p allocation wrong');
           await capture(mode+count+'-roster');reports.push({scenario:'count-boundary',mode,count,selected});
         }

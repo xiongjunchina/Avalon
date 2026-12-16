@@ -111,7 +111,7 @@ export interface BrawlCelestialSwapRecord {
 
 export interface BrawlOrdealState {
   enabled: boolean;
-  /** Length 5 deck (index 0..4 => mission 1..5), unique non-repeating ordeals */
+  /** 5–6 人新局只为前四难发牌。旧局按已保存的牌堆逐难结算。 */
   deck: BrawlOrdealId[];
   currentOrdealId?: BrawlOrdealId;
   /** 弱水流沙：本难被困流沙禁止上车的玩家ID */
@@ -188,7 +188,7 @@ export interface BrawlPlayerState {
   skillUsed: boolean;
   isAwakened?: boolean;
   wishRank?: number; // 命中心愿的志愿序号 (1 ~ 5)
-  bonusRoleId?: string; // 5~8人局核心角色额外配发的同阵营随机副法宝来源角色 ID
+  bonusRoleId?: string; // 仅兼容已保存的旧局副法宝，新局不再配发。
 }
 
 export interface BrawlPeekedRole {

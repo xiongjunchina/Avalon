@@ -33,6 +33,15 @@ test('room and preset forms show a mode only for brawl with preferences enabled'
   assert.match(settingsText(deduction), /心仪选角 · 认真推理局/);
 });
 
+test('brawl preference omits Erlang and his saved wish for five and six only', () => {
+  for (const playerCount of [5,6,7]) {
+    const html = renderToStaticMarkup(createElement(RolePreferenceModal,{open:true,onClose:()=>{},onSave:async()=>{},
+      playerCount,brawlMode:true,currentPreferences:['erlang_shen','tang_seng']}));
+    assert.equal(html.includes('二郎神'),playerCount===7);
+    assert.equal(html.match(/aria-pressed="true"/g)?.length,playerCount===7 ? 2 : 1);
+  }
+});
+
 test('private brawl preference dialog keeps distinct, valid choices and explains assignment', () => {
   const render = (preferenceMode: Settings['preferenceMode']) =>
     renderToStaticMarkup(createElement(RolePreferenceModal, { open:true, onClose:()=>{}, onSave:async()=>{},

@@ -1,6 +1,6 @@
 import { preferenceModeInfo } from '../../../packages/contracts/src/preference-mode.js';
-import { useState, useEffect } from 'react';
-import { ROLE_CONFIG, BRAWL_ROLE_REGISTRY, type BrawlRoleDef } from '@avalon/game-core';
+import { useState, useEffect, useMemo } from 'react';
+import { ROLE_CONFIG, BRAWL_ROLE_REGISTRY, isBrawlRoleEligible, type BrawlRoleDef } from '@avalon/game-core';
 import type { Role, Settings } from '@avalon/contracts';
 import { roleTeam } from './Heraldry';
 import { RolePortrait } from './RolePortrait';
@@ -36,9 +36,9 @@ function RolePreferenceForm({
 }: RolePreferenceProps) {
   const mode = preferenceModeInfo(preferenceMode);
   const maxPreferences = brawlMode ? 5 : 3;
-  const validRoles = brawlMode
-    ? Object.keys(BRAWL_ROLE_REGISTRY)
-    : Array.from(new Set(ROLE_CONFIG[playerCount] ?? []));
+  const validRoles = useMemo(() => brawlMode
+    ? Object.keys(BRAWL_ROLE_REGISTRY).filter(id => isBrawlRoleEligible(id, playerCount))
+    : Array.from(new Set(ROLE_CONFIG[playerCount] ?? [])), [brawlMode, playerCount]);
 
   const [selected, setSelected] = useState<string[]>(() =>
     [...new Set(currentPreferences)].filter(role => validRoles.includes(role)).slice(0, maxPreferences)
@@ -47,17 +47,15 @@ function RolePreferenceForm({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!brawlMode) {
-      const available = ROLE_CONFIG[playerCount] ?? [];
-      setSelected(draft => draft.filter(role => available.includes(role as Role)));
-    }
-  }, [playerCount, brawlMode]);
+    setSelected(draft => draft.filter(role => validRoles.includes(role)).slice(0, maxPreferences));
+  }, [validRoles, maxPreferences]);
 
   const blueRoles = !brawlMode ? validRoles.filter(r => roleTeam(r as Role) === 'blue') : [];
   const redRoles = !brawlMode ? validRoles.filter(r => roleTeam(r as Role) === 'red') : [];
 
-  const brawlBlue = brawlMode ? Object.values(BRAWL_ROLE_REGISTRY).filter(r => r.camp === 'blue') : [];
-  const brawlRed = brawlMode ? Object.values(BRAWL_ROLE_REGISTRY).filter(r => r.camp === 'red') : [];
+  const brawlChoices = brawlMode ? validRoles.map(id => BRAWL_ROLE_REGISTRY[id]) : [];
+  const brawlBlue = brawlChoices.filter(r => r.camp === 'blue');
+  const brawlRed = brawlChoices.filter(r => r.camp === 'red');
 
   const handleToggleRole = (roleId: string) => {
     if (disabled || saving) return;

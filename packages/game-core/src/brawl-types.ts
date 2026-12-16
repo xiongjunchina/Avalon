@@ -44,16 +44,27 @@ export const BRAWL_BASE_ROLE_CONFIG: Record<number, Role[]> = {
   12: ['merlin', 'percival', 'loyal', 'loyal', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'minion', 'minion', 'minion'],
 };
 
+export const RULESET_VERSION = 'standard-no-lancelot-v9';
+const LEGACY_NINE_ROLES: Role[] = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
+
 export const ROLE_CONFIG: Record<number, Role[]> = {
   5: ['merlin', 'percival', 'loyal', 'morgana', 'assassin'],
   6: ['merlin', 'percival', 'loyal', 'loyal', 'morgana', 'assassin'],
   7: ['merlin', 'percival', 'loyal', 'loyal', 'morgana', 'assassin', 'oberon'],
   8: ['merlin', 'percival', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'],
-  9: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'],
+  9: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion'],
   10: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'oberon'],
   11: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
   12: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
 };
+
+// v9 changes both the classic nine-seat roster and the fifth mission threshold.
+const legacyNine = (count: number, version: string) =>
+  count === 9 && Number(version.match(/-v(\d+)$/)?.[1] ?? 0) < 9;
+
+export function classicRolesFor(playerCount: number, rulesetVersion = RULESET_VERSION): Role[] {
+  return legacyNine(playerCount, rulesetVersion) ? LEGACY_NINE_ROLES : ROLE_CONFIG[playerCount] ?? [];
+}
 
 export const missionSizesFor = (playerCount: number, isBrawl = false): number[] =>
   (isBrawl ? BRAWL_MISSION_SIZES[playerCount] : MISSION_SIZES[playerCount]) ?? [2, 3, 2, 3, 3];
@@ -79,7 +90,7 @@ export const isEnded = (g: Pick<GameState, 'phase'>) =>
 export const captain = (g: Pick<GameState, 'captainOrder' | 'captainIndex'>) =>
   g.captainOrder[g.captainIndex];
 
-export const failuresRequiredFor = (playerCount: number, mission: number, isBrawl = false): number => {
+export const failuresRequiredFor = (playerCount: number, mission: number, isBrawl = false, rulesetVersion = RULESET_VERSION): number => {
   if (isBrawl) {
     // 11、12人局（6蓝5红 / 7蓝5红）：第3、4、5难均需2败
     if ((playerCount === 11 || playerCount === 12) && mission >= 3) return 2;
@@ -89,11 +100,12 @@ export const failuresRequiredFor = (playerCount: number, mission: number, isBraw
     if (playerCount >= 7 && mission === 4) return 2;
     return 1;
   }
+  if (playerCount === 9 && mission === 5 && !legacyNine(playerCount, rulesetVersion)) return 2;
   return (playerCount >= 7 && mission === 4) || ((playerCount === 11 || playerCount === 12) && mission === 3) ? 2 : 1;
 };
 
-export const failuresRequired = (g: Pick<GameState, 'players' | 'mission'> & { brawl?: unknown }): number =>
-  failuresRequiredFor(g.players.length, g.mission, Boolean(g.brawl));
+export const failuresRequired = (g: Pick<GameState, 'players' | 'mission'> & { brawl?: unknown; rulesetVersion?: string }): number =>
+  failuresRequiredFor(g.players.length, g.mission, Boolean(g.brawl), g.rulesetVersion);
 
 export function getLiveMissionTeam(g: Pick<GameState, 'phase' | 'mission' | 'draftTeam' | 'rounds'>): string[] {
   if (g.phase === 'proposing' || g.phase === 'role_reveal') {

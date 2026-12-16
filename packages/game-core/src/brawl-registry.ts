@@ -207,7 +207,7 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
       triggerPhase: 'game_start',
       actionType: 'passive',
       maxUses: 1,
-      description: '开局查一位非必出妖魔。仅一位时查技能类别，没有时查一件妖方副法宝的类别。',
+      description: '开局私下探得一位非必出妖魔的名号。仅一位时只探得技能类别。',
     },
   },
   nezha: {
@@ -602,6 +602,11 @@ export const BRAWL_PLAYER_CONFIG: Record<number, BrawlPlayerCountConfig> = {
   12: { playerCount: 12, blueTotal: 7, redTotal: 5, blueDrawCount: 4, redDrawCount: 2 },
 };
 
+/** 5–6 人局没有非必出的妖魔，二郎神无法获得天眼线索。 */
+export function isBrawlRoleEligible(roleId: string, playerCount: number, registry = BRAWL_ROLE_REGISTRY): boolean {
+  return registry[roleId]?.id === roleId && (playerCount >= 7 || roleId !== 'erlang_shen');
+}
+
 /**
  * 无放回随机采样算法 (Fisher-Yates 变种)
  */
@@ -698,7 +703,8 @@ export function drawBrawlRoles(
   }
 
   // 3. 蓝方乱斗池抽取（心仪角色优先入池；若 9+ 人局则排除已固定出场的观音菩萨）
-  const bluePool = Object.values(customRegistry).filter(r => r.camp === 'blue' && !r.isCore && (!is9Plus || r.id !== 'guanyin_pusa'));
+  const bluePool = Object.values(customRegistry).filter(r => r.camp === 'blue' && !r.isCore
+    && (!is9Plus || r.id !== 'guanyin_pusa') && isBrawlRoleEligible(r.id, playerCount, customRegistry));
   const favoredBlue = bluePool.filter(r => preferredBlue.has(r.id));
   const otherBlue = bluePool.filter(r => !preferredBlue.has(r.id));
   const pickedBlue: BrawlRoleDef[] = [];

@@ -1,4 +1,4 @@
-import { guardianSealReceipt } from './identity-presentation';
+import { guardianSealReceipt, guanyinTreasureSummary } from './identity-presentation';
 import { useState } from 'react';
 import type { Command, GameView, Player } from '@avalon/contracts';
 import { ROLE_CONFIG } from '@avalon/game-core';
@@ -7,7 +7,7 @@ import { PlayerToken } from './PlayerToken';
 import { getRoleGalleryItem } from './roles';
 import { RoleViewerModal } from './RoleViewerModal';
 import { TreasureModal } from './TreasureModal';
-import { GUARDIAN_TREASURE_DISABLED_REASON, treasureAccess } from './treasure-access';
+import { treasureAccess } from './treasure-access';
 import { roleDescriptions } from './GuidePanel';
 import { assetUrl } from './deployment';
 import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from './brawl-roles';
@@ -97,8 +97,8 @@ export function IdentityDetails({
   const canClickTreasure = access.canOpen;
 
   let treasureSub = '';
-  if (self.treasures?.disabledReason === 'guardian_perks') {
-    treasureSub = GUARDIAN_TREASURE_DISABLED_REASON;
+  if (self.treasures?.disabledReason) {
+    treasureSub = access.reason;
   } else if (!isTreasureModeActive) {
     if (self.role === 'assassin') {
       if (game?.phase === 'assassination') {
@@ -119,17 +119,7 @@ export function IdentityDetails({
           ? '✨ 可私密查验盲区仙友！'
           : '九环锡杖（第2轮任务后解锁）';
     } else if (self.role === 'guinevere') {
-      treasureSub = self.treasures?.savingHair
-        ? (self.treasures.savingHair.used
-          ? (self.treasures.savingHair.armed ? '救命毫毛（本轮已祭起）' : '救命毫毛（已使用）')
-          : self.treasures.savingHair.available
-            ? '✨ 可祭起庇护本轮出征车队！'
-            : '救命毫毛（发车后可用）')
-        : (self.treasures?.guanyinMirror?.used
-          ? '慈航照妖镜（已照耀）'
-          : self.treasures?.guanyinMirror?.available
-            ? '✨ 正在审视车队（5秒专属期）！'
-            : '慈航照妖镜（发车表决后开启）');
+      treasureSub = guanyinTreasureSummary(self.treasures);
     } else if (self.role === 'mordred') {
       treasureSub = self.treasures?.humanBag?.used
         ? '后天人种袋（已收人）'
@@ -646,6 +636,7 @@ export function IdentityDetails({
           <button
             type="button"
             className={`identity-treasure-entry-btn ${canClickTreasure ? 'is-enabled' : 'is-locked'}`}
+            data-restriction={self.treasures?.disabledReason}
             disabled={!canClickTreasure}
             onClick={() => setTreasureOpen(true)}
             title={access.reason}

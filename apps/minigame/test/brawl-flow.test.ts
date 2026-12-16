@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultBrawlSettings, defaultSettings, type Settings } from '@avalon/contracts';
-import { captain, type GameState } from '@avalon/game-core';
+import { BRAWL_ROLE_REGISTRY, captain, type GameState } from '@avalon/game-core';
 import { PracticeSession } from '../src/screens/practice.js';
 
 function practice(settings: Settings = defaultBrawlSettings) {
@@ -10,7 +10,7 @@ function practice(settings: Settings = defaultBrawlSettings) {
   return { session, state };
 }
 
-test('practice normalizes brawl settings and projects the actual role and bonus skill for each perspective', () => {
+test('practice normalizes brawl settings and projects only the native skill for each perspective', () => {
   const { session } = practice({ ...defaultBrawlSettings, rejectionScope: 'game', treasuresEnabled: true, guardianPerksEnabled: true });
   assert.equal(session.view().settings.rejectionScope, 'mission');
   assert.equal(session.view().settings.treasuresEnabled, false);
@@ -21,7 +21,9 @@ test('practice normalizes brawl settings and projects the actual role and bonus 
     assert.ok(seat.roleName);
     assert.equal(seat.roleName, identity.roleName);
     assert.equal(seat.artPrefix, identity.artPrefix);
-    assert.equal(seat.bonusRoleName, identity.bonusRoleName);
+    assert.equal(seat.bonusRoleName, undefined);
+    assert.equal(identity.bonusRoleName, undefined);
+    assert.equal(identity.skill.skillName, BRAWL_ROLE_REGISTRY[identity.roleId]!.skill.skillName);
   }
 });
 

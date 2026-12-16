@@ -1,6 +1,6 @@
 import type { GameView } from '@avalon/contracts';
 import { ROLE_CONFIG } from '@avalon/game-core';
-import { GUARDIAN_TREASURE_DISABLED_REASON } from './treasure-access';
+import { treasureRestriction } from './treasure-access';
 
 export function identityKnowledge(self: NonNullable<GameView['self']>, count: number) {
   const candidates = self.merlinCandidates.length ? self.merlinCandidates
@@ -28,8 +28,21 @@ export function guardianSealReceipt(activatedBy?: string, viewerId?: string) {
     : { title: '【信物已使用】', summary: '紧箍信物（本局已使用）', body: '本局紧箍信物已使用。', hint: '所有护法每局共用一次。' };
 }
 
+/** Saved games can have different Guanyin treasures. Use only the private capability sent by the engine. */
+export function guanyinTreasureSummary(treasures: NonNullable<GameView['self']>['treasures']) {
+  const {bambooLots: lots, savingHair: hair, guanyinMirror: mirror} = treasures ?? {};
+  if (lots) return lots.used ? '紫竹灵签（已使用）'
+    : lots.available ? '紫竹灵签（可随机更换队长）' : '紫竹灵签（第2难起点将或论道时可用）';
+  if (hair) return hair.used ? (hair.armed ? '救命毫毛（本轮已祭起）' : '救命毫毛（已使用）')
+    : hair.available ? '✨ 可祭起庇护本轮出征车队！' : '救命毫毛（发车后可用）';
+  if (mirror) return mirror.used ? '慈航照妖镜（已照耀）'
+    : mirror.available ? '✨ 正在审视车队（5秒专属期）！' : '慈航照妖镜（发车表决后开启）';
+  return '本局暂无可用法宝';
+}
+
 export function identityTreasure(self: NonNullable<GameView['self']>, count: number, treasuresEnabled: boolean, game?: GameView, userId?: string) {
-  if (self.treasures?.disabledReason === 'guardian_perks') return { enabled: false, description: GUARDIAN_TREASURE_DISABLED_REASON };
+  const restriction = treasureRestriction(self);
+  if (restriction) return { enabled: false, description: restriction.reason };
   const is8Plus = count >= 8;
   const isTreasureModeActive = Boolean(treasuresEnabled && is8Plus && self.treasures?.enabled);
   const canClickTreasure = isTreasureModeActive || self.role === 'assassin';
@@ -55,17 +68,7 @@ export function identityTreasure(self: NonNullable<GameView['self']>, count: num
           ? '✨ 可私密查验盲区仙友！'
           : '九环锡杖（第2轮任务后解锁）';
     } else if (self.role === 'guinevere') {
-      treasureSub = self.treasures?.savingHair
-        ? (self.treasures.savingHair.used
-          ? (self.treasures.savingHair.armed ? '救命毫毛（本轮已祭起）' : '救命毫毛（已使用）')
-          : self.treasures.savingHair.available
-            ? '✨ 可祭起庇护本轮出征车队！'
-            : '救命毫毛（发车后可用）')
-        : (self.treasures?.guanyinMirror?.used
-          ? '慈航照妖镜（已照耀）'
-          : self.treasures?.guanyinMirror?.available
-            ? '✨ 可照耀车队队员！'
-            : '慈航照妖镜（发车后可用）');
+      treasureSub = guanyinTreasureSummary(self.treasures);
     } else if (self.role === 'mordred') {
       treasureSub = self.treasures?.humanBag?.used
         ? '后天人种袋（已收人）'

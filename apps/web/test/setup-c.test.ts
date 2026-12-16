@@ -28,6 +28,13 @@ test('setup C roster replaces the rules with grouped classic roles or fixed braw
   for(const text of ['孙悟空','唐三藏','观音菩萨','红孩儿','六耳猕猴','黄眉老怪','待分配'])assert.ok(brawl.includes(text),text);
   assert.match(brawl,/×3/);assert.match(brawl,/×2/);assert.doesNotMatch(brawl,/取经护法|女妖精/);
 });
+test('setup C explains the nine-player minion and the five-player ordeal exception in the matching mode',()=>{
+  const classic=render({settings:{...defaultSettings,playerCount:9,treasuresEnabled:true}});
+  assert.match(classic,/9人局的女妖精没有专属法宝/);
+  const brawl=render({settings:{...defaultBrawlSettings,playerCount:5,brawlOrdealsEnabled:true}});
+  assert.match(brawl,/前四难各抽1张奇劫.*第五难无奇劫.*不抽狮驼死战/);
+  assert.doesNotMatch(brawl,/副法宝|没有专属法宝/);
+});
 test('hidden password drafts still prevent creation while valid or absent passwords remain allowed',()=>{
   for(const [password,disabled] of [['',true],['abc',true],['123456789',true],['aB12',false],[null,false],[undefined,false]] as const){
     const html=render({access:{password},tab:'roster'});

@@ -1,8 +1,12 @@
 import { BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
+import { rolePresenceLabel } from '../../../web/src/setup-roster.js';
 import type { ScreenModel } from './widgets.js';
 import type { WebLayout, WebNode } from './web-layout.js';
 import { wrapText, type SafeViewport } from './layout.js';
 import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
+
+const roleTitle=(role:typeof BRAWL_ROLE_REGISTRY[string])=>
+  [role.title,role.camp==='blue'?'取经仙佛':'混世妖魔',rolePresenceLabel('brawl',role.id)].filter(Boolean).join(' · ');
 
 type Measure=(text:string,size:number,face?:WebNode['fontFace'],weight?:string)=>number;
 
@@ -39,7 +43,7 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     add(doc.kind==='art'?'portrait':'button',doc.kind==='art'?'role-large':'guideArt',role.fullName,(v.width-diameter)/2,portraitY,diameter,diameter,{skin:'art-circle',image:'roles/'+role.artPrefix+'-160.webp',team:role.camp});
     y=portraitY+diameter+12;
     const name=copy('brawl-guide-role-name',role.fullName,ix,y,iw,22,{fontFace:'calligraphy',tone:role.camp,lineHeight:30,align:'center'});y+=name.height+3;
-    const title=copy('brawl-guide-role-title',role.title+' · '+(role.camp==='blue'?'取经仙佛':'混世妖魔'),ix,y,iw,12,{tone:'gold',lineHeight:19,align:'center'});y+=title.height+8;
+    const title=copy('brawl-guide-role-title',roleTitle(role),ix,y,iw,12,{tone:'gold',lineHeight:19,align:'center'});y+=title.height+8;
     const motto=copy('brawl-guide-motto',role.motto,ix,y,iw,13,{tone:'muted',lineHeight:20,align:'center'});y+=motto.height+16;
     for(const row of model.rows.filter(r=>r.id!=='guide:roles'))para(row.id,row.text);
     if(doc.kind==='art'&&doc.game){button(model.web!.backId??'back','返回真身',ix,y,iw);y+=48;}
@@ -51,8 +55,12 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     for(const r of Object.values(BRAWL_ROLE_REGISTRY)){
       const start=y,frame=add('panel','guide-role-frame:'+r.id,'',ix,y,iw,1,{skin:r.camp==='blue'?'guide-victory-blue':'guide-victory-red',team:r.camp});
       add('portrait','guide-role-portrait:'+r.id,'',ix+10,y+12,48,48,{skin:'avatar',image:'roles/'+r.artPrefix+'-160.webp',team:r.camp});
-      button('guide-role:brawl:'+r.id,r.fullName,ix+70,y+10,iw-80,30,{fontFace:'calligraphy',fontSize:17,tone:r.camp});
-      copy('guide-role-title:'+r.id,r.title+' · '+(r.camp==='blue'?'取经仙佛':'混世妖魔'),ix+70,y+46,iw-80,11.5,{tone:'muted',lineHeight:18});y+=80;
+      const textWidth=iw-100;
+      const size=Math.min(17,Math.floor(17*textWidth/measure(r.fullName,17,'calligraphy','600')));
+      const shortName=size<13;
+      button('guide-role:brawl:'+r.id,shortName?r.name:r.fullName,ix+70,y+10,iw-80,30,
+        {fontFace:'calligraphy',fontSize:shortName?17:size,tone:r.camp});
+      const title=copy('guide-role-title:'+r.id,roleTitle(r),ix+70,y+46,iw-80,11.5,{tone:'muted',lineHeight:18});y+=Math.max(80,54+title.height);
       for(const [kind,text] of [
         ['timing','施法时机：'+(BRAWL_PHASE_NAMES[r.skill.triggerPhase]??r.skill.triggerPhase)+' · '+(r.skill.actionType==='passive'?'常驻被动':'整局限用 1 次')],
         ['ability','【'+r.skill.skillName+'】'+r.skill.description],
@@ -66,7 +74,7 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     ]:[
       {id:'win',eyebrow:'01 / 胜负与身份',title:'五难取经，真假相争',ids:['guide:win','guide:role']},
       {id:'team',eyebrow:'02 / 组队与出征',title:'领队点将，众仙论道',ids:['guide:team','guide:force','guide:mission']},
-      {id:'ordeals',eyebrow:'03 / 奇劫与军令',title:'每难一劫，法宝破局',ids:['guide:wager','guide:ordeals',...model.rows.filter(row=>row.id.startsWith('guide:ordeal:')).map(row=>row.id)]},
+      {id:'ordeals',eyebrow:'03 / 奇劫与军令',title:'奇劫变局，法宝破局',ids:['guide:wager','guide:ordeals',...model.rows.filter(row=>row.id.startsWith('guide:ordeal:')).map(row=>row.id)]},
       {id:'privacy',eyebrow:'04 / 公法与私密',title:'公屏知法，终局见真',ids:['guide:privacy']},
     ];
     const rendered=new Set<string>();

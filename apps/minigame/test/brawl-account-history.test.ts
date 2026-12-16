@@ -40,3 +40,35 @@ test('mini-game role statistics retain actual brawl role names and artwork in ro
   assert.ok(nodes.some(node => node.text === '乱斗角色战绩'));
   assert.ok(nodes.some(node => node.image === 'roles/brawl-guanyin-160.webp'));
 });
+
+test('opening brawl history details loads only that replay, reuses it, and distinguishes legacy skill sources', async () => {
+  const legacy = {
+    ...replay, players:[...replay.players,{id:'opponent',seat:1,nickname:'老熊'}],
+    brawlRoles:{...replay.brawlRoles,opponent:'hong_haier'},brawlBonusRoles:{opponent:'zhizhu_jing'},
+  };
+  const classic = {...replay,id:'other', self:{...replay.self,brawlRoleId:undefined,brawlRoleName:undefined}};
+  const calls:string[]=[];
+  const api = { request: async (url:string) => {
+    calls.push(url);
+    return url.endsWith('/replay') ? legacy : {games:[replay,classic],nextCursor:null};
+  } } as any;
+  const panel = new PlayerPanel(new PlayerExtras(api), { id: 'synthetic-self', nickname: '老X' });
+  const select=(id:string)=>panel.handle(id,async()=>undefined);
+  await panel.open('history');
+  await select('details:other');
+  assert.equal(calls.length,1);
+  await select('details:'+replay.id);
+  assert.equal(calls[1],'/games/'+replay.id+'/replay');
+  for (const prefix of ['history:'+replay.id,'replay']) {
+    if(prefix==='replay')await select('game:'+replay.id);
+    assert.equal(calls.length,2);
+    for(const width of [320,393,1280]){
+      const nodes=layoutDocument(panel.model(),{width,height:844,top:88,bottom:34}).nodes;
+      assert.equal(nodes.find(n=>n.id===prefix+'-skills:synthetic-self')?.text,'本命技能：净瓶甘露');
+      const skill=nodes.find(n=>n.id===prefix+'-skills:opponent')!;
+      assert.match(skill.text,/本命技能：.+\n旧局副法宝：盘丝结茧（源自蜘蛛精）/);
+      assert.ok(skill.lines?.some(line=>line.includes('（源自蜘蛛精）')));
+      assert.ok(skill.y+skill.height<nodes.find(n=>n.id===prefix+'-divider:opponent')!.y);
+    }
+  }
+});

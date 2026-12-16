@@ -1,3 +1,4 @@
+import { brawlActionLabel } from '../../../web/src/brawl-replay-labels.js';
 import { missionSizeLabel } from '../../../web/src/game-presentation.js';
 import type { BrawlCommandPayload, BrawlReplayAction, GameView } from '@avalon/contracts';
 import { BRAWL_MAX_REJECTIONS_BEFORE_FORCE, BRAWL_ORDEAL_REGISTRY, canCaptainStakeWager, getActiveOrdealId, missionTeamRules, teamSizeRange } from '@avalon/game-core';
@@ -35,16 +36,17 @@ export function voteSuppressed(game:GameView,userId:string|undefined):boolean {
   return !!userId && (game.brawl?.imprisonedTargetId===userId || game.brawl?.yishanTargetId===userId);
 }
 
-export function brawlTimelineText(a:BrawlReplayAction):string {
+export function brawlTimelineText(a:BrawlReplayAction,actualRoleId?:string,bonusRoleId?:string):string {
+  const {roleName,skillName}=brawlActionLabel(a,actualRoleId,bonusRoleId);
   const when=a.phase==='assassination'?'终局刺杀':a.roundNumber===0?'开局天机':'第'+a.mission+'难 · 第'+a.roundNumber+'次提案';
   const target=a.targetNickname?' → '+(a.targetSeat?a.targetSeat+'号 ':'')+a.targetNickname:'';
-  return when+' · '+(BRAWL_PHASE_NAMES[a.phase]??a.phase)+'\n'+(a.actorSeat>0?a.actorSeat+'号 ':'天机 · ')+a.actorNickname+' · '+a.roleName+' · '+a.skillName+target+'\n'+({success:'成功',blocked:'受阻',miss:'未命中',info:'情报'}[a.outcome])+' · '+a.detail;
+  return when+' · '+(BRAWL_PHASE_NAMES[a.phase]??a.phase)+'\n'+(a.actorSeat>0?a.actorSeat+'号 ':'天机 · ')+a.actorNickname+' · '+roleName+' · '+skillName+target+'\n'+({success:'成功',blocked:'受阻',miss:'未命中',info:'情报'}[a.outcome])+' · '+a.detail;
 }
 
 export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):BrawlItem[] {
   const b=game.brawl;
   if(!b?.enabled)return [];
-  if(ended(game))return (b.replayTimeline??[]).map(a=>({id:'brawl-public:timeline:'+a.id,text:brawlTimelineText(a)}));
+  if(ended(game))return (b.replayTimeline??[]).map(a=>({id:'brawl-public:timeline:'+a.id,text:brawlTimelineText(a,game.revealedBrawlRoles?.[a.actorId],b.playerStates?.[a.actorId]?.bonusRoleId)}));
   const rows:BrawlItem[]=[];
   const add=(id:string,text:string)=>rows.push({id:'brawl-public:'+id,text});
   const name=(id:string)=>{const p=game.players.find(p=>p.id===id);return p?p.seat+'号 '+p.nickname:'未知席位';};

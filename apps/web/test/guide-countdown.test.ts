@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type RoomView } from '@avalon/contracts';
-import { createGame, projectGame, transition } from '@avalon/game-core';
+import { BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, createGame, failuresRequiredFor, missionSizesFor, projectGame, teamOf, transition } from '@avalon/game-core';
 import { GuidePanel, GuideRules, GuideRoles, roleDescriptions } from '../src/GuidePanel.js';
 import { remainingSeconds, DealCountdown } from '../src/DealCountdown.js';
 import { GamePanel } from '../src/GamePanel.js';
@@ -20,6 +20,56 @@ test('guide covers all retained roles, asymmetric vision and standard/extension 
   for(let n=5;n<=12;n++)assert.ok(rules.includes(`${n}人局各任务人数`));
   assert.doesNotMatch(rules,/<details|<summary|展开 5–12 人配置表/);
   assert.match(rules,/领队点击“预选阵容”/);
+});
+
+test('guide shows guaranteed appearances only on role card headers and explains small brawl rooms',()=>{
+  for(const mode of ['classic','brawl'] as const){
+    const roles=renderToStaticMarkup(createElement(GuideRoles,{mode}));
+    const rules=renderToStaticMarkup(createElement(GuideRules,{mode}));
+    const badges=mode==='classic'
+      ? [['guide-role-guinevere','9人起必出'],['guide-role-mordred','8人起必出']]
+      : [['guide-brawl-role-guanyin_pusa','9人起必出'],['guide-brawl-role-huangmei_laoguai','9人起必出'],['guide-brawl-role-erlang_shen','7人起可抽']];
+    for(const [id,label] of badges){
+      const card=roles.split(`id="${id}"`)[1]?.split('</article>')[0];
+      assert.ok(card,id);
+      const [header,details]=card.split('<dl class="guide-role-dl">');
+      assert.ok(header.includes(`<span class="guide-role-core-pill">${label}</span>`),id);
+      assert.doesNotMatch(details,/\d+\s*人[^。<]*(必出|可抽)/,id);
+    }
+    assert.doesNotMatch(roles+rules,/副法宝|随机妖宝|附带仙宝/);
+    if(mode==='brawl'){
+      assert.match(rules,/5–6 人局不抽二郎神.*7–8 人局可抽到二郎神和黄眉老怪/);
+      assert.match(rules,/5–6 人局不抽「狮驼死战」.*第五难无奇劫.*「弱水流沙」不会出现在第一难/);
+    }else{
+      for(const text of [roles,rules])assert.match(text,/9人局的女妖精没有专属法宝。.*同心铃.*仅限开启专属法宝的11–12人局/);
+    }
+  }
+});
+
+test('guide player cards match the actual faction and mission tables for both modes',()=>{
+  for(const mode of ['classic','brawl'] as const){
+    const brawl=mode==='brawl';
+    const rules=renderToStaticMarkup(createElement(GuideRules,{mode}));
+    const cards=rules.split('<article class="guide-config">').slice(1).map(card=>card.split('</article>')[0]);
+    assert.equal(cards.length,8);
+    for(let count=5;count<=12;count++){
+      const card=cards[count-5];
+      if(count===9)assert.match(card,/第4、5难需2败/);
+      const dealt=(brawl?BRAWL_BASE_ROLE_CONFIG:ROLE_CONFIG)[count];
+      const blue=dealt.filter(r=>teamOf(r)==='blue').length;
+      assert.equal(card.split('</h3>')[0].replace(/<[^>]+>/g,''),`${count} 人局（${blue}蓝 ${count-blue}红）`);
+      const missions=card.split('<li ').slice(1).map(li=>li.split('</li>')[0]);
+      assert.equal(missions.length,5);
+      const needsTwo:number[]=[];
+      missionSizesFor(count,brawl).forEach((size,i)=>{
+        const required=failuresRequiredFor(count,i+1,brawl);
+        if(required===2)needsTwo.push(i+1);
+        assert.ok(missions[i].includes(`<strong>${size}人</strong>`));
+        assert.equal(missions[i].includes('需2败'),required===2);
+      });
+      assert.ok(card.includes(needsTwo.length?`第${needsTwo.join('、')}难需2败`:'五难均1败即失败'));
+    }
+  }
 });
 
 test('captain preselects a lineup before discussion and confirms it only when opening the vote',()=>{

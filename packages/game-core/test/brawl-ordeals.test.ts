@@ -5,6 +5,7 @@ import {
   BRAWL_SKILL_PROBS,
   BRAWL_MAX_REJECTIONS_BEFORE_FORCE,
   drawOrdealDeck,
+  getActiveOrdealId,
   createGame,
   projectGame,
   transition,
@@ -156,49 +157,90 @@ test('module 2: Public anonymous broadcast whitelist exposes overt skills live w
   assert.ok(!liveEvents[0].summary.includes('仙友1'), 'Must remain anonymous');
 });
 
-test('module 2: 5-8 player brawl assigns unique compatible bonus skills to all 4 core roles and executes them cleanly', () => {
-  for (const count of [5, 6, 7, 8]) {
+test('module 2: all new brawl seats keep only their own skills across 5–12 players', () => {
+  for (let count = 5; count <= 12; count++) {
     const players = makePlayers(count);
-    const game = createGame(`bonus-${count}p`, players, { ...defaultSettings, playerCount: count, brawlModeEnabled: true }, a => a);
+    const game = createGame(`own-skills-${count}`, players, {
+      ...defaultSettings, playerCount: count, brawlModeEnabled: true, brawlOrdealsEnabled: false,
+    }, a => a, {}, () => 0.45);
     const states = Object.values(game.brawl!.playerStates!);
-    const assignedRoles = new Set(states.map(s => s.roleId));
-    const coreStates = states.filter(s => ['sun_wukong', 'tang_seng', 'hong_haier', 'liuer_mihou'].includes(s.roleId));
-    assert.equal(coreStates.length, 4);
-
-    const bonusIds = new Set<string>();
-    for (const cs of coreStates) {
-      assert.ok(cs.bonusRoleId, `${count}p core ${cs.roleId} must receive a bonus skill role`);
-      assert.ok(!assignedRoles.has(cs.bonusRoleId!), 'Bonus role must not duplicate an already-in-play role');
-      assert.equal(BRAWL_ROLE_REGISTRY[cs.bonusRoleId!].camp, cs.camp, 'Bonus role must match core camp');
-      assert.notEqual(BRAWL_ROLE_REGISTRY[cs.bonusRoleId!].skill.actionType, 'passive', 'Bonus skill must be active');
-      assert.notEqual(cs.bonusRoleId, 'niu_mowang', 'Bonus role excludes Niu Mowang lone-wolf copy');
-      bonusIds.add(cs.bonusRoleId!);
-
-      const view = projectGame(game, cs.userId);
-      assert.equal(view.selfBrawl?.bonusRoleId, cs.bonusRoleId);
-      assert.equal(view.selfBrawl?.skill.skillId, BRAWL_ROLE_REGISTRY[cs.bonusRoleId!].skill.skillId);
+    assert.equal(states.length, count);
+    assert.deepEqual(game.brawl!.replayTimeline, []);
+    for (const roleId of ['sun_wukong', 'tang_seng', 'hong_haier', 'liuer_mihou']) {
+      assert.ok(states.some(p => p.roleId === roleId));
     }
-    assert.equal(bonusIds.size, 4, 'All 4 core bonus roles are distinct');
+    for (const state of states) {
+      const self = projectGame(game, state.userId).selfBrawl!;
+      assert.equal(state.bonusRoleId, undefined);
+      assert.equal(self.bonusRoleId, undefined);
+      assert.equal(self.bonusRoleName, undefined);
+      assert.equal(self.roleId, game.brawlRoles![state.userId]);
+      assert.equal(self.skill.skillId, BRAWL_ROLE_REGISTRY[self.roleId].skill.skillId);
+    }
   }
-
-  // 9-12 player games do NOT assign bonus skills
-  const game9 = createGame('no-bonus-9p', makePlayers(9), { ...defaultSettings, playerCount: 9, brawlModeEnabled: true }, a => a);
-  assert.equal(Object.values(game9.brawl!.playerStates!).some(s => s.bonusRoleId), false);
 });
 
-test('module 3: Ordeal deck draws 5 unique cards and never puts quicksand_ban on Mission 1; future deck scrubbed in projectGame', () => {
-  for (let i = 0; i < 100; i++) {
-    const deck = drawOrdealDeck();
-    assert.equal(deck.length, 5);
-    assert.equal(new Set(deck).size, 5);
-    assert.notEqual(deck[0], 'quicksand_ban', 'quicksand_ban must never be Mission 1');
-  }
+test('module 2: new cores cannot cast borrowed skills but saved games retain existing grants', () => {
+  const players = makePlayers(7), ids = players.map(p => p.id);
+  const game = createGame('existing-grant', players, {
+    ...defaultSettings, playerCount: 7, brawlModeEnabled: true, brawlOrdealsEnabled: false,
+  }, a => a, {}, () => 0.45);
+  game.phase = 'proposing';
+  const actor = Object.values(game.brawl!.playerStates!).find(p => p.roleId === 'hong_haier')!;
+  const command = { type: 'brawlCommand', payload: { action: 'useSkill', skillId: 'sanmei_shenfeng' } } as const;
+  assert.throws(() => transition(game, actor.userId, command, ids), /INVALID_SKILL/);
+  actor.bonusRoleId = 'huangfeng_guai';
+  const restored = JSON.parse(JSON.stringify(game));
+  const self = projectGame(restored, actor.userId).selfBrawl!;
+  assert.equal(self.roleId, 'hong_haier');
+  assert.equal(self.bonusRoleId, 'huangfeng_guai');
+  assert.equal(self.skill.skillId, command.payload.skillId);
+  const after = transition(restored, actor.userId, command, ids);
+  assert.equal(after.brawl!.playerStates![actor.userId].skillUsed, true);
+});
 
-  const players = makePlayers(6);
-  const game = createGame('ordeal-scrub', players, { ...defaultSettings, playerCount: 6, brawlModeEnabled: true, brawlOrdealsEnabled: true }, a => a);
-  assert.equal(game.brawl?.ordeals?.deck.length, 5);
-  const liveView = projectGame(game, 'p1');
-  assert.equal(liveView.brawl?.ordeals?.deck.length, 1, 'Future missions ordeal deck must be scrubbed during active game');
+test('module 3: distinct ordeals, Shituo from 7 players, no opening quicksand and no future-card leaks', () => {
+  for (let count = 5; count <= 12; count++) {
+    for (const roll of [0, 0.25, 0.45, 0.75, 0.999]) {
+      const deck = drawOrdealDeck(() => roll, count);
+      assert.equal(deck.length, count < 7 ? 4 : 5);
+      assert.equal(new Set(deck).size, deck.length);
+      assert.equal(deck.includes('shituo_bounty'), count >= 7);
+      assert.notEqual(deck[0], 'quicksand_ban');
+    }
+    const game = createGame('ordeal-scrub', makePlayers(count), {
+      ...defaultSettings, playerCount: count, brawlModeEnabled: true, brawlOrdealsEnabled: true,
+    }, a => a);
+    const ordeals = game.brawl!.ordeals!;
+    assert.equal(ordeals.deck.length, count < 7 ? 4 : 5);
+    assert.equal(ordeals.deck.includes('shituo_bounty'), count >= 7);
+    assert.deepEqual(projectGame(game, 'p1').brawl?.ordeals?.deck, [ordeals.deck[0]]);
+  }
+});
+
+test('module 3: mission five clears the prior ordeal in a small game and honours an old fifth card', () => {
+  for (const count of [5, 6]) for (const legacy of [false, true]) {
+    const players = makePlayers(count);
+    const online = players.map(p => p.id);
+    let game = createGame('fifth', players, {
+      ...defaultSettings, playerCount: count, brawlModeEnabled: true, brawlOrdealsEnabled: true,
+    }, a => a);
+    const ordeals = game.brawl!.ordeals!;
+    ordeals.deck = ['chaotic_fog', 'selfless_captain', 'celestial_swap', 'quicksand_ban'];
+    if (legacy) ordeals.deck.push('shituo_bounty');
+    ordeals.currentOrdealId = 'quicksand_ban';
+    ordeals.quicksandBannedPlayerId = 'p5';
+    game.mission = 4;
+    game.phase = 'mission';
+    const team = online.slice(0, missionSizesFor(count, true)[3]);
+    game.rounds.push({ number: 4, mission: 4, captainId: 'p1', team, direction: 'clockwise' });
+    for (const id of team) game = transition(game, id, { type: 'missionVote', payload: { success: true } }, online);
+    assert.equal(game.mission, 5);
+    const restored = JSON.parse(JSON.stringify(game));
+    assert.equal(restored.brawl.ordeals.quicksandBannedPlayerId, undefined);
+    assert.equal(getActiveOrdealId(restored.brawl.ordeals, 5), legacy ? 'shituo_bounty' : undefined);
+    assert.deepEqual(projectGame(restored, 'p1').brawl?.ordeals?.deck, legacy ? ['shituo_bounty'] : []);
+  }
 });
 
 test('module 3: Ordeal [chaotic_fog] physically masks card counts during game and decrypts on game end', () => {

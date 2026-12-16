@@ -125,25 +125,19 @@ test('active controls and authoritative phase checks agree for all roles across 
   }
 });
 
-test('small-game bonus skills never duplicate another live primary or bonus skill across 5-8 player deals', () => {
-  const original = Math.random;
-  try {
-    for (let count = 5; count <= 8; count++) for (let seed = 1; seed <= 100; seed++) {
-      let state = seed;
-      Math.random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
-      const roster = players.slice(0, count);
-      const game = createGame(`bonus-${count}-${seed}`, roster, {
-        ...defaultBrawlSettings, playerCount: count, brawlOrdealsEnabled: false,
-      }, values => values, { randomBelow: () => 0n });
-      const states = Object.values(game.brawl!.playerStates!);
-      const bonus = states.filter(player => player.bonusRoleId);
-      assert.equal(bonus.length, 4, `${count}p seed ${seed}`);
-      const effectiveSkills = states.map(player => getEffectiveSkillRole(player)!.skill.skillId);
-      assert.equal(new Set(effectiveSkills).size, count, `${count}p seed ${seed} duplicates an effective skill`);
-      const primaries = new Set(states.map(player => player.roleId));
-      for (const player of bonus) assert.equal(primaries.has(player.bonusRoleId!), false);
-    }
-  } finally { Math.random = original; }
+test('5–8 player deals never duplicate or borrow a skill across seeded draws', () => {
+  for (let count = 5; count <= 8; count++) for (let seed = 1; seed <= 100; seed++) {
+    let state = seed;
+    const rng = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 0x100000000);
+    const game = createGame(`skills-${count}-${seed}`, players.slice(0, count), {
+      ...defaultBrawlSettings, playerCount: count, brawlOrdealsEnabled: false,
+    }, values => values, { randomBelow: () => 0n }, rng);
+    const states = Object.values(game.brawl!.playerStates!);
+    if (count < 7) assert.ok(states.every(p => p.roleId !== 'erlang_shen'));
+    const effectiveSkills = states.map(player => getEffectiveSkillRole(player)!.skill.skillId);
+    assert.equal(new Set(effectiveSkills).size, count, `${count}p seed ${seed} duplicates an effective skill`);
+    assert.deepEqual(effectiveSkills, states.map(p => BRAWL_ROLE_REGISTRY[p.roleId].skill.skillId));
+  }
 });
 
 test('legacy and concurrent double-vote snapshots merge without duplicate weights', () => {

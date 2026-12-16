@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, transition, projectGame, RuleError, captain } from '../src/index.js';
+import { classicRolesFor, createGame, transition, projectGame, RuleError, captain } from '../src/index.js';
 import type { Player, Settings, Command } from '@avalon/contracts';
 
 const defaultSettings: Settings = {
@@ -510,12 +510,14 @@ test('treasures: Oberon bananaFan arms and replaces target with random unseated 
 });
 
 test('treasures: Guanyin 5-second decision window - skip retains treasure, pick inspects alignment, used mirror bypasses window', () => {
-  // 9-player roles: merlin, percival, guinevere, loyal x3, morgana, assassin, mordred
-  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
   const players = makePlayers(9);
   const settings9 = { ...defaultSettings, playerCount: 9, treasuresEnabled: true };
-  let g = createGame('g9-guanyin', players, settings9, fixedRoles10(roles), { randomBelow: () => 0n });
+  let g = createGame('g9-guanyin', players, settings9, values => values, { randomBelow: () => 0n });
   g.rulesetVersion = 'standard-no-lancelot-v6';
+  const roles = classicRolesFor(9, g.rulesetVersion);
+  g.roles = Object.fromEntries(players.map((p, index) => [p.id, roles[index]]));
+  g.guinevereCandidates = [players[1].id, players[8].id];
+  delete g.roleAssignmentAudit;
 
   for (const p of players) {
     g = transition(g, p.id, { type: 'confirmRole', payload: {} }, players.map(x => x.id));
@@ -624,10 +626,9 @@ test('treasures: Guanyin 5-second decision window - skip retains treasure, pick 
 });
 
 test('treasures: non-treasure game transitions directly to mission without guanyin_window', () => {
-  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
   const players = makePlayers(9);
   const settingsNoTreasures = { ...defaultSettings, playerCount: 9, treasuresEnabled: false };
-  let g = createGame('g9-notreasures', players, settingsNoTreasures, fixedRoles10(roles), { randomBelow: () => 0n });
+  let g = createGame('g9-notreasures', players, settingsNoTreasures, values => values, { randomBelow: () => 0n });
 
   for (const p of players) {
     g = transition(g, p.id, { type: 'confirmRole', payload: {} }, players.map(x => x.id));
@@ -647,10 +648,9 @@ test('treasures: non-treasure game transitions directly to mission without guany
 });
 
 test('treasures: v7 Guanyin bambooLots swaps captain randomly among unseated players in mission 2', () => {
-  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
   const players = makePlayers(9);
   const settings9 = { ...defaultSettings, playerCount: 9, treasuresEnabled: true };
-  let g = createGame('g9-v7-bamboo-lots', players, settings9, fixedRoles10(roles), { randomBelow: () => 0n });
+  let g = createGame('g9-v7-bamboo-lots', players, settings9, values => values, { randomBelow: () => 0n });
   const online = players.map(x => x.id);
 
   for (const p of players) {
@@ -708,10 +708,9 @@ test('treasures: v7 Guanyin bambooLots swaps captain randomly among unseated pla
 });
 
 test('treasures: v7 Guanyin bambooLots reverts discussion to proposing and clears draft team', () => {
-  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
   const players = makePlayers(9);
   const settings9 = { ...defaultSettings, playerCount: 9, treasuresEnabled: true };
-  let g = createGame('g9-v7-bamboo-revert', players, settings9, fixedRoles10(roles), { randomBelow: () => 0n });
+  let g = createGame('g9-v7-bamboo-revert', players, settings9, values => values, { randomBelow: () => 0n });
   const online = players.map(x => x.id);
 
   for (const p of players) {
@@ -754,10 +753,9 @@ test('treasures: v7 Guanyin bambooLots reverts discussion to proposing and clear
 });
 
 test('treasures: v7 Guanyin bambooLots falls back to other players when all players have been captain', () => {
-  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
   const players = makePlayers(9);
   const settings9 = { ...defaultSettings, playerCount: 9, treasuresEnabled: true };
-  let g = createGame('g9-v7-bamboo-fallback', players, settings9, fixedRoles10(roles), { randomBelow: () => 0n });
+  let g = createGame('g9-v7-bamboo-fallback', players, settings9, values => values, { randomBelow: () => 0n });
   const online = players.map(x => x.id);
 
   for (const p of players) {

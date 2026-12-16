@@ -3,7 +3,7 @@ import { hashSecret, verifySecret, newRecoveryCode } from './access-secrets.js';
 import { validatePassphrase } from './passphrases.js';
 import { allocatePlayerCode } from './player-codes.js';
 import { secureRandomBelow } from './secure-random.js';
-import { createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, BRAWL_ROLE_REGISTRY, type GameState } from '@avalon/game-core';
+import { createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, isBrawlRoleEligible, type GameState } from '@avalon/game-core';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { defaultSettings, looksLikeRoomNumber, type Command, type RoomView, type Settings, type User, type ServerMessage, type Role } from '@avalon/contracts';
@@ -28,6 +28,15 @@ type StoredGame = GameState & {
   ballotWindow?: { phase: 'team_vote' | 'mission'; round: number; firstVersion: number; lastVersion: number };
 };
 type SessionAccess = { is_banned?: boolean | null; must_change_passphrase?: boolean };
+// Re-check saved wishes when the host changes room size, without rewriting the saved list.
+export function eligiblePreferences(settings: Settings, wishes: string[]): string[] {
+  if (settings.brawlModeEnabled) {
+    return wishes.filter(id => isBrawlRoleEligible(id, settings.playerCount)).slice(0, 5);
+  }
+  const roles = ROLE_CONFIG[settings.playerCount] ?? [];
+  return wishes.filter(id => roles.includes(id as Role)).slice(0, 3);
+}
+
 function sessionError(user: SessionAccess | undefined, allowPending = false) {
   if (!user) return new DomainError('UNAUTHENTICATED', 401);
   if (user.is_banned) return new DomainError('USER_BANNED', 403);
@@ -68,14 +77,17 @@ export class PostgresStore {
   }
   private projectRoom({ r, members, game, dedicatedName }: Awaited<ReturnType<PostgresStore['viewSource']>>, userId?: string): RoomView {
     const selfMember = userId ? members.find(m => m.user_id === userId) : undefined;
+    const wishes = selfMember?.role_preferences;
+    const selfPreferences = wishes && r.phase === 'waiting' && r.settings.brawlModeEnabled
+      ? eligiblePreferences(r.settings, wishes) : wishes;
     return { id: r.id, code: r.code, hostId: r.host_id, version: r.version, settings: r.settings,
       ...(userId ? { viewerId: userId } : {}),
       hasPassword: Boolean(r.password_hash), inviteKey: r.invite,
       ...(r.dedicated_room_id ? { dedicatedRoomId: r.dedicated_room_id, dedicatedRoomName: dedicatedName } : {}),
       serverTime: this.date().toISOString(),
       phase: r.phase === 'closed' ? 'waiting' : r.phase, acceptingNewMembers: r.accepting_new_members,
-      ...(r.settings.rolePreferenceEnabled && selfMember?.role_preferences ? {
-        selfRolePreferences: (selfMember.role_preferences as Role[]) || [],
+      ...(r.settings.rolePreferenceEnabled && selfPreferences ? {
+        selfRolePreferences: selfPreferences,
       } : {}),
       ...(game ? { game: projectGame(game,userId) } : {}),
       members: members.map(m => ({
@@ -88,7 +100,8 @@ export class PostgresStore {
         seat: m.seat,
         ready: m.ready,
         online: m.connection_id !== null,
-        ...(r.settings.rolePreferenceEnabled && (!r.settings.brawlModeEnabled || m.user_id === userId) && m.role_preferences?.length ? {
+        ...(r.settings.rolePreferenceEnabled && (r.settings.brawlModeEnabled
+          ? m.user_id === userId && selfPreferences?.length : m.role_preferences?.length) ? {
           hasRolePreference: true,
         } : {}),
       })).sort((a,b) => a.seat-b.seat) };
@@ -568,12 +581,7 @@ export class PostgresStore {
       } else if (command.type==='setRolePreferences') {
         if (r.phase!=='waiting') throw new DomainError('WRONG_PHASE',409);
         if (!r.settings.rolePreferenceEnabled) throw new DomainError('ROLE_PREFERENCE_DISABLED', 409);
-        const isBrawl = Boolean(r.settings.brawlModeEnabled);
-        const validRoles = isBrawl
-          ? new Set(Object.keys(BRAWL_ROLE_REGISTRY))
-          : new Set(ROLE_CONFIG[r.settings.playerCount] || []);
-        const maxAllowed = isBrawl ? 5 : 3;
-        const sanitized = command.payload.preferences.filter(role => validRoles.has(role)).slice(0, maxAllowed);
+        const sanitized = eligiblePreferences(r.settings, command.payload.preferences);
         await c.query('UPDATE room_members SET role_preferences=$3 WHERE room_id=$1 AND user_id=$2',[roomId,userId,JSON.stringify(sanitized)]);
       } else if (command.type==='leaveRoom') {
         if(r.phase==='playing') throw new DomainError('GAME_IN_PROGRESS',409);
@@ -627,14 +635,9 @@ export class PostgresStore {
         }
         const rolePreferences: Record<string, string[]> = {};
         if (r.settings.rolePreferenceEnabled) {
-          const isBrawl = Boolean(r.settings.brawlModeEnabled);
-          const validRoles = isBrawl
-            ? new Set(Object.keys(BRAWL_ROLE_REGISTRY))
-            : new Set(ROLE_CONFIG[r.settings.playerCount] || []);
-          const maxAllowed = isBrawl ? 5 : 3;
           for (const m of members) {
             if (m.role_preferences && Array.isArray(m.role_preferences) && m.role_preferences.length > 0) {
-              const sanitized = (m.role_preferences as string[]).filter(role => validRoles.has(role)).slice(0, maxAllowed);
+              const sanitized = eligiblePreferences(r.settings, m.role_preferences);
               if (sanitized.length > 0) {
                 rolePreferences[m.user_id] = sanitized;
               }

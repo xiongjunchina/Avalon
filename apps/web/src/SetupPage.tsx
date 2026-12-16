@@ -6,8 +6,8 @@ import {BRAWL_ROLE_REGISTRY} from '@avalon/game-core';
 import {assetUrl} from './deployment';
 import {Modal} from './Modal';
 import {RoomCreationAccess,type CreationAccess} from './RoomAccess';
-import {buildSetupRoster,type SetupRosterItem} from './setup-roster';
-import {roleDescriptions,roleTreasures} from '../../../packages/contracts/src/role-descriptions.js';
+import {brawlOrdealNote,buildSetupRoster,type SetupRosterItem} from './setup-roster';
+import {classicNineMinionNote,classicTreasureDescription,roleDescriptions} from '../../../packages/contracts/src/role-descriptions.js';
 
 export type SetupTab='rules'|'roster';
 export interface SetupPageProps {
@@ -15,14 +15,14 @@ export interface SetupPageProps {
   onTabChange:(tab:SetupTab)=>void;onChange:(patch:Partial<Settings>)=>void;onReplaceSettings:(settings:Settings)=>void;
   onAccessChange:(access:CreationAccess)=>void;onCreate:()=>void;onPractice:()=>void;onBack:()=>void;onGuide:()=>void;
 }
-function SetupRoleDetail({item,onClose}:{item:SetupRosterItem;onClose:()=>void}){
+function SetupRoleDetail({item,playerCount,onClose}:{item:SetupRosterItem;playerCount:number;onClose:()=>void}){
   const brawl=item.brawlRoleId?BRAWL_ROLE_REGISTRY[item.brawlRoleId]:undefined;
   const classic=item.role?roleDescriptions[item.role]:undefined;
   return <Modal label={`${item.name}技能说明`} scene="library" onClose={onClose}>
     <section className="table-modal-sheet setup-c-role-detail">
       <header><h2>{item.name}</h2><button type="button" className="secondary" onClick={onClose}>关闭</button></header>
       {item.artPrefix&&<img src={assetUrl(`/art/roles/${item.artPrefix}-640.webp?v=brawl-art-v3`)} alt={item.name} width={640} height={640}/>}
-      {brawl?<><h3>{brawl.skill.skillName}</h3><p>{brawl.skill.description}</p></>:classic?<><h3>角色能力</h3><p>{classic.ability}</p><h3>身份视野</h3><p>{classic.visibility}</p><h3>心法建议</h3><p>{classic.tip}</p><h3>专属法宝</h3><p>{roleTreasures[item.role!]}</p></>:null}
+      {brawl?<><h3>{brawl.skill.skillName}</h3><p>{brawl.skill.description}</p></>:classic?<><h3>角色能力</h3><p>{classic.ability}</p><h3>身份视野</h3><p>{classic.visibility}</p><h3>心法建议</h3><p>{classic.tip}</p><h3>专属法宝</h3><p>{classicTreasureDescription(item.role!,playerCount)}</p></>:null}
     </section>
   </Modal>;
 }
@@ -56,7 +56,8 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
         {!brawl&&<div className="setup-c-select"><label htmlFor="setup-c-rejections">流局计数</label><span className="setup-c-select-field"><select id="setup-c-rejections" value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5次判负</option><option value="mission">单次任务累计，5次判负</option></select></span></div>}
         <div className="setup-c-switches">{controls.map(c=><label className="setup-c-toggle" key={c.key}><span>{c.short??c.label}{c.note&&<small>{c.note}</small>}</span><input type="checkbox" role="switch" aria-label={c.label} checked={c.available!==false&&Boolean(settings[c.key])} disabled={c.available===false} onChange={e=>onChange({[c.key]:e.target.checked})}/></label>)}</div>
         <PreferenceModeField compact id="setup-c-preference" settings={settings} onChange={onChange}/>
-        {brawl&&<p className="setup-c-rule-note">每难两流必发；第2—4难队长亲征可立军令状。奇劫每难随机1张；画皮会混入1名假红。</p>}
+        {!brawl&&settings.playerCount===9&&settings.treasuresEnabled&&<p className="setup-c-rule-note">{classicNineMinionNote}</p>}
+        {brawl&&<p className="setup-c-rule-note">每难两流必发，第2–4难队长亲征可立军令状。{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}开启画皮会混入1名假红。</p>}
       </section>
       <RoomCreationAccess compact value={access} onChange={onAccessChange} onSettings={onReplaceSettings}/>
       <button type="button" className="setup-c-guide" onClick={()=>setDrilling(true)}>重判这一难 · 3 道推理题 <span>›</span></button>
@@ -64,10 +65,10 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
     </div>
     {tab==='roster'&&<section className="setup-c-tabpanel setup-c-roster" id="setup-c-roster" role="tabpanel" aria-labelledby="setup-c-roster-tab">
       {([roster.blue,roster.red] as const).map(group=><section className={`setup-c-card setup-c-faction is-${group.camp}`} key={group.camp}><header><h2>{group.camp==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道'}</h2><span>{group.total}人</span></header><div className="setup-c-role-grid" style={{'--role-count':group.items.length} as CSSProperties}>{group.items.map(item=>item.pending?<div className="setup-c-role-item is-pending" key={item.key}><span className="setup-c-mystery">?</span><strong>待分配 ×{item.count}</strong></div>:<button type="button" className="setup-c-role-item" key={item.key} aria-label={`${item.name}，查看技能`} onClick={()=>setInspected(item)}>{item.artPrefix&&<img src={assetUrl(`/art/roles/${item.artPrefix}-160.webp?v=audit1`)} alt="" width={160} height={160}/>}<strong>{item.name}{item.count>1&&<span> ×{item.count}</span>}</strong></button>)}</div></section>)}
-      <div className="setup-c-roster-notes"><p className="setup-c-roster-note">{roster.note}</p>{roster.bonusNote&&<p className="setup-c-roster-note">{roster.bonusNote}</p>}</div>
+      <div className="setup-c-roster-notes"><p className="setup-c-roster-note">{roster.note}</p></div>
       <button type="button" className="setup-c-guide" onClick={onGuide}>{brawl?'查看30位仙魔图鉴与规则':'查看角色图鉴与规则'} <span>›</span></button>
     </section>}
     {drilling&&<Rejudge onClose={()=>setDrilling(false)}/>}
-    {inspected&&<SetupRoleDetail item={inspected} onClose={()=>setInspected(null)}/>}
+    {inspected&&<SetupRoleDetail item={inspected} playerCount={settings.playerCount} onClose={()=>setInspected(null)}/>}
   </section>;
 }

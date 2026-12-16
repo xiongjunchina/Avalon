@@ -9,7 +9,7 @@ import { formatRoleName } from '../../../web/src/roles.js';
 import type { ScreenModel } from '../ui/widgets.js';
 import { roleDescriptions } from '../../../../packages/contracts/src/role-descriptions.js';
 import { getRoleGalleryItem, WUYUE_MISSIONS } from '../../../web/src/roles.js';
-import { GUARDIAN_TREASURE_DISABLED_REASON } from '../../../web/src/treasure-access.js';
+import { treasureRestriction } from '../../../web/src/treasure-access.js';
 
 export interface GameUiState {
   noticeKind?:'mirror'|'bell'|'jingu';
@@ -337,8 +337,9 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     if(t?.bananaFan?.available)getLiveMissionTeam(game).forEach(id=>targetIds.add(id));
     t?.heartBell?.available&&t.heartBell.targetIds.forEach(id=>targetIds.add(id));
     if(base.rows.some(r=>['earlyAttempt','assassinate'].includes(r.id)))game.players.filter(p=>p.id!==user.id&&!self?.evilIds.includes(p.id)).forEach(p=>targetIds.add(p.id));
-    rows = self?.treasures?.disabledReason === 'guardian_perks'
-      ? [{ id: 'treasure-disabled', text: GUARDIAN_TREASURE_DISABLED_REASON }]
+    const restriction=self&&treasureRestriction(self);
+    rows = restriction
+      ? [{ id: 'treasure-disabled', text: restriction.reason }]
       : [...base.rows.filter(row => row.id.startsWith('treasure:') || ['earlyAttempt', 'earlySkip', 'assassinate'].includes(row.id)),
         ...game.players.filter(player => targetIds.has(player.id)).map(player => ({ id: 'player:' + player.id, text: name(player.id) + (ui.targetId === player.id ? ' · 已选目标' : '') }))];
     if (!rows.length) rows.push({ id: 'empty', text: '本局未开启专属法宝或当前尚未解锁。' });
@@ -394,7 +395,7 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
     command = { type: 'earlyAssassinationDecision', payload: { attempt: action === 'earlyAttempt' } };
   if (action === 'assassinate' && ui.targetId && canAssassinate(game,user.id,ui.targetId)) command = { type: 'assassinate', payload: { targetId: ui.targetId } };
   const treasures = self?.treasures;
-  if (action.startsWith('treasure:') && ui.privateRoleVisible && room.settings.treasuresEnabled && game.players.length >= 8 && self && treasures?.enabled) {
+  if (action.startsWith('treasure:') && ui.privateRoleVisible && room.settings.treasuresEnabled && game.players.length >= 8 && self && treasures?.enabled && !treasures.disabledReason) {
     const targetId = ui.targetId;
     const validTarget = Boolean(targetId && game.players.some(player => player.id === targetId) && targetId !== user.id);
     if (action === 'treasure:tinStaff' && treasures.tinStaff?.available && validTarget && !self.merlinCandidates.includes(targetId!))

@@ -34,19 +34,19 @@ import {
   BRAWL_ROLE_REGISTRY,
   BRAWL_SKILL_PROBS,
   drawBluePeeks,
+  isBrawlRoleEligible,
   sampleWithoutReplacement,
 } from './brawl-registry.js';
 import {
   BRAWL_BASE_ROLE_CONFIG,
   BRAWL_MISSION_SIZES,
   RuleError, requireRule, captain, teamOf, isEnded, failuresRequired,
-  ROLE_CONFIG, teamSizeRange,
+  ROLE_CONFIG, RULESET_VERSION, teamSizeRange,
   missionSizesFor,
   getLiveMissionTeam,
 } from './brawl-types.js';
 import {
   appendBattleEvent,
-  assignCoreBonusSkills,
   createBrawlGameState,
   doubleVotePlayerIds,
   ensureBrawlSecrets,
@@ -88,7 +88,6 @@ import {
   reportFailureCount,
 } from './brawl-skills.js';
 
-export const RULESET_VERSION = 'standard-no-lancelot-v8';
 export const GUANYIN_WINDOW_MS = 5_000;
 export const LOYAL_GUARDIAN_POOL: readonly LoyalGuardian[] = ['bailong', 'zhubajie', 'shawujing', 'jingang'];
 const LEGACY_LOYAL_GUARDIAN_POOL: readonly LoyalGuardian[] = ['zhubajie', 'shawujing', 'bailong', 'jingang'];
@@ -139,7 +138,7 @@ export function assignFemaleDemons(
 
 export {
   RuleError, requireRule, captain, teamOf, isEnded, failuresRequired, failuresRequiredFor,
-  MISSION_SIZES, ROLE_CONFIG, teamSizeRange,
+  MISSION_SIZES, ROLE_CONFIG, RULESET_VERSION, classicRolesFor, teamSizeRange,
 } from './brawl-types.js';
 
 export function treasuresEnabledFor(
@@ -150,6 +149,7 @@ export function treasuresEnabledFor(
 ): boolean {
   if (!settings.treasuresEnabled || playerCount < 8) return false;
   const versionNum = Number(rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0');
+  if (versionNum >= 9 && playerCount === 9 && role === 'minion') return false;
   const legacyV6Balance = versionNum === 6 && settings.guardianPerksEnabled;
   return !legacyV6Balance || teamOf(role) !== 'blue';
 }
@@ -215,6 +215,7 @@ interface AssignCampResult {
 
 function assignCampRolesDirectly(
   campPlayers: Player[],
+  playerCount: number,
   camp: BrawlCamp,
   coreDefs: { id: string; role: Role }[],
   defaultNonCoreRole: Role,
@@ -411,6 +412,7 @@ function assignCampRolesDirectly(
   if (remainingNonCoreSlots > 0 && unassignedPlayers.length > 0) {
     const availableNonCorePool = Object.values(BRAWL_ROLE_REGISTRY).filter(r =>
       r.camp === camp &&
+      isBrawlRoleEligible(r.id, playerCount) &&
       !r.isCore &&
       !takenRoleIds.has(r.id) &&
       coreDefs.every(c => c.id !== r.id)
@@ -452,7 +454,11 @@ export function createGame(
 
   if (settings.brawlModeEnabled) {
     requireRule(players.length === settings.playerCount && BRAWL_MISSION_SIZES[players.length], 'NOT_READY');
-    const rawPreferences = protectionOpts.rolePreferences;
+    // A saved wish from a larger room must not affect either camp scores or wish ranks.
+    const rawPreferences = protectionOpts.rolePreferences && Object.fromEntries(
+      sorted.map(p => [p.id, (protectionOpts.rolePreferences?.[p.id] ?? [])
+        .filter(id => isBrawlRoleEligible(id, sorted.length)).slice(0, 5)]),
+    );
     const redRoleCount = BRAWL_BASE_ROLE_CONFIG[players.length].filter(r => teamOf(r) === 'red').length;
 
     const PREF_WEIGHTS = [8, 4, 2, 1, 1];
@@ -540,6 +546,7 @@ export function createGame(
 
     const blueResult = assignCampRolesDirectly(
       bluePlayers,
+      sorted.length,
       'blue',
       blueCoreDefs,
       'loyal',
@@ -552,6 +559,7 @@ export function createGame(
 
     const redResult = assignCampRolesDirectly(
       redPlayers,
+      sorted.length,
       'red',
       redCoreDefs,
       'minion',
@@ -569,14 +577,12 @@ export function createGame(
       ...redResult.assignedPlayerStates,
     };
 
-    const bonusGrants = sorted.length <= 8 ? assignCoreBonusSkills(playerStates, rng) : [];
-
     const brawlState = createBrawlGameState(
       playerStates,
       blueResult.nonCoreAssignedRoleIds,
       redResult.nonCoreAssignedRoleIds,
     );
-    brawlState.ordeals = createInitialOrdealState(Boolean(settings.brawlOrdealsEnabled), rng);
+    brawlState.ordeals = createInitialOrdealState(Boolean(settings.brawlOrdealsEnabled), rng, sorted.length);
     brawlState.wager = createInitialWagerState();
     const secrets = ensureBrawlSecrets(brawlState);
 
@@ -600,27 +606,6 @@ export function createGame(
           targetNickname: phantomP?.nickname,
           outcome: 'info',
           detail: `本局开启【画皮惑眼】：蓝方仙友【${phantomP?.seat}号 · ${phantomP?.nickname}】身上笼罩虚幻妖气，在孙悟空火眼金睛中误显红光！`,
-        });
-      }
-    }
-
-    for (const grant of bonusGrants) {
-      const p = sorted.find(x => x.id === grant.userId);
-      const coreDef = BRAWL_ROLE_REGISTRY[grant.coreRoleId];
-      const bonusDef = BRAWL_ROLE_REGISTRY[grant.bonusRoleId];
-      if (p && coreDef && bonusDef) {
-        recordBrawlReplayAction(brawlState, {
-          roundNumber: 0,
-          mission: 0,
-          phase: 'game_start',
-          actorId: p.id,
-          actorSeat: p.seat,
-          actorNickname: p.nickname,
-          roleId: coreDef.id,
-          roleName: coreDef.name,
-          skillName: `附带仙宝 · ${bonusDef.skill.skillName}`,
-          outcome: 'info',
-          detail: `小局乱斗提纯：核心【${coreDef.name}】额外获赐【${bonusDef.name}】的独门法宝【${bonusDef.skill.skillName}】！`,
         });
       }
     }
@@ -1503,7 +1488,7 @@ export function transition(
             failures,
             passed: failures < failuresRequired(g),
             ...(savingHairSaved ? { savingHairSaved: true } : {}),
-            ...(g.rulesetVersion === RULESET_VERSION ? { settlement: {
+            ...(g.rulesetVersion === 'standard-no-lancelot-v8' || g.rulesetVersion === RULESET_VERSION ? { settlement: {
               rawFailures: savingHairSaved ? 1 : failures, afterSkills: failures,
               effectiveFailures: failures, reportedFailures: failures,
             }} : {}),
@@ -1669,7 +1654,8 @@ export function transition(
 
     case 'useTreasure': {
       requireRule(!g.brawl && g.settings.treasuresEnabled && g.players.length >= 8, 'TREASURES_DISABLED');
-      requireRule(treasuresEnabledFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion), 'BLUE_TREASURES_DISABLED');
+      requireRule(treasuresEnabledFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion),
+        g.roles[userId] === 'minion' ? 'HEART_BELL_UNAVAILABLE' : 'BLUE_TREASURES_DISABLED');
       if (!g.treasuresState) g.treasuresState = {};
       const payload = action.payload as Extract<Command, { type: 'useTreasure' }>['payload'];
       const isV7 = Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0') >= 7;
@@ -1987,7 +1973,9 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
         canDecideEarly: role === 'assassin' && canUseEarlyAssassination(g),
         treasures: {
           enabled: treasuresEnabled,
-          ...(treasureModeActive && !treasuresEnabled ? { disabledReason: 'guardian_perks' as const } : {}),
+          ...(treasureModeActive && !treasuresEnabled ? {
+            disabledReason: role === 'minion' ? 'heart_bell_player_count' as const : 'guardian_perks' as const,
+          } : {}),
           ...(role === 'minion' && treasuresEnabled ? {
             heartBell: {
               used: Boolean(bell?.used),

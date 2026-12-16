@@ -22,8 +22,7 @@ export function erlangClue(players: BrawlPlayerState[], rng: Random): BrawlPeeke
     const { roleId } = pick(pool, rng);
     return { roleId, roleName: BRAWL_ROLE_REGISTRY[roleId].name, camp: 'red' };
   }
-  const id = pool[0]?.roleId ?? pick(reds.filter(p => p.bonusRoleId), rng)?.bonusRoleId;
-  if (id) return { roleId: 'skill_category', roleName: (pool.length ? '浮动妖魔' : '妖方副法宝') + ' · ' + category(id), camp: 'red' };
+  if (pool.length === 1) return { roleId: 'skill_category', roleName: '浮动妖魔 · ' + category(pool[0].roleId), camp: 'red' };
 }
 
 export function windClue(players: BrawlPlayerState[], rng: Random) {

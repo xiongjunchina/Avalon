@@ -239,7 +239,7 @@ function model(): ScreenModel {
   if (view === 'admin') result = adminPanel.model();
   else if (view === 'guide') {
     const category=guideReturn==='settings'&&!guideBrawlMode()&&(guideRoleId==='loyal'||guideRoleId==='minion')?guideRoleId:undefined;
-    result=guideScreen(category?getRoleGalleryItem(category).id:guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll,guideBrawlMode());
+    result=guideScreen(category?getRoleGalleryItem(category).id:guideRoleId,guideSection,guideArt,guideChaptersOpen,guideGalleryScroll,guideBrawlMode(),guideReturn==='settings'?editableSettings.playerCount:undefined);
     if(guideReturn==='settings'&&guideRoleId&&result.web)result.web.backId='back';
     if(category&&result.web?.document?.roleItem){
       result.title=roleNames[category];result.web.document.roleItem={...result.web.document.roleItem,name:roleNames[category],fullName:roleNames[category],title:'角色类别',motto:'具体法相在开局时随机分配'};
@@ -411,6 +411,7 @@ function connect(next: RoomView) {
       const changedGame = snapshot.game?.id !== room?.game?.id;
       nativeVoice.syncRoom(snapshot.id, snapshot.settings.playerCount);
       if(auxiliary==='rolePreferences' && (!user || !canChooseRoles(snapshot,user.id) || snapshot.id!==room?.id)) hideGameSensitiveView();
+      if(auxiliary==='rolePreferences')preferenceDraft=preferenceList(preferenceDraft,snapshot.settings.playerCount);
       room = snapshot;serverClock.accept(snapshot.serverTime);
       sound.update(snapshot.game, connectionStatus === '已连接');
       lobby?.setRoom(snapshot);
@@ -492,14 +493,14 @@ async function select(id: string) {
   if(id==='rolePreferences' || id.startsWith('wish:')){
     if(view!=='lobby' || !room || !user || !canChooseRoles(room,user.id))return;
     if(id==='rolePreferences'){
-      preferenceDraft=preferenceList(room.selfRolePreferences);
+      preferenceDraft=preferenceList(room.selfRolePreferences,room.settings.playerCount);
       auxiliary='rolePreferences';scroll=0;error='';notice='';
     }else if(auxiliary!=='rolePreferences')return;
     else if(id==='wish:save'){
-      const channel=connection, version=room.version;
+      const channel=connection, version=room.version, preferences=preferenceList(preferenceDraft,room.settings.playerCount);
       if(!channel){error='连接恢复后请重试';render();return;}
       return run(async()=>{
-        await channel.sendConfirmed({type:'setRolePreferences',payload:{preferences:[...preferenceDraft]},commandId:commandId(),expectedVersion:version});
+        await channel.sendConfirmed({type:'setRolePreferences',payload:{preferences},commandId:commandId(),expectedVersion:version});
         if(channel===connection && auxiliary==='rolePreferences'){
           preferenceDraft=[];auxiliary=undefined;scroll=0;notice='心仪选角已保存';
         }
@@ -507,7 +508,7 @@ async function select(id: string) {
     }else if(id==='wish:clear')preferenceDraft=[];
     else if(id.startsWith('wish:role:')){
       const role=id.slice('wish:role:'.length);
-      preferenceDraft=preferenceDraft.includes(role)?preferenceDraft.filter(value=>value!==role):preferenceList([...preferenceDraft,role]);
+      preferenceDraft=preferenceDraft.includes(role)?preferenceDraft.filter(value=>value!==role):preferenceList([...preferenceDraft,role],room.settings.playerCount);
     }
     render();return;
   }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { defaultSettings, settingsSchema, commandSchema, type Command, type Settings } from '@avalon/contracts';
-import { createGame, transition, projectGame, captain, ROLE_CONFIG, MISSION_SIZES, teamOf, type GameState } from '../src/index.js';
+import { createGame, transition, projectGame, captain, classicRolesFor, ROLE_CONFIG, MISSION_SIZES, teamOf, type GameState } from '../src/index.js';
 function game(n=5, patch:Partial<Settings>={}) { return createGame(randomUUID(),Array.from({length:n},(_,i)=>({id:randomUUID(),nickname:`玩家${i+1}`,seat:i+1})),{...defaultSettings,playerCount:n,...patch},values=>values,{randomBelow:()=>0n}); }
 
 test('room defaults include optional auto reveal role disabled', () => {
@@ -50,6 +50,40 @@ test('all 5–12 configurations, exact mission sizes, role vision matrix and pri
     }
   }
 });
+test('nine-seat classic games keep the dealt lineup and rules across a restart', () => {
+  const legacyRoles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred'];
+  const roles = ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion'];
+  assert.deepEqual(classicRolesFor(9), roles);
+  for (const version of [5, 6, 7, 8]) assert.deepEqual(classicRolesFor(9, 'standard-no-lancelot-v' + version), legacyRoles);
+  for (const legacy of [false, true]) {
+    let g = game(9, { treasuresEnabled: false, earlyAssassinationEnabled: false });
+    if (legacy) {
+      g.rulesetVersion = 'standard-no-lancelot-v8';
+      const old = classicRolesFor(9, g.rulesetVersion);
+      g.roles = Object.fromEntries(g.players.map((p, i) => [p.id, old[i]]));
+      g.guinevereCandidates = [g.players[1].id, g.players[8].id];
+      delete g.roleAssignmentAudit;
+    }
+    const lineup = legacy ? legacyRoles : roles;
+    assert.deepEqual(Object.values(g.roles), lineup);
+    assert.equal(Object.values(g.roles).filter(r => teamOf(r) === 'blue').length, legacy ? 6 : 5);
+    g = ready(g);
+    for (const failures of [1, 1, 0]) g = mission(g, failures);
+    assert.equal(projectGame(g).failuresRequired, 2);
+    g = mission(g, 1);
+    assert.equal(g.mission, 5);
+    g = JSON.parse(JSON.stringify(g));
+    assert.equal(projectGame(g).failuresRequired, legacy ? 1 : 2);
+    const pair = mission(g, 2);
+    assert.equal(pair.result?.winner, 'red');
+    const single = mission(g, 1);
+    assert.equal(single.phase, legacy ? 'finished' : 'assassination');
+    assert.equal(single.rounds.at(-1)?.result?.passed, !legacy);
+    assert.equal(single.rounds.at(-1)?.result?.settlement?.rawFailures, 1);
+    assert.deepEqual(Object.values(single.roles), lineup);
+  }
+});
+
 test('silent anti-3-streak loyal protection guarantees vision role to protected players',()=>{
   for(let n=5;n<=12;n++){
     const players=Array.from({length:n},(_,i)=>({id:`u-${i+1}`,nickname:`玩家${i+1}`,seat:i+1}));

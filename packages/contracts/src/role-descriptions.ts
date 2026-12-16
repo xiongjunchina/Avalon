@@ -12,6 +12,9 @@ export const roleDescriptions: Record<Role, { ability: string; visibility: strin
   minion: { ability: '深山绝色女妖精（每局从「玉兔精 / 白骨精 / 老鼠精 / 蜘蛛精」四位妖仙中随机分配专属法相），暗藏祸心欲阻西行。看见除牛魔王以外的红方队友，不知道他们各自的具体角色。任务可提交成功或失败。', visibility: '孙悟空与除牛魔王以外的红方队友都能看见你属于红方。', tip: '争取进入取经队伍，以倾城伪装迷惑好人，配合群妖制造取经任务失败。' },
 };
 
+export const classicNineMinionNote = '9人局的女妖精没有专属法宝。';
+const heartBellDescription = '【同心铃】仅限开启专属法宝的11–12人局，整局一次。在一张失败牌即失败的任务中，可向同车且已相认的一名同伙私密发送「建议护经」或「建议作祟」。双方都须未出牌，不含牛魔王。传音不透露发送者座位，不改变出牌，无需回复。';
+
 export const roleTreasures: Record<Role, string> = {
   merlin: '【无为潜龙】不持任何法宝。刺客红孩儿时刻在暗中窥伺真大圣踪迹，大圣不持法宝、不露锋芒，深藏功名方为保命取经之道。',
   percival: '【九环锡杖】第 2 轮任务结算完成后解锁。可在【真身法相】中私密查验 1 位盲区仙友气息（自动排除自己与开局所见的真假美猴王）。若验到黄眉老怪，因其妖气深敛，仍显现为蓝方。整局限用 1 次。',
@@ -21,5 +24,10 @@ export const roleTreasures: Record<Role, string> = {
   assassin: '【火尖枪】刺客终局刺杀与提前刺杀的专属神兵。终局或提前刺杀阶段，在【真身法相】或主界面祭起火尖枪选定真大圣发动刺杀。全局通用此入口。',
   mordred: '【后天人种袋】在第 3 轮或第 4 轮队长开始提名前使用。选定场上 1 位仙友收入袋中，该仙友本轮禁止被选入车队出战（当轮队长不可被禁）。整局限用 1 次，用于打破好人抱团车。',
   oberon: '【芭蕉神扇】可在组队与投票期间随时预设狂风。若本次发车表决通过，神扇将立刻吹飞车上 1 名指定队员，并从场下未上车的仙友中随机卷入 1 人替补进车执行任务！整局限用 1 次。',
-  minion: '【同心铃】整局一次，仅在一张失败牌即失败的任务中，向同车且已相认的一名同伙私密发送「建议护经」或「建议作祟」。双方都须未出牌，不含牛魔王；仅建议，不改变出牌，无需回复。女妖精出现在11–12人局，须开启法宝模式。',
+  minion: classicNineMinionNote + heartBellDescription,
 };
+
+export function classicTreasureDescription(role: Role, playerCount: number): string {
+  if (role !== 'minion') return roleTreasures[role];
+  return playerCount === 9 ? classicNineMinionNote : heartBellDescription;
+}

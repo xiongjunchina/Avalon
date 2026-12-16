@@ -189,10 +189,9 @@ test('the same persisted room switches classic to brawl and back without carryin
     assert.equal((await f.state()).game!.phase, 'finished');
     if (brawl) {
       const ended = await rawGame(f);
-      const expectedBonus = Object.fromEntries(Object.values(ended.brawl!.playerStates!).filter(player => player.bonusRoleId).map(player => [player.userId, player.bonusRoleId]));
-      assert.equal(Object.keys(expectedBonus).length, 4);
+      assert.ok(Object.values(ended.brawl!.playerStates!).every(player => !player.bonusRoleId));
       const replay = await f.app.inject({ url: `/api/games/${ended.id}/replay`, headers: { cookie: `avalon_session=${f.people[0].token}` } });
-      assert.deepEqual(replay.json().brawlBonusRoles, expectedBonus);
+      assert.equal(replay.json().brawlBonusRoles, undefined);
     }
     await f.command(f.people[0].user.id, 'returnToLobby');
     const nextSettings = { ...(await f.state()).settings, brawlModeEnabled: !brawl, brawlOrdealsEnabled: false, treasuresEnabled: true, earlyAssassinationEnabled: false };

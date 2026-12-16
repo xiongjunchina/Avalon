@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
 import { uuidToRtcUid } from '@avalon/contracts';
 import {
-  ROLE_CONFIG,
+  classicRolesFor,
   assignFemaleDemons,
   assignLoyalGuardians,
   failuresRequiredFor,
@@ -23,6 +23,7 @@ import { DealCountdown } from './DealCountdown';
 import { QuestMedallion } from './QuestMedallion';
 import { BattleHistory } from './BattleRound';
 import { BrawlReplayTimeline } from './BrawlReplayTimeline';
+import { brawlActionLabel, brawlReplaySkills } from './brawl-replay-labels';
 import { TeamVoteDialog } from './TeamVoteDialog';
 import { GuanyinWindowDialog } from './GuanyinWindowDialog';
 import { GuanyinResultDialog } from './GuanyinResultDialog';
@@ -134,6 +135,10 @@ export function GamePanel({
   // continuous clockwise even after reconnect/projection reorders players.
   const arenaPlayers=[...g.players].sort((a,b)=>a.seat-b.seat);
   const isBrawl = Boolean(g.brawl || room.settings.brawlModeEnabled);
+  const replayActions = ended ? g.brawl?.replayTimeline?.map(action => {
+    const actor = g.brawl?.playerStates?.[action.actorId];
+    return { ...action, ...brawlActionLabel(action, g.revealedBrawlRoles?.[action.actorId] ?? actor?.roleId, actor?.bonusRoleId) };
+  }) : undefined;
   const [identityOpen, setIdentityOpen] = useState(false);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [seatDetailsId, setSeatDetailsId] = useState<string>();
@@ -303,7 +308,7 @@ export function GamePanel({
   const militaryWager = stakeRequested && canStakeWager;
   const livePublicEvents = !ended && g.brawl?.events ? g.brawl.events : [];
   const brawlConfig = isBrawl ? BRAWL_PLAYER_CONFIG[g.players.length] : undefined;
-  const roleList = ROLE_CONFIG[g.players.length] ?? [];
+  const roleList = classicRolesFor(g.players.length, g.rulesetVersion);
   const blueCount = brawlConfig
     ? brawlConfig.blueTotal
     : roleList.length > 0
@@ -572,7 +577,7 @@ export function GamePanel({
           {isBrawl ? '⚔️ 仙魔乱斗' : '📜 经典模式'}
         </span>
         <strong>第 {g.mission} 难 · {sizeLabel} 人出征
-          {failuresRequiredFor(g.players.length, g.mission, isBrawl) >= 2 && <span className="current-two-fails"> · 需2败</span>}
+          {failuresRequiredFor(g.players.length, g.mission, isBrawl, g.rulesetVersion) >= 2 && <span className="current-two-fails"> · 需2败</span>}
         </strong>
         <span>护经 <b>{successes}:{failures}</b> 群妖</span>
       </div>
@@ -1336,12 +1341,14 @@ export function GamePanel({
       {seatDetailsId && (() => {
         const player=g.players.find(p=>p.id===seatDetailsId);
         if(!player)return null;
-        const role=g.revealedBrawlRoles?.[player.id];
+        const state=ended ? g.brawl?.playerStates?.[player.id] : undefined;
+        const role=g.revealedBrawlRoles?.[player.id] ?? state?.roleId;
         const revealed=g.revealedRoles?.[player.id];
         return <Modal label="玩家身份与状态" onClose={()=>setSeatDetailsId(undefined)}>
           <section className="seat-details-sheet">
             <header><h2>{player.seat}号 {player.nickname}</h2><button type="button" onClick={()=>setSeatDetailsId(undefined)}>关闭</button></header>
             {ended && <p>{role?BRAWL_ROLE_REGISTRY[role]?.name:revealed?getRoleGalleryItem(revealed,revealedLoyalGuardians[player.id],revealedFemaleDemons[player.id]).name:''}</p>}
+            {ended && brawlReplaySkills(role,state?.bonusRoleId).map(line=><p key={line}>{line}</p>)}
             <div className="seat-details-badges">{arenaBadges.get(player.id)?.map((badge,i)=><p key={i} title={badge.title}>{badge.text}{badge.title && badge.title!==badge.text?` · ${badge.title}`:''}</p>)}</div>
           </section>
         </Modal>;
@@ -1400,7 +1407,7 @@ export function GamePanel({
             const missionProposals = g.rounds.filter(r => r.mission === missionNum);
             const result = missionProposals.find(r => r.result)?.result;
             const isCurrent = !ended && g.phase !== 'assassination' && missionNum === g.mission;
-            const twoFailsRequired = failuresRequiredFor(g.players.length, missionNum, isBrawl) >= 2;
+            const twoFailsRequired = failuresRequiredFor(g.players.length, missionNum, isBrawl, g.rulesetVersion) >= 2;
             return (
               <QuestMedallion
                 key={missionNum}
@@ -1437,9 +1444,9 @@ export function GamePanel({
         </div>
       </section>
 
-      {ended && isBrawl && g.brawl?.replayTimeline && g.brawl.replayTimeline.length > 0 && (
+      {isBrawl && replayActions && replayActions.length > 0 && (
         <div style={{ margin: '14px 0 6px' }}>
-          <BrawlReplayTimeline actions={g.brawl.replayTimeline} />
+          <BrawlReplayTimeline actions={replayActions} />
         </div>
       )}
 
@@ -1521,6 +1528,7 @@ export function GamePanel({
           anonymous={room.settings.anonymousTeamVote && !ended}
           userId={userId}
           isBrawl={isBrawl}
+          rulesetVersion={g.rulesetVersion}
           onClose={() => setMissionReportRound(null)}
         />
       )}
@@ -1618,7 +1626,7 @@ export function GamePanel({
             <div className="table-modal-head">
               <strong className="chronicle-mission-heading">
                 {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>需 {missionSizeLabel(g, inspectMission)} 人
-                {failuresRequiredFor(g.players.length, inspectMission, isBrawl) === 2
+                {failuresRequiredFor(g.players.length, inspectMission, isBrawl, g.rulesetVersion) === 2
                   ? ' · 2 张失败牌才失败'
                   : ' · 1 张失败牌即失败'}</small>
               </strong>
@@ -1647,7 +1655,7 @@ export function GamePanel({
                 {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`} 尚未产生组队提案记录。
               </p>
             ) : (
-              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
+              <BattleHistory rounds={missionRounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={replayActions} />
             )}</div>
           </div>
         </Modal>
@@ -1666,7 +1674,7 @@ export function GamePanel({
             <div className="chronicle-scroll-body">{g.rounds.length === 0 ? (
               <p className="muted">尚无已完成的组队提案。</p>
             ) : (
-              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={ended ? g.brawl?.replayTimeline : undefined} />
+              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={replayActions} />
             )}
             <ExtensionHistory game={g} name={name} />
             </div>

@@ -23,18 +23,19 @@ function afterTwoFailures(g: GameState) {
   return g;
 }
 
-test('v8 treasure policy covers every role and all supported player counts without guardian restriction', () => {
-  assert.equal(RULESET_VERSION, 'standard-no-lancelot-v8');
+test('v9 treasure policy keeps the bell exclusive to large classic games, without guardian restriction', () => {
+  assert.equal(RULESET_VERSION, 'standard-no-lancelot-v9');
   for (const count of [5, 6, 7, 8, 9, 10, 11, 12]) {
     for (const guardian of [false, true]) for (const treasures of [false, true]) {
       const g = fixture(count, guardian, treasures);
       for (const player of g.players) {
         const role = g.roles[player.id];
-        const expected = Boolean(treasures && count >= 8);
+        const bellUnavailable = treasures && count === 9 && role === 'minion';
+        const expected = Boolean(treasures && count >= 8 && !bellUnavailable);
         const self = projectGame(g, player.id).self!;
         assert.equal(treasuresEnabledFor(g.settings, count, role), expected, `${count}/${guardian}/${treasures}/${role}`);
         assert.equal(self.treasures?.enabled, expected, `${count}/${guardian}/${treasures}/${role}`);
-        assert.equal(self.treasures?.disabledReason, undefined);
+        assert.equal(self.treasures?.disabledReason, bellUnavailable ? 'heart_bell_player_count' : undefined);
       }
     }
   }

@@ -486,7 +486,13 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='battle-card-counts'){const values=n.text.split('|'),labels=values.map((value,i)=>(i?'失败牌':'成功牌')+' × '+value),widths=labels.map(label=>28+measureWebText(label,14,n.fontFace??'sans')),total=widths[0]!+widths[1]!+16;let px=cx-total/2;values.forEach((_,i)=>{const icon={...n,x:px,y:n.y,width:22,height:26};fill(ctx,icon,i?'#602a3755':'#76654055',5,i?'#da8d84':'#d6c298');image('symbols/'+(i?'red-identity':'blue-identity')+'.png',px+3,n.y+3,16,20);write(labels[i]!,px+28,cy,widths[i]!-28+.1,14,'left',family,'400',theme.text);px+=widths[i]!+16;});return;}
   if(n.skin==='round-jump'){fill(ctx,{...n,selected:false},n.selected?theme.panel:theme.background,24,n.selected?theme.border:theme.border);write(n.text,cx,cy,n.width-20,12,'center',sans,'600',theme.muted);return;}
   if(n.skin==='round-navigation'){fill(ctx,n,theme.background,10,theme.rule);return;}
-  if(n.skin==='replay-heading'){fill(ctx,n,theme.background,12,'transparent');write(n.text,n.x+8,cy-8,n.width-110,30,'left',display);return;}
+  if(n.skin==='replay-heading'){
+    fill(ctx,n,theme.background,12,'transparent');
+    // The native title already excludes the back button and the WeChat capsule.
+    const compact=n.lineHeight===32&&measureWebText(n.text,30,'display')>n.width-110;
+    write(n.text,n.x+8,compact?cy:cy-8,n.width-(compact?16:110),compact?n.fontSize:30,'left',display);
+    return;
+  }
   if(n.skin==='replay-hero'){fill(ctx,n,theme.background,24,theme.border);return;}
   if(n.skin==='replay-captain'){circle(ctx,n.x+20,cy,21,theme.background,theme.border);image(n.image,n.x+1,cy-19,38,38,true);const title=(n.count??'')+'号 '+n.text;const tw=Math.min(n.width-52,measureWebText(title,14,n.fontFace==='system'?'system':'sans','600')+12.1);fill(ctx,{...n,x:n.x+52,y:cy-11,width:tw,height:22},theme.background,999,theme.rule);write(title,n.x+58,cy,tw-12,14,'left',family,'600',theme.goldInk);return;}
   if(n.skin==='replay-direction'){fill(ctx,{...n,width:68},'#f4d99c2e',999,'#f4d99c73');write('本轮领队',n.x+34,cy,50,12.5,'center',family,'700',theme.goldInk);write(n.text,n.x+76,cy,n.width-76,13.5,'left',family,'500',theme.blue);return;}
@@ -758,7 +764,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='history-status'){fill(ctx,n,theme.field,2,theme.rule);write(n.text,cx,cy,n.width-8,12,'center',sans,'400',theme.muted);return;}
   if(n.skin==='voter-chip'){fill(ctx,n,theme.background,6,n.tone==='green'?'#10b981':theme.rule);const parts=/^(\d+号) (.*?)  (.*)$/.exec(n.text);if(parts){const natural=[measureWebText(parts[1]!,10,'sans','700'),Math.min(44,measureWebText(parts[2]!,11)),measureWebText(parts[3]!,10)],total=natural.reduce((a,b)=>a+b,0),available=n.width-14,scale=Math.min(1,available/total),widths=natural.map(a=>a*scale),gap=Math.max(0,(available-total)/2);let tx=n.x+7;parts.slice(1).forEach((part,i)=>{const size=i===1?11:10,lines=i===1?[part]:wrapText(part,widths[i]!,t=>measureWebText(t,size,'sans',i===0?'700':'400'));lines.forEach((line,j)=>write(line,tx,cy+(j-(lines.length-1)/2)*14,widths[i]!+.1,size,'left',sans,i===0?'700':'400',i===0?theme.goldInk:i===1?theme.text:n.tone==='green'?theme.success:theme.goldInk));tx+=widths[i]!+gap;});}else write(n.text,cx,cy,n.width-8,n.fontSize??10.5,'center',sans,'400');return;}
   if(n.skin==='badge'){box('tip');write(n.text,cx,cy,n.width-8,n.fontSize??10.5,'center',sans,'700');return;}
-  if(n.skin==='treasure-entry'){ctx.save();ctx.globalAlpha=n.disabled?.5:1;if(n.disabled)ctx.setLineDash([4,3]);box();ctx.setLineDash([]);write('📿',n.x+24,cy,32,23);write(n.text,n.x+46,n.y+13,n.width-70,12,'left',display,'700',theme.goldInk);write(n.detail??'',n.x+46,n.y+31,n.width-70,10,'left',sans,'400',theme.muted);write(n.disabled?'🔒':'❯',n.x+n.width-16,cy,20,13);ctx.restore();return;}
+  if(n.skin==='treasure-entry'){ctx.save();ctx.globalAlpha=n.disabled&&n.tone!=='muted' ? .5 : 1;if(n.disabled)ctx.setLineDash([4,3]);box();ctx.setLineDash([]);write('📿',n.x+24,cy,32,23);write(n.text,n.x+46,n.y+13,n.width-70,12,'left',display,'700',theme.goldInk);write(n.detail??'',n.x+46,n.y+31,n.width-70,10,'left',sans,'400',theme.muted);write(n.disabled?'🔒':'❯',n.x+n.width-16,cy,20,13);ctx.restore();return;}
   if(n.skin==='metric'){if(n.id!=='metric:0')fill(ctx,{...n,y:n.y+8,width:1,height:n.height-16},'#d4a35988',0,'transparent');write(n.text,cx,n.y+20,n.width-4,20,'center',display,'400',theme.goldInk);write(n.detail??'',cx,n.y+42,n.width-4,11.5,'center',sans,'400',theme.muted);return;}
   if(n.skin==='score-card'){
     const isRole=n.image?.startsWith('roles/'),d=isRole?48:34,py=n.y+(isRole?12:11),ink=n.team==='blue'?theme.blue:theme.danger;

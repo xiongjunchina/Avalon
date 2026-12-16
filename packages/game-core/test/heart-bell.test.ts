@@ -20,6 +20,16 @@ function fixture(count = 12) {
 const action = (targetId: string, advice: HeartBellAdvice = 'protect'): Pick<Command, 'type' | 'payload'> => ({ type: 'useTreasure', payload: { action: 'heartBell', targetId, advice } });
 const json = (value: unknown) => JSON.parse(JSON.stringify(value));
 
+test('nine-seat female demon knows allies but cannot use the bell, including via a forged command', () => {
+  const { game, sender, target, online } = fixture(9);
+  const self = projectGame(game, sender).self!;
+  assert.ok(self.femaleDemon);
+  assert.ok(self.evilIds.includes(target));
+  assert.deepEqual(self.treasures, { enabled: false, disabledReason: 'heart_bell_player_count' });
+  assert.throws(() => transition(game, sender, action(target), online), { message: 'HEART_BELL_UNAVAILABLE' });
+  assert.equal(projectGame(game, target).self?.treasures?.incomingHeartBell, undefined);
+});
+
 test('11/12 players: bell sends once without delaying the mission, changing cards, or leaking to other seats', () => {
   for (const count of [11, 12]) for (const advice of ['protect', 'sabotage'] as const) {
     const { game, players, sender, target, online } = fixture(count);

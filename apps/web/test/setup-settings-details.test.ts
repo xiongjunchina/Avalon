@@ -5,6 +5,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, defaultBrawlSettings } from '@avalon/contracts';
 import { SettingsFields } from '../src/PresetsPanel';
 
+test('read-only room settings never imply new deals for games already in progress', () => {
+  for (const settings of [{...defaultBrawlSettings,playerCount:5,brawlOrdealsEnabled:true},
+    {...defaultSettings,playerCount:9,treasuresEnabled:true}]) {
+    const html = renderToStaticMarkup(createElement(SettingsFields,{settings,gameStarted:true,onChange() {}}));
+    assert.doesNotMatch(html,/只使用自己的本命技能|不抽二郎神|第五难无奇劫|9人局的女妖精/);
+  }
+});
+
 test('setup details keep classic rules and voice guidance without repeating the primary choices', () => {
   const html = renderToStaticMarkup(createElement(SettingsFields, {
     settings: { ...defaultSettings, playerCount: 12, treasuresEnabled: true },
@@ -30,6 +38,14 @@ test('setup details keep every brawl switch and fixed rule while omitting repeat
   }
   assert.match(html, /两流必发/);
   assert.match(html, /第 2~4 难队长亲征可立军令状/);
+});
+
+test('preset editor explains the nine-player minion and the five-player brawl restrictions', () => {
+  const render=(settings:typeof defaultSettings)=>renderToStaticMarkup(createElement(SettingsFields,{settings,onChange:()=>{}}));
+  assert.match(render({...defaultSettings,playerCount:9,treasuresEnabled:true}),/9人局的女妖精没有专属法宝/);
+  const brawl=render({...defaultBrawlSettings,playerCount:5,brawlOrdealsEnabled:true});
+  assert.match(brawl,/不抽二郎神.*第五难无奇劫.*不抽狮驼死战/);
+  assert.doesNotMatch(brawl,/副法宝/);
 });
 
 test('ordinary room and preset editors retain mode, count and room-type controls', () => {

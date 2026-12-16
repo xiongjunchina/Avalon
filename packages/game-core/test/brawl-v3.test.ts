@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultBrawlSettings, type BrawlSecretState } from '@avalon/contracts';
-import { BRAWL_ROLE_REGISTRY, createGame, drawBrawlRoles, projectGame, transition } from '../src/index.js';
+import { BRAWL_ROLE_REGISTRY, createGame, drawBrawlRoles, isBrawlRoleEligible, projectGame, transition } from '../src/index.js';
 import { erlangClue, sendLetter, windClue } from '../src/brawl-intel.js';
 
 const players = Array.from({length:12}, (_,i)=>({ id:'p'+(i+1), seat:i+1, nickname:'仙友'+(i+1) }));
@@ -92,8 +92,32 @@ test('registry draws never substitute a mandatory identity for an empty blind bo
   for (let n = 5; n <= 12; n++) {
     for (const scout of ['laoshu_jing', 'baiyan_mojun']) {
       const { peekedMap, blindBox } = drawBrawlRoles(n, BRAWL_ROLE_REGISTRY, () => 0, { a: ['erlang_shen'], b: [scout] });
+      assert.equal(blindBox.bluePoolRoles.includes('erlang_shen'), n >= 7);
       if (n <= 6) assert.equal(peekedMap.erlang_shen, undefined);
       else assert.ok(blindBox.bluePoolRoles.includes(peekedMap[scout][0].roleId));
+    }
+  }
+});
+
+test('ineligible Erlang wishes never affect camps, eligible ranks or protected seats', () => {
+  for (const n of [5, 6, 7]) {
+    assert.equal(isBrawlRoleEligible('erlang_shen', n), n >= 7);
+    for (const preferenceMode of ['friends', 'deduction'] as const) {
+      const last = 'p' + n;
+      const deal = (rolePreferences: Record<string, string[]>) => createGame('wishes', players.slice(0, n), {
+        ...defaultBrawlSettings, playerCount: n, rolePreferenceEnabled: true, preferenceMode,
+      }, a => a, { rolePreferences, blueGuaranteedUserIds: [last] }, () => 0.45);
+      if (n <= 6) {
+        const g = deal({ p1: ['erlang_shen'], [last]: ['erlang_shen', 'nezha'] });
+        assert.deepEqual(g.brawlRoles, deal({ [last]: ['nezha'] }).brawlRoles);
+        assert.equal(g.brawl!.secrets!.peekedMap!.erlang_shen, undefined);
+        assert.equal(g.brawlRoles![last], 'nezha');
+        assert.equal(g.brawl!.playerStates![last].wishRank, 1);
+      } else {
+        const eligible = deal({ [last]: ['erlang_shen'] });
+        assert.equal(eligible.brawlRoles![last], 'erlang_shen');
+        assert.equal(projectGame(eligible, last).selfBrawl!.peekedRoles![0].roleId, 'skill_category');
+      }
     }
   }
 });
@@ -103,8 +127,11 @@ test('intel excludes mandatory roles without disclosing a sole flex identity',()
     const g=game(n);
     const states=Object.values(g.brawl!.playerStates!);
     const intel=erlangClue(states,()=>0)!;
-    assert.equal(intel.roleId,'skill_category');
-    assert.match(intel.roleName,n<=6?/副法宝/:/浮动妖魔/);
+    if (n <= 6) assert.equal(intel, undefined);
+    else {
+      assert.equal(intel.roleId,'skill_category');
+      assert.match(intel.roleName,/浮动妖魔/);
+    }
     const extra = states.map(p=>p.camp==='blue' && !['sun_wukong','tang_seng',...(n>=9?['guanyin_pusa']:[])].includes(p.roleId)
       ? {...p,roleId:'nezha'} : p);
     if(n===5)assert.equal(windClue(extra,()=>0),'🍃 浮动仙位 · 组队或表决');

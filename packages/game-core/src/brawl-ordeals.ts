@@ -63,11 +63,11 @@ export const ALL_BRAWL_ORDEAL_IDS: BrawlOrdealId[] = [
 ];
 
 /**
- * 为 5 难无放回抽取 5 张不重复奇劫卡：
+ * 按人数无放回抽取奇劫卡。5–6 人没有可揭示的额外妖魔，移除狮驼死战，第五难无奇劫。
  * 确保 `quicksand_ban`（依赖上一难出征记录）绝不出现在第 1 难（index 0）。
  */
-export function drawOrdealDeck(rng: () => number = Math.random): BrawlOrdealId[] {
-  const pool = [...ALL_BRAWL_ORDEAL_IDS];
+export function drawOrdealDeck(rng: () => number = Math.random, playerCount?: number): BrawlOrdealId[] {
+  const pool = ALL_BRAWL_ORDEAL_IDS.filter(id => id !== 'shituo_bounty' || playerCount === undefined || playerCount >= 7);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -82,9 +82,10 @@ export function drawOrdealDeck(rng: () => number = Math.random): BrawlOrdealId[]
 export function createInitialOrdealState(
   enabled: boolean,
   rng: () => number = Math.random,
+  playerCount?: number,
 ): BrawlOrdealState | undefined {
   if (!enabled) return undefined;
-  const deck = drawOrdealDeck(rng);
+  const deck = drawOrdealDeck(rng, playerCount);
   return {
     enabled: true,
     deck,

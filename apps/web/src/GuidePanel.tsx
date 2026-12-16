@@ -4,19 +4,18 @@ import { usePageSound } from './audio-interactions';
 import type { Role, BrawlRoleDef, FemaleDemon, LoyalGuardian } from '@avalon/contracts';
 import {
   ROLE_CONFIG,
-  MISSION_SIZES,
+  teamOf,
   BRAWL_ROLE_REGISTRY,
   BRAWL_PLAYER_CONFIG,
-  BRAWL_MISSION_SIZES,
   BRAWL_ORDEAL_REGISTRY,
   ALL_BRAWL_ORDEAL_IDS,
   BRAWL_SKILL_PROBS,
-  failuresRequiredFor,
 } from '@avalon/game-core';
-import { Emblem, roleTeam } from './Heraldry';
+import { Emblem } from './Heraldry';
 import { RolePortrait } from './RolePortrait';
 import { ALL_GALLERY_ROLES, FEMALE_DEMONS, LOYAL_GUARDIANS, WUYUE_MISSIONS, roleNames, roleMottos, roleTitles, type RoleGalleryItem } from './roles';
 import { RoleViewerModal } from './RoleViewerModal';
+import { guidePlayerConfig, rolePresenceLabel } from './setup-roster';
 
 import { roleDescriptions, roleTreasures } from '../../../packages/contracts/src/role-descriptions.js';
 export { roleDescriptions, roleTreasures };
@@ -33,8 +32,6 @@ const brawlRuleChapters = [
   '天机战报公法不公人',
 ];
 
-const BRAWL_ALL_CORE_IDS = new Set(['sun_wukong', 'tang_seng', 'hong_haier', 'liuer_mihou']);
-const BRAWL_NINE_PLUS_CORE_IDS = new Set(['guanyin_pusa', 'huangmei_laoguai']);
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
 const brawlRolesList: BrawlRoleDef[] = [
@@ -77,6 +74,11 @@ import { BRAWL_PHASE_NAMES, BRAWL_TACTICAL_TIPS } from './brawl-roles';
 type GuideSection = 'rules' | 'roles';
 type GuideMode = 'brawl' | 'classic';
 
+function RolePresenceBadge({mode,roleId}:{mode:GuideMode;roleId:string}) {
+  const label = rolePresenceLabel(mode, roleId);
+  return label ? <span className="guide-role-core-pill">{label}</span> : null;
+}
+
 function guideChapters(section: GuideSection, mode: GuideMode = 'brawl') {
   if (mode === 'brawl') {
     return section === 'rules'
@@ -107,6 +109,26 @@ function composition(roles: Role[]) {
   return [...new Set(roles)].map(role => `${roleNames[role]}${roles.filter(r => r === role).length > 1 ? ` ×${roles.filter(r => r === role).length}` : ''}`).join('、');
 }
 
+function GuideConfigHeading({blue, red}: {blue: number; red: number}) {
+  return <h3>{blue+red} 人局<span className="guide-config-split">（<span className="guide-count-blue">{blue}蓝</span> <span className="guide-count-red">{red}红</span>）</span></h3>;
+}
+
+function GuideMissions({config, brawl = false}: {config: ReturnType<typeof guidePlayerConfig>; brawl?: boolean}) {
+  const {blue, red, missions, twoFailHint} = config;
+  return <>
+    <p className="hint guide-config-twofail-hint">五难出征人数 · {twoFailHint}</p>
+    <ol aria-label={`${brawl?'大乱斗':''}${blue+red}人局各任务人数`} className="guide-missions">
+      {missions.map(({num, size, needTwo}) => (
+        <li key={num} className={needTwo ? 'is-two-fail' : ''}>
+          <span>{WUYUE_MISSIONS[num-1]?.shortLabel ?? `第${num}难`}</span>
+          <strong>{size}人</strong>
+          {needTwo && <em className="guide-mission-two-fail">需2败</em>}
+        </li>
+      ))}
+    </ol>
+  </>;
+}
+
 /** 大乱斗模式专属规则介绍 */
 export function BrawlGuideRules() {
   const playerCounts = [5, 6, 7, 8, 9, 10, 11, 12] as const;
@@ -134,51 +156,33 @@ export function BrawlGuideRules() {
 
       <section id="guide-brawl-rule-2" className="panel guide-section">
         <p className="eyebrow">02 / 人数配额与固定领军</p>
-        <h2>5–12 人局固定领军、副法宝提纯与天机盲盒</h2>
-        <p>嘻游大乱斗收录 15 位蓝方仙佛与 15 位红方妖魔（共 30 位全明星神魔），按对局人数区分两档固定领军安排：</p>
+        <h2>5–12 人局固定领军与天机盲盒</h2>
+        <p>蓝方仙佛和红方妖魔各有 15 位。每位角色只使用自己的本命技能。除固定角色外，其他席位按开局设置匹配或随机分配，角色不重复。</p>
         <ul>
-          <li><strong>5–8 人局（固定必出 4 位领军 + 附带随机副法宝）</strong>：蓝方必出<strong>孙悟空、唐三藏</strong>，红方必出<strong>红孩儿、六耳猕猴</strong>；其余席位从各阵营剩余 13 位神魔池中<strong>无放回随机抽取</strong>。为消除小局固定核心的白板感，这 4 位核心开局还会各额外获赐 <strong>1 个本局未出场的同阵营主动副法宝</strong>（红方副法宝不含孤狼牛魔王），确保人人有法宝可打！</li>
-          <li><strong>9–12 人局（固定必出 6 位领军）</strong>：蓝方必出<strong>孙悟空、唐三藏、观音菩萨</strong>，红方必出<strong>红孩儿、六耳猕猴、黄眉老怪</strong>；其余席位从各阵营剩余 12 位神魔池中<strong>无放回随机抽取</strong>，强化大局的查验与反侦察深度！</li>
-          <li><strong>天机盲盒侦察</strong>：未被抽入本局的神魔藏于盲盒之中，<strong>二郎神</strong>（开局窥 1 妖）、<strong>老鼠精</strong>（开局窥 1 仙）、<strong>百眼魔君</strong>（开局窥 1 仙）自带洞悉本局入场敌方名号的盲盒灵觉。</li>
+          <li><strong>5–8 人局固定 4 位领军。</strong>蓝方必出孙悟空、唐三藏，红方必出红孩儿、六耳猕猴。观音菩萨可被抽中。5–6 人局不抽二郎神，红方也没有额外席位。7–8 人局可抽到二郎神和黄眉老怪。</li>
+          <li><strong>9–12 人局固定 6 位领军。</strong>除上述四位外，蓝方必出观音菩萨，红方必出黄眉老怪。</li>
+          <li><strong>天机盲盒侦察。</strong>二郎神、老鼠精和百眼魔君的开局侦察会排除本局必出角色。红方只有一位非必出妖魔时，二郎神只获知其技能类别。</li>
         </ul>
 
         <div className="guide-configs" aria-label="大乱斗5至12人人数配置">
           {playerCounts.map(count => {
             const cfg = BRAWL_PLAYER_CONFIG[count];
-            const sizes = BRAWL_MISSION_SIZES[count];
+            const config = guidePlayerConfig('brawl',count);
             const is9Plus = count >= 9;
-            const twoFailMissions = [1, 2, 3, 4, 5].filter(m => failuresRequiredFor(count, m, true) === 2);
             return (
               <article key={count} className="guide-config">
-                <h3>
-                  {count} 人局
-                  <span className="guide-config-split">（{cfg.blueTotal}蓝 {cfg.redTotal}红）</span>
-                </h3>
+                <GuideConfigHeading blue={config.blue} red={config.red}/>
                 <p>
                   <strong>固定领军</strong>
                   {is9Plus
-                    ? '6 位必出（蓝：孙悟空、唐三藏、观音菩萨；红：红孩儿、六耳猕猴、黄眉老怪）'
-                    : '4 位必出（蓝：孙悟空、唐三藏；红：红孩儿、六耳猕猴）· 核心各附 1 随机同阵营主动副法宝'}
+                    ? '6 位必出（蓝方孙悟空、唐三藏、观音菩萨，红方红孩儿、六耳猕猴、黄眉老怪）'
+                    : '4 位必出（蓝方孙悟空、唐三藏，红方红孩儿、六耳猕猴）'}
                 </p>
                 <p>
                   <strong>盲盒抽取</strong>
-                  蓝方随机抽 {cfg.blueDrawCount} 位 · 红方{cfg.redDrawCount > 0 ? `随机抽 ${cfg.redDrawCount} 位` : '无额外盲盒席位（双首领各附随机妖宝）'}
+                  蓝方抽 {cfg.blueDrawCount} 位{count<=6?'（不抽二郎神）':''} · 红方{cfg.redDrawCount > 0 ? `抽 ${cfg.redDrawCount} 位` : '无额外盲盒席位'}
                 </p>
-                <p className="hint guide-config-twofail-hint">
-                  五难出征人数{twoFailMissions.length > 0 ? ` · 第 ${twoFailMissions.join('/')} 难需 2 张失败牌方算失败` : ' · 五难均 1 张失败牌即失败'}
-                </p>
-                <ol aria-label={`大乱斗${count}人局各任务人数`} className="guide-missions">
-                  {sizes.map((size, i) => {
-                    const needTwo = failuresRequiredFor(count, i + 1, true) === 2;
-                    return (
-                      <li key={i} className={needTwo ? 'is-two-fail' : ''}>
-                        <span>{WUYUE_MISSIONS[i]?.shortLabel ?? `第${i + 1}难`}</span>
-                        <strong>{size}人</strong>
-                        {needTwo && <em className="guide-mission-two-fail">需2败</em>}
-                      </li>
-                    );
-                  })}
-                </ol>
+                <GuideMissions config={config} brawl/>
               </article>
             );
           })}
@@ -187,7 +191,7 @@ export function BrawlGuideRules() {
 
       <section id="guide-brawl-rule-3" className="panel guide-section">
         <p className="eyebrow">03 / 两流必发、八十一难奇劫与立军令状</p>
-        <h2>每难一劫多变博弈，零实体座次依赖</h2>
+        <h2>流局、军令状与奇劫</h2>
         <ul>
           <li><strong>【两流必发】（大乱斗常驻基础规则）</strong>：每难流局独立计数（进入新一难重置为 0/2）。单难连续流局 2 次后，第 3 轮保留领队点将与全员发言论道，随后<strong>跳过表决强制发车直接出征</strong>。强发轮不进入表决，纯表决类技能（哪吒、牛魔王、银角大王、猪八戒、沙悟净）将自动暂留保留，而镇元大仙【袖里乾坤】仍可出手收队换队长。</li>
           <li><strong>【立军令状】（第 2~4 难领队亲征特权）</strong>：第 2、3、4 难且本难非「舍己为公」时，领队若将自己编入出征名单，可自愿勾选【立军令状】公开担保本车：
@@ -197,7 +201,7 @@ export function BrawlGuideRules() {
               <li><strong>流局作废</strong>：若立状车队表决未通过或被镇元大仙收队，军令状自动作废，不消耗全局限额。</li>
             </ul>
           </li>
-          <li><strong>【八十一难 · 每难一劫】（开房可开关，默认开启）</strong>：开局从 5 张精锐奇劫牌库中无放回抽取 5 张不重复法则，每进入新一难自动翻开 1 张（其中「弱水流沙」绝不出现在第 1 难），全部零物理座次依赖：</li>
+          <li><strong>八十一难奇劫</strong>默认开启，房主可关闭。5–6 人局不抽「狮驼死战」，前四难从其余四张中各抽一张，第五难无奇劫。7–12 人局每难抽一张。全局不重复，「弱水流沙」不会出现在第一难。</li>
         </ul>
 
         <div className="guide-brawl-ordeal-grid" aria-label="八十一难五张奇劫法则卡">
@@ -254,7 +258,7 @@ export function BrawlGuideRules() {
         <ul>
           <li><strong>显性公法白名单（公法不公人）</strong>：如来佛祖、蜘蛛精、青毛狮子怪、白龙马、镇元大仙、王母娘娘、玉皇大帝、太上老君、沙悟净、猪八戒、哪吒三太子、牛魔王、银角大王，以及八十一难奇劫与军令状，发动时会在公屏实时播报【天机战报】——全员知晓法术效果正在生效，但<strong>绝不透露施法者的座位号与昵称</strong>；</li>
           <li><strong>暗算密探静默执行（零剧透不自爆）</strong>：白骨精、百眼魔君、黄眉老怪、金角大王、玉兔精、观音菩萨、托塔李天王、菩提祖师、铁扇公主、黄风怪、金翅大鹏雕的技能在局中<strong>严格静默不发公屏战报</strong>，仅当事人于【真身】底牌永久留存私密回执，彻底避免暗算与密探自爆身份；</li>
-          <li><strong>终局全景解密与逐轮法宝实录</strong>：对局结束后，桌面与历史复盘页均展示全员 30 位神魔真实法相与 5–8 人副法宝，并自动解密【仙魔对局全景复盘】及每一难每一轮的【仙妖斗法实录】，完整还原每位玩家施展了何种法宝、具体生效/未触发/退还结果、画皮假红真身与混沌迷雾真实牌数！</li>
+          <li><strong>终局全景解密与逐轮法宝实录。</strong>对局结束后可查看全员真身与本命技能。复盘按当局记录展示法宝的发动、生效、未触发或退还情况，以及画皮假红真身与混沌迷雾真实牌数。</li>
         </ul>
       </section>
     </div>
@@ -300,8 +304,7 @@ export function BrawlGuideRoles({ onSelectRole }: { onSelectRole?: (role: BrawlR
             <div className="guide-role-badges">
               <span className="guide-role-faction-pill">{factionLabel}</span>
               <span className="guide-role-title-pill">{role.title}</span>
-              {BRAWL_ALL_CORE_IDS.has(role.id) && <span className="guide-role-core-pill">全人数必出</span>}
-              {BRAWL_NINE_PLUS_CORE_IDS.has(role.id) && <span className="guide-role-core-pill is-nine-plus">9人+必出</span>}
+              <RolePresenceBadge mode="brawl" roleId={role.id}/>
             </div>
             <h3>{role.fullName}</h3>
             <p className="guide-role-motto">{role.motto}</p>
@@ -334,7 +337,7 @@ export function BrawlGuideRoles({ onSelectRole }: { onSelectRole?: (role: BrawlR
   return (
     <div className="guide-roles">
       <p className="hint">
-        这里展示《嘻游 · 仙魔大乱斗》全部 30 位全明星神魔图鉴。5–8 人局固定 4 位核心（悟空/唐僧/红孩儿/六耳，各附 1 随机同阵营主动副法宝）；9–12 人局固定 6 位领军（增设观音菩萨与黄眉老怪），其余席位无放回盲盒抽取。点击任意法相可鉴赏高清立绘大图。
+        这里展示《嘻游 · 仙魔大乱斗》的 30 位神魔及各自的本命技能。5–8 人局固定 4 位核心，9–12 人局固定 6 位核心。点击任意法相可鉴赏高清立绘大图。
       </p>
 
       {/* 蓝方 15 仙佛 */}
@@ -430,7 +433,7 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
               </div>
             </div>
             <p>只有入选队员提交任务牌。蓝方取经人只能提交成功；红方群妖可以提交成功或失败。局中只公布成败票数，终局复盘公开每人的任务牌。</p>
-            <p>通常出现一张失败牌即取经受阻失败。唯独7–12人局的第四难（4·真假雷音），以及11人、12人局的第三难（3·三打白骨），需要至少两张失败牌才算失败。</p>
+            <p>通常一张失败牌就会导致任务失败。下方人数配置中标有“需2败”的劫难，至少要有两张失败牌才算失败。</p>
           </li>
           <li className="guide-step-card">
             <div className="guide-step-header">
@@ -450,22 +453,17 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
         <p className="eyebrow">03 / 配置与规模</p>
         <h2>人数、角色与取经五难</h2>
         <div className="guide-configs">
-          {Object.entries(ROLE_CONFIG).map(([count, roles]) => (
-            <article key={count} className="guide-config">
-              <h3>{count} 人局</h3>
-              <p><strong>蓝方</strong> {composition(roles.filter(r => roleTeam(r) === 'blue'))}</p>
-              <p><strong>红方</strong> {composition(roles.filter(r => roleTeam(r) === 'red'))}</p>
-              <p className="hint">取经五难（1–5）出征人数</p>
-              <ol aria-label={`${count}人局各任务人数`} className="guide-missions">
-                {MISSION_SIZES[Number(count)].map((size, i) => (
-                  <li key={i}>
-                    <span>{WUYUE_MISSIONS[i]?.shortLabel ?? `第${i + 1}次`}</span>
-                    <strong>{size}人</strong>
-                  </li>
-                ))}
-              </ol>
-            </article>
-          ))}
+          {Object.keys(ROLE_CONFIG).map(count => {
+            const config = guidePlayerConfig('classic',Number(count));
+            return (
+              <article key={count} className="guide-config">
+                <GuideConfigHeading blue={config.blue} red={config.red}/>
+                <p><strong>蓝方</strong> {composition(config.blueRoles)}</p>
+                <p><strong>红方</strong> {composition(config.redRoles)}</p>
+                <GuideMissions config={config}/>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -510,7 +508,7 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
           <li><strong>小雷音寺黄眉 ·【后天人种袋】</strong>：第 3/4 轮提名前，禁锢 1 名仙友本轮不可被选入车队（当轮队长不可被禁，打破好人抱团车）。整局限用 1 次。</li>
           <li><strong>取经护法 ·【紧箍信物】</strong>：任务失败两次后可用，所有护法每局共用一次。仅唐三藏会收到【金箍显圣 · 护法归位】提醒并看见发动者的座次，其他护法只知道信物已使用。</li>
           <li><strong>平天大圣牛魔王 ·【芭蕉神扇】</strong>：发车表决通过后掀起狂风吹飞车上 1 名指定队员，并从场下未上车的仙友中随机卷入 1 人替补进车执行任务！整局限用 1 次。</li>
-          <li><strong>女妖精 ·【同心铃】</strong>：11–12人局中，整局一次，向同车且已相认的同伙发送「建议护经」或「建议作祟」。仅限一张失败牌即失败的任务，双方都须未出牌，不含牛魔王。私密传音不透露发送者座位、不要求回复、不改动任务牌。</li>
+          <li><strong>女妖精</strong> · {roleTreasures.minion}</li>
           <li><strong>圣婴大王红孩儿 ·【火尖枪】</strong>：刺客专属神兵，终局刺杀选定真大圣一击定乾坤。未开启法宝模式时全局亦通用此入口。</li>
           <li><strong>齐天大圣孙悟空 &amp; 假猴王六耳猕猴</strong>：坚决不持任何法宝，潜龙在渊，深藏功名。</li>
         </ul>
@@ -550,7 +548,7 @@ export function GuideRoles({ mode = 'classic', onSelectBrawlRole }: { mode?: Gui
             {team === 'blue' ? '蓝方 · 取经正果' : '红方 · 群妖乱道'}
           </h2>
           <div className="guide-role-grid">
-            {allRoles.filter(r => roleTeam(r) === team).map(role => (
+            {allRoles.filter(r => teamOf(r) === team).map(role => (
               <article id={`guide-role-${role}`} className={`guide-role allegiance-${team}`} key={role}>
                 <div
                   className="guide-role-heading guide-role-interactive"
@@ -570,6 +568,7 @@ export function GuideRoles({ mode = 'classic', onSelectBrawlRole }: { mode?: Gui
                     <div className="guide-role-badges">
                       <span className="guide-role-faction-pill">{team === 'blue' ? '蓝方 · 取经正果' : '红方 · 群妖乱道'}</span>
                       <span className="guide-role-title-pill">{roleTitles[role]}</span>
+                      <RolePresenceBadge mode="classic" roleId={role}/>
                     </div>
                     <h3>
                       {roleNames[role]}

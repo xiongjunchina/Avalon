@@ -1,6 +1,7 @@
 import { assetUrl } from './deployment';
 import { BattleHistory } from './BattleRound';
 import { BrawlReplayTimeline } from './BrawlReplayTimeline';
+import { brawlActionLabel, brawlReplaySkills } from './brawl-replay-labels';
 import { Modal } from './Modal';
 import { useEffect, useRef, useState } from 'react';
 import type { Avatar, User, Statistics, Score, HistoryPage, GameSummary, Replay, GameResult } from '@avalon/contracts';
@@ -30,13 +31,12 @@ export function HistoryRoster({replay:g}:{replay:Replay}) {
     const role=g.roles[p.id],team=roleTeam(role),self=p.seat===g.self.seat;
     const brawlRoleId = g.brawlRoles?.[p.id];
     const brawlRoleDef = brawlRoleId ? BRAWL_ROLE_REGISTRY[brawlRoleId] : undefined;
-    const bonusRoleId = g.brawlBonusRoles?.[p.id];
-    const bonusRoleDef = bonusRoleId ? BRAWL_ROLE_REGISTRY[bonusRoleId] : undefined;
+    const skills = brawlReplaySkills(brawlRoleId, g.brawlBonusRoles?.[p.id]);
     const roleTitle = brawlRoleDef ? brawlRoleDef.name : formatRoleName(role,guardians[p.id],demons[p.id]);
     const roleDisplayName = brawlRoleDef ? brawlRoleDef.name : getRoleGalleryItem(role,guardians[p.id],demons[p.id]).name;
     const roleCamp = brawlRoleDef ? (brawlRoleDef.camp === 'blue' ? '蓝方' : '红方') : (team==='blue'?'蓝方':'红方');
     const roleCampClass = brawlRoleDef ? (brawlRoleDef.camp === 'blue' ? 'team-blue' : 'team-red') : `team-${team}`;
-    return <li key={p.id} className={self?'is-self':undefined}>
+    return <li key={p.id} className={self?'is-self':undefined} data-with-skills={skills.length > 0 || undefined}>
       {brawlRoleDef ? (
         <img src={assetUrl(`/art/roles/${brawlRoleDef.artPrefix}-160.webp?v=brawl-art-v3`)} alt={brawlRoleDef.name} className="role-portrait portrait-mini" style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover' }} />
       ) : (
@@ -44,7 +44,8 @@ export function HistoryRoster({replay:g}:{replay:Replay}) {
       )}
       <div><span className="roster-player"><b>{p.seat}</b><span title={p.nickname}>{p.nickname}</span>{self&&<small>我</small>}</span>
         <strong className={`roster-role ${roleCampClass}`} title={roleTitle}>{roleDisplayName}<span> · {roleCamp}</span></strong>
-        {bonusRoleDef && <small style={{ display: 'block', fontSize: 11, color: '#92400e', marginTop: 1 }}>附带仙宝：{bonusRoleDef.name}·{bonusRoleDef.skill.skillName}</small>}</div>
+        </div>
+      {skills.length > 0 && <div className="roster-skills">{skills.map(line=><small key={line}>{line}</small>)}</div>}
     </li>;
   })}</ul>;
 }
@@ -312,6 +313,9 @@ function HistoryPanel({favorites,onReplay}:{favorites:boolean;onReplay:(id:strin
 
 export function ReplayView({replay:g}:{replay:Replay}) {
   const name=(id:string)=>{const p=g.players.find(p=>p.id===id);return p?`${p.seat} 号 ${p.nickname}`:'未知成员';};
+  const actions = g.brawlReplayTimeline?.map(action => ({
+    ...action, ...brawlActionLabel(action, g.brawlRoles?.[action.actorId], g.brawlBonusRoles?.[action.actorId]),
+  }));
   const selfId=g.players.find(p=>p.seat===g.self.seat)?.id;
   const roleName = g.self.brawlRoleName || roleNames[g.self.role];
   return <>
@@ -321,11 +325,11 @@ export function ReplayView({replay:g}:{replay:Replay}) {
     <p className="hint">{settingsText(g.settings,g.rulesetVersion)}<br/>规则版本：{g.rulesetVersion}</p>
     <p className="notice">仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。</p>
 </details>
-    {g.brawlReplayTimeline && g.brawlReplayTimeline.length > 0 && (
-      <BrawlReplayTimeline actions={g.brawlReplayTimeline.filter(action=>action.roundNumber===0||action.phase==='assassination'||!g.rounds.some(round=>round.number===action.roundNumber))} />
+    {actions && actions.length > 0 && (
+      <BrawlReplayTimeline actions={actions.filter(action=>action.roundNumber===0||action.phase==='assassination'||!g.rounds.some(round=>round.number===action.roundNumber))} />
     )}
     <div className="chronicle-section-heading"><h3>逐轮记录</h3><span>{g.rounds.length} 次提案</span></div>{!g.rounds.length&&<p className="muted">本局在第一次组队前结束。</p>}
-    <BattleHistory rounds={g.rounds} players={g.players} anonymous={false} userId={selfId} replay={true} brawlActions={g.brawlReplayTimeline}/>
+    <BattleHistory rounds={g.rounds} players={g.players} anonymous={false} userId={selfId} replay={true} brawlActions={actions}/>
     {!!g.inspections?.length&&<details className="chronicle-details"><summary>宝镜查验记录</summary>{g.inspections.map(i=><p key={i.afterMission} className="hint">第{i.afterMission}难：{name(i.inspectorId)} 查验 {name(i.targetId)}，随后交接给被查验者。</p>)}</details>}
     {!!g.earlyWindows.length&&<details className="chronicle-details"><summary>轮间确认记录</summary>{g.earlyWindows.map((w,i)=><p key={i} className="hint">第{w.afterProposal}次提案后：{w.decision==='skip'?'跳过提前刺杀':'发起提前刺杀'}（完成任务 {w.afterMission} 后）</p>)}</details>}
   </>;

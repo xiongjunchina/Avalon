@@ -212,7 +212,8 @@ test('classic v8 permits early assassination only between missions and the next 
 test('shared helpers default to classic rules and brawl failures use the public RuleError class', () => {
   assert.equal(missionSizesFor(11)[4], 5);
   assert.equal(missionSizesFor(11, true)[4], 6);
-  assert.equal(failuresRequiredFor(9, 5), 1);
+  assert.equal(failuresRequiredFor(9, 5), 2);
+  assert.equal(failuresRequiredFor(9, 5, false, 'standard-no-lancelot-v8'), 1);
   assert.equal(failuresRequiredFor(9, 5, true), 2);
   assert.throws(() => act(deal({ brawlModeEnabled: true }), 'p0', 'brawlCommand', {
     action: 'useSkill', skillId: 'not-my-skill',

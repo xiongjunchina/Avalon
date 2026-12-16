@@ -27,7 +27,7 @@ test('only enabled brawl shows mode selection and legacy presets use friends', (
 });
 
 test('the private draft accepts five distinct registered roles and never enters the public lobby', () => {
-  assert.deepEqual(preferenceList(['constructor', wishes[0]!, ...wishes, 'erlang_shen']), wishes);
+  assert.deepEqual(preferenceList(['constructor', wishes[0]!, ...wishes, 'erlang_shen'], 7), wishes);
   assert.equal(canChooseRoles(room, user.id), true);
   for (const stale of [{ ...room, viewerId: 'other' }, { ...room, phase: 'playing' as const },
     { ...room, settings: { ...settings, rolePreferenceEnabled: false } }, { ...room, members: [] }]) {
@@ -53,5 +53,16 @@ test('the waiting room and last selectable role stay reachable above the fixed s
     assert.ok(last.height >= 44 && last.y + last.height <= save.y);
     assert.ok(save.height >= 44 && save.y + save.height <= viewport.height - viewport.bottom);
     assert.match(save.text!, /5\/5/);
+  }
+});
+
+test('5–6 player wishes remove Erlang from both the candidate list and existing selections', () => {
+  for (const playerCount of [5, 6, 7]) {
+    const setup = { ...room, settings: { ...settings, playerCount }, selfRolePreferences: ['erlang_shen', 'tang_seng'] };
+    const model = rolePreferenceScreen(setup, user, setup.selfRolePreferences);
+    const nodes = layoutWebScreen(model, {width:320,height:568,top:42,bottom:12}).nodes;
+    assert.equal(nodes.some(n=>n.id==='wish:role:erlang_shen'), playerCount>=7);
+    assert.deepEqual(model.web?.document?.preferences, playerCount>=7 ? setup.selfRolePreferences : ['tang_seng']);
+    assert.match(lobbyScreen(setup, user).rows.find(n=>n.id==='rolePreferences')!.text, playerCount>=7 ? /2\/5/ : /1\/5/);
   }
 });

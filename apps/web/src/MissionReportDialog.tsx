@@ -11,6 +11,7 @@ export function MissionReportDialog({
   anonymous,
   userId,
   isBrawl,
+  rulesetVersion,
   onClose,
 }: {
   round: RoundView;
@@ -18,6 +19,7 @@ export function MissionReportDialog({
   anonymous: boolean;
   userId?: string;
   isBrawl?: boolean;
+  rulesetVersion?: string;
   onClose: () => void;
 }) {
   const result = round.result;
@@ -25,7 +27,7 @@ export function MissionReportDialog({
 
   const missionConfig = WUYUE_MISSIONS[round.mission - 1];
   const captain = players.find(p => p.id === round.captainId);
-  const twoFailsRequired = failuresRequiredFor(players.length, round.mission, isBrawl) >= 2;
+  const twoFailsRequired = failuresRequiredFor(players.length, round.mission, isBrawl, rulesetVersion) >= 2;
   const ballots = !anonymous ? round.vote?.ballots : undefined;
 
   return (

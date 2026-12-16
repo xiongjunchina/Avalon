@@ -22,31 +22,47 @@ function withRandom<T>(random: () => number, action: () => T): T {
   }
 }
 
-function deal(seed: number, { ordeals = true, shufflePlayers = true } = {}) {
-  const shuffle = <T>(values: T[]) => {
-    const shuffled = [...values];
-    if (!shufflePlayers) return shuffled;
-    for (let index = shuffled.length - 1; index > 0; index--) {
-      const next = Math.floor(Math.random() * (index + 1));
-      [shuffled[index], shuffled[next]] = [shuffled[next], shuffled[index]];
-    }
-    return shuffled;
-  };
-  let state = withRandom(() => {
-    seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
-    return seed / 0x100000000;
-  }, () => createGame('team-capacity', players, {
-    ...defaultBrawlSettings, playerCount: 5, captainMode: 'seat_order', brawlOrdealsEnabled: ordeals, earlyAssassinationEnabled: false,
-  }, shuffle, { randomBelow: () => 0n }));
+// Frozen five-seat combinations from games dealt under the previous bonus rule.
+// Keep testing these interactions on restored state, independently of new-game RNG.
+const legacyDeals = {
+  lion: {
+    roles: ['tang_seng', 'liuer_mihou', 'sun_wukong', 'rulai_fozu', 'hong_haier'],
+    grants: { p1: 'qingmao_shizi', p2: 'bai_longma' },
+  },
+  spider: {
+    roles: ['sun_wukong', 'bai_longma', 'liuer_mihou', 'hong_haier', 'tang_seng'],
+    grants: { p0: 'rulai_fozu', p2: 'zhizhu_jing' },
+  },
+  sleeve: {
+    roles: ['liuer_mihou', 'tang_seng', 'hong_haier', 'zhenyuan_daxian', 'sun_wukong'],
+    grants: { p0: 'zhizhu_jing', p1: 'rulai_fozu', p4: 'bai_longma' },
+  },
+  dapeng: {
+    roles: ['rulai_fozu', 'sun_wukong', 'hong_haier', 'liuer_mihou', 'tang_seng'],
+    grants: { p3: 'jinchi_dapeng' },
+  },
+};
+
+function deal(scenario: keyof typeof legacyDeals | 'swap' | 'wager', ordeals = true) {
+  const legacy = scenario === 'swap' || scenario === 'wager' ? undefined : legacyDeals[scenario];
+  const rolePreferences = legacy && Object.fromEntries(online.map((id, i) => [id, [legacy.roles[i]]]));
+  let state = createGame('team-capacity', players, {
+    ...defaultBrawlSettings, playerCount: 5, captainMode: 'seat_order', brawlOrdealsEnabled: ordeals,
+    earlyAssassinationEnabled: false, rolePreferenceEnabled: !!legacy, preferenceMode: 'friends',
+  }, values => values, { rolePreferences }, () => 0.45);
+  if (legacy) {
+    for (const [id, grant] of Object.entries(legacy.grants)) state.brawl!.playerStates![id].bonusRoleId = grant;
+  }
+  if (ordeals) {
+    const cards = state.brawl!.ordeals!;
+    if (scenario === 'swap') cards.deck = ['chaotic_fog', 'celestial_swap', 'selfless_captain', 'quicksand_ban'];
+    else if (scenario === 'dapeng') cards.deck = ['chaotic_fog', 'selfless_captain', 'shituo_bounty', 'celestial_swap', 'quicksand_ban'];
+    else cards.deck = ['selfless_captain', 'quicksand_ban', 'celestial_swap', 'chaotic_fog', 'shituo_bounty'];
+    cards.currentOrdealId = cards.deck[0];
+  }
   for (const id of online) state = transition(state, id, { type: 'confirmRole', payload: {} }, online);
   assert.equal(state.phase, 'proposing');
   return state;
-}
-
-function selflessDeal(seed: number) {
-  const game = deal(seed);
-  assert.equal(game.brawl?.ordeals?.currentOrdealId, 'selfless_captain');
-  return game;
 }
 
 function cast(game: GameState, actor: string, skillId: string, targetPlayerId?: string) {
@@ -87,7 +103,7 @@ function rejectRoster(game: GameState) {
 }
 
 test('Longma expansion and Five Finger Mountain leave the lion exactly three eligible seats', () => {
-  let game = cast(selflessDeal(126), 'p2', longma);
+  let game = cast(deal('lion'), 'p2', longma);
   assert.equal(game.brawl?.extraSeatLimit, 1);
   game = cast(game, 'p3', rulai, 'p2');
 
@@ -103,7 +119,7 @@ test('Longma expansion and Five Finger Mountain leave the lion exactly three eli
 });
 
 test('Longma stays available for later use when the currently eligible team cannot expand', () => {
-  let game = cast(selflessDeal(126), 'p3', rulai, 'p4');
+  let game = cast(deal('lion'), 'p3', rulai, 'p4');
   game = cast(game, 'p1', lion, 'p3');
 
   assert.equal(control(game, 'p2').canCast, false);
@@ -117,7 +133,7 @@ for (const { firstActor, firstSkill, lastActor, lastSkill } of [
   { firstActor: 'p0', firstSkill: rulai, lastActor: 'p2', lastSkill: spider },
   { firstActor: 'p2', firstSkill: spider, lastActor: 'p0', lastSkill: rulai },
 ]) test(`${lastSkill} must preserve the three seats required by Longma and selfless captain`, () => {
-  const expanded = cast(selflessDeal(783), 'p1', longma);
+  const expanded = cast(deal('spider'), 'p1', longma);
   const game = cast(expanded, firstActor, firstSkill, 'p3');
   const targets = control(game, lastActor).targetOptions!;
   assert.equal(targets.find(target => target.playerId === 'p4')?.disabled, true);
@@ -127,7 +143,7 @@ for (const { firstActor, firstSkill, lastActor, lastSkill } of [
 });
 
 test('a valid selfless roster still has enough seats after a rejected proposal rotates its captain', () => {
-  let game = cast(selflessDeal(126), 'p2', longma);
+  let game = cast(deal('lion'), 'p2', longma);
   game = cast(game, 'p3', rulai, 'p0');
 
   // The current captain already overlaps the prison ban, but the next captain does not.
@@ -142,7 +158,7 @@ test('a valid selfless roster still has enough seats after a rejected proposal r
 });
 
 test('an extra seat is blocked if only the current selfless captain can field it', () => {
-  let game = cast(selflessDeal(126), 'p3', rulai, 'p0');
+  let game = cast(deal('lion'), 'p3', rulai, 'p0');
   game = cast(game, 'p1', lion, 'p4');
 
   assert.equal(control(game, 'p2').canCast, false);
@@ -154,7 +170,7 @@ test('an extra seat is blocked if only the current selfless captain can field it
 });
 
 test('selfless rotation permits a ban that overlaps each reachable captain instead of counting a fourth seat', () => {
-  let game = rejectRoster(proposeRoster(selflessDeal(126), ['p1', 'p2']));
+  let game = rejectRoster(proposeRoster(deal('lion'), ['p1', 'p2']));
   assert.equal(captain(game), 'p1');
   game = cast(game, 'p2', longma);
   game = cast(game, 'p1', lion, 'p2');
@@ -167,8 +183,8 @@ test('selfless rotation permits a ban that overlaps each reachable captain inste
   assert.equal(launched.phase, 'mission');
 });
 
-function reachForcedProposal(seed: number) {
-  let game = rejectRoster(proposeRoster(selflessDeal(seed), ['p1', 'p2']));
+function reachForcedProposal(scenario: 'lion' | 'sleeve') {
+  let game = rejectRoster(proposeRoster(deal(scenario), ['p1', 'p2']));
   game = rejectRoster(proposeRoster(game, ['p2', 'p3']));
   assert.equal(captain(game), 'p2');
   assert.equal(game.rejectionCount, 2);
@@ -176,7 +192,7 @@ function reachForcedProposal(seed: number) {
 }
 
 test('an otherwise unreachable captain beyond the forced launch does not block a skill', () => {
-  let game = cast(reachForcedProposal(126), 'p2', longma);
+  let game = cast(reachForcedProposal('lion'), 'p2', longma);
   game = cast(game, 'p3', rulai, 'p2');
   assert.equal(control(game, 'p1').targetOptions!.find(target => target.playerId === 'p4')?.disabled, false);
   game = cast(game, 'p1', lion, 'p4');
@@ -191,7 +207,7 @@ test('an otherwise unreachable captain beyond the forced launch does not block a
 });
 
 test('an unused sleeve skill can still rotate the selfless captain after two rejected proposals', () => {
-  let game = cast(reachForcedProposal(1779), 'p4', longma);
+  let game = cast(reachForcedProposal('sleeve'), 'p4', longma);
   game = cast(game, 'p1', rulai, 'p2');
   assert.equal(control(game, 'p0').targetOptions!.find(target => target.playerId === 'p4')?.disabled, true);
   assert.throws(() => cast(game, 'p0', spider, 'p4'), { message: 'TOO_MANY_BANNED' });
@@ -202,7 +218,7 @@ test('an unused sleeve skill can still rotate the selfless captain after two rej
 });
 
 function secondMissionWager() {
-  const game = deal(1, { ordeals: false, shufflePlayers: false });
+  const game = deal('wager', false);
   const secondMission = resolveMission(proposeRoster(game, ['p0', 'p1']));
   assert.equal(captain(secondMission), 'p1');
   return proposeRoster(secondMission, ['p0', 'p1', 'p2'], true);
@@ -228,7 +244,7 @@ test('a restored wager roster cannot launch if the unbanned captain is absent', 
 });
 
 test('the celestial swap cancels the wager when it replaces the captain', () => {
-  const game = deal(2, { shufflePlayers: false });
+  const game = deal('swap');
   const secondMission = resolveMission(proposeRoster(game, ['p0', 'p1']));
   assert.equal(secondMission.brawl?.ordeals?.currentOrdealId, 'celestial_swap');
   const swapped = withRandom(() => 0, () => proposeRoster(secondMission, ['p1', 'p0', 'p2'], true));
@@ -243,7 +259,7 @@ test('the celestial swap cancels the wager when it replaces the captain', () => 
 });
 
 function assassinationGame() {
-  let game = deal(19, { ordeals: false, shufflePlayers: false });
+  let game = deal('dapeng', false);
   for (const team of [['p0', 'p1'], ['p0', 'p1', 'p2'], ['p0', 'p1']]) game = resolveMission(proposeRoster(game, team));
   assert.equal(game.phase, 'assassination');
   return game;
@@ -261,7 +277,7 @@ test('casting Dapeng during assassination immediately excludes a non-Merlin seat
 });
 
 test('Dapeng respects a prior Shituo exclusion, and neither excluded seat can be assassinated', () => {
-  let game = deal(19, { shufflePlayers: false });
+  let game = deal('dapeng');
   game = resolveMission(proposeRoster(game, ['p0', 'p1']));
   game = resolveMission(proposeRoster(game, ['p0', 'p2', 'p3']));
   assert.equal(game.brawl?.ordeals?.currentOrdealId, 'shituo_bounty');

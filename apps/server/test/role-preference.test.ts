@@ -2,6 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gameFixture } from './game-helpers.js';
 import { defaultBrawlSettings } from '@avalon/contracts';
+import { eligiblePreferences } from '../src/store.js';
+
+test('brawl eligibility rechecks stale wishes without overwriting them', () => {
+  const wishes = ['erlang_shen','tang_seng','unknown'];
+  for (const playerCount of [5,6,7]) {
+    assert.deepEqual(eligiblePreferences({...defaultBrawlSettings,playerCount},wishes),
+      playerCount === 7 ? ['erlang_shen','tang_seng'] : ['tang_seng']);
+  }
+  assert.deepEqual(wishes, ['erlang_shen','tang_seng','unknown']);
+});
 
 test('brawl preferences and even their presence stay private to the choosing player', async t => {
   const f = await gameFixture(t, false, { ...defaultBrawlSettings, rolePreferenceEnabled: true });
