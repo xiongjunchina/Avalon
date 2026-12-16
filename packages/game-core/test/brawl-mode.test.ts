@@ -14,6 +14,8 @@ import {
   projectGame,
   transition,
   captain,
+  teamOf,
+  classicRolesFor,
   failuresRequiredFor,
   missionSizesFor,
   MISSION_SIZES,
@@ -375,14 +377,20 @@ test('brawl: 9-player (5B:4R), 11-player (6B:5R), and 12-player (7B:5R) custom b
   assert.equal(failuresRequiredFor(12, 4, true), 2);
   assert.equal(failuresRequiredFor(12, 5, true), 2);
 
-  // 4. Classic mode backward compatibility:
-  // 9p classic: 6 Blue : 3 Red, mission 4 takes 2 fails, mission 5 takes 1 fail
+  // Nine-seat classic v9 matches the brawl team sizes and thresholds, with a fixed roster.
   const classic9 = createGame('classic-9', p9, { ...defaultSettings, playerCount: 9, brawlModeEnabled: false }, a => a);
-  assert.equal(failuresRequiredFor(9, 4, false), 2);
-  assert.equal(failuresRequiredFor(9, 5, false), 1);
+  const redRoles = (roles: Role[]) => roles.filter(role => teamOf(role) === 'red').sort();
+  assert.deepEqual(redRoles(Object.values(classic9.roles)), ['assassin', 'minion', 'mordred', 'morgana']);
+  assert.equal(failuresRequiredFor(9, 4, false, classic9.rulesetVersion), 2);
+  assert.equal(failuresRequiredFor(9, 5, false, classic9.rulesetVersion), 2);
   assert.deepEqual(projectGame(classic9).missionSizes, [3, 4, 4, 5, 5]);
 
-  // 11p classic: 7 Blue : 4 Red, mission 3 takes 2 fails, mission 4 takes 2 fails, mission 5 takes 1 fail
+  const legacy = 'standard-no-lancelot-v8';
+  assert.deepEqual(redRoles(classicRolesFor(9,legacy)), ['assassin', 'mordred', 'morgana']);
+  assert.equal(failuresRequiredFor(9, 4, false, legacy), 2);
+  assert.equal(failuresRequiredFor(9, 5, false, legacy), 1);
+
+  // Eleven-seat classic keeps its own third and fourth mission thresholds.
   const classic11 = createGame('classic-11', p11, { ...defaultSettings, playerCount: 11, brawlModeEnabled: false }, a => a);
   assert.equal(failuresRequiredFor(11, 3, false), 2);
   assert.equal(failuresRequiredFor(11, 4, false), 2);

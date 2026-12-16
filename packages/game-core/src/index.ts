@@ -19,6 +19,7 @@ import type {
   TeamBallot,
   GuardianClue,
   SelfTreasures,
+  TreasureAvailability,
   HeartBellAdvice,
   RoleAssignmentAudit,
   BrawlCamp,
@@ -41,7 +42,7 @@ import {
   BRAWL_BASE_ROLE_CONFIG,
   BRAWL_MISSION_SIZES,
   RuleError, requireRule, captain, teamOf, isEnded, failuresRequired,
-  ROLE_CONFIG, RULESET_VERSION, teamSizeRange,
+  ROLE_CONFIG, RULESET_VERSION, teamSizeRange, usesFourRedClassicNine,
   missionSizesFor,
   getLiveMissionTeam,
 } from './brawl-types.js';
@@ -141,17 +142,29 @@ export {
   MISSION_SIZES, ROLE_CONFIG, RULESET_VERSION, classicRolesFor, teamSizeRange,
 } from './brawl-types.js';
 
+function treasureAvailabilityFor(
+  settings: Pick<Settings, 'treasuresEnabled' | 'guardianPerksEnabled'>,
+  playerCount: number,
+  role: Role,
+  rulesetVersion: string,
+): TreasureAvailability {
+  if (!settings.treasuresEnabled || playerCount < 8) return { enabled: false };
+  if (role === 'minion' && usesFourRedClassicNine(playerCount, rulesetVersion)) {
+    return { enabled: false, disabledReason: 'heart_bell_player_count' };
+  }
+  if (settings.guardianPerksEnabled && rulesetVersion.endsWith('-v6') && teamOf(role) === 'blue') {
+    return { enabled: false, disabledReason: 'guardian_perks' };
+  }
+  return { enabled: true };
+}
+
 export function treasuresEnabledFor(
   settings: Pick<Settings, 'treasuresEnabled' | 'guardianPerksEnabled'>,
   playerCount: number,
   role: Role,
   rulesetVersion = RULESET_VERSION,
 ): boolean {
-  if (!settings.treasuresEnabled || playerCount < 8) return false;
-  const versionNum = Number(rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0');
-  if (versionNum >= 9 && playerCount === 9 && role === 'minion') return false;
-  const legacyV6Balance = versionNum === 6 && settings.guardianPerksEnabled;
-  return !legacyV6Balance || teamOf(role) !== 'blue';
+  return treasureAvailabilityFor(settings, playerCount, role, rulesetVersion).enabled;
 }
 
 export interface GameState {
@@ -1654,8 +1667,8 @@ export function transition(
 
     case 'useTreasure': {
       requireRule(!g.brawl && g.settings.treasuresEnabled && g.players.length >= 8, 'TREASURES_DISABLED');
-      requireRule(treasuresEnabledFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion),
-        g.roles[userId] === 'minion' ? 'HEART_BELL_UNAVAILABLE' : 'BLUE_TREASURES_DISABLED');
+      const access = treasureAvailabilityFor(g.settings, g.players.length, g.roles[userId], g.rulesetVersion);
+      requireRule(access.enabled, access.disabledReason === 'heart_bell_player_count' ? 'HEART_BELL_UNAVAILABLE' : 'BLUE_TREASURES_DISABLED');
       if (!g.treasuresState) g.treasuresState = {};
       const payload = action.payload as Extract<Command, { type: 'useTreasure' }>['payload'];
       const isV7 = Number(g.rulesetVersion.match(/-v(\d+)$/)?.[1] ?? '0') >= 7;
@@ -1871,8 +1884,10 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
         }
       : undefined);
 
-  const treasureModeActive = Boolean(!g.brawl && g.settings.treasuresEnabled && g.players.length >= 8);
-  const treasuresEnabled = Boolean(!g.brawl && role && treasuresEnabledFor(g.settings, g.players.length, role, g.rulesetVersion));
+  const treasureAccess = !g.brawl && role
+    ? treasureAvailabilityFor(g.settings, g.players.length, role, g.rulesetVersion)
+    : { enabled: false };
+  const treasuresEnabled = treasureAccess.enabled;
   const completedMissions = g.rounds.filter(r => r.result).length;
   const failedMissions = g.rounds.filter(r => r.result && !r.result.passed).length;
   const currentRound = g.rounds.at(-1);
@@ -1972,10 +1987,7 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
         missionVoted: userId in g.missionVotes,
         canDecideEarly: role === 'assassin' && canUseEarlyAssassination(g),
         treasures: {
-          enabled: treasuresEnabled,
-          ...(treasureModeActive && !treasuresEnabled ? {
-            disabledReason: role === 'minion' ? 'heart_bell_player_count' as const : 'guardian_perks' as const,
-          } : {}),
+          ...treasureAccess,
           ...(role === 'minion' && treasuresEnabled ? {
             heartBell: {
               used: Boolean(bell?.used),

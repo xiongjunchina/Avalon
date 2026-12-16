@@ -404,10 +404,12 @@ export interface HeartBellMessage {
   advice: HeartBellAdvice;
   active: boolean;
 }
-export interface SelfTreasures {
+/** A player can be restricted even when other players on the same team have treasures. */
+export interface TreasureAvailability {
   enabled: boolean;
-  // Private capability reason; room-wide treasure mode can still be enabled for the other team.
   disabledReason?: 'guardian_perks' | 'heart_bell_player_count';
+}
+export interface SelfTreasures extends TreasureAvailability {
   heartBell?: {
     used: boolean;
     available: boolean;

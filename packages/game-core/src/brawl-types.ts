@@ -58,12 +58,13 @@ export const ROLE_CONFIG: Record<number, Role[]> = {
   12: ['merlin', 'percival', 'guinevere', 'loyal', 'loyal', 'loyal', 'loyal', 'morgana', 'assassin', 'mordred', 'minion', 'oberon'],
 };
 
-// v9 changes both the classic nine-seat roster and the fifth mission threshold.
-const legacyNine = (count: number, version: string) =>
-  count === 9 && Number(version.match(/-v(\d+)$/)?.[1] ?? 0) < 9;
+// The roster, fifth mission threshold and minion's treasure must switch together.
+export const usesFourRedClassicNine = (count: number, version: string) =>
+  count === 9 && Number(version.match(/-v(\d+)$/)?.[1] ?? 0) >= 9;
 
 export function classicRolesFor(playerCount: number, rulesetVersion = RULESET_VERSION): Role[] {
-  return legacyNine(playerCount, rulesetVersion) ? LEGACY_NINE_ROLES : ROLE_CONFIG[playerCount] ?? [];
+  if (playerCount === 9 && !usesFourRedClassicNine(playerCount, rulesetVersion)) return LEGACY_NINE_ROLES;
+  return ROLE_CONFIG[playerCount] ?? [];
 }
 
 export const missionSizesFor = (playerCount: number, isBrawl = false): number[] =>
@@ -100,7 +101,7 @@ export const failuresRequiredFor = (playerCount: number, mission: number, isBraw
     if (playerCount >= 7 && mission === 4) return 2;
     return 1;
   }
-  if (playerCount === 9 && mission === 5 && !legacyNine(playerCount, rulesetVersion)) return 2;
+  if (mission === 5 && usesFourRedClassicNine(playerCount, rulesetVersion)) return 2;
   return (playerCount >= 7 && mission === 4) || ((playerCount === 11 || playerCount === 12) && mission === 3) ? 2 : 1;
 };
 
