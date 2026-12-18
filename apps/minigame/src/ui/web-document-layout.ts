@@ -232,16 +232,52 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     button('passphrase:submit',p.mode==='admin'?'确认重置口令':'保存私密口令',y,{skin:'waiting-primary',fontSize:16,weight:'700',disabled:!p.hasInput||!p.hasConfirmation},x,w,48);y+=58;
     button(p.forced?'passphrase:logout':'passphrase:cancel',p.forced?'退出登录':'取消',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
   }else if(auth){
-    const switching=model.web!.authMode==='switch';const authTitle=txt('auth-title',switching?'恢复我的账号':'取个朋友认识的昵称',y,22,{fontFace:'sans',weight:'700',tone:'gold',align:'left',fixed:true,lineHeight:33},x,w-56);button(model.web!.backId??'authClose','关闭',y+Math.max(0,(authTitle.height-32)/2),{skin:'pill',fontSize:12,fixed:true},x+w-42,42,32);y+=Math.max(42,authTitle.height+9);add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true});y+=11.5;bodyStart=y;
-    const intro=txt('auth-intro',switching?'恢复本人账号，需要玩家 ID 和本人设置的账号口令。':'新玩家取个昵称即可；房间号只用于进入房间。',y,14.5,{lineHeight:21.75});y+=intro.height+12;
-    for(const account of model.web!.knownAccounts??[]){button('known:'+account.playerCode,account.nickname+'  #'+account.playerCode+' · 继续',y,{skin:'pill'});y+=48;}
-    button('auth:create','第一次玩 · 取昵称',y,{skin:'auth-tab',selected:!switching,fontSize:14},x,(w-8)/2,44);button('auth:switch','恢复我的账号',y,{skin:'auth-tab',selected:switching,fontSize:14},x+(w+8)/2,(w-8)/2,44);y+=56;
-    txt('auth-label',switching?'我的玩家 ID（不是房间号）':'玩家昵称（大家怎么称呼你）',y,16);y+=32;
-    button(switching?'input:switch':'input:nickname',switching?model.web!.switchCode||'例如：123456':model.web!.nickname||'例如：小陈、阿辉',y,{skin:'input',fontSize:16,muted:switching?!model.web!.switchCode:!model.web!.nickname},x,w,50);y+=60;
-    if(switching){txt('auth-key-label','账号口令',y,16);y+=32;button('input:recovery',model.web!.recoveryCode?'••••••••（已填写）':'输入账号口令或管理员临时口令',y,{skin:'input',fontSize:16,muted:!model.web!.recoveryCode},x,w,50);y+=60;}
-    const hint=txt('auth-note',switching?'忘记或未设置口令，可联系管理员核实身份后重置。房间号不能代替玩家 ID。':'填朋友认识的称呼，别填房间号；玩家 ID 由系统自动分配。',y,14.5,{lineHeight:21.75});y+=hint.height+14;
-    if(!switching)para('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
-    button('login',switching?'验证口令，恢复账号':model.web!.authIntent==='create'?'取好昵称，创建房间':model.web!.authIntent==='join'?'取好昵称，加入房间':'取好昵称，继续游戏',y,{skin:'waiting-primary',fontSize:18,disabled:switching?!/^\d{6}$/.test(model.web!.switchCode??'')||!(model.web!.recoveryCode?.length):!model.web!.nickname?.trim()},x,w,50);y+=57.5;bodyEnd=y;
+    const switching=model.web!.authMode==='switch', compact=available<550;
+    const gap=compact?7:12, fieldH=compact?42:48;
+    const copy=(id:string,text:string,size=13,tone:WebNode['tone']='muted')=>{
+      const node=txt(id,text,y,size,{tone,lineHeight:size+5});
+      y+=node.height+gap;
+    };
+    y=compact?12:18;
+    txt('auth-title',switching?'恢复我的账号':'微信登录',y,21,{fontFace:'sans',weight:'700',tone:'gold',fixed:true,lineHeight:32},x,w-50);
+    button(model.web!.backId??'authClose','关闭',y,{skin:'pill',fontSize:12,fixed:true},x+w-44,44,32);
+    y+=32+gap;
+    add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true}); y+=gap; bodyStart=y;
+    const tabW=(w-8)/2;
+    button('auth:create','微信登录',y,{skin:'auth-tab',selected:!switching},x,tabW,fieldH);
+    button('auth:switch','恢复我的账号',y,{skin:'auth-tab',selected:switching},x+tabW+8,tabW,fieldH);
+    y+=fieldH+gap;
+    if (switching) {
+      copy('auth-label','玩家 ID（非房间号）',15,'gold');
+      button('input:switch',model.web!.switchCode||'请输入 6 位玩家 ID',y,{skin:'input',fontSize:16,muted:!model.web!.switchCode},x,w,fieldH);
+      y+=fieldH+gap;
+      copy('auth-key-label','账号口令',15,'gold');
+      button('input:recovery',model.web!.recoveryCode?'••••••••（已填写）':'账号口令或管理员临时口令',y,{skin:'input',fontSize:16,muted:!model.web!.recoveryCode},x,w,fieldH);
+      y+=fieldH+gap;
+      copy('auth-note','忘记口令或尚未设置？请联系管理员核实身份后重置。',12);
+    } else {
+      copy('auth-intro','首次登录将用当前微信创建玩家账号，保存对局战绩。下次进入自动登录。');
+      copy('auth-label','新玩家昵称（选填）',15,'gold');
+      button('input:nickname',model.web!.nickname||'留空将自动生成昵称',y,{skin:'input',fontSize:15,muted:!model.web!.nickname},x,w,fieldH);
+      y+=fieldH+gap;
+      copy('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
+      const termsWidth=Math.min(100,w*.30),privacyWidth=Math.min(126,w*.38);
+      button('consent:toggle','我同意',y,{skin:'consent-check',selected:!!model.web!.loginAccepted},x,w-termsWidth-privacyWidth,38);
+      button('consent:terms','用户协议',y,{skin:'consent-link'},x+w-termsWidth-privacyWidth,termsWidth,38);
+      button('consent:privacy','隐私保护指引',y,{skin:'consent-link'},x+w-privacyWidth,privacyWidth,38);
+      y+=38+gap;
+    }
+    const message=feedback.find(r=>r.id==='error'||r.id==='status');
+    if(message)copy(message.id,message.text,12,message.id==='error'?'red':'gold');
+    const disabled=switching?!/^\d{6}$/.test(model.web!.switchCode??'')||!model.web!.recoveryCode:!model.web!.loginAccepted;
+    button('login',switching?'验证口令，恢复账号':'同意并微信登录',y,{skin:'waiting-primary',fontSize:16,disabled:disabled||message?.id==='status'},x,w,46);
+    y+=46;
+    if(switching)for(const account of model.web!.knownAccounts??[]){
+      y+=gap;
+      button('known:'+account.playerCode,account.nickname+'  #'+account.playerCode+' · 继续',y,{skin:'pill'});
+      y+=42;
+    }
+    bodyEnd=y;
   }else if(adminFriends){
     const title=txt('admin-friends-title','【'+(doc.adminFriendOwner??'')+'】的仙友圈子',y+3.5,21,{fontFace:'display',tone:'gold',fixed:true,lineHeight:21},x,w-60);button('page:users','关闭',y,{skin:'admin-tool',fontSize:12,fixed:true},x+w-49,49,28);y+=Math.max(42,title.height+21);bodyStart=y;
     if(!doc.adminFriends?.length){txt('admin-friends-empty','暂无好友记录',y+12,14,{fontFace:'system',tone:'muted'});y+=48;}
@@ -1141,7 +1177,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const countCell=(w-24)/4;
         for(let count=5;count<=12;count++)button('count:'+count,String(count),y+33+Math.floor((count-5)/4)*47,{skin:'setup-c-count',selected:settings.playerCount===count,fontFace:'display',fontSize:18},x+12+((count-5)%4+.5)*countCell-countD/2,countD,countD);y+=countH+8;
         const primary=model.rows.find(r=>r.id==='createRoom'),practice=model.rows.find(r=>r.id==='startPractice'),practiceW=primary?Math.min(112,w*.34):w;
-        if(primary)button(primary.id,settings.brawlModeEnabled?'开启乱斗房':'开启常规房',y,{primary:true,skin:'setup-c-submit',fontFace:'sans',fontSize:16,weight:'700'},x,w-practiceW-gap,48);
+        if(primary)button(primary.id,setupTitle,y,{primary:true,skin:'setup-c-submit',fontFace:'sans',fontSize:16,weight:'700'},x,w-practiceW-gap,48);
         if(practice)button(practice.id,'单人试玩',y,{skin:'setup-c-practice',fontFace:'sans',fontSize:16,weight:'700'},primary?x+w-practiceW:x,practiceW,48);y+=56;
         panel('setup-tabs:frame',y,44,'setup-c-frame');
         const tabW=(w-14)/2;
@@ -1283,7 +1319,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('identityArt','本尊法相',footerY+7,{skin:'pill',fontSize:14,fixed:true},x+(cast?actionW+8:0),actionW,44);
       txt('brawl-footer-private','仅你可见 · 离页自动收起',footerY+55,10.5,{align:'center',fixed:true,tone:'muted',lines:['仅你可见 · 离页自动收起'],lineHeight:15});
     }else if(identity){const footerY=fy+h-footerH-11;add('label','identity-footer-rule','',x,footerY,w,1,{skin:'rule',fixed:true});txt('identity-permission','出牌权限：'+(doc.self?.team==='blue'?'仅能护经（成功）':'可护经（成功）/ 作祟（失败）')+' · 离页自动收起',footerY+8,10,{align:'center',fixed:true,tone:'muted',letterSpacing:2,fontFace:'display',lineHeight:14});button(model.web!.backId??'overlayClose','返回对局页面',footerY+27,{skin:'identity-return',fontSize:14,weight:'700',fixed:true,primary:true},x,w,38);}
-    if(!['join','passphrase','setup-access'].includes(doc.kind))feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
+    if(!['auth','join','passphrase','setup-access'].includes(doc.kind))feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
     // Block taps within the sheet; only its outer backdrop dismisses it.
     add('hitbox','noop','',ox,fy,width,h,{skin:'hitbox',fixed:true});add('hitbox',doc.kind==='passphrase'&&doc.passphrase?.forced?'noop':model.web!.backId??'back','',0,top,v.width,available,{skin:'hitbox',fixed:true});
     appendSettingChoices();

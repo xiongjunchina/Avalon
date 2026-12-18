@@ -5,7 +5,7 @@ import { MiniGameApi } from '../src/net/api.js';
 import type { WechatPlatform, WxRequestOptions } from '../src/platform/wechat.js';
 import { PlayerExtras } from '../src/screens/player-extras.js';
 
-test('wx.login creates and stores a bearer session used by refresh', async () => {
+test('wx.login in resume mode stores a bearer session used by refresh', async () => {
   const stored = new Map<string, unknown>();
   const calls: WxRequestOptions[] = [];
   const platform = {
@@ -22,7 +22,7 @@ test('wx.login creates and stores a bearer session used by refresh', async () =>
   const api = new MiniGameApi(platform, 'https://game.example/avalon/');
   const login = await api.login();
   assert.equal(login.user.id, 'u1');
-  assert.deepEqual(calls[0].data, { code: 'wechat-code' });
+  assert.deepEqual(calls[0].data, { code: 'wechat-code', intent: 'resume' });
   assert.equal(calls[0].url, 'https://game.example/avalon/api/sessions/minigame');
   assert.equal(stored.get('avalon_minigame_session'), 'session-token');
   await api.request('/sessions/refresh', {}, 'POST');
@@ -155,4 +155,33 @@ test('profile updates wait 20 seconds while game and voice calls retain their de
   t.mock.timers.tick(1);
   await profileRejected;
   assert.equal(profileSettled, true);
+});
+
+test('auto-login only renews a saved login, never registers, and distinguishes expiry from outages',async()=>{
+  const key='avalon_minigame_session';
+  for(const state of ['guest','saved','expired','unknown','offline']){
+    const stored=new Map<string,unknown>(),calls:WxRequestOptions[]=[];
+    if(state!=='guest')stored.set(key,'saved');
+    let wxLogins=0;
+    const api=new MiniGameApi({
+      login:async()=>{wxLogins++;return 'one-time';},
+      get:(k:string)=>stored.get(k),set:(k:string,v:string)=>stored.set(k,v),remove:(k:string)=>stored.delete(k),
+      request:(o:WxRequestOptions)=>{
+        calls.push(o);
+        if(o.url.endsWith('/sessions/refresh')){
+          if(state==='offline')o.fail({});
+          else if(state==='saved')o.success({statusCode:200,data:{user:{id:'prior'}}});
+          else o.success({statusCode:401,data:{error:'UNAUTHENTICATED'}});
+        }else if(state==='unknown')o.success({statusCode:403,data:{error:'WECHAT_REGISTRATION_REQUIRED'}});
+        else o.success({statusCode:200,data:{user:{id:'prior'},token:'renewed'}});
+      },
+    } as unknown as WechatPlatform,'https://fixture.invalid');
+    const expired=state==='expired'||state==='unknown';
+    if(state==='offline')await assert.rejects(api.resumeOnLaunch(),/NETWORK/);
+    else assert.equal((await api.resumeOnLaunch())?.id,['saved','expired'].includes(state)?'prior':undefined);
+    assert.equal(calls.length,state==='guest'?0:expired?2:1);
+    assert.equal(wxLogins,expired?1:0);
+    if(expired)assert.deepEqual(calls[1].data,{code:'one-time',intent:'resume'});
+    assert.equal(stored.get(key),state==='expired'?'renewed':state==='saved'||state==='offline'?'saved':undefined);
+  }
 });

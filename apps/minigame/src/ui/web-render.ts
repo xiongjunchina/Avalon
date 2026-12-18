@@ -328,6 +328,24 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='setup-note'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');return;}
   if(n.skin==='waiting-summary'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');write(n.text,cx,cy,n.width-14,n.fontSize??11,'center',sans,'500',theme.muted);return;}
   if(n.skin==='waiting-secondary'){fill(ctx,n,'#fefcf5ed',12,theme.rule);write(n.text,cx,cy,n.width-20,n.fontSize??14,'center',sans,'600',theme.goldInk);return;}
+  if(n.skin==='consent-check'){
+    const color=n.selected?'#00664f':theme.goldInk;
+    fill(ctx,{...n,x:n.x+1,y:cy-8,width:16,height:16},n.selected?color:'#fffdf7',4,color);
+    if(n.selected){
+      ctx.save();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(n.x+4,cy);ctx.lineTo(n.x+8,cy+4);ctx.lineTo(n.x+14,cy-4);ctx.stroke();ctx.restore();
+    }
+    write(n.text,n.x+22,cy,n.width-22,12,'left',sans,'500',theme.text);return;
+  }
+  if(n.skin==='consent-link'){
+    write('《'+n.text+'》',cx,cy,n.width,12,'center',sans,'600','#075b88');return;
+  }
+  if(n.skin==='home-alert'){
+    fill(ctx,n,'#fffaf0fa',12,theme.rule);
+    const lines=n.lines??[n.text];
+    lines.forEach((line,i)=>write(line,n.x+11,cy+(i-(lines.length-1)/2)*19,n.width-44,13,'left',sans,'500',n.id==='error'?theme.danger:theme.text));
+    write('×',n.x+n.width-17,cy,24,20,'center',sans,'700',theme.goldInk);return;
+  }
   if(n.skin==='auth-tab'){ctx.save();shadow(ctx,theme.shadow,12,0);fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fdf8eb',8,n.selected?theme.border:theme.rule);ctx.shadowBlur=0;write(n.text,cx,cy,n.width-16,13.5,'center',sans,'700',n.selected?'#fffbeb':theme.goldInk);ctx.restore();return;}
   if(n.skin==='admin-audit-frame'||n.skin==='admin-audit-player'){fill(ctx,n,'transparent',n.skin==='admin-audit-frame'?8:6,theme.rule);return;}
   if(n.skin==='admin-replay-header'){ctx.save();cornerRect(ctx,n,13,13,0,0);ctx.fillStyle=theme.background;ctx.fill();rule(ctx,{...n,y:n.y+n.height,height:1},theme.rule);ctx.restore();return;}

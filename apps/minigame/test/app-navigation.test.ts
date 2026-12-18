@@ -18,7 +18,7 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   const commands: any[] = [];
   const frameCallbacks:(()=>void)[]=[],preferredFps:number[]=[];let screenPaints=0;
   const user = { id: '11111111-1111-4111-8111-111111111111', nickname: '行者', playerCode: '123456' };
-  const storage = new Map(), requests: { path: string; data: any }[] = [];
+  const storage = new Map<string,unknown>([['avalon_minigame_session','expired-token']]), requests: { path: string; data: any }[] = [];
   let frame: { text: string; x: number; y: number }[] = [];
   const painted: string[] = [];
   let chosenAvatars = 0;
@@ -42,13 +42,14 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
       const path = options.url.split('/api')[1]; requests.push({ path, data: options.data });
       let data: any = {};
       if (path === '/system/announcement') data = { announcement: { enabled: false, text: '' }, freeAccessMode: true };
+      else if (path === '/sessions/refresh') { options.success({statusCode:401,data:{error:'UNAUTHENTICATED'}});return; }
       else if (path === '/sessions/minigame') data = { user, token: 'test-token' };
       else if (path === '/me/stats') data = {completed:0,wins:0,losses:0,byTeam:{},byRole:{}};
       else if (path === '/me/games') { pendingHistory = options; return; }
       else if (path === '/me' && options.method === 'PATCH') data = {user:{...user,...options.data}};
       else if (path === '/me') data = { user, roomId: null };
       else if (path === '/rooms/join') { pendingJoin = options; return; }
-      else if (path === '/rooms') { room = { id: '22222222-2222-4222-8222-222222222222', code: '123456', hostId: user.id, version: 1, phase: 'waiting', settings: options.data.settings, members: [{ ...user, seat: 1, ready: false, online: true }], acceptingNewMembers: true }; data = { room }; }
+      else if (path === '/rooms') { room = { id: '22222222-2222-4222-8222-222222222222', code: '123456', hostId: user.id, viewerId: user.id, version: 1, phase: 'waiting', settings: options.data.settings, members: [{ ...user, seat: 1, ready: false, online: true }], acceptingNewMembers: true }; data = { room }; }
       else if (path.startsWith('/rooms/')) data = { room };
       else if (path === '/minigame/socket-ticket') data = { ticket: 'test-ticket' };
       options.success({ statusCode: 200, data });
@@ -97,7 +98,8 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
     end({ changedTouches: [{ clientX: target.x, clientY: target.y }] });
     await settle();
   }
-  await settle(); // First launch signs in through wx.login without a manual nickname screen.
+  await settle(); // Expired session restores a previous account only.
+  assert.equal(requests.find(r=>r.path==='/sessions/minigame')?.data.intent,'resume');
   assert.equal(requests.filter(r=>r.path==='/sessions/minigame').length,1);
   assert.equal(requests.find(r=>r.path==='/sessions/minigame')?.data.code,'verified-on-server');
   assert.equal(preferredFps[0],60);
@@ -140,7 +142,7 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   await tap('‹ 返回'); await tap('加入房间');
   assert.ok(frame.some(item => item.text === '点击输入房号或粘贴邀请链接'));
   await tap('‹ 返回'); await tap('🎙 远端语音房');assert.ok(frame.some(i=>i.text==='开语音房'));await tap('🏛 线下常规房');assert.ok(frame.some(i=>i.text==='开常规房'));await tap('🎙 远端语音房'); await tap('开语音房'); await tap('9');
-  const createAction='开启经典语音房';
+  const createAction='开启语音房';
   for (let index = 0; index < 8 && !frame.some(item => item.text === createAction && item.y < 790); index++) {
     start({ touches: [{ clientX: 350, clientY: 760 }] }); end({ changedTouches: [{ clientX: 350, clientY: 240 }] }); await settle();
   }
@@ -151,7 +153,7 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   assert.equal(requests.find(item => item.path === '/rooms')?.data.settings.voiceChatEnabled, true);
   assert.ok(frame.some(item => item.text.includes('房号 123456')));
   const waitingPaints=screenPaints;for(const callback of frameCallbacks.splice(0))callback();assert.equal(screenPaints,waitingPaints,'waiting room must not redraw on idle native frames');
-  room = parityFixture().room; room.version = 2;
+  room = {...parityFixture().room,viewerId:user.id,id:room.id,version:2};
   socketMessage({data:JSON.stringify({type:'snapshot',room})}); await settle();
   await tap('1号'); await tap('2号');
   assert.equal(commands.filter(command => command.type === 'updateTeamDraft').length, 2);

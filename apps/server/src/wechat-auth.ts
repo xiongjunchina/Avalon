@@ -6,6 +6,8 @@ export type WechatConfig = { appId: string; appSecret: string };
 
 const loginInput = z.object({
   code: z.string().trim().min(1).max(512),
+  // Missing intent (including old builds) may sign in, but never register.
+  intent: z.enum(['resume', 'register']).optional(),
   nickname: z.string().trim().min(1).max(20).optional(),
 }).strict();
 
@@ -47,11 +49,12 @@ export async function exchangeWechatCode(
 export async function loginWithWechatCode<T>(
   raw: unknown,
   config: WechatConfig,
-  login: (identity: WechatIdentity & { nickname?: string }) => Promise<T>,
+  login: (identity: WechatIdentity & { nickname?: string }, registrationApproved: boolean) => Promise<T>,
   fetcher: typeof fetch = fetch,
 ): Promise<T> {
   const parsed = loginInput.safeParse(raw);
   if (!parsed.success) throw new DomainError('INVALID_INPUT', 400);
   const identity = await exchangeWechatCode(parsed.data.code, config, fetcher);
-  return login({ ...identity, ...(parsed.data.nickname ? { nickname: parsed.data.nickname } : {}) });
+  const approved = parsed.data.intent === 'register';
+  return login({ ...identity, ...(approved && parsed.data.nickname ? { nickname: parsed.data.nickname } : {}) }, approved);
 }

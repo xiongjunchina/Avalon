@@ -10,7 +10,7 @@ async function fixture(){
   const root=new URL('../src/',import.meta.url),source=await readFile(new URL('main.ts',root),'utf8');
   const bundle=await build({stdin:{contents:source+'\n;globalThis.__setupTest={model,select};',resolveDir:new URL('.',root).pathname,sourcefile:'main.ts',loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',define:{__MINIGAME_API_BASE_URL__:'"https://fixture.invalid"',__MINIGAME_PERF_HUD__:'false'},plugins:[{name:'paint-only',setup(b){b.onResolve({filter:/ui\/widgets\.js$/},()=>({path:'paint-only',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const hitTest=()=>undefined;export const renderScreen=()=>[];',loader:'js'}));}}]});
   const user={id:'00000000-0000-4000-8000-000000000041',nickname:'示例仙友',playerCode:'123456',avatar:'leaf',hasPassphrase:true};
-  const stored=new Map<string,unknown>(),calls:{path:string;data:any}[]=[];
+  const stored=new Map<string,unknown>([['avalon_minigame_session','fixture-session']]),calls:{path:string;data:any}[]=[];
   const room={id:'00000000-0000-4000-8000-000000000042',code:'654321',hostId:user.id,viewerId:user.id,version:1,phase:'waiting',settings:{...defaultSettings},acceptingNewMembers:true,members:[{...user,seat:1,ready:false,online:true}],game:null};
   let confirm:((event:{value:string})=>void)|undefined,complete:(()=>void)|undefined;
   const ctx=new Proxy({measureText:(text:string)=>({width:text.length*8})} as any,{get:(o,k)=>k in o?o[k]:()=>{}});
@@ -18,7 +18,7 @@ async function fixture(){
     showKeyboard(){},hideKeyboard(){},onKeyboardConfirm(fn:typeof confirm){confirm=fn;},offKeyboardConfirm(){confirm=undefined;},onKeyboardComplete(fn:typeof complete){complete=fn;},offKeyboardComplete(){complete=undefined;},
     connectSocket:()=>({onOpen(){},onMessage(){},onClose(){},onError(){},close(){},send(){}}),
     request(o:any){const path=new URL(o.url).pathname;calls.push({path,data:o.data});let data:unknown;
-      if(path.endsWith('/sessions/minigame'))data={user,token:'fixture-session',newlyCreated:false};
+      if(path.endsWith('/sessions/refresh'))data={user};
       else if(path.endsWith('/system/announcement'))data={announcement:{enabled:false,text:''},freeAccessMode:true};
       else if(path.endsWith('/me'))data={user,roomId:null};
       else if(path.endsWith('/friends'))data={friends:[]};

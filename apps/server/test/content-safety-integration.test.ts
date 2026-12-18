@@ -222,12 +222,12 @@ test('verified WeChat operator identity survives account switching and never cha
     return new Response(JSON.stringify({ openid: 'verified-operator' }));
   });
   const login = await f.app.inject({ method: 'POST', url: '/api/sessions/minigame',
-    payload: { code: 'valid-once', nickname: '微信操作者' } });
+    payload: { code: 'valid-once', intent: 'register', nickname: '微信操作者' } });
   assert.equal(login.statusCode, 200, login.body);
   const { token } = login.json<{ token: string }>();
   assert.equal(f.wechat.textCalls[0].openid, 'verified-operator');
   assert.equal((await f.pool.query('SELECT wechat_actor_openid FROM sessions WHERE token_hash=$1', [digest(token)])).rows[0].wechat_actor_openid, 'verified-operator');
-  const target = await f.store.loginWechat({ openid: 'different-account-owner', nickname: '另一个账号' });
+  const target = await f.store.loginWechat({ openid: 'different-account-owner', nickname: '另一个账号' }, true);
   const { recoveryCode } = await f.store.replaceRecoveryCode(target.user.id,target.token);
   const switched = await f.app.inject({ method: 'POST', url: '/api/sessions/switch', headers: bearer(token),
     payload: { playerCode: target.user.playerCode, recoveryCode } });

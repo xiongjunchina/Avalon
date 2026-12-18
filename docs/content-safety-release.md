@@ -177,7 +177,7 @@ WECHAT_MINIGAME_PERF_HUD=false \
 npm run package:minigame -- --version=1.0.5
 ```
 
-命令输出到仓库外的 `$HOME/avalon-artifacts/releases/minigame-1.0.5-*/project`。启动会尝试微信登录，先确认联调环境及授权范围。核对 `release.json` 的 AppID、API 地址、语音开关、源码提交号与 `sourceDirty:false`；候选包不得包含阿里云 AccessKey、AppSecret 或管理密钥。先上传体验版并完成上表手机验收，再选择该开发版本提交审核。
+命令输出到仓库外的 `$HOME/avalon-artifacts/releases/minigame-1.0.5-*/project`。无本机会话时进入游客首页，已有会话时会尝试恢复登录。首次建号前验证勾选协议、隐私授权和取消路径，先确认联调环境及授权范围。核对 `release.json` 的 AppID、API 地址、语音开关、源码提交号与 `sourceDirty:false`；候选包不得包含阿里云 AccessKey、AppSecret 或管理密钥。先上传体验版并完成上表手机验收，再选择该开发版本提交审核。
 
 ## 七、重新提审说明草案
 

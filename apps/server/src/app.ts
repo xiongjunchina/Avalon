@@ -13,7 +13,7 @@ import { generateVoiceToken, uuidToRtcUid } from './agora.js';
 import { FriendsService } from './friends.js';
 import { AdminService } from './admin.js';
 import { loginWithWechatCode } from './wechat-auth.js';
-import { issueWechatVoiceTicket } from './wechat-voice.js';
+import { issueWechatVoiceTicket, WechatVoicePresence } from './wechat-voice.js';
 import { MiniGameTickets, bearerToken, requestOriginAllowed } from './minigame-session.js';
 import { LoginAttempts } from './passphrases.js';
 import { WebHandoffs } from './web-handoff.js';
@@ -44,6 +44,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   const webHandoffs=new WebHandoffs(store.now);
   const loginAttempts=new LoginAttempts(store.now);
   const wechatVoiceEnabled=process.env.WECHAT_MINIGAME_VOICE_ENABLED==='true';
+  const voicePresence=new WechatVoicePresence(store.now);
   const tasks=new Set<Promise<unknown>>();
   const queues=new Map<string,Promise<unknown>>();
   function track<T>(p:Promise<T>):Promise<T> { tasks.add(p); void p.finally(()=>tasks.delete(p)).catch(()=>{}); return p; }
@@ -216,9 +217,9 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const appId = process.env.WECHAT_MINIGAME_APP_ID;
     const appSecret = process.env.WECHAT_MINIGAME_APP_SECRET;
     if (!appId || !appSecret) throw new DomainError('WECHAT_UNAVAILABLE', 503);
-    return loginWithWechatCode(req.body, { appId, appSecret }, async identity => {
+    return loginWithWechatCode(req.body, { appId, appSecret }, async (identity, registrationApproved) => {
       if(identity.nickname)await safety.text(identity.nickname,'profile',{openid:identity.openid});
-      return store.loginWechat(identity);
+      return store.loginWechat(identity, registrationApproved);
     });
   });
   app.post('/api/sessions/web-handoff', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async(req,reply)=>{
@@ -316,22 +317,32 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   });
   app.get<{Params:{id:string}}>('/api/rooms/:id',async(req,reply)=>store.roomFor((await authenticate(req,reply)).id,z.string().uuid().parse(req.params.id)));
 
-  async function voiceMemberIdentities(userId:string,roomId:string){
-    const {room}=await store.roomFor(userId,roomId);
-    const rows=await store.pool.query<{id:string;wechat_openid:string|null}>('SELECT id,wechat_openid FROM users WHERE id=ANY($1::uuid[])',[room.members.map(m=>m.id)]);
-    return Object.fromEntries(rows.rows.filter(r=>r.wechat_openid).map(r=>[r.wechat_openid!,r.id]));
-  }
-  app.get<{Params:{id:string}}>('/api/rooms/:id/wechat-voice-members',async(req,reply)=>{
+  const voiceRateKey=(req:FastifyRequest)=>{
+    const token=bearerToken(req.headers.authorization);
+    return token?'voice:'+createHash('sha256').update(token).digest('hex'):req.ip;
+  };
+  app.post<{Params:{id:string}}>('/api/rooms/:id/wechat-voice-members',{
+    config:{rateLimit:{max:60,timeWindow:'1 minute',keyGenerator:voiceRateKey}},
+  },async(req,reply)=>{
+    const token=bearerToken(req.headers.authorization);
+    if(!token)throw new DomainError('UNAUTHENTICATED',401);
     const user=await authenticate(req,reply);
-    if(!bearerToken(req.headers.authorization))throw new DomainError('UNAUTHENTICATED',401);
     if(!wechatVoiceEnabled)throw new DomainError('WECHAT_VOICE_DISABLED',503);
-    reply.header('Cache-Control','no-store');
-    return {members:await voiceMemberIdentities(user.id,z.string().uuid().parse(req.params.id))};
+    const id=z.string().uuid().parse(req.params.id);
+    const input=z.object({
+      nonceStr:z.string().regex(/^[0-9a-f]{48}$/),
+      openIdList:z.array(z.string().min(1).max(128)).max(10),
+      leave:z.boolean().optional(),
+    }).strict().parse(req.body);
+    const {room}=await store.roomFor(user.id,id);
+    if(room.settings.playerCount>10)throw new DomainError('WECHAT_VOICE_LIMIT',409);
+    return {playerIds:voicePresence.resolve(user.id,id,token,room.members,input)};
   });
 
-  app.post<{Params:{id:string}}>('/api/rooms/:id/wechat-voice-ticket',{config:{rateLimit:{max:10,timeWindow:'1 minute',keyGenerator:(req:FastifyRequest)=>{const token=bearerToken(req.headers.authorization);return token?'voice:'+createHash('sha256').update(token).digest('hex'):req.ip;}}}},async(req,reply)=>{
+  app.post<{Params:{id:string}}>('/api/rooms/:id/wechat-voice-ticket',{config:{rateLimit:{max:10,timeWindow:'1 minute',keyGenerator:voiceRateKey}}},async(req,reply)=>{
     const user=await authenticate(req,reply);
-    if(!bearerToken(req.headers.authorization)) throw new DomainError('UNAUTHENTICATED',401);
+    const token=bearerToken(req.headers.authorization);
+    if(!token) throw new DomainError('UNAUTHENTICATED',401);
     if(!wechatVoiceEnabled)throw new DomainError('WECHAT_VOICE_DISABLED',503);
     const id=z.string().uuid().parse(req.params.id);
     const {code}=z.object({code:z.string().trim().min(1).max(512)}).strict().parse(req.body);
@@ -341,8 +352,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     },async(userId,roomId)=>{
       const {room}=await store.roomFor(userId,roomId);
       const row=(await store.pool.query<{wechat_openid:string|null}>('SELECT wechat_openid FROM users WHERE id=$1',[userId])).rows[0];
-      return {openid:row?.wechat_openid,playerCount:room.settings.playerCount,members:await voiceMemberIdentities(userId,roomId)};
-    });
+      return {openid:row?.wechat_openid,playerCount:room.settings.playerCount};
+    },fetch,(openid,nonceStr)=>voicePresence.issue(user.id,id,token,openid,nonceStr));
   });
 
   app.get<{Params:{id:string}}>('/api/rooms/:id/voice-token',async(req,reply)=>{
@@ -793,6 +804,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     if(ticking||closing||!storageHealthy)return;
     ticking=true;
     try{
+      voicePresence.expire();
       const ids:string[]=[];
       for(const c of connections.values()) {
         if(!c.alive){c.socket.terminate();continue;}

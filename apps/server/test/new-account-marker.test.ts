@@ -39,7 +39,7 @@ test('guest registration reports a new account only for a real insert, not a ret
 
 test('WeChat store reports an actual new binding only once and preserves existing identities',async t=>{
   const f=await wechatFixture(t);
-  const created=await f.store.loginWechat({openid:'isolated-new-account-marker',nickname:'新微信玩家'});
+  const created=await f.store.loginWechat({openid:'isolated-new-account-marker',nickname:'新微信玩家'},true);
   assert.equal(created.newlyCreated,true);
   const repeated=await f.store.loginWechat({openid:'isolated-new-account-marker',nickname:'不应覆写'});
   assert.equal(repeated.newlyCreated,false);
@@ -57,10 +57,35 @@ test('minigame login preserves the new-account marker through the verified-code 
   });
   t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({openid:'isolated-marker-route'})));
   const f=await wechatFixture(t);
-  const created=await f.app.inject({method:'POST',url:'/api/sessions/minigame',payload:{code:'first-one-time-code'}});
+  for (const payload of [{code:'legacy'}, {code:'expired', intent:'resume'}, {code:'no-opt-in',nickname:'不应创建'}]) {
+    const denied=await f.app.inject({method:'POST',url:'/api/sessions/minigame',payload});
+    assert.equal(denied.statusCode,403,denied.body);
+    assert.equal(denied.json().error,'WECHAT_REGISTRATION_REQUIRED');
+    assert.equal(f.users.size,0);
+  }
+  const created=await f.app.inject({method:'POST',url:'/api/sessions/minigame',payload:{code:'first-one-time-code',intent:'register'}});
   assert.equal(created.statusCode,200,created.body);assert.equal(created.json().newlyCreated,true);
   const repeated=await f.app.inject({method:'POST',url:'/api/sessions/minigame',headers:{authorization:`Bearer ${created.json().token}`},payload:{code:'next-one-time-code'}});
   assert.equal(repeated.statusCode,200,repeated.body);assert.equal(repeated.json().newlyCreated,false);
   assert.equal(repeated.json().user.id,created.json().user.id);
   assert.equal(f.users.size,1);
+});
+
+test('same nickname never links web and WeChat accounts, repeated consent only resumes the same WeChat player',async t=>{
+  const f=await wechatFixture(t);
+  const web=await f.store.createGuest('同名仙友',{registrationId:randomUUID()});
+  const existingSessions=f.sessions.size;
+  await assert.rejects(f.store.loginWechat({openid:'wx-one',nickname:'同名仙友'}),/WECHAT_REGISTRATION_REQUIRED/);
+  assert.equal(f.users.size,1);
+  assert.equal(f.sessions.size,existingSessions);
+  const first=await f.store.loginWechat({openid:'wx-one',nickname:'同名仙友'},true);
+  assert.notEqual(first.user.id,web.user.id);
+  const again=await f.store.loginWechat({openid:'wx-one',nickname:'不可改名'},true);
+  assert.equal(again.newlyCreated,false);
+  assert.equal(again.user.id,first.user.id);
+  assert.equal(again.user.nickname,'同名仙友');
+  const second=await f.store.loginWechat({openid:'wx-two',nickname:'同名仙友'},true);
+  assert.notEqual(second.user.id,first.user.id);
+  assert.equal(f.users.size,3);
+  assert.equal(f.users.get(web.user.id)?.nickname,'同名仙友');
 });

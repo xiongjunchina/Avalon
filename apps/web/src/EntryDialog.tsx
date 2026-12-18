@@ -150,7 +150,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
           : '玩家 ID 是公开编号，需要同时填写自己的账号口令。房间邀请不会授予账号权限。'}</p>
         {mode==='switch'&&<>
           <Label.Root htmlFor="entry-recovery">账号口令</Label.Root>
-          <input id="entry-recovery" type="password" autoComplete="current-password" maxLength={128} value={passphrase} placeholder="自己的口令或管理员给你的临时口令" disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
+          <input id="entry-recovery" type="password" autoComplete="current-password" maxLength={128} value={passphrase} placeholder="账号口令或管理员临时口令" disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
           <p className="hint">忘记或从未设置过口令时，请联系管理员核实身份后重置；临时口令登录后需先更改。原有长密钥仍可登录。第一次玩请选择“新玩家”。</p>
         </>}
         {mode === 'create' && <p className="hint">{NICKNAME_CONTENT_SAFETY_NOTICE}</p>}

@@ -270,9 +270,11 @@ export class PostgresStore {
     unionid?: string;
     nickname?: string;
     avatarUrl?: string;
-  }): Promise<{ user: User; token: string; newlyCreated: boolean }> {
+  }, registrationApproved = false): Promise<{ user: User; token: string; newlyCreated: boolean }> {
     const token = randomBytes(32).toString('base64url');
     return this.tx(async c => {
+      // Serialize concurrent first logins for this WeChat identity before allocating a player ID.
+      if (registrationApproved) await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`wechat:${input.openid}`]);
       let newlyCreated = false;
       let u = (await c.query<{
         id: string;
@@ -294,6 +296,7 @@ export class PostgresStore {
       )).rows[0];
 
       if (!u) {
+        if (!registrationApproved) throw new DomainError('WECHAT_REGISTRATION_REQUIRED', 403);
         const playerCode = await allocatePlayerCode(c);
         const userId = randomUUID();
         const nickname = input.nickname?.trim() || `微信仙友${playerCode.slice(-4)}`;

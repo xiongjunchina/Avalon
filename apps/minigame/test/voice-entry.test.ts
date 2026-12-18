@@ -2,7 +2,10 @@ import {lobbyScreen} from '../src/screens/lobby.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {NativeVoice} from '../src/platform/native-voice.js';
-import {layoutWebScreen} from '../src/ui/web-layout.js';
+import {layoutWebScreen,type WebNode} from '../src/ui/web-layout.js';
+import {measureWebText} from '../src/ui/web-document-layout.js';
+import {parityFixture} from '../scripts/parity-fixture.js';
+import {gameScreen} from '../src/screens/game.js';
 
 test('voice join is visible before music settings without scrolling on short phones',()=>{
  const voice=new NativeVoice({},async()=>({} as any),()=>{});voice.syncRoom('test-room',5);
@@ -14,8 +17,6 @@ test('voice join is visible before music settings without scrolling on short pho
  }
 });
 
-import {parityFixture} from '../scripts/parity-fixture.js';
-import {gameScreen} from '../src/screens/game.js';
 test('room voice controls are directly reachable in the game without opening sound settings',()=>{
  const {room,user}=parityFixture('game');
  for(const joined of [false,true])for(const width of [320,390,430]){
@@ -25,6 +26,58 @@ test('room voice controls are directly reachable in the game without opening sou
   for(const id of joined?['voice:microphone','voice:speaker','voice:leave']:['voice:join']){
    const n=layout.nodes.find(n=>n.id===id)!;assert.ok(n);assert.ok(n.y>=88&&n.y+n.height<666);assert.ok(n.x>=0&&n.x+n.width<=width);
   }
+ }
+});
+
+test('game voice controls fit alongside the round without moving seats or actions',()=>{
+ const {room,user}=parityFixture('game',10);
+ room.game.mission=4;room.game.failuresRequired=2;
+ room.game.players[0]!.nickname='行者唐三藏ABC123限时密令第999';
+ for(const [width,height] of [[320,568],[360,700],[393,844],[430,932],[1280,800]] as const){
+  const v={width,height,top:44,bottom:34,menuButton:{left:width-100,right:width-12,top:48,bottom:80,width:88,height:32}};
+  const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
+  const anchors=(nodes:WebNode[])=>nodes
+    .filter(n=>n.kind==='seat'||n.badge==='utility'||n.skin==='core-action'||n.id==='mission-overview-heading')
+    .map(({id,x,y,width,height})=>({id,x,y,width,height}));
+  const before=anchors(layoutWebScreen(model,v).nodes);
+  for(const state of ['join','connecting','joined','muted']){
+   const joined=state==='joined'||state==='muted';
+   model.web!.voice={joined,connecting:state==='connecting',muted:state==='muted',deafened:state==='muted',members:2,speakers:1};
+   model.web!.chatBubbles={[user.id]:'正在传音，队长请注意'};
+   const {nodes,contentTop,contentBottom}=layoutWebScreen(model,v);
+   const buttons=nodes.filter(n=>n.id.startsWith('voice:'));
+   assert.deepEqual(buttons.map(n=>n.id),joined?['voice:microphone','voice:speaker','voice:leave']:[state==='connecting'?'voice:leave':'voice:join']);
+   assert.deepEqual(buttons.map(n=>n.text),joined?[state==='muted'?'开麦':'静音',state==='muted'?'恢复收听':'暂停收听','退出语音']:[state==='connecting'?'连接中 · 取消':'加入语音并开麦']);
+   const round=nodes.find(n=>n.id==='current-round')!;
+   assert.match(round.text,/第4难.*需2败.*0:0/);
+   const phase=nodes.find(n=>n.id==='phase-summary')!;
+   assert.equal(phase.lines!.join(''),phase.text);
+   assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height);
+   for(const button of buttons){
+    assert.ok(button.y>=contentTop && button.y+button.height<=contentBottom && button.width>=24 && button.height>=24);
+    assert.ok(button.x>=round.x+round.width && button.x+button.width<=width);
+    assert.ok(measureWebText(button.text,button.width<45?10:11,'sans','700')<=button.width-4);
+    for(const other of nodes.filter(n=>n!==button&&n.kind!=='panel')){
+     assert.ok(other.x+other.width<=button.x||other.x>=button.x+button.width||other.y+other.height<=button.y||other.y>=button.y+button.height,button.id+' overlaps '+other.id);
+    }
+   }
+   const copy=nodes.find(n=>n.id==='copyRoom')!;
+   assert.ok(copy.skin==='table-compact-room'?measureWebText(room.code,10,'sans','600')<=copy.width:measureWebText(copy.text,11,'sans','700')<=copy.width-16);
+   assert.deepEqual(anchors(nodes),before);
+  }
+ }
+});
+
+test('no room voice entry in practice, disabled clients or 11–12 player tables',()=>{
+ for(const count of [5,10,11,12]){
+  const {room,user}=parityFixture('game',count);
+  const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
+  const entry=()=>layoutWebScreen(model,{width:390,height:844,top:88,bottom:34}).nodes.some(n=>n.id.startsWith('voice:'));
+  assert.equal(entry(),false);
+  model.web!.voice={joined:false,connecting:false,muted:true,deafened:false,members:0,speakers:0};
+  assert.equal(entry(),count<=10);
+  model.web!.practice=true;
+  assert.equal(entry(),false);
  }
 });
 
@@ -46,6 +99,7 @@ test('waiting room has exactly one voice entry and no duplicate microphone contr
  const model=lobbyScreen(room,user);model.web!.voice={joined,connecting:false,muted:false,deafened:false,members:2,speakers:1};
  const {nodes}=layoutWebScreen(model,{width,height:844,top:88,bottom:34});
  assert.equal(nodes.filter(n=>n.id===(joined?'voice:microphone':'voice:join')).length,1);
+ if(!joined)assert.equal(nodes.find(n=>n.id==='voice:join')!.text,'加入语音并开麦');
  }
 });
 

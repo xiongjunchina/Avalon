@@ -33,7 +33,7 @@ test('never trusts a client-supplied OpenID when logging in', async () => {
   const fetcher = (async () => new Response(JSON.stringify({ openid: 'trusted-openid' }))) as typeof fetch;
   await assert.rejects(loginWithWechatCode({ code: 'code', openid: 'forged-openid' }, config, login, fetcher), /INVALID_INPUT/);
   assert.equal(seen, undefined);
-  const result = await loginWithWechatCode({ code: 'code', nickname: '玩家' }, config, login, fetcher);
+  const result = await loginWithWechatCode({ code: 'code', intent: 'register', nickname: '玩家' }, config, login, fetcher);
   assert.deepEqual(seen, { openid: 'trusted-openid', nickname: '玩家' });
   assert.equal(result.token, 'session-token');
 });

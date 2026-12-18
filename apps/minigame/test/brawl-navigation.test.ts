@@ -33,7 +33,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
   });
   const me = { id: '11111111-1111-4111-8111-111111111111', nickname: '行者', playerCode: '123456', hasPassphrase: true };
   const host = { id: '22222222-2222-4222-8222-222222222222', nickname: '洞主' };
-  const storage = new Map<string, unknown>();
+  const storage = new Map<string, unknown>([['avalon_minigame_session','token']]);
   const created: Settings[] = [];
   const commands: Command[] = [];
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -66,7 +66,7 @@ test('touch navigation preserves the game mode and sends versioned public draft 
     request(options: { url: string; data: { settings: Settings }; success(data: object): void }) {
       const path = new URL(options.url).pathname;
       let data: object = {};
-      if (path === '/api/sessions/minigame') data = { user: me, token: 'token' };
+      if (path === '/api/sessions/refresh') data = { user: me };
       else if (path === '/api/me') data = { user: me, roomId: null };
       else if (path === '/api/system/announcement') data = { announcement: { enabled: false, text: '' }, freeAccessMode: true };
       else if (path === '/api/minigame/socket-ticket') data = { ticket: 'ticket' };

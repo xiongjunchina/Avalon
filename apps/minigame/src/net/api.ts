@@ -56,14 +56,37 @@ export class MiniGameApi {
     });
   }
 
-  async login(nickname?: string): Promise<{ user: User; token: string; newlyCreated?:boolean }> {
+  // Recovery and automatic re-login can only restore an existing WeChat account.
+  login() { return this.wechatSession('resume'); }
+
+  loginAfterConsent(nickname?: string) { return this.wechatSession('register', nickname); }
+
+  private async wechatSession(intent: 'resume' | 'register', nickname?: string): Promise<{ user: User; token: string; newlyCreated?:boolean }> {
     const code = await this.platform.login();
     const result = await this.request<{ user: User; token: string; newlyCreated?:boolean }>('/sessions/minigame', {
-      code, ...(nickname ? { nickname } : {}),
+      code, intent, ...(nickname ? { nickname } : {}),
     });
+    if (!result.token || !result.user?.id) throw Error('SESSION_TOKEN_MISSING');
     this.session.set(result.token);
     this.expectedUserId=result.user.id;
     return result;
+  }
+
+  async resumeOnLaunch(): Promise<User | undefined> {
+    if (!this.session.get()) return;
+    try {
+      return await this.refresh();
+    } catch (error) {
+      if (!(error instanceof Error) || !['UNAUTHENTICATED', 'SESSION_EXPIRED', 'HTTP_401'].includes(error.message)) throw error;
+    }
+    // Only an expired session can reach this path. Never register on another user's device.
+    this.clearSession();
+    try {
+      return (await this.login()).user;
+    } catch (error) {
+      if (error instanceof Error && error.message === 'WECHAT_REGISTRATION_REQUIRED') return;
+      throw error;
+    }
   }
 
   async refresh(): Promise<User> {

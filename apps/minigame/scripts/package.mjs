@@ -42,12 +42,12 @@ const manifest = { version, revision: git(['rev-parse', 'HEAD']), sourceDirty: B
   perfHud:result.perfHud,
   voiceEnabled: result.voiceEnabled, ...(result.voiceEnabled ? {voiceProvider:'wechat-native',voiceMaxPlayers:10,voiceInteroperability:'minigame-only',realDeviceVoiceVerified:false} : {}), bytes: result.size, files };
 await writeFile(join(releaseRoot, 'release.json'), JSON.stringify(manifest, null, 2));
-await writeFile(join(releaseRoot, 'README.txt'), `微信开发者工具选择小游戏，导入本目录下 project 文件夹。\n版本 ${version}\nAppID ${result.appId}\n服务地址 ${manifest.apiBaseUrl}\n${result.voiceEnabled ? [
+await writeFile(join(releaseRoot, 'README.txt'), `微信开发者工具选择小游戏，导入本目录下 project 文件夹。\n版本 ${version}\nAppID ${result.appId}\n服务地址 ${manifest.apiBaseUrl}\n请先核对后端已支持微信登录意图。首次进入为游客，勾选协议并完成微信授权后方可创建账号。已有会话自动恢复。\n${result.voiceEnabled ? [
   '用途：微信内容安全整改体验版候选包，供真机联调；实际接口权限、ECS部署和真机通话验收需另行核实。',
   '仅同房小游戏玩家互通，最多10人；与网页声网语音不互通。11–12人需要内置语音时请全员使用网页版。',
   'ECS 服务端必须同时启用 WECHAT_MINIGAME_VOICE_ENABLED=true，并配置正确的 AppID/AppSecret；AppSecret 仅留在服务端，不放入本工程。',
   '合作伙伴需核对微信实时语音能力权限与隐私指引中的麦克风用途声明。',
-  '使用当前微信绑定的游戏账号进入5–10人房，点击房内“开启语音”并授权后加入通话；麦克风开启，可通过房内按钮静音。',
+  '使用当前微信绑定的游戏账号进入5–10人房，点击房内“加入语音并开麦”并授权后加入通话；麦克风开启，可通过房内按钮静音。',
   '至少两台手机验证双向通话、静音和恢复、拒绝授权、退后台再进入、断线和退房；语音失败不应妨碍准备与对局。',
 ].join('\n') : '当前版本不含实时语音。'}\n真实登录、同房对局及上传回执需在发布前另行验收。本命令不会上传、提审或发布。\n`);
 if (process.platform === 'win32') {
