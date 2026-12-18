@@ -114,7 +114,7 @@ function fixture(t,{active=true,mafiaActive=true,mafiaProject='mafia-deploy-ecs'
  mkdirSync(join(dir,'deploy'));mkdirSync(join(dir,'bin'));
  mkdirSync(join(dir,'scripts/deploy'),{recursive:true});writeFileSync(join(dir,'scripts/deploy/restore-content-safety-avatars.sql'),'-- restore-approved-avatars');
  for(const name of ['docker','git','systemctl','curl'])writeFileSync(join(dir,'bin',name),tool,{mode:0o700});
- const original='PROJECT=avalon-ecs\nAPP_ORIGIN=https://game.ccnepower.com\nAPP_BASE_PATH=/avalon/\nPUBLIC_INGRESS_MODE=portal\nIMAGE_TAG=old\nWECHAT_MINIGAME_APP_ID=wxdb4e422c14adab3f\nWECHAT_MINIGAME_APP_SECRET=private-wx-secret\nWECHAT_MINIGAME_VOICE_ENABLED=true\nAGORA_TEST_PRIVATE=keep-agora-unchanged\n';
+ const original='PROJECT=avalon-ecs\nAPP_ORIGIN=https://game.ccnepower.com\nAPP_BASE_PATH=/avalon/\nPUBLIC_INGRESS_MODE=portal\nIMAGE_TAG=old\nWECHAT_MINIGAME_APP_ID=wx85ca3e7b46062c4e\nWECHAT_MINIGAME_APP_SECRET=private-wx-secret\nWECHAT_MINIGAME_VOICE_ENABLED=true\nAGORA_TEST_PRIVATE=keep-agora-unchanged\n';
  writeFileSync(join(dir,'deploy/.env.ecs'),original,{mode:0o600});
  for(const name of ['compose.yaml','compose.portal.yaml'])writeFileSync(join(dir,'deploy',name),'services: {}\n');
  const rows=[['avalon-ecs','server'],['avalon-ecs','gateway'],['avalon-ecs','postgres'],[mafiaProject,'server'],[mafiaProject,'postgres'],['game-portal','gateway'],['xiongqc-ecs','gateway']].map(([project,service])=>({
@@ -145,6 +145,21 @@ function fixture(t,{active=true,mafiaActive=true,mafiaProject='mafia-deploy-ecs'
  };
  return{dir,original,execute,commands,stateDir,state,timers,rows,terminal};
 }
+
+test('the portal uses the registered Mini Game by default and prepare rejects a mismatched account', t => {
+ const config=JSON.parse(readFileSync(new URL('../../apps/minigame/project.config.json',import.meta.url),'utf8'));
+ const portal=readFileSync(new URL('../../deploy/compose.portal.yaml',import.meta.url),'utf8');
+ assert.ok(portal.includes('WECHAT_MINIGAME_APP_ID: ${WECHAT_MINIGAME_APP_ID:-'+config.appid+'}'));
+ const f=fixture(t);
+ const file=join(f.dir,'deploy/.env.ecs');
+ const mismatched=f.original.replace(config.appid,'wx1111111111111111');
+ writeFileSync(file,mismatched);
+ const result=f.execute('prepare');
+ assert.notEqual(result.status,0);
+ assert.match(result.stderr,/AppID/);
+ assert.equal(readFileSync(file,'utf8'),mismatched);
+ assert.ok(!f.commands().some(c=>c.tool==='systemctl'&&['stop','start'].includes(c.args[0])));
+});
 
 test('prepare works without new server source, keeps private config and does not stop containers',t=>{
  const f=fixture(t);const result=f.execute('prepare');assert.equal(result.status,0,result.stderr);

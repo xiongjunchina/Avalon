@@ -1,6 +1,6 @@
 # 内容安全整改：开通、部署与重新提审
 
-本文针对 Avalon 现有 AppID `wxdb4e422c14adab3f`、域名 `https://game.ccnepower.com/avalon/`。保留昵称、文字聊天和自定义头像；不发布 Mafia 微信客户端，不改变网页声网及小游戏微信语音的接入方式。
+本文针对 Avalon 现有 AppID `wx85ca3e7b46062c4e`、域名 `https://game.ccnepower.com/avalon/`。保留昵称、文字聊天和自定义头像；不发布 Mafia 微信客户端，不改变网页声网及小游戏微信语音的接入方式。
 
 **状态边界：代码检查与 mock 测试不代表已上线。本文件编写时，ECS 部署、阿里云实际调用权限、微信实际调用权限、历史内容审核和手机体验版验收均待执行。** 每一项通过后记录时间、版本及脱敏结果，再提交审核。不要把以下操作说明或提审草案当作验收完成记录。
 
@@ -60,7 +60,7 @@
 | `CONTENT_SAFETY_MAINTENANCE` | 预检和历史审核期间为 `true`，成功后改为 `false`；不可跳过审核直接关闭维护 |
 | `APP_ORIGIN` | 保持 `https://game.ccnepower.com` |
 | `APP_BASE_PATH` | 保持 `/avalon/` |
-| `WECHAT_MINIGAME_APP_ID` | 保持 `wxdb4e422c14adab3f` |
+| `WECHAT_MINIGAME_APP_ID` | 保持 `wx85ca3e7b46062c4e` |
 | `WECHAT_MINIGAME_APP_SECRET` | 沿用正确的私有值，不放进候选包 |
 | `ALIYUN_CONTENT_ACCESS_KEY_ID` | 专用 RAM 用户 AccessKey ID |
 | `ALIYUN_CONTENT_ACCESS_KEY_SECRET` | 同一用户 AccessKey Secret |
@@ -103,7 +103,7 @@ bash /root/install-content-safety-ecs.sh prepare
 
 ### 2. 明确更新到已审核的 main 提交并切换
 
-维护人员合入 `main` 并提供完整提交号后，执行下面步骤。将示例六位仙友码换成本人的专用验收账号；完整提交号必须与维护人员给出的发布版本一致，不要盲目使用最新代码。
+维护人员合入 `main` 并提供完整提交号后，执行下面步骤。将示例六位仙友码换成本人获准使用的专用验收账号；完整提交号必须与维护人员给出的发布版本一致，不要盲目使用最新代码。
 
 ```bash
 cd /opt/avalon
@@ -166,17 +166,18 @@ systemctl list-timers --all avalon-auto-update.timer mafia-auto-update.timer
 
 ## 六、生成新版候选包
 
-在代码提交后构建，让发布清单记录干净工作树及准确提交号。以下使用 `1.0.4` 作为本次候选版本；若微信平台已占用该版本号，递增后同步所有发布记录。
+在代码提交后构建，让发布清单记录干净工作树及准确提交号。以下使用 `1.0.5` 作为示例版本；若微信平台已占用该版本号，递增后同步所有发布记录。
 
 ```bash
-WECHAT_MINIGAME_APP_ID=wxdb4e422c14adab3f \
+AVALON_ARTIFACTS_DIR="$HOME/avalon-artifacts" \
+WECHAT_MINIGAME_APP_ID=wx85ca3e7b46062c4e \
 WECHAT_MINIGAME_API_BASE_URL=https://game.ccnepower.com/avalon \
 WECHAT_MINIGAME_VOICE_ENABLED=true \
 WECHAT_MINIGAME_PERF_HUD=false \
-npm run package:minigame -- --version=1.0.4
+npm run package:minigame -- --version=1.0.5
 ```
 
-命令输出 `dist/releases/minigame-1.0.4-*/project`，导入微信开发者工具。核对 `release.json` 的 AppID、API 地址、语音开关、源码提交号与 `sourceDirty:false`；候选包不得包含阿里云 AccessKey、AppSecret 或管理密钥。先上传体验版并完成上表手机验收，再选择该开发版本提交审核。
+命令输出到仓库外的 `$HOME/avalon-artifacts/releases/minigame-1.0.5-*/project`。启动会尝试微信登录，先确认联调环境及授权范围。核对 `release.json` 的 AppID、API 地址、语音开关、源码提交号与 `sourceDirty:false`；候选包不得包含阿里云 AccessKey、AppSecret 或管理密钥。先上传体验版并完成上表手机验收，再选择该开发版本提交审核。
 
 ## 七、重新提审说明草案
 

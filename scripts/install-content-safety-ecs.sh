@@ -239,7 +239,7 @@ def read_credentials(values):
     require(all(isinstance(v, str) and v and re.fullmatch(r'[\x21-\x7e]+', v) for v in credentials.values()),
             '阿里云私有配置必须是非空 ASCII 单行字符串。可选空字段请省略。')
     require(credentials.get('ALIYUN_CONTENT_ACCESS_KEY_ID') and credentials.get('ALIYUN_CONTENT_ACCESS_KEY_SECRET'), '缺少专用 RAM AccessKey。')
-    require(values.get('WECHAT_MINIGAME_APP_ID') == 'wxdb4e422c14adab3f' and values.get('WECHAT_MINIGAME_APP_SECRET'),
+    require(values.get('WECHAT_MINIGAME_APP_ID') == 'wx85ca3e7b46062c4e' and values.get('WECHAT_MINIGAME_APP_SECRET'),
             '原私有配置缺少正确 AppID/AppSecret；本脚本不会猜测或覆盖微信凭据。')
     return credentials
 

@@ -1,23 +1,28 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMiniGame } from './build.mjs';
+import { artifactDirectory } from '../../../scripts/lib/artifact-output.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const version = process.argv.find(value => value.startsWith('--version='))?.slice(10) || '0.1.0';
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('VERSION_MUST_BE_X_Y_Z');
+// A stale shell override must not silently package the previous WeChat account.
+const { appid: appId } = JSON.parse(await readFile(new URL('../project.config.json', import.meta.url), 'utf8'));
+if (process.env.WECHAT_MINIGAME_APP_ID && process.env.WECHAT_MINIGAME_APP_ID !== appId) {
+  throw new Error('RELEASE_APP_ID_MISMATCH: 请核对 WECHAT_MINIGAME_APP_ID 与备案小游戏账号');
+}
+const releases = await artifactDirectory('releases');
 const runNode = args => execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit', windowsHide: true });
 runNode(['node_modules/typescript/bin/tsc', '--noEmit']);
 const tests = (await readdir(join(root, 'apps/minigame/test'))).filter(name => name.endsWith('.test.ts'));
 runNode(['--import', 'tsx', '--test', ...tests.map(name => `apps/minigame/test/${name}`)]);
-const releases = join(root, 'dist/releases');
-await mkdir(releases, { recursive: true });
 // Each release gets a new directory, so old files or private local configs cannot enter the package.
 const releaseRoot = await mkdtemp(join(releases, `minigame-${version}-`));
 const project = join(releaseRoot, 'project');
-const result = await buildMiniGame({ outDir: project });
+const result = await buildMiniGame({ outDir: project, appId });
 const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', windowsHide: true }).trim();
 const files = {};
 async function record(dir, prefix = '') {

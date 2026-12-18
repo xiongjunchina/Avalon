@@ -3,7 +3,7 @@ services:
   server:
     environment:
       COOKIE_SECURE: "true"
-      WECHAT_MINIGAME_APP_ID: ${WECHAT_MINIGAME_APP_ID:-wxdb4e422c14adab3f}
+      WECHAT_MINIGAME_APP_ID: ${WECHAT_MINIGAME_APP_ID:-wx85ca3e7b46062c4e}
   gateway:
     ports: !override []
     environment:

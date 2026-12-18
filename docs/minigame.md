@@ -1,6 +1,6 @@
 # Avalon 微信小游戏：候选包、联调与发布
 
-本轮只推进 Avalon，使用 apps/minigame 的 Canvas 小游戏工程，AppID 为 wxdb4e422c14adab3f。旧 apps/miniprogram 网页容器不参与打包。Mafia 继续网页试玩，不放入这个 AppID，微信首屏不展示游戏大厅。
+本轮只推进 Avalon，使用 apps/minigame 的 Canvas 小游戏工程，AppID 为 wx85ca3e7b46062c4e。旧 apps/miniprogram 网页容器不参与打包。Mafia 继续网页试玩，不放入这个 AppID，微信首屏不展示游戏大厅。
 
 ## 服务地址
 
@@ -15,23 +15,29 @@
 
 ## 生成可导入的候选包
 
-macOS/Linux 在仓库根目录执行：
+以下用 1.0.5 举例，实际版本号以平台记录为准。发布脚本会拒绝与工程 AppID 不符的环境变量覆盖值。
+
+在 macOS 或 Linux 的仓库根目录执行以下命令。
 
 ```sh
-WECHAT_MINIGAME_VOICE_ENABLED=true \
+AVALON_ARTIFACTS_DIR="$HOME/avalon-artifacts" \
+  WECHAT_MINIGAME_VOICE_ENABLED=true \
   WECHAT_MINIGAME_API_BASE_URL=https://game.ccnepower.com/avalon \
-  npm run package:minigame -- --version=1.0.3
+  npm run package:minigame -- --version=1.0.5
 ```
 
 Windows PowerShell：
 
 ```powershell
+$env:AVALON_ARTIFACTS_DIR=Join-Path $HOME 'avalon-artifacts'
 $env:WECHAT_MINIGAME_API_BASE_URL='https://game.ccnepower.com/avalon'
 $env:WECHAT_MINIGAME_VOICE_ENABLED='true'
-npm run package:minigame -- --version=1.0.3
+npm run package:minigame -- --version=1.0.5
 ```
 
-命令执行类型检查和小游戏测试，生成独立目录 dist/releases/minigame-<版本>-<随机后缀>。开发者工具选择“小游戏”，导入其中的 project 文件夹，确认 AppID、开发/上传权限以及 urlCheck: true。上传时版本号与清单、后台记录一致。
+命令通过类型检查和小游戏测试后，输出到仓库外的 `$AVALON_ARTIFACTS_DIR/releases/minigame-<版本>-<随机后缀>`。未设置该变量时使用系统临时目录下的 `avalon-artifacts`。以命令返回的 `project` 路径为准。
+
+**启动工程会自动尝试微信登录，首次登录可能创建账号。** 联调前先确认目标环境和授权范围。自动化写测试必须使用隔离实例。微信开发者工具选择“小游戏”并导入 `project` 文件夹，保持 `urlCheck: true`。上传前另行核实版本号、账号和权限。
 
 release.json 记录源码提交、工作区状态、AppID、完整 API 基地址、网页入口、包体大小和文件 SHA-256。apiOrigin 仅表示域名，带 /avalon 的完整地址在 apiBaseUrl。包中不得含 AppSecret、管理员密钥或用户令牌。生成包不等于上传、提审或发布。
 
@@ -39,7 +45,7 @@ release.json 记录源码提交、工作区状态、AppID、完整 API 基地址
 
 服务端私有环境需配置 WECHAT_MINIGAME_APP_ID 和 WECHAT_MINIGAME_APP_SECRET，AppID 与客户端一致。AppSecret 仅保存在 ECS 私有配置及服务端进程中，不发送到聊天、客户端或仓库；检查时仅报告是否已设置。
 
-客户端通过 wx.login 获得临时代码，服务端通过 jscode2session 核验并签发会话；房间连接使用单次 socket-ticket。网页与小游戏共用 Avalon 房间、规则和数据库，支持仙友码切换旧账号，不与 Mafia 合并账号。
+客户端通过 wx.login 获得临时代码，服务端通过 jscode2session 核验并签发会话；房间连接使用单次 socket-ticket。网页与小游戏共用 Avalon 房间、规则和数据库，可通过玩家 ID 和账号口令恢复旧账号，不与 Mafia 合并账号。
 
 | 微信后台配置项 | 域名 |
 | --- | --- |
@@ -64,7 +70,7 @@ release.json 记录源码提交、工作区状态、AppID、完整 API 基地址
 - **微信语音**：启用候选包中，5–10 人房可点击房内“开启语音”主动加入，授权后开启麦克风，可随时静音；同房成员应统一选择微信语音，不能把网页声网当作同一通话。
 - **网页语音**：需要跨端或 11–12 人内置通话时，全体成员使用网页版声网。房间的网页语音兼容开关只控制网页声网，不自动启用或禁止微信语音。
 - **无内置语音**：线下交流或自选外部通话，游戏内不要求麦克风授权或语音连接成功。
-- **转到网页版**：房间工具及声音设置提供入口，对局中仍可访问。本人链接保留账号、房间和座位；复制本身不退房，网页版确认成功后在网页继续操作。
+- **转到网页版**：在房间工具中使用该入口。本人链接保留账号、房间和座位；复制本身不退房，网页版确认成功后在网页继续操作。
 - **本人链接与邀请链接分开**：本人接续链接携带短效单次凭证，5 分钟内仅供本人使用，勿转发；朋友邀请链接只携带房间邀请标识，不含本人登录凭证。
 
 后端接续接口为 `POST /avalon/api/sessions/web-handoff` 和 `/exchange`；个人链接使用 `/avalon/#avalon-handoff=...`，不把长期会话令牌或仙友码放入 URL。后端版本尚未支持时应提示错误，原房间和游戏继续可用。此阶段不强制旧房迁移、不改变网页已有声网流程；恢复房间后，仍由玩家主动开启语音。
@@ -74,7 +80,7 @@ release.json 记录源码提交、工作区状态、AppID、完整 API 基地址
 1. 按 [公共入口迁移指南](game-portal.md) 完成 ECS 部署和公网 HTTPS、新旧路径、Mafia 网页回归。
 2. 核对 ECS 微信凭据是否配置、AppID 是否匹配，以及实际部署的微信登录与 socket-ticket 接口。
 3. 配置合法域名，保持校验开启，导入候选包并检查开发者工具运行错误。
-4. 使用专门测试账号真机验证：登录、仙友码切换、与网页同房完整对局、好友邀请、选图、断网重连和后台恢复。不删除原用户或战绩。
+4. 使用专门测试账号真机验证：登录、恢复账号、与网页同房完整对局、好友邀请、选图、断网重连和后台恢复。不删除原用户或战绩。
 5. 合作伙伴核对 AppID 的实时语音能力、麦克风隐私用途声明，使用至少两台真机测试登录、主动加入、开麦/静音、双向通话、拒绝授权后重试、后台/来电恢复、退出，以及 11–12 人房仍能正常游戏。详见 [微信语音联调](wechat-native-voice.md)。
 6. 上传体验版并记录回执；管理员完成必要扫码与平台确认，按实际功能核对隐私指引和后台待办。
 7. 准备与该候选版本一致的 Avalon 玩法说明及真实微信截图。无界面 Canvas 或浏览器预览仅用于开发验证，不冒充真机审核截图。

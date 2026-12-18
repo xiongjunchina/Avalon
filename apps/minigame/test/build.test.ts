@@ -4,6 +4,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { buildMiniGame } from '../scripts/build.mjs';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
 import { entryScreen } from '../src/screens/entry.js';
@@ -29,13 +30,15 @@ test('builds an importable project without server or admin secrets', async t => 
 });
 
 test('default build uses the registered Mini Game AppID rather than tourist mode', async t => {
-  // Exercise the unset default independently of the release command's voice setting.
-  const voiceEnvironment = process.env.WECHAT_MINIGAME_VOICE_ENABLED;
-  delete process.env.WECHAT_MINIGAME_VOICE_ENABLED;
-  t.after(() => {
-    if (voiceEnvironment === undefined) delete process.env.WECHAT_MINIGAME_VOICE_ENABLED;
-    else process.env.WECHAT_MINIGAME_VOICE_ENABLED = voiceEnvironment;
-  });
+  // Verify defaults independently of the machine's local build settings.
+  for (const key of ['WECHAT_MINIGAME_APP_ID', 'WECHAT_MINIGAME_VOICE_ENABLED', 'WECHAT_MINIGAME_API_BASE_URL']) {
+    const previous = process.env[key];
+    delete process.env[key];
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
   const outDir = await mkdtemp(join(tmpdir(), 'avalon-minigame-appid-'));
   t.after(() => rm(outDir, { recursive: true, force: true }));
   const result = await buildMiniGame({ outDir });
@@ -46,9 +49,18 @@ test('default build uses the registered Mini Game AppID rather than tourist mode
   assert.match(bundle, /https:\/\/game\.ccnepower\.com\/avalon/);
   assert.doesNotMatch(bundle, /avalon\.ccnepower\.com:8443|\/mafia\/api/);
   const config = JSON.parse(await readFile(join(outDir, 'project.config.json'), 'utf8'));
-  assert.equal(config.appid, 'wxdb4e422c14adab3f');
+  assert.equal(config.appid, 'wx85ca3e7b46062c4e');
+  assert.equal(result.appId, config.appid);
   assert.equal(config.compileType, 'game');
   assert.equal(config.setting.urlCheck, true);
+});
+
+test('release packaging refuses an unrelated account before building', () => {
+  const attempt = spawnSync(process.execPath, ['apps/minigame/scripts/package.mjs'], {
+    env: { ...process.env, WECHAT_MINIGAME_APP_ID: 'wx1111111111111111', AVALON_ARTIFACTS_DIR: process.cwd() }, encoding: 'utf8', timeout: 5000,
+  });
+  assert.notEqual(attempt.status, 0);
+  assert.match(attempt.stderr, /RELEASE_APP_ID_MISMATCH/);
 });
 
 test('voice release environment and explicit overrides keep recording permission in sync', async t => {
