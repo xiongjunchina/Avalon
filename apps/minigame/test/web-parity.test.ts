@@ -60,17 +60,30 @@ test('active round, surrounding seats and actions precede the full mission histo
   assert.equal(quests.length,5);
   const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.kind==='seat');
   assert.ok(table,'the illustrated table remains part of the main scene');
-  const centerX=arena.x+arena.width/2,centerY=arena.y+arena.height/2;
-  const geometry=JSON.parse(arena.detail!).orbit,orbitWidth=geometry.width,orbitHeight=geometry.height;
+  // R13: the frame is rounded to contain the cards. Its bounding-box centre
+  // can differ from the centre of the actual tilted ellipse.
+  const {ellipse,stable}=JSON.parse(arena.detail!);
+  assert.equal(stable,true);
+  const centerX=arena.x+ellipse.centerX,centerY=arena.y+ellipse.centerY;
+  const angle=ellipse.rotation*Math.PI/180;
   assert.ok(Math.abs((table.x+table.width/2)-centerX)<.001&&Math.abs((table.y+table.height/2)-centerY)<.001,'table and surrounding seat groups share one centre');
-  assert.ok(orbitWidth>orbitHeight,'the continuous clockwise player ring stays horizontal');
+  assert.ok(ellipse.radiusX>0&&ellipse.radiusY>0);
+  assert.equal(ellipse.rotation,35);
+  assert.equal(table.rotation,ellipse.rotation-45);
   assert.ok(Math.abs(table.width/table.height-1.5)<.001,'contain the perspective painting in its natural proportions');
+  const {convexPolygonIntersectsRect}=await import('../../web/src/round-table-layout.js');
+  const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
   for(const seat of seats){
-    const nx=(seat.x+seat.width/2-centerX)/(orbitWidth/2),ny=(seat.y+seat.height/2-centerY)/(orbitHeight/2);
+    const dx=seat.x+seat.width/2-centerX,dy=seat.y+seat.height/2-centerY;
+    const nx=(dx*Math.cos(angle)+dy*Math.sin(angle))/ellipse.radiusX;
+    const ny=(-dx*Math.sin(angle)+dy*Math.cos(angle))/ellipse.radiusY;
     assert.ok(Math.abs(nx*nx+ny*ny-1)<.001,'every player group follows the shared ellipse');
-    const {convexPolygonIntersectsRect}=await import('../../web/src/round-table-layout.js');
-    const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
-    assert.ok(!convexPolygonIntersectsRect(polygon,seat,2.99),'the complete card remains outside the opaque table');
+    assert.equal(seat.rotation,undefined);
+    assert.ok(seat.collisionRegions&&seat.collisionRegions.length>=3);
+    for(const region of seat.collisionRegions){
+      const part={...region,x:seat.x+region.x,y:seat.y+region.y};
+      assert.ok(!convexPolygonIntersectsRect(polygon,part,2.99),'portrait, nameplate and status stay outside the opaque table');
+    }
     assert.ok(seat.width>=48&&seat.height>=44,'readable horizontal nameplates and avatar footprints remain reserved');
   }
   assert.ok(seats.every(n=>n.skin==='orbit-seat'));

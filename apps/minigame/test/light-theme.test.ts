@@ -8,7 +8,7 @@ import type { WebNode } from '../src/ui/web-layout.js';
 const viewport = { width: 393, height: 852, top: 44, bottom: 34 };
 type Paint = string | { stops: string[] };
 
-function paint(node: Partial<WebNode>, home = false, artwork?: Artwork) {
+function paint(node: Partial<WebNode>, home = false, artwork?: Artwork, render = renderWebScreen) {
   const drawnImages: unknown[] = [];
   const fills: Paint[] = [], labels: { value: string; ink: string; font:string }[] = [], strokes: Paint[] = [];
   const makeGradient = () => ({ stops: [] as string[], addColorStop(_: number, color: string) { this.stops.push(color); } });
@@ -25,7 +25,7 @@ function paint(node: Partial<WebNode>, home = false, artwork?: Artwork) {
     rect() {}, clip() {}, quadraticCurveTo() {}, setLineDash() {}, translate() {}, scale() {},
   };
   const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement;
-  renderWebScreen({ title: '', rows: [], web: { page: home ? 'home' : 'sheet' } }, canvas, viewport, artwork,
+  render({ title: '', rows: [], web: { page: home ? 'home' : 'sheet' } }, canvas, viewport, artwork,
     { contentTop: 44, contentBottom: 818, maxScroll: 0, nodes: [{ x: 10, y: 100, width: 290, height: 110, id: 'item', text: '测试文字', kind: 'button', ...node }] });
   return { fills, labels, strokes, drawnImages };
 }
@@ -118,12 +118,20 @@ test('home create and join draw the gold and blue actions with white lettering',
   }
 });
 
-test('vote choices use the shared bold font and readable solid selected colors', () => {
-  for (const [tone, surface] of [['green', '#166534'], ['red', '#991b1b'], ['gold', '#78350f']] as const) {
-    const node = { skin: 'vote-choice', selected: true, tone };
-    const { labels,fills } = paint(node),label=labels.find(l => l.value === '测试文字')!;
-    assert.equal(label.ink, '#ffffff');assert.match(label.font,/700 16px/);
-    assert.ok(fills.includes(surface));assert.ok((luminance(label.ink)+.05)/(luminance(surface)+.05)>=4.5);
+test('vote choices use the shared bold font and readable solid selected colors', async () => {
+  // Font registration persists for the lifetime of a renderer. Simulate a
+  // fresh launch, then the native font subpackage arriving on that same screen.
+  const renderer: typeof import('../src/ui/web-render.js') =
+    await import(new URL('../src/ui/web-render.ts?vote-fonts', import.meta.url).href);
+  for (const native of [false,true]) {
+    if (native) renderer.setWebFonts({sans:'UI-Sans',sans700:'UI-Bold'});
+    for (const [tone, surface] of [['green', '#166534'], ['red', '#991b1b'], ['gold', '#78350f']] as const) {
+      const node = { skin: 'vote-choice', selected: true, tone };
+      const { labels,fills } = paint(node,false,undefined,renderer.renderWebScreen),label=labels.find(l => l.value === '测试文字')!;
+      assert.equal(label.ink, '#ffffff');
+      assert.match(label.font,native ? /^400 16px "UI-Bold",/ : /^700 16px /);
+      assert.ok(fills.includes(surface));assert.ok((luminance(label.ink)+.05)/(luminance(surface)+.05)>=4.5);
+    }
   }
 });
 

@@ -29,13 +29,24 @@ test('native twelve-player practice aligns its tilted clockwise ring with the ge
  const practice=new PracticeSession({...defaultSettings,playerCount:12,brawlModeEnabled:true},'微信仙友7962'),model=gameScreen(practice.view(),practice.user,{privateRoleVisible:false,ballotVisible:false});
  model.web!.practice=true;
  for(const [width,height]of [[320,568],[393,844],[430,932],[1280,800]]){
-  const layout=layoutWebScreen(model,{width:width!,height:height!,top:88,bottom:34}),nodes=layout.nodes;
+  const viewport={width:width!,height:height!,top:88,bottom:34};
+  const layout=layoutWebScreen(model,viewport),nodes=layout.nodes;
   const table=nodes.find(n=>n.id==='pantao-table')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),arena=nodes.find(n=>n.id==='arena-frame')!;
   const frame=JSON.parse(arena.detail!),ellipse=frame.ellipse,radiusX=ellipse.radiusX,radiusY=ellipse.radiusY,rotation=ellipse.rotation*Math.PI/180;
   assert.ok(radiusX>0&&radiusY>0);
   if(arena.width>=320)assert.equal(ellipse.rotation,35);else assert.ok([35,25,15,0].includes(ellipse.rotation));
-  assert.ok(Math.abs(frame.targetHeight-frame.originalHeight*.8)<.001);
-  assert.equal(frame.overflow,arena.height>frame.targetHeight+.01);
+  // R13 locks the actual seat span for a given width, including when the
+  // visible viewport grows. The overflow budget is independent of that span.
+  assert.equal(frame.stable,true);
+  assert.equal(frame.originalHeight,arena.height);
+  assert.equal(frame.targetHeight,arena.height);
+  assert.equal(frame.overflow,arena.height>(arena.width>=560?510:380));
+  const footprint=(items:typeof nodes)=>items
+   .filter(n=>n.id==='arena-frame'||n.id==='pantao-table'||n.skin==='orbit-seat')
+   .map(n=>[n.id,n.x,n.y,n.width,n.height,n.rotation,n.avatarSize,n.collisionRegions]);
+  const taller=layoutWebScreen(model,{...viewport,height:viewport.height+160});
+  assert.deepEqual(footprint(taller.nodes),footprint(nodes));
+  assert.equal(seats.length,12);
   const span=Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y));
   assert.ok(Math.abs(span-arena.height)<=1,'the actual card span fills the arena apart from its one-pixel height rounding');
   assert.ok(Math.abs(table.width/table.height-PERSPECTIVE_TABLE_ASPECT_RATIO)<.002,'the perspective painting retains its independent natural aspect');
@@ -54,8 +65,8 @@ test('native twelve-player practice aligns its tilted clockwise ring with the ge
    assert.equal(seat.rotation,undefined,'avatar and text remain horizontal');
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
-  if(height!>=800)assert.ok(menu.every(n=>n.y+n.height<=height!-34));
-  else assert.ok(seats.every(n=>n.avatarSize!>=40&&n.fontSize!>=12),'short-screen scrolling preserves readable faces and names');
+  assert.ok(menu.every(n=>n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
+  assert.ok(seats.every(n=>n.avatarSize!>=44&&n.fontSize!>=12),'preserve readable faces and names at every width');
  }
 });
 
