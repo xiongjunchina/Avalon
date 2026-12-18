@@ -89,6 +89,45 @@ test('post-join audio configuration failure stays visible and does not claim joi
 const legacyTicket={groupId:'g',nonceStr:'n',timeStamp:1,signature:'s',members:{'wx-a':'do-not-use','wx-z':'absent'}};
 const waitTurn=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('the room and sound panel report the confirmed microphone state independently of playback',async()=>{
+  const {v}=fixture();
+  const check=(muted:boolean)=>{
+    const status=muted?'已加入微信语音 · 麦克风已关闭':'已加入微信语音 · 麦克风已开启';
+    assert.equal(v.microphoneMuted,muted);
+    assert.equal(v.message,status);
+    assert.equal(v.rows().find(row=>row.id==='guide:voice')?.text,status);
+    assert.equal(v.rows().find(row=>row.id==='voice:microphone')?.text,muted?'开启麦克风':'关闭麦克风');
+  };
+  v.syncRoom('r',10);
+  await v.join();check(false);
+  await v.toggleMicrophone();check(true);
+  await v.toggleSpeaker();check(true);
+  await v.toggleMicrophone();check(false);
+  await v.toggleSpeaker();check(false);
+  await v.leave();
+  assert.equal(v.message,'未加入微信语音');
+});
+
+test('a pending or failed mute never claims silence or hides an unconfirmed exit',async()=>{
+  let failMute=()=>{};
+  const v=new NativeVoice({
+    ...privacyGranted,authorize:o=>o.success(),joinVoIPChat:o=>o.success({}),
+    updateVoIPChatMuteConfig:o=>{
+      if(o.muteConfig.muteMicrophone)failMute=()=>o.fail?.({errMsg:'mute failed'});
+      else o.success();
+    },
+    exitVoIPChat:o=>o.fail?.({errMsg:'exit failed'}),
+  },async()=>legacyTicket,()=>{});
+  v.syncRoom('r',10);
+  await v.join();
+  const pending=v.toggleMicrophone();
+  assert.match(v.message,/麦克风已开启/);
+  failMute();
+  await assert.rejects(pending,/mute failed/);
+  assert.equal(v.joined,false);
+  assert.match(v.message,/语音退出未确认/);
+});
+
 test('native speaker identities resolve after joining and only signature fields reach WeChat',async()=>{
   let speakers=(e:{openIdList:string[]})=>{},members=(e:{openIdList:string[]})=>{};
   const requests:unknown[]=[];

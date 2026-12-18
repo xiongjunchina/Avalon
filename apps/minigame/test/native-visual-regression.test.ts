@@ -7,7 +7,7 @@ import {settingsScreen} from '../src/screens/settings.js';
 import {parityFixture} from '../scripts/parity-fixture.js';
 import {layoutWebScreen,type WebNode} from '../src/ui/web-layout.js';
 import {renderScreen,type ScreenModel} from '../src/ui/widgets.js';
-import type {SafeViewport} from '../src/ui/layout.js';
+import {hitTest,type SafeViewport} from '../src/ui/layout.js';
 import type {Artwork} from '../src/ui/assets.js';
 
 function recordingCanvas(){
@@ -80,5 +80,39 @@ test('lobby, live game, practice and setup keep back controls within their core 
   const {nodes}=layoutWebScreen(setup,viewport),back=nodes.find(n=>n.id==='cancelSettings')!,title=nodes.find(n=>n.id==='setup-title')!;
   assert.equal(back.width,back.height);assert.ok(back.width>=36);
   assert.ok(back.x+back.width<title.x,'heading wraps without shrinking the back control');
+ }
+});
+
+test('room toolbar keeps the rules button inside the rounded end and clear of the WeChat capsule',()=>{
+ const {user,room}=parityFixture('game',10);
+ const live=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
+ const practice={...live,web:{...live.web!,practice:true}};
+ const waiting=lobbyScreen({...room,game:undefined,phase:'waiting'},user);
+ for(const width of [393,320,360,378,430,1280,1440])for(const withMenu of [true,false]){
+  const viewport:SafeViewport={width,height:844,top:withMenu?44:88,bottom:34,
+   menuButton:withMenu?{left:width-100,right:width-12,top:48,bottom:80,width:88,height:32}:undefined};
+  for(const model of [live,waiting,practice]){
+   const layout=layoutWebScreen(model,viewport);
+   const frame=layout.nodes.find(n=>n.id==='table-toolbar-frame')!;
+   const controls=layout.nodes.filter(n=>n.fixed&&n.badge==='table-toolbar');
+   const guide=controls.find(n=>n.id==='guide')!;
+   const right=frame.x+frame.width,r=frame.height/2;
+   // Check the arc at the button's top and bottom, not just the outer bounding box.
+   for(const y of [guide.y,guide.y+guide.height]){
+    const edge=right-r+Math.sqrt(r*r-(y-frame.y-r)**2);
+    assert.ok(guide.x+guide.width+1<=edge,`rules border crosses the toolbar curve at ${width}px`);
+   }
+   assert.ok(right<=(viewport.menuButton?.left??width));
+   const hits=renderScreen(model,recordingCanvas().canvas,viewport,undefined,layout);
+   let previous=frame.x;
+   for(const n of controls){
+    assert.ok(n.x>=previous&&n.x+n.width<=right&&n.y>=frame.y&&n.y+n.height<=frame.y+frame.height,n.id);
+    assert.equal(hitTest(hits,n.x+n.width/2,n.y+n.height/2)?.id,n.id);
+    previous=n.x+n.width;
+   }
+   const back=controls[0]!,copy=controls.find(n=>n.id==='copyRoom')!;
+   assert.equal(back.width,back.height);
+   if(!model.web!.practice)assert.ok(copy.width>=38,'reserve six digits and padding');
+  }
  }
 });

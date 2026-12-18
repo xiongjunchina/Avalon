@@ -208,29 +208,26 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const availableH = v.height - v.top - v.bottom,tableBottom=v.height-v.bottom;
     top = Math.max(6, v.top);
     const compactView=availableH<530,tightView=availableH<470;
-    add('panel','table-toolbar-frame','',10,top,w-20,30,{fixed:true,skin:'table-toolbar-frame'});
-    add('button',web.practice?'exitPractice':'leave','↶',14,top+3,24,24,{fixed:true,badge:'table-toolbar'});
     const tools=web.practice?[['bot','代操'],['practiceSeats','视角'],['practiceSettings','配置'],['guide','规则']]:[['sound','声音'],['chat','传音'],['friends','仙友'],['more','设置'],['guide','规则']];
-    const toolW=w<360?30:36,gap=3,toolsW=tools.length*(toolW+gap),tx=w-14-toolsW;
-    add('button','copyRoom',web.practice?'幻境演练':'房号 '+room.code,42,top+3,Math.min(112,Math.max(52,tx-46)),24,{fixed:true,badge:'table-toolbar',detail:room.members.length+'/'+count+'人 · 复制'});
-    tools.forEach(([id,title],i)=>add('button',id!,title!,tx+i*(toolW+gap),top+3,toolW,24,{fixed:true,badge:'table-toolbar',fontSize:10,count:id==='friends'?web.friendRequests:undefined}));
-    y=top+34;
     const nav=nativeNavigation(v);
-    if(nav){
-      const frame=nodes.find(n=>n.id==='table-toolbar-frame')!,back=nodes.find(n=>n.id===(web.practice?'exitPractice':'leave'))!,copy=nodes.find(n=>n.id==='copyRoom')!;
-      Object.assign(frame,{x:12,y:nav.top,width:nav.right-12,height:32});
-      Object.assign(back,{x:16,y:nav.top+3,width:26,height:26});
-      Object.assign(copy,{x:48,y:nav.top+2,width:Math.min(180,nav.right-54),height:28});
-      {
-        const narrow=nav.right<270,tw=narrow&&tools.length===5?24:28,gap=narrow&&tools.length===5?2:3,toolX=nav.right-tools.length*tw-(tools.length-1)*gap;
-        Object.assign(copy,narrow?{x:tools.length===5?44:48,width:toolX-(tools.length===5?44:48)-4,skin:'table-compact-room'}:{width:toolX-54});
-        if(narrow&&tools.length===5)Object.assign(back,{width:24});
-        tools.forEach(([id],i)=>{const n=nodes.find(n=>n.id===id&&n.badge==='table-toolbar')!;Object.assign(n,{x:toolX+i*(tw+gap),y:nav.top+3,width:tw,height:26,fontSize:10});});
-        y=nav.bodyTop-(game&&w<560?4:0);
-      }
-    }
-    const copy=nodes.find(n=>n.id==='copyRoom')!;
-    if(!web.practice&&measureWebText(copy.text,11,'sans','700')>copy.width-16)copy.skin='table-compact-room';
+    const narrow=nav && nav.right<270, dense=narrow && !web.practice;
+    const barY=nav?.top??top,barH=nav?32:30,barRight=nav?.right??w-10;
+    const toolW=nav?(dense?24:28):(w<360?30:36),gap=dense?2:3;
+    // Leave the curved end clear, including both strokes at the corners of 规则.
+    const toolsX=barRight-(nav?8:7)-tools.length*toolW-(tools.length-1)*gap;
+    const backSize=nav&&!dense?26:24,roomGap=dense?3:nav&&!narrow?6:4;
+    // On short native rows reclaim the left margin before squeezing the six-digit room code.
+    const minRoomWidth=38;
+    const barX=dense?Math.max(4,Math.min(12,toolsX-4-backSize-roomGap*2-minRoomWidth)):nav?12:10;
+    const roomX=barX+4+backSize+(nav&&!dense?6:roomGap);
+    const roomWidth=nav?toolsX-roomX-roomGap:Math.min(112,toolsX-roomX-roomGap);
+    const roomTitle=web.practice?'幻境演练':'房号 '+room.code;
+    const compactRoom=narrow||(!web.practice&&measureWebText(roomTitle,11,'sans','700')>roomWidth-16);
+    add('panel','table-toolbar-frame','',barX,barY,barRight-barX,barH,{fixed:true,skin:'table-toolbar-frame'});
+    add('button',web.practice?'exitPractice':'leave','↶',barX+4,barY+(barH-backSize)/2,backSize,backSize,{fixed:true,badge:'table-toolbar'});
+    add('button','copyRoom',roomTitle,roomX,barY+(nav?2:3),roomWidth,nav?28:24,{fixed:true,badge:'table-toolbar',skin:compactRoom?'table-compact-room':undefined,detail:room.members.length+'/'+count+'人 · 复制'});
+    tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+3,toolW,barH-6,{fixed:true,badge:'table-toolbar',fontSize:10,count:id==='friends'?web.friendRequests:undefined}));
+    y=nav?nav.bodyTop-(game&&w<560?4:0):top+34;
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
       ?[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]

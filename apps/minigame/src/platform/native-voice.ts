@@ -28,7 +28,11 @@ export class NativeVoice {
   speakerMuted=false;
   members=0;
   speakers=0;
-  message='未加入微信语音';
+  private notice='未加入微信语音';
+  get message(){
+    if(!this.joined||this.cleanupFailed)return this.notice;
+    return this.microphoneMuted?'已加入微信语音 · 麦克风已关闭':'已加入微信语音 · 麦克风已开启';
+  }
   private identities=new Map<string,string>();
   private memberIds:string[]=[];
   private speakerIds:string[]=[];
@@ -100,7 +104,7 @@ export class NativeVoice {
       this.speakers=this.speakerIds.length;changed();void this.refreshIdentities();
     }});
     wx.onVoIPChatSpeakersChanged?.(event=>{if(this.joined){this.speakerIds=[...event.openIdList];this.speakers=this.speakerIds.length;changed();}});
-    wx.onVoIPChatInterrupted?.(()=>{if(this.joined){this.resumeAfterInterrupt=this.hidden;this.resumeMuted=this.microphoneMuted;this.resumeDeafened=this.speakerMuted;}this.epoch++;this.nativeOutstanding=false;this.nativeJoinStarted=false;this.reset();this.message=this.resumeAfterInterrupt?'系统已暂停语音，返回游戏后恢复':'语音已中断，请重新加入';changed();});
+    wx.onVoIPChatInterrupted?.(()=>{if(this.joined){this.resumeAfterInterrupt=this.hidden;this.resumeMuted=this.microphoneMuted;this.resumeDeafened=this.speakerMuted;}this.epoch++;this.nativeOutstanding=false;this.nativeJoinStarted=false;this.reset();this.notice=this.resumeAfterInterrupt?'系统已暂停语音，返回游戏后恢复':'语音已中断，请重新加入';changed();});
   }
   syncRoom(id:string|undefined,count:number){
     if(id!==this.roomId || count>10&&this.count<=10)void this.leave();
@@ -110,14 +114,14 @@ export class NativeVoice {
   async join(microphoneMuted=false,speakerMuted=false){
     if(!this.enabled)throw Error('当前版本不支持实时语音');
     if(this.busy||this.joined)return;
-    if(Date.now()<this.retryAt){this.message='语音请求过于频繁，请约1分钟后重试';this.changed();return;}
+    if(Date.now()<this.retryAt){this.notice='语音请求过于频繁，请约1分钟后重试';this.changed();return;}
     if(this.nativeOutstanding||this.cleanupFailed)throw Error('上次语音操作尚未确认结束，请关闭小游戏后重新进入');
     if(!this.roomId)throw Error('请先加入真实游戏房间');
     if(this.count>10)throw Error('微信原生语音每房最多10人，11～12人牌局不提供原生语音');
     if(!this.wx.joinVoIPChat||!this.wx.authorize)throw Error('当前环境不支持微信原生语音，请用手机微信测试');
     this.resumeAfterInterrupt=false;
     this.busy=true;const epoch=++this.epoch,roomId=this.roomId;
-    this.message='正在加入微信语音';this.changed();
+    this.notice='正在加入微信语音';this.changed();
     try{
       await this.exiting;
       if(epoch!==this.epoch)return;
@@ -134,13 +138,13 @@ export class NativeVoice {
       const result=await invoke<{openIdList?:string[]}>(cb=>this.wx.joinVoIPChat!({groupId,nonceStr,timeStamp,signature,roomType:'voice',muteConfig:{muteMicrophone:microphoneMuted,muteEarphone:speakerMuted},success:value=>{
         if(epoch!==this.epoch){
           this.exiting=invoke<void>(exit=>this.wx.exitVoIPChat!(exit))
-            .catch(()=>{this.cleanupFailed=true;this.message='语音退出未确认，请关闭小游戏检查麦克风';})
+            .catch(()=>{this.cleanupFailed=true;this.notice='语音退出未确认，请关闭小游戏检查麦克风';})
             .finally(()=>{this.nativeOutstanding=false;this.exiting=undefined;this.changed();});
         }else this.nativeOutstanding=false;
         cb.success(value);
       },fail:error=>{this.nativeOutstanding=false;cb.fail?.(error);}}));
       if(epoch!==this.epoch)return;
-      this.joined=true;this.memberIds=[...(result.openIdList??[])];this.members=result.openIdList?.length??1;this.microphoneMuted=microphoneMuted;this.speakerMuted=speakerMuted;this.message=microphoneMuted?'已加入微信语音 · 麦克风已关闭':'已加入微信语音 · 麦克风已开启';
+      this.joined=true;this.memberIds=[...(result.openIdList??[])];this.members=result.openIdList?.length??1;this.microphoneMuted=microphoneMuted;this.speakerMuted=speakerMuted;
       // Explicitly apply both directions after joining, rather than assuming join defaults took effect.
       if(this.wx.updateVoIPChatMuteConfig)await this.mute(microphoneMuted,speakerMuted,false);
       if(epoch===this.epoch&&this.resolveMembers){this.mapping={nonceStr,busy:false};void this.refreshIdentities();}
@@ -149,8 +153,8 @@ export class NativeVoice {
         await this.leave();
         if(this.cleanupFailed)throw error; // Preserve the warning that the microphone may still be open.
         if(error instanceof Error&&error.message==='RATE_LIMITED'){
-          this.retryAt=Date.now()+60000;this.message='语音请求过于频繁，请约1分钟后重试';
-        }else this.message=error instanceof Error?error.message:'语音加入失败';
+          this.retryAt=Date.now()+60000;this.notice='语音请求过于频繁，请约1分钟后重试';
+        }else this.notice=error instanceof Error?error.message:'语音加入失败';
         throw error;
       }
     }
@@ -186,9 +190,9 @@ export class NativeVoice {
   async leave(){
     this.resumeAfterInterrupt=false;
     // Authorization and ticket requests can be cancelled without a native call to clean up.
-    const active=this.joined||this.nativeJoinStarted||this.nativeOutstanding||this.cleanupFailed;this.epoch++;this.reset();this.message='未加入微信语音';
+    const active=this.joined||this.nativeJoinStarted||this.nativeOutstanding||this.cleanupFailed;this.epoch++;this.reset();this.notice='未加入微信语音';
     if(active&&!this.exiting){
-      this.exiting=invoke<void>(cb=>this.wx.exitVoIPChat!(cb)).then(()=>{this.cleanupFailed=false;}).catch(()=>{this.cleanupFailed=true;this.message='语音退出未确认，请关闭小游戏检查麦克风';}).finally(()=>{this.exiting=undefined;this.changed();});
+      this.exiting=invoke<void>(cb=>this.wx.exitVoIPChat!(cb)).then(()=>{this.cleanupFailed=false;}).catch(()=>{this.cleanupFailed=true;this.notice='语音退出未确认，请关闭小游戏检查麦克风';}).finally(()=>{this.exiting=undefined;this.changed();});
     }
     await this.exiting;
   }
