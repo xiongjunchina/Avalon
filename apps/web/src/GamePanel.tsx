@@ -1,5 +1,5 @@
 import { PrivateExtensions, ExtensionHistory } from './Extensions';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
 import { uuidToRtcUid } from '@avalon/contracts';
 import {
@@ -84,6 +84,7 @@ export function GamePanel({
   onSound,
   speakingUids,
   voiceState,
+  voiceControls,
   onToggleMute,
   chatBubbles,
   onOpenChat,
@@ -99,6 +100,7 @@ export function GamePanel({
   onSound?: (cue: EffectCue) => void;
   speakingUids?: Set<number>;
   voiceState?: VoiceState;
+  voiceControls?: ReactNode;
   onToggleMute?: () => void;
   chatBubbles?: Record<string, { text: string; expiresAt: number }>;
   onOpenChat?: () => void;
@@ -291,6 +293,8 @@ export function GamePanel({
   const captainPlayer = g.players.find(p => p.id === g.captainId);
   const size = team.max;
   const sizeLabel = missionSizeLabel(g);
+  const modeIcon = isBrawl ? '⚔️' : '📜';
+  const modeName = isBrawl ? '仙魔乱斗' : '经典模式';
   const isTeamCountValid = team.valid(g.phase === 'discussion' ? round?.team ?? [] : selected);
   const identityVisible = identityOpen && connected;
   const successes = g.rounds.filter(r => r.result?.passed).length;
@@ -572,14 +576,15 @@ export function GamePanel({
 
   return (
     <div className="game table-game-screen game-play-priority" style={coreActionVariables} data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
-      <div className="game-current-summary" aria-label="本轮任务摘要">
+      <div className="game-current-summary" aria-label="本轮任务摘要" data-voice={voiceControls ? voiceState?.status : undefined}>
         <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
-          {isBrawl ? '⚔️ 仙魔乱斗' : '📜 经典模式'}
+          {voiceControls ? <span aria-hidden="true">{modeIcon}</span> : modeIcon + ' '}{modeName}
         </span>
-        <strong>第 {g.mission} 难 · {sizeLabel} 人出征
+        <strong>第 {g.mission} 难 · {sizeLabel} 人<span className="round-expedition">出征</span>
           {failuresRequiredFor(g.players.length, g.mission, isBrawl, g.rulesetVersion) >= 2 && <span className="current-two-fails"> · 需2败</span>}
         </strong>
-        <span>护经 <b>{successes}:{failures}</b> 群妖</span>
+        <span className="round-score" aria-label={`护经 ${successes} 比 ${failures} 群妖`}><span>护经 </span><b>{successes}:{failures}</b><span> 群妖</span></span>
+        {voiceControls}
       </div>
 
       {/* 2. Hybrid Scheme A: Scheme 3 Ink Ribbon + Scheme 6 Captain & Team Formation Spotlight Banner */}

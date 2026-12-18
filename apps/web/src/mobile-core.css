@@ -466,6 +466,84 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   white-space: nowrap;
 }
 
+/* Voice rooms use the existing 28px summary. Only shorten its labels when space runs out. */
+.is-live-table .game-play-priority .game-current-summary[data-voice] {
+  container: round-summary / inline-size;
+  padding: 1px 5px !important;
+  gap: 3px !important;
+}
+.round-voice, .round-voice-actions, .round-voice-options {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+}
+.game-current-summary button.round-voice-join, .game-current-summary .round-voice button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-width: 26px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0 5px;
+  border: 1px solid #c79230;
+  border-radius: 8px;
+  background: #fffaec;
+  color: #692e0b;
+  font: 700 11px/1 var(--sans);
+  white-space: nowrap;
+  box-shadow: none;
+}
+.game-current-summary button.round-voice-join, .game-current-summary .round-voice .is-live,
+.game-current-summary .round-voice [aria-pressed="true"] {
+  background: linear-gradient(#126376, #104254);
+  border-color: #0b4655;
+  color: white;
+}
+.game-current-summary .round-voice .is-live.is-speaking { background: #087552; }
+.game-current-summary .round-voice :is(.round-voice-leave, .is-deafened) { background: #fff0ea; border-color: #ca6151; color: #972213; }
+.game-current-summary .round-voice :is(.voice-recovery-action, .round-voice-retry) { background: #ffdc73; }
+.round-voice .voice-recovery-note { color: #86350d; }
+.round-voice button:disabled { opacity: .6; }
+.round-voice .voice-wake-toggle:disabled { text-decoration: line-through; }
+/* Let the score use the room left by the actual mission and call controls. */
+.game-current-summary[data-voice] .round-score {
+  flex: 0 1 6.5em;
+  min-width: 1.75em;
+  text-align: center;
+  container: round-score / inline-size;
+}
+@container round-score (max-width: 6.25em) {
+  .round-score span { display: none; }
+}
+@container round-summary (max-width: 530px) {
+  .round-voice, .round-voice-actions, .round-voice-options { gap: 3px; }
+  .game-current-summary .round-voice button { padding-inline: 3px; }
+}
+@container round-summary (max-width: 446px) {
+  .round-voice .voice-status-dot:not(.is-error) { display: none !important; }
+  [data-voice] > strong { word-spacing: -.2em; }
+}
+@container round-summary (max-width: 410px) {
+  [data-voice]:not([data-voice="disconnected"]) .game-mode-corner-badge > span { display: none; }
+  [data-voice] > strong:has(.current-two-fails) .round-expedition { display: none; }
+}
+@container round-summary (max-width: 362px) {
+  .game-mode-corner-badge > span, .round-expedition { display: none; }
+  .round-voice, .round-voice-actions, .round-voice-options { gap: 2px; }
+  .game-current-summary .round-voice button { min-width: 24px; padding-inline: 1px; font-size: 10px; }
+  .round-voice, [data-voice] > strong { font-size: 10px; letter-spacing: 0; word-spacing: -.28em; }
+  [data-voice] .game-mode-corner-badge { padding-inline: 2px !important; }
+  .round-voice .voice-recovery-note { letter-spacing: -1px; }
+}
+@container round-summary (max-width: 315px) {
+  .round-voice, .round-voice-actions, .round-voice-options { gap: 1px; }
+}
+
 .is-live-table .game-play-priority .arena-phase-slot {
   height: 48px !important;
   min-height: 48px !important;
@@ -490,7 +568,6 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  pointer-events: auto !important;
 }
 .is-live-table .game-play-priority .arena-seat-meta::-webkit-scrollbar { width:0; height:0; }
 .is-live-table .game-play-priority .arena-seat-meta:focus-visible { outline:2px solid #075985; outline-offset:1px; }
@@ -644,7 +721,8 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 .is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card {
   pointer-events: none !important;
 }
-.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card > :is(.flank-avatar-wrap,.flank-nameplate,.arena-seat-meta) {
+/* A vacant status row reserves space but must not intercept the fixed five-button dock. */
+.is-live-table .game-play-priority [data-orbit-layout="perspective"] .flank-seat-card > :is(.flank-avatar-wrap,.flank-nameplate,.arena-seat-meta[role="button"]) {
   pointer-events: auto !important;
 }
 

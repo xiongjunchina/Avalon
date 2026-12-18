@@ -311,6 +311,19 @@ function App() {
     void voiceSessionRef.current!.resume(true);
   };
 
+  const voiceControls = room?.settings.voiceChatEnabled && (
+    <VoiceControls
+      inGame={Boolean(room.game)}
+      voiceState={voiceState}
+      wakeLock={voiceWakeLock}
+      onJoin={handleJoinVoice}
+      onLeave={handleLeaveVoice}
+      onToggleMute={handleToggleMute}
+      onToggleDeafen={handleToggleDeafen}
+      onReconnect={handleReconnectVoice}
+    />
+  );
+
   const handleJoinByCode = async (code: string) => {
     try {
       await joinRoom(code);
@@ -1224,44 +1237,30 @@ function App() {
 
           {/* Main Table Body: Either Waiting Room Table or Active GamePanel Table */}
           {room.game ? (
-            <>
-              <GamePanel
-                key={room.game.id}
-                room={room}
-                userId={user.id}
-                disabled={disabled}
-                connected={connection === '已连接'}
-                onSound={cue => void sound.engine.effect(cue)}
-                send={command}
-                onOpenGuide={() => {
-                  guideReturn.current = 'table';
-                  setPage('guide');
-                }}
-                onOpenReplay={gameId => {
-                  setReplayId(gameId);
-                  setPage('account');
-                }}
-                speakingUids={voiceState.speakingUids}
-                voiceState={voiceState}
-                onToggleMute={handleToggleMute}
-                chatBubbles={chatBubbles}
-                onOpenChat={handleOpenChatDrawer}
-                hasUnreadChat={unreadChatCount > 0}
-              />
-              {room.settings.voiceChatEnabled && (
-                <div className="game-floating-voice-hud" aria-label="实时语音控制">
-                  <VoiceControls
-                    voiceState={voiceState}
-                    wakeLock={voiceWakeLock}
-                    onJoin={handleJoinVoice}
-                    onLeave={handleLeaveVoice}
-                    onToggleMute={handleToggleMute}
-                    onToggleDeafen={handleToggleDeafen}
-                    onReconnect={handleReconnectVoice}
-                  />
-                </div>
-              )}
-            </>
+            <GamePanel
+              key={room.game.id}
+              room={room}
+              userId={user.id}
+              disabled={disabled}
+              connected={connection === '已连接'}
+              onSound={cue => void sound.engine.effect(cue)}
+              send={command}
+              onOpenGuide={() => {
+                guideReturn.current = 'table';
+                setPage('guide');
+              }}
+              onOpenReplay={gameId => {
+                setReplayId(gameId);
+                setPage('account');
+              }}
+              speakingUids={voiceState.speakingUids}
+              voiceState={voiceState}
+              voiceControls={voiceControls}
+              onToggleMute={handleToggleMute}
+              chatBubbles={chatBubbles}
+              onOpenChat={handleOpenChatDrawer}
+              hasUnreadChat={unreadChatCount > 0}
+            />
           ) : (
             /* Waiting room: readiness and current actions before optional mission details */
             <div className="waiting-table-body waiting-play-priority">
@@ -1463,15 +1462,7 @@ function App() {
               <div className="waiting-voice-social-row">
                 {room.settings.voiceChatEnabled ? (
                   <div className="waiting-voice-capsule">
-                    <VoiceControls
-                      voiceState={voiceState}
-                      wakeLock={voiceWakeLock}
-                      onJoin={handleJoinVoice}
-                      onLeave={handleLeaveVoice}
-                      onToggleMute={handleToggleMute}
-                      onToggleDeafen={handleToggleDeafen}
-                      onReconnect={handleReconnectVoice}
-                    />
+                    {voiceControls}
                   </div>
                 ) : (
                   <div className="waiting-offline-badge" title="本房间为线下常规聚会房，无语音干扰">

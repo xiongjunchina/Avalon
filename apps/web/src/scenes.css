@@ -5657,17 +5657,6 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   transform: translateY(-1px) !important;
 }
 
-/* Active Game Floating Voice HUD */
-.game-floating-voice-hud {
-  position: fixed !important;
-  bottom: 64px !important;
-  left: 10px !important;
-  z-index: 95 !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65)) !important;
-}
-
 /* 2. Seat Speaking Pulsating Ring (Avatar Animation) */
 .seat-speaking-ring {
   position: absolute;
