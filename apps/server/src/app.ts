@@ -12,7 +12,9 @@ import { Accounts, historyQuery } from './accounts.js';
 import { generateVoiceToken, uuidToRtcUid } from './agora.js';
 import { FriendsService } from './friends.js';
 import { AdminService } from './admin.js';
-import { loginWithWechatCode } from './wechat-auth.js';
+import { PrivacyService, selfPrivacy, adminPrivacy, reviewPrivacy } from './privacy.js';
+import { registerWechatPrivacy } from './wechat-privacy.js';
+import { exchangeWechatCode, loginWithWechatCode } from './wechat-auth.js';
 import { issueWechatVoiceTicket, WechatVoicePresence } from './wechat-voice.js';
 import { MiniGameTickets, bearerToken, requestOriginAllowed } from './minigame-session.js';
 import { LoginAttempts } from './passphrases.js';
@@ -130,12 +132,26 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     if(expectedUserId!==undefined&&expectedUserId!==user.id)throw new DomainError('SESSION_IDENTITY_CHANGED',409);
     if(reply&&!bearer)setSession(reply,token!); return user;
   };
+  const privacy=new PrivacyService(store,serial,({userId,images})=>{
+    safety.forgetImages(images);
+    voicePresence.forget(userId);
+    webHandoffs.forget(userId);
+    const conn=connections.get(userId);
+    if(conn){send(conn.socket,{type:'error',error:'UNAUTHENTICATED'});conn.socket.close(4003,'Session expired');}
+  });
+  // A queued write must authenticate again after an earlier deletion revoked its session.
+  const privateWrite=async<T>(req:FastifyRequest,reply:FastifyReply,fn:(user:User)=>Promise<T>)=>{
+    const user=await authenticate(req);
+    return privacy.write(user.id,async()=>fn(await authenticate(req,reply)));
+  };
   const safetyActor=(req:FastifyRequest)=>safety.actor(bearerToken(req.headers.authorization)??req.cookies.avalon_session);
   app.addHook('onRequest',async req=>{
     if(!storageHealthy||closing)throw new DomainError('SERVICE_UNAVAILABLE',503);
     if(process.env.CONTENT_SAFETY_MAINTENANCE==='true'&&!['/api/health'].includes(req.url)
       &&!req.url.startsWith('/api/content-safety/media/')&&!req.url.startsWith('/api/avatars/')&&!req.url.startsWith('/api/admin/'))
       throw new DomainError('SERVICE_UNAVAILABLE',503);
+    // Only this callback uses WeChat message signatures instead of browser/session authentication.
+    if(req.routeOptions.url==='/api/wechat/privacy' && (req.method==='GET'||req.method==='POST'))return;
     const websocketRequest=req.headers.upgrade==='websocket';
     const miniGameLogin=req.method==='POST'&&req.url==='/api/sessions/minigame';
     const socketTicket=websocketRequest&&req.url.startsWith('/api/rooms/')
@@ -171,6 +187,27 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     if(err instanceof z.ZodError)return reply.code(400).send({error:'INVALID_INPUT'});
     const status=(err as {statusCode?:number}).statusCode??500;
     return reply.code(status).send({error:status===429?'RATE_LIMITED':status<500?'INVALID_REQUEST':'INTERNAL_ERROR'});
+  });
+  registerWechatPrivacy(app,event=>privacy.receive(event));
+  app.post('/api/me/privacy',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
+    const user=await authenticate(req),input=selfPrivacy.parse(req.body);
+    if (user.id!==input.expectedUserId) throw new DomainError('SESSION_IDENTITY_CHANGED',409);
+    const bearer=bearerToken(req.headers.authorization);
+    const key=user.playerCode??user.id;
+    loginAttempts.begin(key,req.ip);
+    try {
+      const proof=input.code&&!user.hasPassphrase ? await exchangeWechatCode(input.code,{
+        appId:process.env.WECHAT_MINIGAME_APP_ID??'',appSecret:process.env.WECHAT_MINIGAME_APP_SECRET??'',
+      }) : undefined;
+      await privacy.self(user.id,(bearer??req.cookies.avalon_session)!,input,proof?.openid);
+    } catch(error) {
+      if(error instanceof DomainError && ['INVALID_CREDENTIALS','WECHAT_CODE_INVALID'].includes(error.code))
+        loginAttempts.failure(key,req.ip);
+      throw error;
+    }
+    loginAttempts.success(key,req.ip);
+    if(!bearer)reply.clearCookie('avalon_session',{path:'/'});
+    return {ok:true};
   });
   app.get('/api/health',async()=>{await store.health();return {status:'ok',storage:'postgresql',stage:6,contentSafetyEnabled:safety.enabled};});
   app.get<{Params:{token:string}}>('/api/content-safety/media/:token',async(req,reply)=>{
@@ -275,25 +312,26 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     if(old&&old.token!==token){send(old.socket,{type:'error',error:'UNAUTHENTICATED'});old.socket.close(4003,'Session expired');}
     return result;
   });
-  app.patch('/api/me',async(req,reply)=>{
-    const current=await authenticate(req,reply),input=profileSchema.parse(req.body),actor=await safetyActor(req);
-    const [,avatarUrl,wechatAvatarUrl]=await Promise.all([
-      safety.text(input.nickname,'profile',actor),safety.avatar(input.avatarUrl,actor),safety.avatar(input.wechatAvatarUrl,actor),
-    ]);
+  app.patch('/api/me',async(req,reply)=>privateWrite(req,reply,async current=>{
+    const input=profileSchema.parse(req.body),actor=await safetyActor(req);
+    // Keep the per-player write lock until every in-flight moderation task has settled.
+    const checks=[safety.text(input.nickname,'profile',actor),safety.avatar(input.avatarUrl,actor),safety.avatar(input.wechatAvatarUrl,actor,false,'wechat')] as const;
+    await Promise.allSettled(checks);
+    const [,avatarUrl,wechatAvatarUrl]=await Promise.all(checks);
     const user=await accounts.updateProfile(current.id,{...input,...(avatarUrl!==undefined?{avatarUrl}:{}),...(wechatAvatarUrl!==undefined?{wechatAvatarUrl}:{})});
     const roomId=await store.currentRoom(user.id);if(roomId)publish(roomId);return {user};
-  });
+  }));
   app.get('/api/me/stats',async(req,reply)=>accounts.statistics((await authenticate(req,reply)).id));
   app.get('/api/me/games',async(req,reply)=>accounts.history((await authenticate(req,reply)).id,historyQuery.parse(req.query)));
   app.get<{Params:{id:string}}>('/api/games/:id/replay',async(req,reply)=>accounts.replay((await authenticate(req,reply)).id,z.string().uuid().parse(req.params.id)));
   app.put<{Params:{id:string}}>('/api/me/favorites/:id',async(req,reply)=>accounts.favorite((await authenticate(req,reply)).id,z.string().uuid().parse(req.params.id),true));
   app.delete<{Params:{id:string}}>('/api/me/favorites/:id',async(req,reply)=>accounts.favorite((await authenticate(req,reply)).id,z.string().uuid().parse(req.params.id),false));
   app.get('/api/me/presets',async(req,reply)=>({presets:await accounts.presets((await authenticate(req,reply)).id)}));
-  app.post('/api/me/presets',async(req,reply)=>{
-    const user=await authenticate(req,reply),input=presetSchema.parse(req.body);
+  app.post('/api/me/presets',async(req,reply)=>privateWrite(req,reply,async user=>{
+    const input=presetSchema.parse(req.body);
     await safety.text(input.name,'profile',await safetyActor(req));
     return {preset:await accounts.savePreset(user.id,input)};
-  });
+  }));
   app.delete<{Params:{id:string}}>('/api/me/presets/:id',async(req,reply)=>accounts.deletePreset((await authenticate(req,reply)).id,z.string().uuid().parse(req.params.id)));
   app.get('/api/me/dedicated-rooms',async(req,reply)=>({rooms:await special.rooms((await authenticate(req,reply)).id)}));
   const roomAccess = z.object({settings:settingsSchema.optional(),dedicatedRoomId:z.string().uuid().optional(),password:roomPasswordSchema.optional()}).strict();
@@ -416,8 +454,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     }finally{client.release();}
   });
 
-  app.post<{Params:{id:string}}>('/api/friends/:id/chat',async(req,reply)=>{
-    const user=await authenticate(req,reply);
+  app.post<{Params:{id:string}}>('/api/friends/:id/chat',async(req,reply)=>privateWrite(req,reply,async user=>{
     const friendId=z.string().uuid().parse(req.params.id);
     const {text}=z.object({text:z.string().trim().min(1).max(500)}).strict().parse(req.body);
     await safety.text(text,'chat',await safetyActor(req));
@@ -443,10 +480,9 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       });
     }
     return {ok:true,messageId:msgId,timestamp};
-  });
+  }));
 
-  app.post<{Params:{id:string}}>('/api/rooms/:id/chat',async(req,reply)=>{
-    const user=await authenticate(req,reply);
+  app.post<{Params:{id:string}}>('/api/rooms/:id/chat',async(req,reply)=>privateWrite(req,reply,async user=>{
     const roomId=z.string().uuid().parse(req.params.id);
     const {room}=await store.roomFor(user.id,roomId);
     const {text}=z.object({text:z.string().trim().min(1).max(200)}).strict().parse(req.body);
@@ -469,7 +505,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       }
     }
     return {ok:true,messageId};
-  });
+  }));
 
   app.post<{Params:{id:string}}>('/api/rooms/:id/invite',async(req,reply)=>{
     const user=await authenticate(req,reply);
@@ -497,6 +533,23 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       throw new DomainError('UNAUTHORIZED_ADMIN', 401);
     }
   };
+
+  // Do not accept secrets in the query string for privacy administration.
+  const privacyAdmin=(req:FastifyRequest)=>{
+    const key=req.headers['x-admin-key'];
+    if(typeof key!=='string'||!adminService.verifyKey(key))throw new DomainError('UNAUTHORIZED_ADMIN',401);
+  };
+  app.get('/api/admin/privacy/requests',async req=>{
+    privacyAdmin(req);return {requests:await privacy.openRequests()};
+  });
+  app.post('/api/admin/privacy/requests',async req=>{
+    privacyAdmin(req);await privacy.verifiedRequest(adminPrivacy.parse(req.body));return {ok:true};
+  });
+  app.post<{Params:{id:string}}>('/api/admin/privacy/requests/:id/resolve',async req=>{
+    privacyAdmin(req);
+    await privacy.review(z.string().regex(/^[a-f0-9]{64}$/).parse(req.params.id),reviewPrivacy.parse(req.body));
+    return {ok:true};
+  });
 
   app.post('/api/admin/verify', async (req, reply) => {
     const { key } = z.object({ key: z.string() }).parse(req.body);
@@ -817,6 +870,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       await store.touch(ids);
       if(closing||!storageHealthy)return;
       for(const roomId of await store.maintain())publish(roomId);
+      // Do not interrupt unrelated live games when a deferred notification cannot be handled.
+      if(!closing)await privacy.retryDeferred().catch(()=>console.warn('Deferred privacy request retry failed'));
     }catch{
       for(const c of connections.values()){send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});c.socket.close(1013,'Service unavailable');}
     }finally{ticking=false;}

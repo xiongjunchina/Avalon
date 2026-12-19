@@ -45,7 +45,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   const adminReplay=!!doc.adminReplay;
   const modal=!!doc.modal, width=adminReplay?Math.min(v.width-24,720):doc.kind==='art'?Math.min(v.width-32,v.width*.92,480):drawer?v.width:adminFriends?Math.min(v.width-40,500):sound?Math.min(v.width-44,420):modal?Math.min(doc.kind==='treasures'?v.width*.92:v.width-20,doc.kind==='guanyin-window'?450:doc.kind==='private-notice'?(doc.noticeKind==='jingu'?380:420):doc.kind==='treasures'?440:doc.kind==='identity'?500:doc.kind==='vote'?520:570):v.width;
   const ox=(v.width-width)/2, pad=modal?(adminReplay?17:doc.profileEditing?17:doc.kind==='abort-confirm'?(v.width<=380?17:23):doc.kind==='guanyin-window'?17:doc.kind==='private-notice'?(doc.noticeKind==='bell'?21:doc.noticeKind==='jingu'?(v.width<=360?17:23):v.width<=360?15:1+clamp(16,v.width*.04,24)):doc.kind==='art'?22:adminFriends?19:doc.kind==='treasures'?17:auth?21:doc.kind==='presets'&&doc.presetEditing?21:sound?23:social?socialPad:doc.kind==='vote'?18:doc.kind==='report'?19:doc.kind==='special-editor'||doc.kind==='code-editor'?19:doc.kind==='history'?17:15):doc.kind==='guide'||doc.kind==='guide-role'?12:doc.kind==='replay'?31:18, x=ox+pad, w=width-pad*2;
-  const top=v.top, bottom=v.height-v.bottom, available=bottom-top;
+  const top=doc.kind==='privacy'&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
   let replayRoundEnd=0;
   let y=modal?(adminFriends?19:doc.kind==='treasures'?17:auth?21:sound?23:social?socialPad:doc.kind==='history'?17:13):18, headerH=39, footerH=0, bodyStart=0, bodyEnd=0;
   const add=(kind:WebNode['kind'],id:string,text:string,px:number,py:number,pw:number,ph:number,props:Partial<WebNode>={})=>{const n:WebNode={kind,id,text,x:px,y:py,width:pw,height:ph,skin:kind==='button'?'button':kind==='label'?'text':'surface',...props};nodes.push(n);return n;};
@@ -211,7 +211,37 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       }
   };
   const game=doc.game;
-  if(doc.kind==='passphrase-reminder'&&doc.user){
+  if(doc.kind==='privacy'&&doc.privacy){
+    const {confirming,ready,requiresPassphrase}=doc.privacy;
+    const copy=(id:string)=>model.rows.find(row=>row.id===id)!.text;
+    const gap=available<540?7:12;
+    txt('privacy-title',model.title,y,21,{weight:'700',fixed:true,lineHeight:34},x,w-64);
+    button('privacy:close','关闭',y,{skin:'pill',fixed:true,fontSize:13},x+w-54,54,34);
+    y+=34+gap;bodyStart=y;
+    const identity=copy('privacy:identity');
+    y+=txt('privacy:identity',measure(identity,15,'sans','700')<=w?identity:identity.replace(' · ','\n'),y,15,{weight:'700',lineHeight:22}).height+gap;
+    for(const row of feedback.filter(row=>row.id==='status'||row.id==='error')){
+      y+=txt(row.id,row.text,y,12,{tone:row.id==='error'?'red':'gold',weight:'400',lineHeight:18}).height+gap;
+    }
+    if(confirming){
+      y+=txt('privacy:effect',copy('privacy:effect'),y,14,{lineHeight:21}).height+gap;
+      y+=txt('privacy:warning',copy('privacy:warning'),y,14,{tone:'red',weight:'700',lineHeight:21}).height+gap;
+      y+=txt('privacy:proof',copy('privacy:proof'),y,14,{lineHeight:21}).height+6;
+      button('privacy:verify',copy('privacy:verify'),y,{skin:requiresPassphrase?'input':'setup-c-select',selected:ready&&!requiresPassphrase,muted:!ready&&requiresPassphrase,fontSize:15},x,w,44);
+      y+=44+gap;
+      button('privacy:cancel',copy('privacy:cancel'),y,{skin:'pill',fontSize:16},x,(w-8)/2,48);
+      button('privacy:submit',copy('privacy:submit'),y,{skin:'tool-action',fontSize:16,weight:'700',tone:'red',disabled:!ready},x+(w+8)/2,(w-8)/2,48);
+      y+=48;
+    }else{
+      for(const id of ['privacy:profile','privacy:messages','privacy:account']){
+        button(id,copy(id),y,{skin:'tool-action',tone:id==='privacy:account'?'red':undefined,fontSize:16,weight:'700'},x,w,46);
+        y+=46+gap;
+      }
+      y+=txt('privacy:help',copy('privacy:help'),y,13,{tone:'muted',lineHeight:20}).height+gap;
+      button('privacy:contract',copy('privacy:contract'),y,{skin:'pill',fontSize:14},x,w,40);y+=40;
+    }
+    bodyEnd=y;
+  }else if(doc.kind==='passphrase-reminder'&&doc.user){
     const title=txt('newAccount:title',model.title,y+8,22,{weight:'700',tone:'gold',lineHeight:31});y=title.y+title.height+16;
     const target=txt('newAccount:identity',doc.user.nickname+' · 玩家 ID '+doc.user.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;
     const detail=txt('newAccount:help',model.rows.find(r=>r.id==='newAccount:help')!.text,y,14,{lineHeight:23});y+=detail.height+20;
@@ -958,7 +988,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('account-help','玩家 ID 为公开编号；换设备可用玩家 ID 与账号口令登录。',y+74+profileExtra,11.5,{},x+78,w-90);
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
-      button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,w,40);y+=46;
+      button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,doc.roomPreset?w:(w-8)/2,40);
+      if(!doc.roomPreset)button('privacy:open','隐私与注销',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);
+      y+=46;
       const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可使用符号。忘记或未设置时可联系管理员。',y,12,{lineHeight:18,weight:'400'});y+=recoveryNote.height+14;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
@@ -1319,7 +1351,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('identityArt','本尊法相',footerY+7,{skin:'pill',fontSize:14,fixed:true},x+(cast?actionW+8:0),actionW,44);
       txt('brawl-footer-private','仅你可见 · 离页自动收起',footerY+55,10.5,{align:'center',fixed:true,tone:'muted',lines:['仅你可见 · 离页自动收起'],lineHeight:15});
     }else if(identity){const footerY=fy+h-footerH-11;add('label','identity-footer-rule','',x,footerY,w,1,{skin:'rule',fixed:true});txt('identity-permission','出牌权限：'+(doc.self?.team==='blue'?'仅能护经（成功）':'可护经（成功）/ 作祟（失败）')+' · 离页自动收起',footerY+8,10,{align:'center',fixed:true,tone:'muted',letterSpacing:2,fontFace:'display',lineHeight:14});button(model.web!.backId??'overlayClose','返回对局页面',footerY+27,{skin:'identity-return',fontSize:14,weight:'700',fixed:true,primary:true},x,w,38);}
-    if(!['auth','join','passphrase','setup-access'].includes(doc.kind))feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
+    if(!['auth','join','passphrase','privacy','setup-access'].includes(doc.kind))feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,x,fy+Math.min(60,h-70),w,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
     // Block taps within the sheet; only its outer backdrop dismisses it.
     add('hitbox','noop','',ox,fy,width,h,{skin:'hitbox',fixed:true});add('hitbox',doc.kind==='passphrase'&&doc.passphrase?.forced?'noop':model.web!.backId??'back','',0,top,v.width,available,{skin:'hitbox',fixed:true});
     appendSettingChoices();

@@ -21,4 +21,12 @@ export class KnownAccounts {
     this.storage.set(this.key,JSON.stringify(old));
     if(!old.some(item=>item.id===user.id))this.remember(user);
   }
+  forget(userId:string) {
+    // list() is display-only: it truncates stale shortcuts and tolerates read failures.
+    const raw=this.storage.get(this.key);
+    if(!raw)return;
+    const items:unknown=typeof raw==='string' ? JSON.parse(raw) : raw;
+    if(!Array.isArray(items))throw Error('INVALID_ACCOUNT_STORAGE');
+    this.storage.set(this.key,JSON.stringify(items.filter(item=>item?.id!==userId)));
+  }
 }

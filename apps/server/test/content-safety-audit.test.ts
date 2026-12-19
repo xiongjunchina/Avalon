@@ -248,6 +248,7 @@ test('rollback is a no-op when the content-safety image table was never created'
   const before = (await f.pool.query('SELECT * FROM users ORDER BY id')).rows;
   // Drop only fixture-owned moderation tables to reproduce an atomic startup-migration failure.
   await f.pool.query('DROP TABLE content_safety_media_tickets');
+  await f.pool.query('DROP TABLE privacy_avatar_uploads');
   await f.pool.query('DROP TABLE content_safety_images');
   await restoreAvatars(f);
   assert.deepEqual((await f.pool.query('SELECT * FROM users ORDER BY id')).rows, before);

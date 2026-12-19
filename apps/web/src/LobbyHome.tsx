@@ -84,7 +84,7 @@ export function LobbyHome({
         </button>}
         {soundControl}
         {user && <button type="button" className="secondary tool-pill home-logout-btn"
-          onClick={onLogout} title="注销当前登录状态，更换新身份">🚪 换号</button>}
+          onClick={onLogout} title="退出当前登录，保留账号和战绩">🚪 换号</button>}
       </div>
     </header>
 

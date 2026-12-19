@@ -15,7 +15,8 @@ export interface WebDocument {
   setupTab?:'rules'|'roster';
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
-  kind: 'rejudge' | 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  kind: 'privacy' | 'rejudge' | 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
+  privacy?:{confirming:boolean;ready:boolean;requiresPassphrase:boolean};
   missionChoice?:boolean;
   passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
   joinDraft?: string;

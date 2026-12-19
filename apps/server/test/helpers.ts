@@ -21,6 +21,9 @@ function fixturePool(connectionString:string,schema?:string) {
 export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
   const inActions = process.env.GITHUB_ACTIONS === 'true';
   const target=inActions ? jobDatabase(process.env) : requireIsolatedTestDatabase(process.env);
+  // Opt into the same immutable creation ledger on a local, run-specific disposable database.
+  const runId=process.env.AVALON_TEST_RUN_ID;
+  const audit=inActions || (!!runId && /^[a-f0-9]{12,32}$/.test(runId) && target.database==='avalon_test_'+runId);
   const schema=`avalon_test_${randomBytes(8).toString('hex')}`;
   const admin=fixturePool(target.connectionString);
   let pool:Pool|undefined,created=false,disposed=false,ledger=false;
@@ -30,9 +33,16 @@ export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
     try{await pool?.end();}catch(error){failures.push(error);}
     if(created){
       try{
-        if(ledger)await logJobResources(admin,schema);
+        if(ledger) {
+          await logJobResources(admin,schema);
+          for(const table of ['users','rooms','games','dedicated_rooms']) {
+            const untracked=await admin.query(`SELECT id FROM "${schema}".${table}
+              EXCEPT SELECT id FROM "${schema}".fixture_resources WHERE kind=$1`,[table]);
+            if(untracked.rowCount)throw new Error(`Untracked ${table} in ${schema}; fixture preserved.`);
+          }
+        }
         await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
-        if(inActions){
+        if(audit){
           const removed=(await admin.query('SELECT to_regnamespace($1) IS NULL AS removed',[schema])).rows[0].removed;
           console.log(JSON.stringify({runId:process.env.AVALON_TEST_RUN_ID,schema,removed}));
           if(!removed)throw new Error(`Fixture schema remains: ${schema}`);
@@ -48,7 +58,7 @@ export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
     assertConnectedTestDatabase(target.database,actual);
     await admin.query(`CREATE SCHEMA "${schema}"`);created=true;
     pool=fixturePool(target.connectionString,schema);await migrate(pool);
-    if(inActions){await installJobLedger(pool);ledger=true;}
+    if(audit){await installJobLedger(pool);ledger=true;}
     let timestamp=Date.now();
     const store=new PostgresStore(pool,()=>timestamp);
     return {pool,store,admin,schema,advance:(ms:number)=>{timestamp+=ms;},now:()=>timestamp};

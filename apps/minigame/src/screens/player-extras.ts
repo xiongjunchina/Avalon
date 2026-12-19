@@ -1,5 +1,6 @@
 import type { DirectMessage, FriendSummary, HistoryPage, Replay, SettingPreset, Settings, Statistics, User } from '@avalon/contracts';
 import type { MiniGameApi } from '../net/api.js';
+import type { PrivacyRequest } from './account-privacy.js';
 
 export class PlayerExtras {
   constructor(private readonly api: MiniGameApi) {}
@@ -23,6 +24,7 @@ export class PlayerExtras {
   deletePreset(id: string) { return this.api.request(`/me/presets/${encodeURIComponent(id)}`, undefined, 'DELETE'); }
   updateProfile(profile: { nickname: string; avatar: User['avatar']; avatarUrl?: string | null; wechatAvatarUrl?: string | null }) { return this.api.request<{ user: User }>('/me', profile, 'PATCH', { timeoutMs: 20_000 }); }
   setPassphrase(expectedUserId:string,passphrase:string){return this.api.request<{user:User}>('/me/passphrase',{expectedUserId,passphrase});}
+  deletePersonalData(request: PrivacyRequest) { return this.api.request<{ok:true}>('/me/privacy', request, 'POST', {timeoutMs: 30_000}); }
   redeem(code: string) { return this.api.request<{ ok: boolean; days: number; vipUntil: string }>('/me/redeem', { code }); }
   announcement() { return this.api.request<{ announcement: { text: string; enabled: boolean }; freeAccessMode: boolean }>('/system/announcement'); }
 }

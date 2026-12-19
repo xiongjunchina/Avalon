@@ -1,6 +1,11 @@
 import { errors } from '../../../web/src/api.js';
 
 const miniGameErrors: Record<string, string> = {
+  PRIVACY_VERIFICATION_REQUIRED:'请使用绑定的微信身份验证，或先在个人中心设置账号口令。',
+  INVALID_CREDENTIALS:'验证失败，请核对当前账号口令或绑定的微信身份。',
+  USER_IN_ACTIVE_ROOM:'请先退出房间或结束当前对局，再回来操作。',
+  MANAGES_DEDICATED_ROOMS:'你还在管理专属房间，请先联系管理员移交管理权。',
+  SESSION_IDENTITY_CHANGED:'当前账号已变更，请重新登录后核对玩家 ID。',
   PASSPHRASE_INVALID:'玩家 ID 或口令不正确，请核对后重试。',
   PASSPHRASE_WEAK:'口令≥8位，须含字母和数字，可使用符号。',
   PASSPHRASE_CHANGE_REQUIRED:'请先把临时口令改为自己的私密口令。',

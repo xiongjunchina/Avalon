@@ -27,7 +27,7 @@ export async function auditLegacy(safety: ContentSafety) {
   for(const user of users.rows)for(const column of ['avatar_url','wechat_avatar_url'] as const){
     const original=user[column];if(!original)continue;
     await audit(async()=>{
-      const approved=await safety.avatar(original,{userId:user.id});
+      const approved=await safety.avatar(original,{userId:user.id},false,column==='wechat_avatar_url'?'wechat':'custom');
       // Preserve a concurrent user edit; never overwrite it with a stale audit result.
       if(approved!==original){
         const changed=await safety.pool.query(`UPDATE users SET ${column}=$2 WHERE id=$1 AND ${column}=$3`,[user.id,approved,original]);

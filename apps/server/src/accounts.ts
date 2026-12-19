@@ -74,6 +74,9 @@ export class Accounts {
     return this.store.tx(async c=>{
       const r=(await c.query<{id:string;nickname:string;avatar:User['avatar'];avatar_url:string|null;wechat_avatar_url:string|null;has_passphrase:boolean;must_change_passphrase:boolean}>(
         `UPDATE users SET nickname=$2, avatar=$3,
+          nickname_changed_at=CASE WHEN nickname IS DISTINCT FROM $2 THEN now() ELSE nickname_changed_at END,
+          avatar_changed_at=CASE WHEN avatar IS DISTINCT FROM $3 OR ($4::boolean AND avatar_url IS DISTINCT FROM $5)
+            OR ($6::boolean AND wechat_avatar_url IS DISTINCT FROM $7) THEN now() ELSE avatar_changed_at END,
           avatar_url = CASE WHEN $4::boolean THEN $5 ELSE avatar_url END,
           wechat_avatar_url = CASE WHEN $6::boolean THEN $7 ELSE wechat_avatar_url END
          WHERE id=$1 RETURNING id,nickname,avatar,avatar_url,wechat_avatar_url,has_passphrase,must_change_passphrase`,

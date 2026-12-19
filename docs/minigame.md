@@ -49,6 +49,8 @@ release.json 记录源码提交、工作区状态、AppID、完整 API 基地址
 
 ## 服务端与微信后台
 
+有关个人资料和私信删除、账号注销、对局匿名化、微信撤回通知和人工复核，见[隐私通知接入与处理](wechat-privacy-notifications.md)。
+
 服务端私有环境需配置 WECHAT_MINIGAME_APP_ID 和 WECHAT_MINIGAME_APP_SECRET，AppID 与客户端一致。AppSecret 仅保存在 ECS 私有配置及服务端进程中，不发送到聊天、客户端或仓库；检查时仅报告是否已设置。
 
 客户端通过 wx.login 获得临时代码，服务端通过 jscode2session 核验并签发会话；房间连接使用单次 socket-ticket。网页与小游戏共用 Avalon 房间、规则和数据库，可通过玩家 ID 和账号口令恢复旧账号，不与 Mafia 合并账号。

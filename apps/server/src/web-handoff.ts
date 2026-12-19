@@ -21,6 +21,10 @@ export class WebHandoffs {
     return { ticket, expiresAt: new Date(expiresAt).toISOString() };
   }
 
+  forget(userId:string) {
+    for (const [key,value] of this.pending) if (value.userId===userId) this.pending.delete(key);
+  }
+
   consume(ticket: string): PendingHandoff {
     const value = this.pending.get(ticket);
     // Consume before any asynchronous validation, so concurrent exchanges cannot both succeed.

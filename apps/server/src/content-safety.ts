@@ -15,7 +15,7 @@ export type SafetyOptions = {
 };
 const hash = (content: string | Buffer) => createHash('sha256').update(content).digest('hex');
 const builtinAvatar = (value: string) => /^\/art\/avatars\/wx-(?:[1-9]|[12][0-9]|30)\.webp(?:\?v=[A-Za-z0-9._-]{1,30})?$/.test(value);
-const systemNickname = (value: string) => /^微信仙友\d{4}$/.test(value);
+const systemNickname = (value: string) => value==='匿名仙友'||value==='已注销'||/^微信仙友\d{4}$/.test(value);
 const blocked = (decision: string) => new DomainError(decision === 'review' ? 'CONTENT_PENDING' : 'CONTENT_REJECTED', 422);
 
 /** A shared pre-publication gate. Only approved immutable content is exposed. */
@@ -105,18 +105,30 @@ export class ContentSafety {
     await this.checked(kind,content,actor,()=>this.provider(actor).checkText(content,kind==='chat'?5:1,actor.openid));
   }
 
-  async avatar(value: string | null | undefined, actor: SafetyActor = {}, forceCheck = false): Promise<string | null | undefined> {
+  forgetImages(ids:string[]) {
+    for (const id of ids) this.approvedImages.delete(id);
+    const urls=new Set(ids.map(id=>this.publicBase+'/api/avatars/'+id));
+    for(const [source,url] of this.imageAliases) if(urls.has(url)) this.imageAliases.delete(source);
+  }
+
+  private async linkImage(id:string,actor:SafetyActor,source:'custom'|'wechat') {
+    if(actor.userId) await this.pool.query(
+      'INSERT INTO privacy_avatar_uploads(user_id,image_id,source) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[actor.userId,id,source]);
+  }
+
+  async avatar(value: string | null | undefined, actor: SafetyActor = {}, forceCheck = false, source:'custom'|'wechat'='custom'): Promise<string | null | undefined> {
     if (!this.enabled || !value || builtinAvatar(value)) return value;
     const prefix = this.publicBase + '/api/avatars/';
     if (value.startsWith(prefix)) {
       const id=value.slice(prefix.length);
-      if (/^[a-f0-9]{64}$/.test(id) && this.approvedImages.has(id)) return value;
+      if (/^[a-f0-9]{64}$/.test(id) && this.approvedImages.has(id)) { await this.linkImage(id,actor,source);return value; }
       throw new DomainError('INVALID_AVATAR',400);
     }
     const image = await parseAvatarInput(value);
     const id = hash(image.data);
     const dataUrl = `data:${image.mime};base64,${image.data.toString('base64')}`;
     await this.pool.query(`INSERT INTO content_safety_images(id,mime,data) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING`,[id,image.mime,image.data]);
+    await this.linkImage(id,actor,source);
     await this.checked('image',dataUrl,actor,async()=>{
       const token=randomBytes(32).toString('base64url');
       await this.pool.query(`INSERT INTO content_safety_media_tickets(token_hash,image_id,expires_at) VALUES($1,$2,now()+interval '2 minutes')`,[hash(token),id]);
@@ -126,7 +138,7 @@ export class ContentSafety {
     await this.pool.query('UPDATE content_safety_images SET approved=true WHERE id=$1',[id]);
     this.approvedImages.add(id);
     const url=prefix+id;
-    this.imageAliases.set(value,url);
+    this.imageAliases.set(hash(value),url);
     return url;
   }
 
@@ -156,7 +168,7 @@ export class ContentSafety {
       if (chatField || broadcastField) return this.decisions.get('chat:'+hash(value))==='pass'?value:'[内容暂未通过审核]';
       if (key==='avatarUrl'||key==='wechatAvatarUrl') {
         if (builtinAvatar(value)) return value;
-        const alias=this.imageAliases.get(value);
+        const alias=this.imageAliases.get(hash(value));
         if(alias)return alias;
         const prefix=this.publicBase+'/api/avatars/';
         if(value.startsWith(prefix)&&this.approvedImages.has(value.slice(prefix.length)))return value;

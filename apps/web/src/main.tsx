@@ -57,7 +57,7 @@ import { PresetsPanel, SettingsFields, settingsText } from './PresetsPanel';
 import { Emblem, PlayerAvatar, WECHAT_SAMPLE_AVATARS, roleTeam } from './Heraldry';
 import { GuidePanel } from './GuidePanel';
 import { WUYUE_MISSIONS, roleNames } from './roles';
-import { knownAccountsList, rememberAccount } from './known-accounts';
+import { clearPrivateAccountData, knownAccountsList, rememberAccount } from './known-accounts';
 import { RoomPasswordSettings, type CreationAccess } from './RoomAccess';
 import {SetupPage,type SetupTab} from './SetupPage';
 import './setup-c.css';
@@ -617,14 +617,18 @@ function App() {
     }
   }
 
+  function finishSignOut(notice: string) {
+    clearPrivateAccountView();
+    setAccountConflict('');
+    announceAccountSessionChange();
+    setKnownAccounts(knownAccountsList());
+    setNotice(notice);
+  }
+
   async function handleLogout() {
     await run(async () => {
       await api('/sessions', {}, 'DELETE');
-      clearPrivateAccountView();
-      setAccountConflict('');
-      announceAccountSessionChange();
-      setKnownAccounts(knownAccountsList());
-      setNotice('已注销当前身份，请重新输入尊号入局');
+      finishSignOut('已退出登录，账号和战绩仍保留。');
     });
   }
 
@@ -948,6 +952,11 @@ function App() {
           initialReplay={replayId}
           onBack={() => setPage('table')}
           onLogout={handleLogout}
+          onPrivacySuccess={notice => {
+            const cleared = clearPrivateAccountData(user.id);
+            if (currentUserRef.current?.id !== user.id) return;
+            finishSignOut(cleared ? notice : notice + '本机记录未完全清除，请检查浏览器存储。');
+          }}
         />
       ) : practiceGame && user ? (
         /* Single-Player Interactive Sandbox Game Table */

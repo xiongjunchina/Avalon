@@ -1047,6 +1047,12 @@ export function configureDocumentMetrics(canvas:HTMLCanvasElement){
  });
 }
 const bodyRasters=new WeakMap<HTMLCanvasElement,{key:string;layers:ScrollRasterCache[]}>();
+export function clearPlayerRenderCache(canvas:HTMLCanvasElement){
+  backdrops.delete(canvas);
+  bodyRasters.get(canvas)?.layers.forEach(layer=>layer.clear());
+  bodyRasters.delete(canvas);
+  documentWidths.clear();
+}
 export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v: SafeViewport, artwork?: Artwork, preparedLayout?: WebLayout): HitRegion[] {
   const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas 2D is unavailable');
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';

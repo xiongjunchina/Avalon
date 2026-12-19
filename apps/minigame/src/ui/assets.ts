@@ -7,14 +7,17 @@ export function displayAssetLabel(name: string | undefined): string {
   return name?.trim() || '默认纹样';
 }
 
-export interface Artwork { readonly revision?:number; get(name: string): WxImage | undefined }
+export interface Artwork { readonly revision?:number; get(name: string): WxImage | undefined; clearPlayerImages?(): void }
 
 export function createArtwork(runtime: WxRuntime, redraw: () => void, baseUrl = ''): Artwork {
   let hdReady=false,hdLoading=false,hdRetryAt=0;
   const ensureHd=()=>{if(hdReady||hdLoading||Date.now()<hdRetryAt||!runtime.loadSubpackage)return;hdLoading=true;const fail=()=>{hdLoading=false;hdRetryAt=Date.now()+30000;};try{runtime.loadSubpackage({name:'hd-art',success:()=>{hdReady=true;hdLoading=false;redraw();},fail});}catch{fail();}};
   let revision=0;
   const cache = new Map<string, { image: WxImage; ready: boolean; retryAt?: number }>();
-  const artwork: Artwork = {get revision(){return revision;}, get(name) {
+  const artwork: Artwork = {get revision(){return revision;}, clearPlayerImages(){
+    for(const name of cache.keys()) if(/^(?:data:|https:|\/art\/)/.test(name)) cache.delete(name);
+    revision++;
+  }, get(name) {
     const legacy=/^emblems\/(leaf|moon|sun|mountain|wave|star)\.png$/.exec(name);
     if(legacy)name=builtinAvatarFor(legacy[1] as Avatar).src;
     if(name.startsWith('symbols/'))name='emblems/'+name.slice(8);

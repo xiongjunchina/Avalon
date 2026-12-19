@@ -34,8 +34,31 @@ export function rememberAccount(user: User,recoveryCode?:string): KnownAccount[]
   return knownAccountsList();
 }
 /** A self-selected passphrase stays out of persistent browser storage. */
-export function clearKnownRecoveryCode(userId:string):void {
-  try {const saved=credentials();delete saved[userId];localStorage.setItem(credentialKey,JSON.stringify(saved));}catch { /* Cookie login remains usable. */ }
+export function clearKnownRecoveryCode(userId:string):boolean {
+  try {
+    const saved=credentials();
+    delete saved[userId];
+    localStorage.setItem(credentialKey,JSON.stringify(saved));
+    return true;
+  } catch {return false;}
+}
+/** A player code may be reassigned. Only erase data for the verified user ID. */
+export function clearPrivateAccountData(userId:string):boolean {
+  if(!userId)return false;
+  let cleared=clearKnownRecoveryCode(userId);
+  try {
+    const others=knownAccountsList().filter(a=>a.id!==userId);
+    localStorage.setItem(key,JSON.stringify(others.map(({recoveryCode:_,...account})=>account)));
+  } catch {cleared=false;}
+  try {
+    for(let i=localStorage.length-1;i>=0;i--){
+      const name=localStorage.key(i);
+      if(name?.endsWith(':'+userId) && (name.startsWith('avalon:guanyin-read:')||name.startsWith('avalon:heart-bell-read:'))){
+        localStorage.removeItem(name);
+      }
+    }
+  } catch {cleared=false;}
+  return cleared;
 }
 export function forgetAccount(playerCode: string): KnownAccount[] {
   const list = knownAccountsList();

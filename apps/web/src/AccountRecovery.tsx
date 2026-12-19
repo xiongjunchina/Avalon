@@ -33,8 +33,8 @@ export function PassphraseForm({user,onSaved,onBusyChange}:{user:User;onSaved:(u
   </form>;
 }
 
-export function AccountRecovery({user,onUser}:{user:User;onUser?:(user:User)=>void}) {
-  return <details className="flow-details account-recovery"><summary>账号口令 · {user.hasPassphrase?'修改':'设置'}</summary>
+export function AccountRecovery({user,onUser,ref}:{user:User;onUser?:(user:User)=>void;ref?:React.Ref<HTMLDetailsElement>}) {
+  return <details ref={ref} className="flow-details account-recovery"><summary>账号口令 · {user.hasPassphrase?'修改':'设置'}</summary>
     <PassphraseForm user={user} onSaved={updated=>onUser?.(updated)}/>
     <p className="hint">忘记口令时，可在仍登录的设备重设；所有设备均已退出时，请联系管理员核实身份后设置临时口令。</p>
   </details>;

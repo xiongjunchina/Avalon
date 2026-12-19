@@ -10,7 +10,7 @@ import {ServerClock} from './net/server-clock.js';
 import {TimedNotice} from './screens/timed-notice.js';
 import {abortConfirmation} from './screens/abort-confirm.js';
 import {RoomBubbles} from './screens/room-bubbles.js';
-import {configureDocumentMetrics,setBackdropCanvasFactory} from './ui/web-render.js';
+import {clearPlayerRenderCache,configureDocumentMetrics,setBackdropCanvasFactory} from './ui/web-render.js';
 import {invitationUrl} from './net/urls.js';
 import type {Role} from '@avalon/contracts';
 import { attachTouchNavigation } from './ui/touch.js';
@@ -36,6 +36,7 @@ import { AdminPanel } from './screens/admin/panel.js';
 import { PlayerExtras } from './screens/player-extras.js';
 import { PlayerPanel, playerPanelScroll } from './screens/player-panel.js';
 import {PassphraseForm,newAccountPassphraseReminder} from './screens/passphrase.js';
+import {AccountPrivacy} from './screens/account-privacy.js';
 import { PracticeSession } from './screens/practice.js';
 import { guideGalleryRoleIds, guideScreen } from './screens/guide.js';
 import { InviteInbox } from './screens/invites.js';
@@ -114,6 +115,7 @@ let nickname = '';
 let switchCode = '';
 let recoveryCode = '';
 let passphraseForm:PassphraseForm|undefined;
+let privacyForm:AccountPrivacy|undefined;
 let newAccountReminder:{userId:string;resume:()=>Promise<void>}|undefined;
 let guestHomeVisible = true;
 let loginAccepted = false;
@@ -188,6 +190,7 @@ const settingsChoice = new SettingsChoice();
 const roomBubbles = new RoomBubbles();
 function requirePassphraseChange():boolean {
   if(!user?.mustChangePassphrase)return false;
+  privacyForm=undefined;
   newAccountReminder=undefined;
   if(passphraseForm?.forced&&passphraseForm.target.id===user.id&&view==='entry'&&!auxiliary&&!pendingConfirm&&!room&&!connection&&!practice)return true;
   connection?.stop();connection=undefined;room=undefined;lobby=undefined;playerPanel=undefined;
@@ -217,6 +220,7 @@ async function finishNewAccountReminder(){
 }
 function model(): ScreenModel {
   if(user?.mustChangePassphrase){requirePassphraseChange();return feedback(passphraseForm!.model());}
+  if(privacyForm&&playerPanel&&user?.id===privacyForm.owner.id)return feedback(privacyForm.model(playerPanel.model()));
   if(auxiliary==='passphrase'&&passphraseForm)return feedback(passphraseForm.model(view==='player'&&playerPanel?playerPanel.model():entryScreen(user)));
   if(newAccountReminder&&user)return feedback(newAccountPassphraseReminder(user,view==='practice'&&practice?gameUnderlay(practice.view(),practice.user):entryScreen(user)));
   if(auxiliary==='rolePreferences' && view==='lobby' && room && user)return feedback(rolePreferenceScreen(room,user,preferenceDraft));
@@ -295,7 +299,7 @@ function model(): ScreenModel {
     ...(portraitRole ? { portrait: `${portraitRole}-160.webp` } : {}) };
 }
 const wechatProfileButton=new WechatProfileButton(wx,profile=>{playerPanel?.applyWechatProfile(profile);render();},message=>{error=message;render();});
-const cachedWebLayout=createScrollLayoutCache();
+let cachedWebLayout=createScrollLayoutCache();
 const motionEpoch=Date.now();
 let motionGeneration=0;
 const visualRaf=wx.requestAnimationFrame?.bind(wx)??(typeof requestAnimationFrame==='function'?requestAnimationFrame:undefined);
@@ -332,6 +336,27 @@ function render(scrollOnly=false) {
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
 function navigate(next: typeof view) { publicStatus=undefined;practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
+
+function finishPrivacyAction(userId:string, message:string) {
+  // The server has already revoked all sessions. Never resume or register here.
+  let storageFailed=false;
+  try { knownAccounts.forget(userId); } catch { storageFailed=true; }
+  if(user && user.id!==userId)return;
+  try { api.clearSession(); } catch {
+    try { api.session.set(''); } catch { storageFailed=true; }
+  }
+  privacyForm=undefined;passphraseForm=undefined;newAccountReminder=undefined;
+  user=undefined;playerPanel=undefined;lobby=undefined;practice=undefined;
+  room=undefined;connection?.stop();connection=undefined;
+  nickname='';switchCode='';recoveryCode='';loginAccepted=false;
+  guestHomeVisible=true;authMode='create';authIntent=undefined;previousView='entry';
+  dedicatedRooms=[];selectedDedicated=undefined;creationAccess={};joinKey='';editableSettings=entrySettings;
+  invites.take();roomBubbles.clear();hideGameSensitiveView();
+  artwork.clearPlayerImages?.();clearPlayerRenderCache(canvas);cachedWebLayout=createScrollLayoutCache();
+  nativeVoice.syncRoom(undefined,0);void nativeVoice.leave();
+  navigate('entry');
+  notice=message+(storageFailed?' 本机缓存清除失败，请清理小游戏缓存。':'');
+}
 
 function clearBrawlTargets() {
   gameUi.brawlSkillTargetId = undefined;
@@ -499,6 +524,25 @@ async function select(id: string) {
       else if(form.forced&&user){lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();const existing=await lobby.resume();if(existing)connect(existing);else navigate('entry');}
     }
   });
+  if(privacyForm){
+    const form=privacyForm;
+    if(user?.id!==form.owner.id || !playerPanel){privacyForm=undefined;render();return;}
+    scroll=0;error='';notice='';
+    if(id==='privacy:close'||id==='back'){privacyForm=undefined;render();return;}
+    if(id==='privacy:contract')return run(()=>showLoginDocument(wx,true),true);
+    if(id==='privacy:verify')return run(()=>form.verify(()=>askText(wx,'',64,{secret:true})),true);
+    if(id==='privacy:submit')return run(async()=>{
+      const message=await form.submit(()=>platform.login(),request=>{
+        if(user?.id!==request.expectedUserId || privacyForm!==form)throw Error('SESSION_IDENTITY_CHANGED');
+        return extras.deletePersonalData(request);
+      });
+      if(message)finishPrivacyAction(form.owner.id,message);
+    });
+    form.choose(id);render();return;
+  }
+  if(id==='privacy:open' && view==='player' && user && playerPanel && !room){
+    privacyForm=new AccountPrivacy(user);scroll=0;error='';notice='';render();return;
+  }
   if (id === 'web:open' && room && user) { auxiliary = 'webHandoff'; scroll = 0; render(); return; }
   if ((id === 'web:copyPersonal' || id === 'web:copyInvite') && room && user) return run(async () => {
     await copyWebEntry(id === 'web:copyPersonal' ? 'personal' : 'invite', api, wx, baseUrl, room!);
@@ -806,7 +850,7 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   },
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id); },
 });
-platform.onHide(() => { passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
+platform.onHide(() => { privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView(); invites.receive(options?.query?.invite); connection?.resume(); render(); });
 render();
 sound.activate();

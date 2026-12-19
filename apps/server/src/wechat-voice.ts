@@ -79,6 +79,8 @@ export class WechatVoicePresence {
     return observed.map(identity => matches.get(identity) ?? null);
   }
 
+  forget(userId:string) { this.calls.delete(userId); }
+
   expire() {
     const now = this.now();
     for (const [id, call] of this.calls) {
