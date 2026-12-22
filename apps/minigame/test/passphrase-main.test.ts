@@ -45,7 +45,10 @@ test('production startup and actions cannot bypass a temporary-passphrase change
   assert.notEqual(app.model().web.document?.kind,'passphrase');
   assert.ok(!JSON.stringify([...stored.values()]).includes('Chosen987'));
   await app.select('switch');
-  for(const [action,value] of [['input:switch','123456'],['input:recovery',legacyKey]]){const task=app.select(action);confirm!({value});await task;}
+  const digits=app.select('input:switch');
+  for(const digit of '123456')await app.select('edit:'+digit);
+  await app.select('edit:done');await digits;
+  const recovery=app.select('input:recovery');confirm!({value:legacyKey});await recovery;
   assert.ok(!JSON.stringify(app.model()).includes(legacyKey));
   await app.select('login');
   assert.equal(calls.filter(c=>c.path.endsWith('/sessions/switch')).length,1);

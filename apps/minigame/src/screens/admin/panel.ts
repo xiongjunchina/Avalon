@@ -51,6 +51,7 @@ export class AdminPanel {
     this.friendNames = [];this.friendDetails=[]; this.query = ''; this.feedback = '';this.codeDraft={count:'5',days:'30',note:''};
   }
 
+  confirmationMismatch(value:string){return this.passphraseForm?.confirmationMismatch(value)??false;}
   inputValue(id:string):string {if(id.startsWith('special:')||id.startsWith('codeEditor:'))return this.special.inputValue(id);if(id==='broadcast:input')return this.announcementDraft.text;if(id==='reward:input')return String(this.rewardDraft);if(id==='search:input')return this.query;if(id.startsWith('codeDraft:'))return this.codeDraft[id.slice(10) as keyof typeof this.codeDraft]??'';return '';}
   model(includePending=true): ScreenModel {
     if(this.passphraseForm)return this.passphraseForm.model({...adminUsersScreen(this.usersData),web:{page:'sheet',activeTab:'page:users',document:{kind:'admin',adminUsers:this.usersData,adminUserTotal:this.userTotal}}});

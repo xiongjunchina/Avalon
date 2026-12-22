@@ -122,8 +122,10 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   await tap('确认加入房间');
   assert.equal(requests.filter(r=>r.path==='/rooms/join').length,0);
   await tap('点击输入房号或粘贴邀请链接');
-  assert.equal(typeof confirmKeyboard,'function');
-  confirmKeyboard({ value: '654321' }); await settle();
+  assert.equal(typeof confirmKeyboard,'undefined','room numbers use the in-game pad');
+  for(const digit of '654321')await tap(digit);
+  assert.ok(frame.some(item=>item.text==='654321'),'digits appear before completion');
+  await tap('完成');
   assert.ok(frame.some(item=>item.text==='654321'));
   assert.equal(requests.filter(r=>r.path==='/rooms/join').length,0,'keyboard confirmation edits the field without submitting');
   await tap('确认加入房间');
@@ -135,7 +137,11 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   assert.ok(frame.some(item=>item.text==='654321'),'failed join must retain the editable draft');
   assert.ok(frame.some(item=>item.text.includes('房间已关闭')));
   await tap('654321');
-  inputKeyboard({value:'123456'});completeKeyboard();await settle();
+  await tap('粘贴链接');
+  assert.equal(typeof confirmKeyboard,'function');
+  inputKeyboard({value:'123456'});
+  assert.ok(frame.some(item=>item.text==='123456'),'native draft is reflected immediately');
+  completeKeyboard();await settle();
   assert.ok(frame.some(item=>item.text==='123456'),'dismissed keyboard retains typed room number');
   assert.ok(!frame.some(item=>item.text.includes('房间已关闭')),'editing clears stale room errors');
   assert.equal(requests.filter(r=>r.path==='/rooms/join').length,1);

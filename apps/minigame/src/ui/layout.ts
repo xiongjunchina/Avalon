@@ -1,7 +1,7 @@
 import {isUnicodeMark} from './unicode-marks.js';
 
 export interface NativeMenuButton { left:number;right:number;top:number;bottom:number;width:number;height:number }
-export interface SafeViewport { width: number; height: number; top: number; bottom: number; menuButton?:NativeMenuButton }
+export interface SafeViewport { width: number; height: number; top: number; bottom: number; left?:number; right?:number; menuButton?:NativeMenuButton }
 export interface HitRegion { id: string; x: number; y: number; width: number; height: number; text: string; collisionRegions?: {x:number;y:number;width:number;height:number}[]; lines?: string[]; clipLeft?:number;clipRight?:number;scrollMaxX?:number;clipTop?: number; clipBottom?: number }
 export type Scene = 'entry' | 'standard' | 'game' | 'admin';
 type Row = { id: string; text: string };

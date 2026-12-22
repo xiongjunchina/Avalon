@@ -34,3 +34,16 @@ test('native capsule can start above safeArea.top without invalidating its recta
   const account=layoutWebScreen(entryScreen({id:'self',nickname:'行者'} as any),v).nodes.find(n=>n.badge==='home-avatar')!;
   assert.equal(account.y,47);assert.ok(account.x+account.width<292);
 });
+
+test('round-corner guard applies even with zero reported inset, retaining larger system margins',()=>{
+  for(const inset of [0,12,34,48]){
+    const screen={screenWidth:393,screenHeight:844,pixelRatio:3,safeArea:{top:44,left:6,right:383,bottom:844-inset}};
+    const v=new WechatPlatform({getSystemInfoSync:()=>screen} as any).viewport();
+    assert.equal(v.bottom,Math.max(24,inset));
+    const model=entryScreen({id:'self',nickname:'仙友'} as any);
+    for(const node of layoutWebScreen(model,v).nodes.filter(n=>n.kind==='button')){
+      assert.ok(node.x>=6&&node.x+node.width<=383,node.id);
+      assert.ok(node.y+node.height<=844-v.bottom,node.id);
+    }
+  }
+});

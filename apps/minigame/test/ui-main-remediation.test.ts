@@ -28,7 +28,14 @@ test('five to twelve players and five core controls fit the initial safe viewpor
   }
   for(let i=0;i<seats.length;i++)for(let j=i+1;j<seats.length;j++){
    const a=seats[i]!,b=seats[j]!;
-   assert.ok(a.x+a.width<=b.x+.1||b.x+b.width<=a.x+.1||a.y+a.height<=b.y+.1||b.y+b.height<=a.y+.1,`${width}/${height}: ${a.id} overlaps ${b.id}`);
+   // The tilted solver permits empty corners of the host boxes to intersect.
+   // Check all actual avatar, name and status rectangles, including hit areas.
+   assert.ok(a.collisionRegions?.length&&b.collisionRegions?.length);
+   for(const r of a.collisionRegions)for(const t of b.collisionRegions){
+    assert.ok(a.x+r.x+r.width<=b.x+t.x+.1||b.x+t.x+t.width<=a.x+r.x+.1||
+      a.y+r.y+r.height<=b.y+t.y+.1||b.y+t.y+t.height<=a.y+r.y+.1,
+      `${width}/${height}: ${a.id} overlaps ${b.id}`);
+   }
   }
   assert.ok(layout.nodes.some(n=>n.id==='table-mode'&&n.text.includes(brawl?'乱斗':'经典')));
   assert.ok(layout.nodes.some(n=>n.id==='pantao-table'&&n.image));

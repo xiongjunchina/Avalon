@@ -18,7 +18,7 @@ export interface WebDocument {
   kind: 'privacy' | 'rejudge' | 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
   privacy?:{confirming:boolean;ready:boolean;requiresPassphrase:boolean};
   missionChoice?:boolean;
-  passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean};
+  passphrase?:{mode:'self'|'admin';forced:boolean;nickname:string;playerCode:string;hasInput:boolean;hasConfirmation:boolean;inputMask?:string;confirmationMask?:string;mismatch?:boolean};
   joinDraft?: string;
   joinSubmitting?: boolean;
   playerCodeEditor?:{user:AdminUserSummary;code:string;currentCode:string;check?:PlayerCodeAvailability;history:PlayerCodeAllocation[];expanded:boolean;notice:string};

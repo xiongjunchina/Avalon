@@ -25,7 +25,7 @@ export function fitWebArenaScene(count:number,input:WebArenaMetrics&{statusRows?
   const avatarSize=input.width>=560?52:input.width>=400?48:input.width>=320?44:36;
   // Dense phone profiles remove surplus horizontal margins, not avatar or
   // text size. Select once by width/count so phase changes cannot switch it.
-  const cardWidth=count>10&&input.width<360?Math.max(56,avatarSize+(input.width<344?12:14)):avatarSize+20;
+  const cardWidth=count>10&&input.width<300?44:count>10&&input.width<360?Math.max(56,avatarSize+(input.width<344?12:14)):avatarSize+20;
   const cardHeights=Array.from({length:count},(_,index)=>avatarSize+(input.ended?37:20)+(input.statusRows?.[index]??0)*18);
   // Browser chrome, a keyboard or a warning can consume the initial budget.
   // It is a scrolling budget, not a reason to abandon valid seat geometry.

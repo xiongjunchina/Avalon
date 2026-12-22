@@ -4,6 +4,7 @@ export interface TiltedTableOptions {
  width:number;maxHeight:number;cardWidth:number;cardHeight?:number;cardHeights?:readonly number[];
  gap?:number;targetEntityRatio?:number;avatarSize?:number;cardRegions?:readonly (readonly TableRect[])[];
  rotations?:readonly number[];
+ compact?:boolean;
 }
 export interface TiltedTableSeatPosition {
  left:number;top:number;flank:'left'|'right';cx:number;cy:number;angle:number;
@@ -42,7 +43,7 @@ export function fitTiltedTableScene(count:number,options:TiltedTableOptions):Til
   return parts?.length?parts.map(part=>({...part})):[{x:0,y:0,width:cardWidth,height:heights[i]!}];
  }):undefined;
  const rotations=options.rotations?.length?options.rotations:width<320?[ORBIT_ROTATION,25,15,0]:[ORBIT_ROTATION];
- const key=JSON.stringify([count,width,maxHeight,cardWidth,heights,gap,options.targetEntityRatio??.7,avatarSize,regions,rotations]);
+ const key=JSON.stringify([count,width,maxHeight,cardWidth,heights,gap,options.targetEntityRatio??.7,avatarSize,regions,rotations,options.compact]);
  if(cache.has(key))return cache.get(key);
  const initial=Math.max(Math.max(...heights)+8,maxHeight);
  const growth=[0,4,8,12,16,24,32,48,64,96,128,192,256,384,512,640];
@@ -54,12 +55,16 @@ export function fitTiltedTableScene(count:number,options:TiltedTableOptions):Til
  // A very narrow screen can exhaust the horizontal room of a tilted ellipse.
  // Only after the approved angle has no readable fit do its axes turn upright;
  // the table turns by the same amount, keeping the inner and outer axes aligned.
+ // Very narrow dense tables can use a rounder ellipse to fit the wing seats.
+ const ratios=[.8,.75,.7,.65,.6,.55,.5,.45,.4,.35,.3];
+ if(width<336&&count>=9)ratios.push(.85,.9,.95,.98);
+ if(options.compact)ratios.push(1.22);
  search:for(const rotation of rotations){
   const budget:SearchBudget={remaining:MAX_ORBIT_SAMPLES,seen:new Set()};
-  for(const extra of growth){
+  for(const extra of options.compact?[0]:growth){
   rawHeight=initial+extra;
   for(const mode of (regions?['cards','regions']:['cards']) as ('cards'|'regions')[]){
-   for(const ratio of [.8,.75,.7,.65,.6,.55,.5,.45,.4,.35,.3])for(const phase of phases){
+   for(const ratio of ratios)for(const phase of phases){
     if(budget.remaining<=0)break;
     fit=fitOrbit(count,width,rawHeight,cardWidth,heights,gap,ratio,phase,rotation,budget,mode==='regions'?regions:undefined);
     if(fit){collisionMode=mode;orbitRotation=rotation;break search;}
@@ -123,7 +128,15 @@ function fitOrbit(count:number,width:number,height:number,cardWidth:number,heigh
  };
  const valid=(points:Point[])=>points.every((p,i)=>inside(p,i)&&points.slice(0,i).every((q,j)=>apart(p,i,q,j)));
  // Preserve the approved twelve-seat contour whenever the real states allow it.
+ // On a legacy short screen, place four cards across each arc and
+ // two on each flank. All candidates still undergo the usual hitbox checks.
+ if(ratio>1&&count>=11){
+   const angles=[10.5,32.9,64.6,115.4,147.1,169.5,190.5,212.9,244.6,295.4,327.1,349.5];
+   const points=angles.slice(0,count).map(point);
+   if(valid(points))return {a,b,points};
+ }
  const seeds=count===12?[
+  ...(width<336?[[11,34,69,111,146,169,191,214,249,291,326,349].map(angle=>angle-rotation)]:[]),
   [0,34,60,90,120,150,180,214,240,270,300,330],
   [0,37,62,90,120,150,180,217,242,270,300,330],
   [0,39,68,100,127,152,180,219,248,280,307,332],

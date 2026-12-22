@@ -832,6 +832,22 @@ export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};
 }
 function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel, viewportWidth:number, artwork?: Artwork) {
+  if(n.skin==='clear-input'){
+    text(ctx,'×',n.x+n.width/2,n.y+n.height/2,n.width,22,'#885011');return;
+  }
+  if(n.skin==='editing'){
+    fill(ctx,n,'#fffdf5',12,'#ad6509');
+    ctx.save();
+    const size=n.fontSize??16,cy=n.y+n.height/2,available=n.width-(n.textRightInset??0);
+    ctx.font=resolvedFont(sans,size,'400').font;
+    ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.beginPath();ctx.rect(n.x+10,n.y+2,available-20,n.height-4);ctx.clip();
+    const width=ctx.measureText(n.text).width,x=n.x+12+Math.min(0,available-26-width);
+    ctx.fillStyle=n.muted?'#7b654e':'#2b190e';
+    ctx.fillText(n.text,x,cy);
+    ctx.fillStyle='#a95700';ctx.fillRect(n.muted?n.x+11:x+width+1,cy-10,2,20);
+    ctx.restore();return;
+  }
   // Scheme C: controls carry their own border; no second frame underneath.
   if(n.id==='action-dock'&&model.web?.room?.game)return;
   if(isNavigationControl(n)){ctx.save();shadow(ctx,theme.shadow,4,2);fill(ctx,n,gradient(ctx,n,paper,180),Math.min(12,n.height/2),theme.border);ctx.shadowBlur=0;const close=/关闭/.test(n.text),label=n.width<55?(close?'×':'‹'):(close?'× 关闭':n.text.startsWith('取消')?'取消':n.width<110?'‹ 返回':'‹ '+n.text.replace(/^[‹←]\s*/,''));text(ctx,label,n.x+n.width/2,n.y+n.height/2,n.width-10,n.width<55?Math.min(23,n.height*.75):13,theme.text,'center',sans,'700');ctx.restore();return;}
@@ -1087,7 +1103,7 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   const moving=layout.nodes.filter(n=>!n.fixed);
   const factory=backdropFactory??(canvas.ownerDocument?()=>canvas.ownerDocument.createElement('canvas'):undefined);
   // Preserve individual clipping and sticky headers on non-linear surfaces via direct painting.
-  const cacheable=!!factory&&hasLinearScrollGeometry(model)&&moving.every(n=>(n.clipTop??layout.contentTop)===layout.contentTop&&(n.clipBottom??layout.contentBottom)===layout.contentBottom);
+  const cacheable=!layout.editing&&!!factory&&hasLinearScrollGeometry(model)&&moving.every(n=>(n.clipTop??layout.contentTop)===layout.contentTop&&(n.clipBottom??layout.contentBottom)===layout.contentBottom);
   let cached=bodyRasters.get(canvas);
   if(cacheable){
     const {scroll:_scroll,web,...content}=model;

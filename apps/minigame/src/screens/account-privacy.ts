@@ -1,3 +1,4 @@
+import {maskInput} from '../ui/input.js';
 import type {User} from '@avalon/contracts';
 import type {ScreenModel} from '../ui/widgets.js';
 
@@ -56,7 +57,7 @@ export class AccountPrivacy {
     if (choice) {
       rows.push({id:'privacy:effect',text:choice.effect}, {id:'privacy:warning',text:'操作不可撤销，所有设备将退出登录。'},
         {id:'privacy:proof',text:this.owner.hasPassphrase ? '验证当前账号口令' : '确认后将使用当前微信身份验证本人。'},
-        {id:'privacy:verify',text:this.owner.hasPassphrase ? (ready ? '••••••••（已填写）' : '输入当前账号口令') : (ready ? '✓ 已了解操作后果' : '我已了解操作后果')},
+        {id:'privacy:verify',text:this.owner.hasPassphrase ? (ready ? maskInput(this.passphrase) : '输入当前账号口令') : (ready ? '✓ 已了解操作后果' : '我已了解操作后果')},
         {id:'privacy:cancel',text:'取消'}, {id:'privacy:submit',text:'确认' + choice.label});
     } else {
       for (const [key,option] of Object.entries(options)) rows.push({id:'privacy:' + key,text:option.label});

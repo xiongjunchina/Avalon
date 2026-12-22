@@ -111,7 +111,7 @@ export function GamePanel({
   const round = g.rounds.at(-1);
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
-  const [arenaWidth, setArenaWidth] = useState(0);
+  const [{arenaWidth,openingHeight},setArena] = useState({arenaWidth:0,openingHeight:0});
   // Measure horizontal space only. Stage banners, browser chrome, scrolling,
   // role reveals and badge updates cannot feed a different seating plan back.
   useLayoutEffect(() => {
@@ -121,7 +121,8 @@ export function GamePanel({
     const hadArenaClass=root.classList.contains('game-arena-page');
     root.classList.add('game-arena-page');
     const measure = () => {
-      if(arena.clientWidth)setArenaWidth(arena.clientWidth);
+      const width=arena.clientWidth;
+      if(width)setArena(old=>old.arenaWidth===width?old:{arenaWidth:width,openingHeight:window.innerHeight});
     };
     measure();
     const resize = () => measure();
@@ -467,7 +468,7 @@ export function GamePanel({
     if(vote)badges.push({className:vote.className,text:vote.label,title:vote.text});
     return [p.id,badges] as const;
   }));
-  const fittedArena=arenaWidth?fitStableTableScene(g.players.length,{width:arenaWidth}):undefined;
+  const fittedArena=arenaWidth?fitStableTableScene(g.players.length,{width:arenaWidth,compact:openingHeight<600}):undefined;
   const arenaScene=fittedArena?.scene;
   const seats=arenaScene?.positions;
   const arenaStyle=arenaScene?{
@@ -575,7 +576,9 @@ export function GamePanel({
   );
 
   return (
-    <div className="game table-game-screen game-play-priority" style={coreActionVariables} data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
+    <div className="game table-game-screen game-play-priority" style={{...coreActionVariables,
+      '--stage-clearance':openingHeight>=800&&g.players.length<=8?'26px':openingHeight>=700?'14px':'8px',
+    } as CSSProperties} data-sound="tap" data-phase={effectivePhase} data-player-count={g.players.length}>
       <div className="game-current-summary" aria-label="本轮任务摘要" data-voice={voiceControls ? voiceState?.status : undefined}>
         <span className={`game-mode-corner-badge ${isBrawl ? 'is-brawl' : 'is-classic'}`} aria-label="玩法模式">
           {voiceControls ? <span aria-hidden="true">{modeIcon}</span> : modeIcon + ' '}{modeName}

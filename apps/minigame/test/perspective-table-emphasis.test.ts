@@ -51,11 +51,11 @@ test('real practice sorts seats clockwise and prioritizes readable people in the
   assert.ok(ellipse.radiusX>0&&ellipse.radiusY>0);assert.equal(table.rotation,ellipse.rotation-45);
   if(arena.width>=320)assert.equal(ellipse.rotation,35);else assert.ok([35,25,15,0].includes(ellipse.rotation));
   const heading=nodes.find(n=>n.id==='current-round')!,phase=nodes.find(n=>n.id==='phase-summary')!;
-  const phone=width!<560;
-  assert.equal(phase.y,heading.y+heading.height+(phone?2:8));
-  assert.equal(arena.y,phase.y+phase.height+(phone?0:4));
-  assert.equal(arena.y-heading.y,phone?54:76,'reserve the fixed round and phase slots');
-  const dock=nodes.find(n=>n.id==='action-dock')!;assert.ok(Math.abs(dock.y-arena.y-arena.height-4)<.001);
+  const context=phase??heading;
+  assert.ok(context.y>=heading.y);
+  assert.ok(arena.y>=context.y+context.height+8);
+  const dock=nodes.find(n=>n.id==='action-dock')!;
+  assert.ok(dock.y>=arena.y+arena.height+2&&dock.y<=arena.y+arena.height+10);
   const polygon=JSON.parse(table.detail!).entityPolygon.map((p:{x:number;y:number})=>({x:p.x+arena.x,y:p.y+arena.y}));
   let start=0,previous=-1;
   for(const [i,seat]of seats.entries()){

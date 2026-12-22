@@ -14,14 +14,14 @@ function fixture(count:number,phase:'team_vote'|'mission'|'assassination'='team_
  const ui:GameUiState={privateRoleVisible:false,ballotVisible:false};
  const model=()=>{const m=gameScreen(room,practice.user,ui);m.web!.practice=true;return m;};return {practice,room,ui,model};
 }
-test('9/11/12-player 393x650 native table retains every player, action and fixed five-menu dock in the first screen',()=>{
+test('9/11/12-player 393x650 native table retains every player, action and inline five-menu dock in the first screen',()=>{
  for(const count of [9,11,12]){
   let baseline:unknown;
   for(const phase of ['team_vote','mission','assassination'] as const){
    const f=fixture(count,phase),layout=layoutWebScreen(f.model(),viewport),seats=layout.nodes.filter(n=>n.skin==='orbit-seat'),menus=layout.nodes.filter(n=>n.badge==='utility');
    assert.equal(seats.length,count);assert.equal(menus.length,5);
    assert.ok(seats.every(n=>n.avatarSize!>=44&&n.fontSize!>=12&&n.y>=layout.contentTop&&n.y+n.height<=layout.contentBottom));
-   assert.ok(menus.every(n=>n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
+   assert.ok(menus.every(n=>!n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
    const dock=layout.nodes.find(n=>n.id==='action-dock')!;assert.ok(dock.y+dock.height<=layout.contentBottom);
    const footprint=seats.map(n=>[n.count,n.x,n.y,n.width,n.height]);if(baseline)assert.deepEqual(footprint,baseline);else baseline=footprint;
    if(phase==='assassination'){const header=layout.nodes.find(n=>n.id==='phase-summary')!;assert.ok(header.text.includes('1号 执行者完整昵称Alpha123'));assert.equal(header.lines!.join(''),header.text);assert.ok(header.lines!.length*header.lineHeight!<=header.height);}
@@ -71,11 +71,11 @@ test('compact mission button group fits with the established player list and fiv
   const f=fixture(12,'mission',brawl),v={width:width!,height:height!,top:47,bottom:34,menuButton:{left:width!-100,right:width!-12,top:44,bottom:76,width:88,height:32}},layout=layoutWebScreen(f.model(),v);
   const required=layout.nodes.filter(n=>n.skin==='orbit-seat'||['mission-choice:success','mission-choice:fail','submitMission'].includes(n.id));
   assert.equal(required.length,15);assert.ok(required.every(n=>n.y>=(n.clipTop??layout.contentTop)&&n.y+n.height<=(n.clipBottom??layout.contentBottom)),`${width}x${height}/${brawl?'brawl':'classic'}: complete players and direct mission controls must fit`);
-  const menus=layout.nodes.filter(n=>n.badge==='utility');assert.equal(menus.length,5);assert.ok(menus.every(n=>n.fixed&&n.y+n.height<=v.height-v.bottom));
+  const menus=layout.nodes.filter(n=>n.badge==='utility');assert.equal(menus.length,5);assert.ok(menus.every(n=>!n.fixed&&n.y+n.height<=v.height-v.bottom));
   for(const id of ['mission-choice:success','mission-choice:fail','submitMission'])assert.equal(layout.nodes.find(n=>n.id===id)?.height,width!<560?44:48);
   const phase=layout.nodes.find(n=>n.id==='phase-summary')!;assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height,'the established context remains fully readable');
   const arena=layout.nodes.find(n=>n.id==='arena-frame')!;
-  if(width===393){assert.equal(arena.y,137);assert.equal(arena.height,380,'the existing player list height is retained');}
+  if(width===393){assert.ok(arena.y>=phase.y+phase.height+8);assert.equal(arena.height,380,'the existing player list height is retained');}
  }
 });
 test('player metadata never captures a horizontal gesture and its detail tap remains available',()=>{

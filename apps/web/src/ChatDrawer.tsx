@@ -193,7 +193,7 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
           <input
             ref={inputRef}
             type="text"
-            className="chat-text-input"
+            className="chat-text-input" enterKeyHint="send"
             placeholder="输入传音，或用手机键盘语音输入…"
             value={text}
             onChange={e => setText(e.target.value)}

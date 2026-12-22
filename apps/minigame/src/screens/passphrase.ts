@@ -1,3 +1,4 @@
+import {maskInput} from '../ui/input.js';
 import type {User} from '@avalon/contracts';
 import type {ScreenModel} from '../ui/widgets.js';
 
@@ -17,6 +18,7 @@ export class PassphraseForm {
   private confirmation='';
   constructor(readonly target:Target,readonly mode:'self'|'admin'='self',readonly forced=false){}
   clear(){this.phrase='';this.confirmation='';}
+  confirmationMismatch(value:string){return value!==''&&!this.phrase.startsWith(value);}
   model(underlay?:ScreenModel):ScreenModel{
     const admin=this.mode==='admin';
     return {title:admin?'重置玩家口令':this.forced?'设置自己的私密口令':'账号口令',rows:[
@@ -27,7 +29,9 @@ export class PassphraseForm {
       ...(this.forced?[{id:'passphrase:logout',text:'退出登录'}]:[{id:'passphrase:cancel',text:'取消'}]),
     ],web:{page:'sheet',background:'library',...(this.forced?{}:{backId:'passphrase:cancel'}),
       document:{kind:'passphrase',modal:true,passphrase:{mode:this.mode,forced:this.forced,
-        nickname:this.target.nickname,playerCode:this.target.playerCode??'',hasInput:!!this.phrase,hasConfirmation:!!this.confirmation}},
+        nickname:this.target.nickname,playerCode:this.target.playerCode??'',hasInput:!!this.phrase,hasConfirmation:!!this.confirmation,
+        inputMask:maskInput(this.phrase),confirmationMask:maskInput(this.confirmation),
+        mismatch:!!this.confirmation&&this.confirmation!==this.phrase}},
       ...(!this.forced&&underlay?{underlay}:{})}};
   }
   async handle(id:string,input:PrivateInput,submit:(phrase:string)=>Promise<unknown>):Promise<'saved'|'cancel'|'logout'|void>{

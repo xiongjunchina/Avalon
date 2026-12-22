@@ -20,7 +20,7 @@ import { MiniGameApi } from './net/api.js';
 import { MiniGameRoomConnection } from './net/socket.js';
 import { drawShell } from './ui/canvas.js';
 import { hideSensitiveView, clampScroll, type HitRegion } from './ui/layout.js';
-import { askText, cancelTextInput } from './ui/input.js';
+import { askText, cancelTextInput, editingLayout, editingText, maskInput, tapTextInput } from './ui/input.js';
 import { hitTest, renderScreen, type ScreenModel } from './ui/widgets.js';
 import { entryScreen } from './screens/entry.js';
 import { joinScreen } from './screens/join.js';
@@ -242,7 +242,7 @@ function model(): ScreenModel {
   if(auxiliary==='dedicated')return feedback({title:'选择开桌方式',rows:[{id:'dedicated:normal',text:'普通房 · 随机房号'},...dedicatedRooms.map(r=>({id:'dedicated:'+r.id,text:r.code+' · '+r.name+(r.activeRoomId?'（已开桌）':''),disabled:!!r.activeRoomId}))],web:{page:'sheet',background:'library',backId:'auxiliaryClose',document:{kind:'tools',modal:true}}});
   if (auxiliary === 'switchAccount') {
     const dialog=entryScreen(undefined,undefined,true);
-    Object.assign(dialog.web!,{authMode,loginAccepted,nickname,switchCode,recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'',knownAccounts:accountShortcuts(),backId:'auxiliaryClose'});
+    Object.assign(dialog.web!,{authMode,loginAccepted,nickname,switchCode,recoveryCode:maskInput(recoveryCode),knownAccounts:accountShortcuts(),backId:'auxiliaryClose'});
     return feedback(dialog);
   }
   if (auxiliary === 'webHandoff' && room && user) return feedback(webHandoffScreen(room, user));
@@ -276,7 +276,7 @@ function model(): ScreenModel {
   else if (room?.game && view === 'game' && user) result = gameScreen(room, user, gameUi,serverClock.now());
   else if (room && user && view === 'lobby') result = lobbyScreen(room, user, connectionStatus);
   else {result = entryScreen(user, error,!guestHomeVisible);if(!user&&guestHomeVisible)result.web={page:'home',guestHome:true};}
-  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, recoveryCode:recoveryCode?'•'.repeat(Math.min(64,recoveryCode.length)):'', authMode, authIntent, loginAccepted, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts:accountShortcuts() });
+  if (result.web?.page === 'home') Object.assign(result.web, { roleIndex, nickname, switchCode, recoveryCode:maskInput(recoveryCode), authMode, authIntent, loginAccepted, settings:normalizedModeSettings(entrySettings), freeAccess, friendRequests:playerPanel?.incomingFriendRequests??0, knownAccounts:accountShortcuts() });
   result.web ??= { page: 'sheet', background: view === 'player' ? 'dawn' : 'library' };
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
@@ -320,7 +320,7 @@ function render(scrollOnly=false) {
   configureDocumentMetrics(canvas);
   const current = scrollOnly&&lastPaintModel?{...lastPaintModel,scroll}:model();
   lastPaintModel=current;
-  const layout = current.web ? cachedWebLayout(current, viewport,webFontRevision(),scrollOnly) : undefined;
+  const layout = current.web ? editingLayout(cachedWebLayout(current,viewport,webFontRevision(),scrollOnly),viewport) : undefined;
   lastPaintLayout=layout;
   maxPaintScroll=layout?.maxScroll??0;
   scroll = layout ? Math.max(0, Math.min(scroll, layout.maxScroll)) : clampScroll(current.rows, viewport, scroll, current.scene);
@@ -483,7 +483,16 @@ function connect(next: RoomView) {
 }
 
 async function joinWithPassword(key:string):Promise<RoomView>{
-  try{return await lobby!.join(key);}catch(cause){if(!(cause instanceof Error)||!['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(cause.message))throw cause;status='请输入房间密码';render();const password=await askText(wx,'',64);if(password===undefined)throw Error('已取消入房');return lobby!.join(key,password);}
+  try{return await lobby!.join(key);}catch(cause){if(!(cause instanceof Error)||!['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(cause.message))throw cause;const password=await edit('joinPassword','请输入房间密码');if(password===undefined)throw Error('已取消入房');return lobby!.join(key,password);}
+}
+
+let afterEdit:string|undefined;
+function edit(id:string,label:string,value='',limit=64,secret=false){
+  status='';
+  const send=id==='chat:input'?lastPaintLayout?.nodes.find(row=>row.id==='chat:send'||row.id==='chat:sendroom')?.id:undefined;
+  const mismatch=id==='passphrase:confirm'?(draft:string)=>
+    passphraseForm?.confirmationMismatch(draft)??adminPanel.confirmationMismatch(draft):undefined;
+  return askText(wx,value,limit,{id,label,secret,render,send,mismatch,follow:key=>{afterEdit=key;}});
 }
 
 async function run(action: () => Promise<void>, silent = false) {
@@ -493,11 +502,16 @@ async function run(action: () => Promise<void>, silent = false) {
   status = silent ? '' : '请稍候…';
   render();
   try { await action(); }
-  catch (cause) { if(cause instanceof Error&&cause.message==='PASSPHRASE_CHANGE_REQUIRED'&&user){user={...user,mustChangePassphrase:true};requirePassphraseChange();} if (!(cause instanceof Error && cause.message === 'AVATAR_CANCELLED')) error = describeMiniGameError(cause); }
-  finally { busy = false; status = ''; render(); }
+  catch (cause) { afterEdit=undefined; if(cause instanceof Error&&cause.message==='PASSPHRASE_CHANGE_REQUIRED'&&user){user={...user,mustChangePassphrase:true};requirePassphraseChange();} if (!(cause instanceof Error && cause.message === 'AVATAR_CANCELLED')) error = describeMiniGameError(cause); }
+  finally {
+    const next=afterEdit;afterEdit=undefined;
+    busy = false; status = ''; render();
+    if(next&&!suspended&&rows.some(row=>row.id===next))void select(next);
+  }
 }
 
 async function select(id: string) {
+  if(editingText()){tapTextInput(id);return;}
   if(id==='noop')return;
   if(id==='profile:wechat'){if(!wx.createUserInfoButton){error='当前微信版本不支持资料授权，请使用上传头像';render();}return;}
   if(id==='voice:leave'&&nativeVoice.connecting){void nativeVoice.leave();return;}
@@ -511,7 +525,7 @@ async function select(id: string) {
     if(!user)return;
     if(user.mustChangePassphrase)requirePassphraseChange();
     const form=passphraseForm;if(!form)return;
-    const outcome=await form.handle(id,async(label,max,options)=>{status=label;render();return askText(wx,'',max??64,options);},async phrase=>{
+    const outcome=await form.handle(id,(label,max,options)=>edit(id,label,'',max,options?.secret),async phrase=>{
       const owner=user!,result=await extras.setPassphrase(owner.id,phrase);
       if(result.user.id!==owner.id||user?.id!==owner.id)throw Error('SESSION_IDENTITY_CHANGED');
       user=result.user;knownAccounts.clearRecovery(user);if(playerPanel)playerPanel.user=user;
@@ -530,7 +544,7 @@ async function select(id: string) {
     scroll=0;error='';notice='';
     if(id==='privacy:close'||id==='back'){privacyForm=undefined;render();return;}
     if(id==='privacy:contract')return run(()=>showLoginDocument(wx,true),true);
-    if(id==='privacy:verify')return run(()=>form.verify(()=>askText(wx,'',64,{secret:true})),true);
+    if(id==='privacy:verify')return run(()=>form.verify(()=>edit(id,'验证当前账号口令')),true);
     if(id==='privacy:submit')return run(async()=>{
       const message=await form.submit(()=>platform.login(),request=>{
         if(user?.id!==request.expectedUserId || privacyForm!==form)throw Error('SESSION_IDENTITY_CHANGED');
@@ -576,13 +590,13 @@ async function select(id: string) {
   if (id === 'readyLater') { reminderDismissed = room?.id ?? ''; render(); return; }
   if (id === 'leave' && view === 'game' && ['finished', 'aborted'].includes(room?.game?.phase ?? '')) { lobby?.leave(); return; }
   if (id === 'leave' && view === 'game') id = room?.hostId === user?.id ? 'endGame' : 'requestAbort';
-  if (id === 'admin') return run(async () => { const key = await askText(wx, '', 256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
+  if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
   if(id==='openReplay'&&room?.game&&playerPanel)return run(async()=>{previousView='game';await playerPanel!.openReplay(room!.game!.id,'back');navigate('player');});
   if(id==='switch'&&view==='player'){authMode='switch';switchCode='';recoveryCode='';navigate('entry');auxiliary='switchAccount';render();return;}
-  if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{status='输入新密码（4–8位字符），留空则关闭密码';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);notice='密码已更新，旧邀请链接已失效，请重新分享';});
+  if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{const password=await edit(id,'输入新密码（4–8位字符），留空则关闭密码','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);notice='密码已更新，旧邀请链接已失效，请重新分享';});
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;dedicatedReturn=auxiliary==='setupAccess'?'setupAccess':undefined;auxiliary='dedicated';scroll=0;});
   if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=dedicatedReturn;dedicatedReturn=undefined;render();return;}
-  if(id==='creationPassword')return run(async()=>{status='输入入房密码（4–8位字符），留空则不设置';render();const password=await askText(wx,'',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
+  if(id==='creationPassword')return run(async()=>{const password=await edit(id,'输入入房密码（4–8位字符），留空则不设置','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；恢复账号还需私密密钥'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
@@ -615,7 +629,7 @@ async function select(id: string) {
     if(auxiliary==='switchAccount'){loginAccepted=false;nickname='';recoveryCode='';error='';}
     preferenceDraft=[];publicStatus=undefined;auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return;
   }
-  if (id === 'input:join') return run(async () => { const value = await askText(wx, joinKey, 200, { retainOnComplete: true }); if (value !== undefined) joinKey = value; }, true);
+  if (id === 'input:join') return run(async () => { const value = await edit(id,'房间号或邀请链接',joinKey,200); if (value !== undefined) joinKey = value; }, true);
   if (id === 'joinSubmit' && lobby) return run(async () => {
     const encoded = /(?:\?|&)invite=([^&#]+)/.exec(joinKey)?.[1];
     const key = encoded ? decodeURIComponent(encoded) : joinKey.trim();
@@ -679,7 +693,7 @@ async function select(id: string) {
   }
   if (view === 'player' && playerPanel) return run(async () => {
     const before = playerPanel!.model();
-    const outcome = await playerPanel!.handle(id, async (label, maxLength) => { status = label; render(); return askText(wx, '', maxLength ?? 200); });
+    const outcome = await playerPanel!.handle(id, (label, maxLength) => edit(id,label,playerPanel!.inputValue(id),maxLength??200));
     scroll = playerPanelScroll(before,playerPanel!.model(),scroll);
     user = playerPanel!.user;
     const applied = playerPanel!.takeAppliedSettings();
@@ -690,7 +704,7 @@ async function select(id: string) {
   if (view === 'admin') return run(async () => {
     try {
       const title = adminPanel.model().title;
-      const outcome = await adminPanel.handle(id, async (label, maxLength, options) => { status = label; render(); return askText(wx, options?.secret?'':adminPanel.inputValue(id), maxLength ?? 200,options); });
+      const outcome = await adminPanel.handle(id, (label,maxLength,options)=>edit(id,label,options?.secret||id==='special:password'?'':adminPanel.inputValue(id),maxLength??200,options?.secret));
       if (title !== adminPanel.model().title) scroll = 0;
       if (outcome === 'back') { adminPanel.onHide(); navigate('entry'); }
     } catch (cause) {
@@ -722,8 +736,8 @@ async function select(id: string) {
       authMode = id === 'auth:switch' ? 'switch' : 'create';
       loginAccepted=false; recoveryCode=''; error=''; scroll=0; render(); return;
     }
-    if(id==='input:recovery')return run(async()=>{const value=await askText(wx,'',128,{secret:true});if(value!==undefined)recoveryCode=value;});
-    if (id === 'input:nickname' || id === 'input:switch') return run(async () => { const text = await askText(wx, id === 'input:nickname' ? nickname : switchCode, id === 'input:nickname' ? 20 : 6); if (text !== undefined) { if (id === 'input:nickname') nickname = text; else switchCode = text.replace(/\D/g, '').slice(0, 6); } });
+    if(id==='input:recovery')return run(async()=>{const value=await edit(id,'账号口令','',128);if(value!==undefined)recoveryCode=value;});
+    if (id === 'input:nickname' || id === 'input:switch') return run(async () => { const text = await edit(id,id==='input:nickname'?'玩家昵称':'玩家 ID', id === 'input:nickname' ? nickname : switchCode, id === 'input:nickname' ? 20 : 6); if (text !== undefined) { if (id === 'input:nickname') nickname = text; else switchCode = text.replace(/\D/g, '').slice(0, 6); } });
     if (id === 'practice') { startPractice(entrySettings); return; }
     if (id === 'login') return run(async () => {
       if(authMode==='switch'&&!/^\d{6}$/.test(switchCode))throw Error('INVALID_PLAYER_CODE');
@@ -748,7 +762,7 @@ async function select(id: string) {
     if (id === 'join' && lobby) { joinKey = ''; error = ''; notice = ''; auxiliary = 'join'; scroll = 0; render(); return; }
     if (id === 'switch') { authMode = 'switch'; switchCode = ''; recoveryCode = ''; auxiliary = 'switchAccount'; scroll = 0; render(); return; }
     if (id === 'logout') return run(async () => { nativeVoice.syncRoom(undefined,0); await nativeVoice.leave(); connection?.stop(); connection = undefined; room = undefined; user = undefined; lobby = undefined; playerPanel = undefined; await api.logout(); render(); });
-    if (id === 'admin') return run(async () => { const key = await askText(wx, '', 256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
+    if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
     if ((id === 'account' || id === 'friends') && playerPanel) return run(async () => { previousView = 'entry'; await playerPanel!.open(id); navigate('player'); });
   }
   if (view === 'settings') {
@@ -837,7 +851,7 @@ cancelQueuedPaint=renderQueue.cancel;
 function scheduleRender(reuseContent=true) { renderQueue.request(reuseContent); }
 
 const cancelTouchMotion=attachTouchNavigation(wx, {
-  scrollBy(delta,inFrame) { lastInputAt=frameNow();const before=scroll;scroll = Math.min(maxPaintScroll,Math.max(0, scroll + delta));scrollingUntil=Date.now()+180;if(scroll!==before){if(inFrame)renderQueue.flush();else scheduleRender();}else lastInputAt=undefined;return scroll!==before; },
+  scrollBy(delta,inFrame) { if(editingText())return false;lastInputAt=frameNow();const before=scroll;scroll = Math.min(maxPaintScroll,Math.max(0, scroll + delta));scrollingUntil=Date.now()+180;if(scroll!==before){if(inFrame)renderQueue.flush();else scheduleRender();}else lastInputAt=undefined;return scroll!==before; },
   canScrollHorizontal(x,y){
     const hit=rows.find(r=>r.scrollMaxX!==undefined&&x>=(r.clipLeft??0)&&x<=(r.clipRight??viewport.width)&&y>=Math.max(r.y,r.clipTop??r.y)&&y<=Math.min(r.y+r.height,r.clipBottom??r.y+r.height));
     const node=hit&&lastPaintLayout?.nodes.find(node=>node.id===hit.id);
@@ -848,9 +862,9 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
     if(practiceSeatDrag){const drag=practiceSeatDrag;practiceSeatOffsets[drag.id]=Math.max(0,Math.min(drag.max,(practiceSeatOffsets[drag.id]??0)+delta));scheduleRender(false);return;}
     const max=rows.find(r=>r.scrollMaxX!==undefined)?.scrollMaxX??0;horizontalScroll=Math.max(0,Math.min(max,horizontalScroll+delta));scheduleRender(false);
   },
-  tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id); },
+  tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id);else if(editingText())tapTextInput(''); },
 });
-platform.onHide(() => { privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
+platform.onHide(() => { afterEdit=undefined;if(typeof creationAccess.password==='string')delete creationAccess.password;privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView(); invites.receive(options?.query?.invite); connection?.resume(); render(); });
 render();
 sound.activate();

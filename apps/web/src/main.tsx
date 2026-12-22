@@ -1,3 +1,4 @@
+import {finishField,usePrivateDraft} from './field-editing';
 import './array-at-compat';
 import { deployment } from './deployment';
 import { QuestMedallion } from './QuestMedallion';
@@ -128,6 +129,7 @@ function App() {
   useEffect(()=>{if(user)setKnownAccounts(rememberAccount(user));},[user?.id,user?.playerCode]);
   const [creationAccess,setCreationAccess]=useState<CreationAccess>({});
   const [joinPassword,setJoinPassword]=useState('');
+  usePrivateDraft(setJoinPassword);
   const [joinNeedsPassword,setJoinNeedsPassword]=useState(false);
   // Manual room-code entry starts empty; an explicit invitation is retained separately until joining.
   const [key, setKey] = useState('');
@@ -1117,7 +1119,8 @@ function App() {
                     <Label.Root htmlFor="room-key">输入 6 位数字房号或粘贴邀请链接</Label.Root>
                     <div className="join-room-input-wrap">
                       <input
-                        id="room-key"
+                        id="room-key" inputMode="numeric" enterKeyHint={joinNeedsPassword?"next":"go"}
+                        onKeyDown={e=>{if(joinNeedsPassword)finishField(e,"room-password");}}
                         value={key}
                         required
                         placeholder="例如：6位数字房号（如 382910）或完整邀请链接"

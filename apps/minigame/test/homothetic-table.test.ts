@@ -65,7 +65,7 @@ test('native twelve-player practice aligns its tilted clockwise ring with the ge
    assert.equal(seat.rotation,undefined,'avatar and text remain horizontal');
   }
   const menu=nodes.filter(n=>n.badge==='utility');assert.equal(menu.length,5);
-  assert.ok(menu.every(n=>n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
+  assert.ok(menu.every(n=>!n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
   assert.ok(seats.every(n=>n.avatarSize!>=44&&n.fontSize!>=12),'preserve readable faces and names at every width');
  }
 });

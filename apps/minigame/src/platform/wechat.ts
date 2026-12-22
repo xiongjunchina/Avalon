@@ -1,6 +1,7 @@
 import type { ProfileRuntime } from './wechat-profile.js';
 import type { PrivacyRuntime } from './privacy.js';
 import type { NativeVoiceRuntime } from './native-voice.js';
+import type { SafeViewport } from '../ui/layout.js';
 export interface WxRequestOptions {
   url: string;
   method?: string;
@@ -43,7 +44,7 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   chooseImage?(options: { count: number; sizeType: string[]; sourceType: string[];
     success(result: { tempFilePaths: string[]; tempFiles?: { size: number }[] }): void; fail(error: unknown): void }): void;
   getFileSystemManager?(): { readFileSync(path: string, encoding: 'base64'): string | ArrayBuffer };
-  getSystemInfoSync(): { screenWidth: number; screenHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number } };
+  getSystemInfoSync(): { screenWidth: number; screenHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number; left?:number; right?:number } };
   getMenuButtonBoundingClientRect?(): { top: number; bottom: number;left?:number;right?:number;width?:number;height?:number };
   getStorageSync(key: string): unknown;
   setStorageSync(key: string, value: unknown): void;
@@ -53,7 +54,10 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   connectSocket(options: { url: string; header?: Record<string, string> }): WxSocketTask;
   login(options: { success(result: { code: string }): void; fail(error: unknown): void }): void;
   showKeyboard?(options: { defaultValue?: string; maxLength?: number; confirmType?: string; success?(): void; fail?(error: unknown): void }): void;
+  updateKeyboard?(options:{value:string}):void;
   hideKeyboard?(): void;
+  onKeyboardHeightChange?(callback: (event:{height:number})=>void):void;
+  offKeyboardHeightChange?(callback: (event:{height:number})=>void):void;
   onKeyboardConfirm?(callback: (event: { value: string }) => void): void;
   offKeyboardConfirm?(callback: (event: { value: string }) => void): void;
   onKeyboardComplete?(callback: (event?: { value?: string }) => void): void;
@@ -82,21 +86,26 @@ export class WechatPlatform {
   }
   canvas() { return this.runtime.createCanvas(); }
   screen() { return this.runtime.getSystemInfoSync(); }
-  viewport() {
+  viewport(): SafeViewport {
     const screen = this.screen();
     const statusTop = screen.safeArea?.top ?? 0;
+    const insets={
+      left:Math.max(0,screen.safeArea?.left??0),
+      right:Math.max(0,screen.screenWidth-(screen.safeArea?.right??screen.screenWidth)),
+    };
+    const bottom=Math.max(screen.screenWidth<760?24:0,screen.screenHeight-(screen.safeArea?.bottom??screen.screenHeight));
     // Share the navigation row when the complete native exclusion rectangle is known.
     let top = statusTop + 44;
     try {
       const capsule = this.runtime.getMenuButtonBoundingClientRect?.();
       if(capsule&&Number.isFinite(capsule.left)&&Number.isFinite(capsule.right)&&capsule.left!>0&&capsule.right!<=screen.screenWidth&&capsule.right!>capsule.left!&&Number.isFinite(capsule.top)&&capsule.top>=0&&capsule.bottom>capsule.top&&capsule.bottom<screen.screenHeight/2){
-        return {width:screen.screenWidth,height:screen.screenHeight,top:statusTop,bottom:screen.screenHeight-(screen.safeArea?.bottom??screen.screenHeight),menuButton:{left:capsule.left!,right:capsule.right!,top:capsule.top,bottom:capsule.bottom,width:capsule.right!-capsule.left!,height:capsule.bottom-capsule.top}};
+        return {width:screen.screenWidth,height:screen.screenHeight,top:statusTop,bottom,...insets,menuButton:{left:capsule.left!,right:capsule.right!,top:capsule.top,bottom:capsule.bottom,width:capsule.right!-capsule.left!,height:capsule.bottom-capsule.top}};
       }
       if (capsule && Number.isFinite(capsule.bottom) && capsule.bottom > statusTop && capsule.bottom < screen.screenHeight / 2)
         top = Math.max(top, capsule.bottom + 8);
     } catch { /* Older runtimes use the conservative navigation-row reserve. */ }
     return { width: screen.screenWidth, height: screen.screenHeight, top,
-      bottom: screen.screenHeight - (screen.safeArea?.bottom ?? screen.screenHeight) };
+      bottom,...insets };
   }
   get(key: string) { return this.runtime.getStorageSync(key); }
   set(key: string, value: unknown) { this.runtime.setStorageSync(key, value); }

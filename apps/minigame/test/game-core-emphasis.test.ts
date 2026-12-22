@@ -40,7 +40,7 @@ test('one stable player arena keeps the same table and card coordinates across l
   const arena=nodes.find(n=>n.id==='arena-frame')!,table=nodes.find(n=>n.id==='pantao-table')!,dock=nodes.find(n=>n.id==='action-dock')!,seats=nodes.filter(n=>n.skin==='orbit-seat'),menus=nodes.filter(n=>n.badge==='utility');
   const geometry=JSON.parse(arena.detail!),heading=nodes.find(n=>n.id==='current-round')!;
   assert.equal(geometry.stable,true);
-  assert.equal(arena.y,heading.y+20+34,'the fixed phase/result slot keeps the same upper anchor');
+  assert.equal(arena.y,heading.y+54+14,'stage and clearance share a stable height');
   const footprint={arena:[arena.x,arena.y,arena.width,arena.height],table:[table.x,table.y,table.width,table.height,table.rotation],seats:seats.map(s=>[s.count,s.x,s.y,s.width,s.height,s.avatarSize,s.collisionRegions])};
   if(baseline)assert.deepEqual(footprint,baseline,'phase, captain and statuses cannot refit the scene');else baseline=footprint;
   assert.ok(Math.max(...seats.map(s=>s.y+s.height))-Math.min(...seats.map(s=>s.y))>=arena.height-1);
@@ -67,7 +67,7 @@ test('mobile mission places both choices and confirmation in the approved compac
  const a=choices.find(n=>n.id==='mission-choice:success')!,b=choices.find(n=>n.id==='mission-choice:fail')!,submit=choices.find(n=>n.id==='submitMission')!;
  assert.equal(a.y,b.y);assert.equal(submit.y,a.y);assert.ok(a.x+a.width<b.x);for(const n of [a,b,submit]){assert.equal(n.height,44);assert.equal(n.fontSize,14);assert.equal(n.weight,'700');assert.equal(n.fontFace,'sans');}
  assert.ok(submit.x>b.x+b.width);assert.ok(submit.width>a.width);assert.equal(submit.skin,'mission-inline-submit');
- assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
+ assert.ok(nodes.filter(n=>n.badge==='utility').every(n=>!n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
 });
 
 test('terminal records default to collapsed, expand without deleting rows, and reset for a new game',()=>{
@@ -105,12 +105,14 @@ test('short native screens keep complete readable cards and clip scrolling below
  assert.ok(scrolled.nodes.filter(n=>!n.fixed).every(n=>n.clipTop!>=toolbarBottom));
 });
 
-test('fixed main menus remain in the first screen while progress follows the natural action flow',()=>{
+test('inline main menus remain in the first screen while progress follows the natural action flow',()=>{
  for(const phase of ['role_reveal','proposing','discussion','mission','finished'] as const){
   const f=fixture(phase),model=f.model(),nodes=layoutWebScreen(model,viewport).nodes,menus=nodes.filter(n=>n.badge==='utility');
-  assert.ok(menus.every(n=>n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
-  const heading=nodes.find(n=>n.id==='mission-overview-heading')!,dock=nodes.find(n=>n.id==='action-dock')!;assert.equal(heading.y,dock.y+dock.height+8);
-  model.scroll=100;const scrolled=layoutWebScreen(model,viewport).nodes;assert.deepEqual(scrolled.filter(n=>n.badge==='utility'),menus);
+  assert.ok(menus.every(n=>!n.fixed&&n.y+n.height<=viewport.height-viewport.bottom));
+  const heading=nodes.find(n=>n.id==='mission-overview-heading')!,dock=nodes.find(n=>n.id==='action-dock')!;assert.equal(heading.y,menus[0]!.y+menus[0]!.height+4);
+  assert.equal(menus[0]!.y,phase==='finished'?dock.y:dock.y+dock.height+4);
+  model.scroll=100;const scrolled=layoutWebScreen(model,viewport);
+  assert.deepEqual(scrolled.nodes.filter(n=>n.badge==='utility').map(n=>n.y),menus.map(n=>n.y-Math.min(100,scrolled.maxScroll)));
  }
 });
 

@@ -984,16 +984,27 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   .is-live-table .game-play-priority .assassination-compact-banner { padding:2px 8px; gap:0; font-size:12px; line-height:16px; }
   .is-live-table .game-play-priority .assassination-actor { font-size:14px; line-height:18px; }
 }
-@media (max-width:359px) {
-  /* A genuinely narrow ellipse remains readable and scrollable; its menus
-     keep their own viewport dock rather than disappearing below the orbit. */
-  html.game-arena-page .is-live-table .game-play-priority .dock-utility-row {
-    position:fixed !important; left:4px !important; right:4px !important;
-    bottom:calc(4px + env(safe-area-inset-bottom,0px)) !important;
-    width:calc(100% - 8px) !important; z-index:40;
-  }
-  html.game-arena-page .is-live-table .game-play-priority .table-action-dock {
-    padding-bottom:52px !important;
+/* Keep the semantic menus in the same flow as the action and quest board. */
+.is-live-table .game-play-priority .arena-phase-slot {
+  margin-bottom:var(--stage-clearance, 12px) !important;
+}
+.is-live-table .game-play-priority .table-action-dock .dock-utility-row {
+  position:static !important;
+  margin-block:4px 6px !important;
+}
+.app-shell :is(input,textarea):focus, .table-modal-backdrop :is(input,textarea):focus {
+  outline:2px solid #a95700;
+  outline-offset:1px;
+  caret-color:#963508;
+  scroll-margin-block:56px;
+}
+@media (max-width:759px) {
+  :root { --safe-bottom:max(24px,env(safe-area-inset-bottom,0px)); }
+  main.app-shell.is-live-table, .app-shell .mp-home-screen.home-duel-screen,
+  main.app-shell .setup-c, .app-shell.passphrase-gate, dialog.table-modal-backdrop,
+  .chat-drawer-input-bar { padding-bottom:var(--safe-bottom) !important; }
+  .is-live-table .game-play-priority .table-action-dock .dock-utility-row {
+    padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px)) !important;
   }
 }
 

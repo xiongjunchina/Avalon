@@ -427,7 +427,7 @@ export function FriendsModal({
               </button>
               <input
                 type="text"
-                className="chat-text-input"
+                className="chat-text-input" enterKeyHint="send"
                 placeholder={`向 ${activeChatFriend.nickname} 发送密札…`}
                 value={directText}
                 onChange={e => setDirectText(e.target.value)}

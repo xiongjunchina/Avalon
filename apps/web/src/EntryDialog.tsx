@@ -1,3 +1,4 @@
+import {finishField,usePrivateDraft} from './field-editing';
 import { useEffect,useRef, useState } from 'react';
 import * as Label from '@radix-ui/react-label';
 import type { User } from '@avalon/contracts';
@@ -20,6 +21,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
   const [nickname, setNickname] = useState('');
   const [code, setCode] = useState('');
   const [passphrase,setPassphrase]=useState('');
+  usePrivateDraft(setPassphrase);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [newPlayer,setNewPlayer]=useState<{user:User;roomId:string|null;destination:EntryIntent;generation:number}|null>(null);
@@ -132,7 +134,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
       <div className="guest-tabs-bar" role="group" aria-label="登录模式选择">
         <button type="button" aria-pressed={mode === 'create'} disabled={busy}
           className={`guest-tab-btn ${mode === 'create' ? 'is-active' : ''}`}
-          onClick={() => { setMode('create'); setError(''); }}>新玩家</button>
+          onClick={() => { setMode('create'); setPassphrase(''); setError(''); }}>新玩家</button>
         <button type="button" aria-pressed={mode === 'switch'} disabled={busy}
           className={`guest-tab-btn is-switch ${mode === 'switch' ? 'is-active is-switch' : ''}`}
           onClick={() => { setMode('switch'); setError(''); }}>恢复账号</button>
@@ -141,7 +143,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
         {mode === 'create' ? <input key="nickname" id="entry-identity" value={nickname}
           maxLength={20} required autoComplete="nickname" placeholder="例如：小陈、阿辉" disabled={busy}
           aria-describedby="entry-identity-hint" onChange={e => { setNickname(e.target.value); setError(''); }} />
-          : <input key="code" id="entry-identity" className="guest-switch-input" value={code}
+          : <input key="code" id="entry-identity" className="guest-switch-input" enterKeyHint="next" onKeyDown={event=>finishField(event,'entry-recovery')} value={code}
             maxLength={6} pattern="\d{6}" inputMode="numeric" required autoComplete="off"
             placeholder="例如：123456" disabled={busy} aria-describedby="entry-identity-hint"
             onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} />}
@@ -150,7 +152,7 @@ export function EntryDialog({ intent, knownAccounts, onClose, onAuthenticated }:
           : '玩家 ID 是公开编号，需要同时填写自己的账号口令。房间邀请不会授予账号权限。'}</p>
         {mode==='switch'&&<>
           <Label.Root htmlFor="entry-recovery">账号口令</Label.Root>
-          <input id="entry-recovery" type="password" autoComplete="current-password" maxLength={128} value={passphrase} placeholder="账号口令或管理员临时口令" disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
+          <input id="entry-recovery" type="password" enterKeyHint="done" onKeyDown={event=>finishField(event)} autoComplete="current-password" maxLength={128} value={passphrase} placeholder="账号口令或管理员临时口令" disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');}}/>
           <p className="hint">忘记或从未设置过口令时，请联系管理员核实身份后重置；临时口令登录后需先更改。原有长密钥仍可登录。第一次玩请选择“新玩家”。</p>
         </>}
         {mode === 'create' && <p className="hint">{NICKNAME_CONTENT_SAFETY_NOTICE}</p>}

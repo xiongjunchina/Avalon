@@ -189,6 +189,15 @@ export class PlayerPanel {
     return { title: '玩家功能', rows: [{ id: 'back', text: '返回' }] };
   }
 
+  inputValue(id:string){
+    if(id==='profile:nickname')return this.profileDraft?.nickname??'';
+    if(id==='input:friend')return this.friendQuery;
+    if(id==='chat:input')return this.chatDraft;
+    if(id==='preset:name')return this.presetName;
+    if(id==='redeem:input')return this.redeemCode;
+    return '';
+  }
+
   async handle(id: string, input: Input): Promise<'back' | {joinCode:string} | void> {
     if (id.startsWith('details:')) {
       const key = id.slice(8);

@@ -1,3 +1,4 @@
+import {finishField,usePrivateDraft} from './field-editing';
 import {useRef, useState} from 'react';
 import type {User} from '@avalon/contracts';
 import {api, describe} from './api';
@@ -38,6 +39,7 @@ export function AccountPrivacy({user, onClose, onSetup, onSuccess}: {
 }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [passphrase, setPassphrase] = useState('');
+  usePrivateDraft(setPassphrase);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -83,7 +85,7 @@ export function AccountPrivacy({user, onClose, onSetup, onSuccess}: {
           <p className="privacy-warning">操作不可撤销，所有设备将退出登录。</p>
           {user.hasPassphrase ? <div className="account-passphrase-form">
             <label htmlFor="privacy-passphrase">当前账号口令</label>
-            <input id="privacy-passphrase" type="password" autoComplete="current-password" maxLength={64}
+            <input id="privacy-passphrase" type="password" enterKeyHint="done" onKeyDown={event=>finishField(event)} autoComplete="current-password" maxLength={64}
               disabled={busy} value={passphrase} onChange={event => {setPassphrase(event.target.value); setError('');}}/>
           </div> : <p>网页版需要先设置账号口令，再返回这里验证身份。</p>}
         </>}

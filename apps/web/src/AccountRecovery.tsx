@@ -1,3 +1,4 @@
+import {finishField,usePrivateDraft} from './field-editing';
 import {useEffect,useRef,useState} from 'react';
 import type {User} from '@avalon/contracts';
 import {api,describe} from './api';
@@ -5,7 +6,16 @@ import {clearKnownRecoveryCode,rememberAccount} from './known-accounts';
 import {passphraseDraftError} from './account-passphrase';
 
 export function PassphraseForm({user,onSaved,onBusyChange}:{user:User;onSaved:(user:User)=>void;onBusyChange?:(busy:boolean)=>void}) {
+  const formRef=useRef<HTMLFormElement>(null);
   const [passphrase,setPassphrase]=useState(''),[confirmation,setConfirmation]=useState('');
+  usePrivateDraft(setPassphrase,setConfirmation);
+  useEffect(()=>{
+    const details=formRef.current?.closest('details');
+    const reset=()=>{if(!details?.open){setPassphrase('');setConfirmation('');setError('');}};
+    details?.addEventListener('toggle',reset);
+    return ()=>details?.removeEventListener('toggle',reset);
+  },[]);
+  const mismatch=confirmation!==''&&!passphrase.startsWith(confirmation);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const saving=useRef(false),mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -21,14 +31,14 @@ export function PassphraseForm({user,onSaved,onBusyChange}:{user:User;onSaved:(u
       setPassphrase('');setConfirmation('');setNotice('私密口令已保存，其他设备的旧登录和旧口令已失效。');onSaved(result.user);
     }catch(cause){if(mounted.current)setError(describe(cause));}finally{saving.current=false;if(mounted.current){setBusy(false);onBusyChange?.(false);}}
   }
-  return <form className="account-passphrase-form" aria-label="设置账号口令" aria-busy={busy} onSubmit={e=>{e.preventDefault();void save();}}>
+  return <form ref={formRef} className="account-passphrase-form" aria-label="设置账号口令" aria-busy={busy} onSubmit={e=>{e.preventDefault();void save();}}>
     <p className="hint">玩家 ID {user.playerCode} 是公开编号。换设备时用“玩家 ID＋账号口令”登录，房间号只用于进房。</p>
     <label htmlFor="account-new-passphrase">{user.mustChangePassphrase?'新的私密口令':'设置私密口令'}</label>
-    <input id="account-new-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={passphrase} disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');setNotice('');}} aria-describedby="account-passphrase-hint"/>
+    <input id="account-new-passphrase" enterKeyHint="next" onKeyDown={event=>finishField(event,'account-confirm-passphrase')} type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={passphrase} disabled={busy} onChange={e=>{setPassphrase(e.target.value);setError('');setNotice('');}} aria-describedby="account-passphrase-hint"/>
     <label htmlFor="account-confirm-passphrase">再次输入口令</label>
-    <input id="account-confirm-passphrase" type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={confirmation} disabled={busy} onChange={e=>{setConfirmation(e.target.value);setError('');}}/>
+    <input id="account-confirm-passphrase" enterKeyHint="done" onKeyDown={event=>finishField(event)} aria-invalid={mismatch} onBlur={()=>{if(confirmation&&confirmation!==passphrase)setError('两次输入的口令不一致，请重新确认。');}} type="password" autoComplete="new-password" minLength={8} maxLength={64} required value={confirmation} disabled={busy} onChange={e=>{setConfirmation(e.target.value);setError('');}}/>
     <p id="account-passphrase-hint" className="hint passphrase-policy-hint">口令≥8位，须含字母和数字，可使用符号。{user.mustChangePassphrase?'新口令须与临时口令不同。':'请自行记住口令。'}</p>
-    {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="hint passphrase-success" role="status">{notice}</p>}
+    {(error||mismatch)&&<p className="error" role="alert">{error||'两次输入的口令不一致，请重新确认。'}</p>}{notice&&<p className="hint passphrase-success" role="status">{notice}</p>}
     <button type="submit" disabled={busy} className="btn-primary-cta">{busy?'正在保存…':user.mustChangePassphrase?'保存私密口令并继续':'保存私密口令'}</button>
   </form>;
 }
