@@ -23,7 +23,8 @@ test('native document navigation uses the capsule row while preserving its full 
   for(const width of [320,393,430])for(const [name,model] of Object.entries(fixtures())){
     const v=viewport(width),menu=v.menuButton!,capsule={x:menu.left,y:menu.top,width:menu.width,height:menu.height};
     const layout=layoutWebScreen(model,v),controls=layout.nodes.filter(n=>n.fixed&&n.kind==='button');
-    assert.ok(controls.some(n=>n.y===menu.top),name+' uses the available native navigation row');
+    if(name==='setup')assert.ok(controls.every(n=>n.y>=menu.bottom+8),name+' sits cleanly below the capsule row');
+    else assert.ok(controls.some(n=>n.y===menu.top),name+' uses the available native navigation row');
     for(const n of controls){assert.ok(!intersects(n,capsule),name+' '+n.id+' must not overlap capsule');assert.ok(n.x>=0&&n.x+n.width<=width,name+' '+n.id+' horizontal bounds');}
     for(const id of ['native-nav-surface','brawl-guide-toolbar','guide-toolbar']){const panel=layout.nodes.find(n=>n.id===id);if(panel)assert.ok(!intersects(panel,capsule),name+' '+id+' must not extend behind capsule');}
     for(const [i,a] of controls.entries())for(const b of controls.slice(i+1))assert.ok(!intersects(a,b),name+' controls '+a.id+' and '+b.id+' must not overlap');

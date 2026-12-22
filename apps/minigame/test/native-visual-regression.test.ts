@@ -102,7 +102,10 @@ test('room toolbar keeps the rules button inside the rounded end and clear of th
     const edge=right-r+Math.sqrt(r*r-(y-frame.y-r)**2);
     assert.ok(guide.x+guide.width+1<=edge,`rules border crosses the toolbar curve at ${width}px`);
    }
-   assert.ok(right<=(viewport.menuButton?.left??width));
+   if(withMenu&&width<=760)assert.ok(frame.y>=Math.max(viewport.top,viewport.menuButton!.bottom)+4);
+   else if(withMenu)assert.ok(right<=viewport.menuButton!.left);
+   else assert.ok(frame.y>=viewport.top);
+   assert.ok(right<=width-10);
    const hits=renderScreen(model,recordingCanvas().canvas,viewport,undefined,layout);
    let previous=frame.x;
    for(const n of controls){
@@ -113,6 +116,25 @@ test('room toolbar keeps the rules button inside the rounded end and clear of th
    const back=controls[0]!,copy=controls.find(n=>n.id==='copyRoom')!;
    assert.equal(back.width,back.height);
    if(!model.web!.practice)assert.ok(copy.width>=38,'reserve six digits and padding');
+  }
+ }
+});
+
+test('home and setup right-hand actions clear the capsule and its left platform badge',()=>{
+ const {room}=parityFixture('waiting',10);
+ for(const width of [320,393,430]){
+  const menuButton={left:width-100,right:width-12,top:48,bottom:80,width:88,height:32};
+  const viewport:SafeViewport={width,height:844,top:44,bottom:34,menuButton};
+  const home=entryScreen({id:'u',nickname:'老X'});
+  const homeButtons=layoutWebScreen(home,viewport).nodes.filter(n=>n.fixed&&n.kind==='button');
+  for(const n of homeButtons){
+   assert.ok(n.y>=menuButton.bottom+6||n.x+n.width<=menuButton.left-56,`${width}px home ${n.id} clears capsule and left badge`);
+  }
+  const setup=settingsScreen(room.settings);
+  setup.web={page:'setup',settings:room.settings,document:{kind:'settings',settings:room.settings,activeTab:'setup'}};
+  const setupButtons=layoutWebScreen(setup,viewport).nodes.filter(n=>n.fixed&&n.kind==='button');
+  for(const n of setupButtons){
+   assert.ok(n.y>=menuButton.bottom+6,`${width}px setup ${n.id} sits below capsule`);
   }
  }
 });

@@ -24,7 +24,7 @@ test('9/11/12-player 393x650 native table retains every player, action and inlin
    assert.ok(menus.every(n=>!n.fixed&&n.y>=viewport.top&&n.y+n.height<=viewport.height-viewport.bottom));
    const dock=layout.nodes.find(n=>n.id==='action-dock')!;assert.ok(dock.y+dock.height<=layout.contentBottom);
    const footprint=seats.map(n=>[n.count,n.x,n.y,n.width,n.height]);if(baseline)assert.deepEqual(footprint,baseline);else baseline=footprint;
-   if(phase==='assassination'){const header=layout.nodes.find(n=>n.id==='phase-summary')!;assert.ok(header.text.includes('1号 执行者完整昵称Alpha123'));assert.equal(header.lines!.join(''),header.text);assert.ok(header.lines!.length*header.lineHeight!<=header.height);}
+   if(phase==='assassination'){const header=layout.nodes.find(n=>n.id==='phase-summary')??layout.nodes.find(n=>n.id==='current-round')!;assert.ok(header.text.includes('1号 执行者完整昵称Alpha123'));if(header.lines)assert.equal(header.lines.join(''),header.text);if(header.lines&&header.lineHeight)assert.ok(header.lines.length*header.lineHeight<=header.height);}
   }
  }
 });
@@ -73,9 +73,10 @@ test('compact mission button group fits with the established player list and fiv
   assert.equal(required.length,15);assert.ok(required.every(n=>n.y>=(n.clipTop??layout.contentTop)&&n.y+n.height<=(n.clipBottom??layout.contentBottom)),`${width}x${height}/${brawl?'brawl':'classic'}: complete players and direct mission controls must fit`);
   const menus=layout.nodes.filter(n=>n.badge==='utility');assert.equal(menus.length,5);assert.ok(menus.every(n=>!n.fixed&&n.y+n.height<=v.height-v.bottom));
   for(const id of ['mission-choice:success','mission-choice:fail','submitMission'])assert.equal(layout.nodes.find(n=>n.id===id)?.height,width!<560?44:48);
-  const phase=layout.nodes.find(n=>n.id==='phase-summary')!;assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height,'the established context remains fully readable');
+  const phase=layout.nodes.find(n=>n.id==='phase-summary'),header=phase??layout.nodes.find(n=>n.id==='current-round')!;
+  if(phase)assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height,'the established context remains fully readable');
   const arena=layout.nodes.find(n=>n.id==='arena-frame')!;
-  if(width===393){assert.ok(arena.y>=phase.y+phase.height+8);assert.equal(arena.height,380,'the existing player list height is retained');}
+  if(width===393){assert.ok(arena.y>=header.y+header.height+8);assert.equal(arena.height,380,'the existing player list height is retained');}
  }
 });
 test('player metadata never captures a horizontal gesture and its detail tap remains available',()=>{

@@ -3,6 +3,10 @@ import type {ScreenModel} from './widgets.js';
 import type {WebLayout} from './web-layout.js';
 import {measureWebText} from './web-document-layout.js';
 
+/** WeChat Mini Games can render an extra ~32pt circular platform icon immediately
+ * to the left of the capsule that getMenuButtonBoundingClientRect() omits. */
+export const NATIVE_CAPSULE_EXTRA_LEFT = 48;
+
 export function nativeNavigation(v:SafeViewport){
   const menu=v.menuButton;
   if(!menu||menu.left>=v.width)return undefined;
@@ -10,28 +14,43 @@ export function nativeNavigation(v:SafeViewport){
   return {top,height,right:menu.left-8,bodyTop:Math.max(menu.bottom,top+height)+8};
 }
 
-/** Reuse the native navigation row; its capsule is an exclusion rectangle, not
- * a reason to reserve another empty full-width row on every page. */
+/** Reuse the native navigation row for simple left-aligned titles; place headers
+ * with right-hand actions cleanly below the capsule row so WeChat platform badges
+ * next to the capsule never cover interactive buttons. */
 export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebLayout){
   const nav=nativeNavigation(v),doc=model.web?.document;
   if(!nav||!doc)return layout;
   const nodes=layout.nodes,left=Math.max(12,(v.width-720)/2+12),right=Math.min(nav.right,left+696);
+  const fullRight=Math.min(v.width-12,left+696);
   const title=(node:WebLayout['nodes'][number],text:string,width:number,size=18)=>{
     // Renderers use pre-wrapped lines when present, so text and lines must agree.
     Object.assign(node,{text,lines:[text],width,fontSize:size,lineHeight:32,height:32,fixed:true});
   };
-  const frame=(id='native-nav-surface')=>{
+  const frame=(id='native-nav-surface',y=nav.top,frameRight=right)=>{
     let panel=nodes.find(n=>n.id===id);
-    if(!panel){panel={id,kind:'panel',skin:'reading-sheet',text:'',x:left,y:nav.top,width:right-left,height:34,fixed:true};nodes.unshift(panel);}
-    Object.assign(panel,{x:left,y:nav.top,width:right-left,height:34,skin:'reading-sheet',fixed:true});
+    if(!panel){panel={id,kind:'panel',skin:'reading-sheet',text:'',x:left,y,width:frameRight-left,height:34,fixed:true};nodes.unshift(panel);}
+    Object.assign(panel,{x:left,y,width:frameRight-left,height:34,skin:'reading-sheet',fixed:true});
   };
   if(doc.kind==='settings'&&doc.activeTab==='setup'){
-    const back=nodes.find(n=>n.id==='cancelSettings'),title=nodes.find(n=>n.id==='setup-title');
-    if(back&&title){
-      frame();Object.assign(back,{x:left,y:nav.top,width:32,height:32,fixed:true});
-      const titleW=right-left-122,compact=titleW<100?'创建房间':title.text;
-      Object.assign(title,{x:left+40,y:nav.top,width:Math.max(64,titleW),height:32,fontSize:titleW<100?16:18,text:compact,lines:[compact],lineHeight:32,fixed:true});
-      for(const [id,x,width] of [['sound',right-72,32],['guide',right-36,36]] as const){const button=nodes.find(n=>n.id===id);if(button)Object.assign(button,{x,y:nav.top,width,height:32,fixed:true});}
+    const back=nodes.find(n=>n.id==='cancelSettings'),heading=nodes.find(n=>n.id==='setup-title');
+    if(back&&heading){
+      const oldScroll=Math.max(0,Math.min(model.scroll??0,layout.maxScroll));
+      const barY=nav.bodyTop,bodyStart=barY+40;
+      for(const n of nodes)if(!n.fixed)n.y+=oldScroll;
+      frame('native-nav-surface',barY,fullRight);
+      Object.assign(back,{x:left,y:barY,width:32,height:32,fixed:true});
+      const titleW=fullRight-left-122,compact=titleW<100?'创建房间':heading.text;
+      Object.assign(heading,{x:left+40,y:barY,width:Math.max(64,titleW),height:32,fontSize:titleW<100?16:18,text:compact,lines:[compact],lineHeight:32,fixed:true});
+      for(const [id,x,width] of [['sound',fullRight-72,32],['guide',fullRight-36,36]] as const){const button=nodes.find(n=>n.id===id);if(button)Object.assign(button,{x,y:barY,width,height:32,fixed:true});}
+      const headerIds=new Set(['native-nav-surface','cancelSettings','setup-title','sound','guide']);
+      const body=nodes.filter(n=>!headerIds.has(n.id)&&!n.fixed);
+      const first=body.length?Math.min(...body.map(n=>n.y)):bodyStart;
+      const shift=bodyStart-first;
+      for(const n of body){n.y+=shift;n.clipTop=bodyStart;}
+      layout.contentTop=bodyStart;
+      layout.maxScroll=Math.max(0,layout.maxScroll+shift);
+      const scroll=Math.max(0,Math.min(model.scroll??0,layout.maxScroll));
+      for(const n of nodes)if(!n.fixed)n.y-=scroll;
     }
   }else if(!doc.modal||doc.brawlMode&&doc.kind==='art'){
     const classicGuide=['guide','guide-role'].includes(doc.kind)&&!doc.brawlMode;

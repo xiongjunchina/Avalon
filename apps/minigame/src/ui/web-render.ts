@@ -1028,7 +1028,7 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     else if(n.badge==='utility')utilityFill(ctx,n);
     else if(!n.muted&&!(home&&n.id.startsWith('mode:'))){shadow(ctx);fill(ctx,n,color,radius,primary&&home?'#f5dfa8':n.selected?'#f5dfa8':theme.border);ctx.shadowBlur=0;ctx.shadowOffsetY=0;if(!n.fixed&&n.badge!=='table-toolbar')edge(ctx,n,radius);}
     if(home&&n.id.startsWith('mode:')&&n.selected){homeControl(ctx,n,16,true);}
-    if(home&&n.id==='friends'&&n.count){text(ctx,'👥 仙友',cx-7,cy,n.width-25,13,theme.text,'center',homeInterface,'400');circle(ctx,n.x+n.width-14,cy,8,'#dc2626','#f87171');text(ctx,String(Math.min(n.count,99)),n.x+n.width-14,cy,15,11,theme.text,'center',sans,'700');ctx.restore();return;}
+    if(home&&n.id==='friends'&&n.count){const label=n.width<64?'仙友':'👥 仙友';text(ctx,label,cx-9,cy,n.width-26,n.fontSize??13,theme.text,'center',homeInterface,'400');circle(ctx,n.x+n.width-12,cy,8,'#dc2626','#f87171');text(ctx,String(Math.min(n.count,99)),n.x+n.width-12,cy,15,11,theme.text,'center',sans,'700');ctx.restore();return;}
     if(n.id==='sound'){const enabled=!!(model.web?.soundPreferences?.music||model.web?.soundPreferences?.effects);soundIcon(ctx,cx,cy,!enabled);ctx.restore();return;}
     if(table&&(n.fixed||n.badge==='table-toolbar')&&['leave','exitPractice'].includes(n.id)){ctx.save();ctx.translate(n.x+1,n.y+1);ctx.strokeStyle=theme.goldInk;ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(9,14);ctx.lineTo(5,10);ctx.lineTo(9,6);ctx.moveTo(5,10);ctx.lineTo(16,10);ctx.bezierCurveTo(22,10,22,18,16,18);strokeFrame(ctx);ctx.restore();ctx.restore();return;}
     if(n.id==='copyRoom'){

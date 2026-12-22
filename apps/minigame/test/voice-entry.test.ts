@@ -50,9 +50,9 @@ test('game voice controls fit alongside the round without moving seats or action
    assert.deepEqual(buttons.map(n=>n.text),joined?[state==='muted'?'开麦':'静音',state==='muted'?'恢复收听':'暂停收听','退出语音']:[state==='connecting'?'连接中 · 取消':'加入语音并开麦']);
    const round=nodes.find(n=>n.id==='current-round')!;
    assert.match(round.text,/第4难.*需2败.*0:0/);
-   const phase=nodes.find(n=>n.id==='phase-summary')!;
-   assert.equal(phase.lines!.join(''),phase.text);
-   assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height);
+   const phase=nodes.find(n=>n.id==='phase-summary');
+   if(phase){assert.equal(phase.lines!.join(''),phase.text);assert.ok(phase.lines!.length*phase.lineHeight!<=phase.height);}
+   else{assert.ok(width===320&&height===568,'only extreme synthetic short screens fold the phase line into current-round');assert.ok(nodes.find(n=>n.id==='arena-frame')!.y>=round.y+round.height+8);}
    for(const button of buttons){
     assert.ok(button.y>=contentTop && button.y+button.height<=contentBottom && button.width>=24 && button.height>=24);
     assert.ok(button.x>=round.x+round.width && button.x+button.width<=width);
