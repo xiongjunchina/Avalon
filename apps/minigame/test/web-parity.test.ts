@@ -142,10 +142,10 @@ test('home background remains unclipped behind the safe area while controls stay
  assert.ok(nodes.find(n=>n.id==='create')!.y>=44);
 });
 
-test('narrow live docks keep five core actions in one row with chat in the toolbar', async()=>{
+test('narrow live docks keep five core actions in one row and move chat out of the toolbar', async()=>{
  const {parityFixture}=await import('../scripts/parity-fixture.js');const {gameScreen}=await import('../src/screens/game.js');
  const {room,user}=parityFixture();const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false,selectedIds:[]});
- for(const width of [320,360]){const layout=layoutWebScreen(model,{width,height:568,top:0,bottom:0}),buttons=layout.nodes.filter(n=>n.badge==='utility');assert.equal(buttons.length,5);assert.equal(new Set(buttons.map(n=>n.y)).size,1);for(const b of buttons)assert.ok(b.width>=50);assert.ok(layout.nodes.some(n=>n.id==='chat'&&n.fixed));}
+ for(const width of [320,360,393]){const layout=layoutWebScreen(model,{width,height:568,top:0,bottom:0}),buttons=layout.nodes.filter(n=>n.badge==='utility');assert.equal(buttons.length,5);assert.equal(new Set(buttons.map(n=>n.y)).size,1);for(const b of buttons)assert.ok(b.width>=50);const chat=layout.nodes.find(n=>n.id==='chat')!;const overview=layout.nodes.find(n=>n.id==='mission-overview-heading')!;assert.ok(chat&&chat.badge!=='table-toolbar');assert.equal(chat.y,overview.y);assert.ok(chat.x>=overview.x+overview.width);}
 });
 
 test('waiting rooms use the web four-column layout and center incomplete final rows',()=>{

@@ -1,4 +1,4 @@
-/** A copied-link acknowledgement is transient; errors use their own persistent state. */
+/** Transient notices and in-room alerts auto-dismiss after a short interval. */
 export class TimedNotice {
   private timer:unknown;
   private generation=0;
@@ -8,15 +8,21 @@ export class TimedNotice {
     private readonly redraw:()=>void,
     private readonly schedule:(callback:()=>void,delay:number)=>unknown=(callback,delay)=>setTimeout(callback,delay),
     private readonly cancel:(timer:unknown)=>void=timer=>clearTimeout(timer as ReturnType<typeof setTimeout>),
+    private readonly defaultDelay=2000,
   ){}
-  show(message:string):void{
-    if(this.timer!==undefined)this.cancel(this.timer);
+  show(message:string,delay=this.defaultDelay):void{
+    this.clear();
     const generation=++this.generation;
     this.write(message);this.redraw();
+    if(delay<=0)return;
     this.timer=this.schedule(()=>{
       if(generation!==this.generation)return;
       this.timer=undefined;
       if(this.read()===message){this.write('');this.redraw();}
-    },2000);
+    },delay);
+  }
+  clear():void{
+    if(this.timer!==undefined){this.cancel(this.timer);this.timer=undefined;}
+    this.generation++;
   }
 }

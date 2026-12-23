@@ -101,11 +101,12 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(doc.kind==='presets'&&doc.presetEditing){for(const n of nodes.filter(n=>n.fixed)){n.y+=n.id==='dialog-rule'?12:4;if(n.id==='dialog-title'||n.id==='dialog-rule'){n.x-=4;n.width+=8;}else if(n.kind==='button')n.x+=4;}}
     y+=headerH+(sound?10:social?16:6);bodyStart=y;
   };
-  const roundNavigation=(rounds:RoundView[])=>{
-    panel('round-navigation',y,adminReplay?42.796875:50,'round-navigation');
-    const jumps=[['round-jump:'+rounds.at(-1)?.number,'最近一轮'],...rounds.map(r=>['round-jump:'+r.number,'第'+r.number+'次 · 第'+r.mission+'难'])],widths=jumps.map(([,label])=>measure(label!,12,'sans','600')+22),max=Math.max(0,widths.reduce((a,b)=>a+b,0)+(jumps.length-1)*6-(w-14));
+  const roundNavigation=(rounds:RoundView[],compactNav=false)=>{
+    const navH=adminReplay?42.796875:compactNav?38:50,btnH=adminReplay?28.796875:compactNav?26:36,py=compactNav?6:7;
+    panel('round-navigation',y,navH,'round-navigation');
+    const jumps=[['round-jump:'+rounds.at(-1)?.number,'最近一轮'],...rounds.map(r=>['round-jump:'+r.number,'第'+r.number+'次 · 第'+r.mission+'难'])],widths=jumps.map(([,label])=>measure(label!,12,'sans','600')+(compactNav?24:22)),max=Math.max(0,widths.reduce((a,b)=>a+b,0)+(jumps.length-1)*6-(w-14));
     let px=x+7-Math.min(max,Math.max(0,model.horizontalScroll??0));
-    for(const [i,[id,label]] of jumps.entries()){const bw=widths[i]!;button(id!,label!,y+7,{skin:'round-jump',fontSize:12,weight:'600',lines:[label!],selected:i>0&&model.activeRound===Number(id!.slice(11)),clipLeft:x+7,clipRight:x+w-7,scrollMaxX:max},px,bw,adminReplay?28.796875:36);px+=bw+6;}
+    for(const [i,[id,label]] of jumps.entries()){const bw=widths[i]!;button(id!,label!,y+py,{skin:'round-jump',fontSize:12,weight:'600',lines:[label!],selected:i>0&&model.activeRound===Number(id!.slice(11)),clipLeft:x+7,clipRight:x+w-7,scrollMaxX:max},px,bw,btnH);px+=bw+6;}
   };
   if(drawer){
     const quick=model.rows.filter(r=>r.id.startsWith('quick:')),quickWidth=v.width-28;
@@ -209,6 +210,65 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         if(doc.kind==='replay'){const actions=(doc.replay?.brawlReplayTimeline??[]).filter(action=>action.roundNumber===r.number&&action.roundNumber!==0&&action.phase!=='game_start'&&action.phase!=='assassination');if(actions.length){heading('round-brawl-title:'+r.number,'本轮仙魔法宝');for(const action of actions)para('round-brawl:'+action.id,brawlTimelineText(action,doc.replay?.brawlRoles?.[action.actorId],doc.replay?.brawlBonusRoles?.[action.actorId]));}}
         // Replay inspection and early-window records are rendered once in the shared disclosure sections below.
       }
+  };
+  const renderCompactHistoryRounds=(rounds:RoundView[],players:Player[],anonymous:boolean)=>{
+    const revealed=doc.game?.phase==='finished'||doc.game?.phase==='aborted';
+    const cardPad=8,innerX=x+cardPad,innerW=w-cardPad*2,chipGap=3,chipH=22;
+    const playerName=(id:string)=>{const p=players.find(item=>item.id===id);return p?p.seat+'号'+p.nickname:'未知';};
+    for(const r of rounds){
+      const frame=panel('round-vote-frame:'+r.number,y,1,'battle-section');
+      let cy=y+cardPad;
+      const state=r.cancellation?'提案撤回':r.result?(r.result.passed?'✓ 任务成功':'× 任务失败'):r.vote?(r.vote.passed?'待结算':'× 流局'):'未完成';
+      const stateTone=r.result?(r.result.passed?'green':'red'):r.vote&&!r.vote.passed?'red':'gold';
+      const stateW=Math.max(58,measure(state,11,'sans','700')+14);
+      const missionLabel=WUYUE_MISSIONS[r.mission-1]?.title??('任务'+r.mission);
+      txt('round:'+r.number,'第'+r.number+'次 · '+missionLabel,cy,13,{weight:'700',tone:'gold',lineHeight:20},innerX,innerW-stateW-6);
+      add('label','round-state:'+r.number,state,innerX+innerW-stateW,cy,stateW,20,{skin:'compact-state-pill',fontSize:11,tone:stateTone});
+      cy+=24;
+      const captain=players.find(p=>p.id===r.captainId);
+      const metaText='领队：'+(captain?captain.seat+'号'+captain.nickname:'未知')+'('+(r.direction==='clockwise'?'↻':'↺')+') · 出征：'+r.team.map(playerName).join('、');
+      const metaLines=wrapText(metaText,innerW,t=>measure(t,11.5));
+      txt('round-party:'+r.number,metaText,cy,11.5,{lines:metaLines,lineHeight:16},innerX,innerW);
+      cy+=metaLines.length*16+4;
+      if(proposalNotice(r)){const noticeLines=wrapText(proposalNotice(r),innerW,t=>measure(t,11));txt('round-cancellation:'+r.number,proposalNotice(r),cy,11,{tone:'muted',lines:noticeLines,lineHeight:15},innerX,innerW);cy+=noticeLines.length*15+3;}
+      if(r.vote?.forced){txt('round-forced:'+r.number,'两流必发 · 免表决直接出征',cy,11,{tone:'gold',lineHeight:16},innerX,innerW);cy+=18;}
+      else if(r.vote){
+        const voteLine='表决：✓'+r.vote.approvals+'  ×'+r.vote.rejections+'  −'+(r.vote.abstentions??0)+'  '+(r.vote.passed?'通过':'流局')+(r.militaryWager?' · 军令状':'');
+        txt('round-vote:'+r.number,voteLine,cy,11.5,{weight:'600',lineHeight:17},innerX,innerW);
+        cy+=19;
+        if(revealed&&adjustedVoteText(r.vote)){const adjLines=wrapText(adjustedVoteText(r.vote),innerW,t=>measure(t,11));txt('round-original-votes:'+r.number,adjustedVoteText(r.vote),cy,11,{tone:'muted',lines:adjLines,lineHeight:15},innerX,innerW);cy+=adjLines.length*15+3;}
+        const showBallots=(!anonymous||revealed)&&Boolean(r.vote.ballots);
+        if(showBallots){
+          const cols=innerW>=340?4:3,cw=(innerW-chipGap*(cols-1))/cols;
+          players.forEach((p,i)=>{
+            const b=r.vote!.ballots![p.id],mark=b===true?'✓':b===false?'×':b==='abstain'?'−':'?';
+            const tone=b===true?'green':b===false?'red':b==='abstain'?'gold':undefined;
+            add('label','public-ballot:'+r.number+':'+p.id,p.seat+' '+p.nickname+' '+mark,innerX+i%cols*(cw+chipGap),cy+Math.floor(i/cols)*(chipH+chipGap),cw,chipH,{skin:'compact-ballot-chip',fontSize:11,weight:'600',tone,badge:b===true?'✓':b===false?'×':b==='abstain'?'−':undefined,detail:b===true?'准行':b===false?'封驳':b==='abstain'?'旁观':''});
+          });
+          cy+=Math.ceil(players.length/cols)*(chipH+chipGap)+2;
+        }else if(anonymous){txt('round-vote-privacy:'+r.number,'匿名组队投票，终局揭晓个人票型。',cy,11,{tone:'muted',lineHeight:15},innerX,innerW);cy+=17;}
+      }else if(!r.cancellation){txt('round-vote-pending:'+r.number,'本次表决未完成',cy,11,{tone:'muted',lineHeight:15},innerX,innerW);cy+=17;}
+      if(r.result){
+        cy+=2;
+        add('label','round-result-rule:'+r.number,'',innerX,cy,innerW,1,{skin:'rule'});cy+=5;
+        const masked=r.result.masked&&(!revealed||r.result.successes<0||r.result.failures<0);
+        const resultText=masked?'任务：混沌迷雾 · 牌数隐藏':'任务：成功×'+r.result.successes+'  失败×'+r.result.failures;
+        txt('round-result:'+r.number,resultText,cy,11.5,{weight:'700',tone:masked?'gold':r.result.passed?'green':'red',lineHeight:17},innerX,innerW);
+        cy+=19;
+        if(revealed&&!masked&&r.result.cards){
+          const cols=innerW>=340?4:3,cw=(innerW-chipGap*(cols-1))/cols;
+          r.team.forEach((id,i)=>{
+            const p=players.find(item=>item.id===id),card=r.result!.cards![id];
+            const label=(p?p.seat+'号 ':'')+(card===true?'✓护经':card===false?'×作祟':'无记录');
+            add('label','task-card:'+r.number+':'+id,label,innerX+i%cols*(cw+chipGap),cy+Math.floor(i/cols)*(chipH+chipGap),cw,chipH,{skin:'compact-task-chip',fontSize:11,weight:'600',tone:card===true?'green':card===false?'red':'muted',badge:card===true?'✓':card===false?'×':undefined,detail:card===true?'护经':card===false?'作祟':'无记录'});
+          });
+          cy+=Math.ceil(r.team.length/cols)*(chipH+chipGap)+2;
+        }
+        if(revealed&&r.result.settlement){const sLines=wrapText(settlementText(r.result),innerW,t=>measure(t,11));txt('round-settlement:'+r.number,settlementText(r.result),cy,11,{tone:'muted',lines:sLines,lineHeight:15},innerX,innerW);cy+=sLines.length*15+2;}
+      }
+      frame.height=cy-y+cardPad-2;
+      y=frame.y+frame.height+8;
+    }
   };
   const game=doc.game;
   if(doc.kind==='privacy'&&doc.privacy){
@@ -765,15 +825,19 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   } else if(doc.kind==='history'&&game){
     const rounds=doc.reportMission?game.rounds.filter(r=>r.mission===doc.reportMission):game.rounds;
     const failures=failuresRequiredFor(game.players.length,doc.reportMission??game.mission,!!game.brawl,game.rulesetVersion);
-    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 详情（需 '+missionSizeLabel(game,doc.reportMission)+' 人 · '+failures+'张失败牌'+(failures===1?'即':'才')+'失败）':'取经劫难全录（共 '+rounds.length+' 次提案）';
-    const title=txt('dialog-title',heading,y,20,{fontFace:'display',weight:'700',letterSpacing:1,lineHeight:27,tone:'gold',fixed:true},x,w-76);
-    headerH=Math.max(32,title.height)+11;
-    button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,32);
-    add('label','dialog-rule','',x,y+headerH-1,w,1,{skin:'rule',fixed:true});y+=headerH+8;bodyStart=y;
-    if(doc.reportMission){WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.shortLabel,y,{skin:'pill',fontSize:12,selected:doc.reportMission===i+1},x+i*w/5,w/5-4,44));y+=54;}
-    if(!rounds.length){const empty=txt('empty',doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 尚未产生组队提案记录。':'尚无已完成的组队提案。',y+26,16,{tone:'muted',lineHeight:28});y=empty.y+empty.height+14;}
+    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+'（需'+missionSizeLabel(game,doc.reportMission)+'人 · '+failures+'败）':'取经录（'+rounds.length+'次提案）';
+    const title=txt('dialog-title',heading,y,17,{fontFace:'sans',weight:'700',lineHeight:24,tone:'gold',fixed:true},x,w-74);
+    headerH=Math.max(30,title.height)+8;
+    button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,30);
+    add('label','dialog-rule','',x,y+headerH-1,w,1,{skin:'rule',fixed:true});y+=headerH+6;bodyStart=y;
+    if(doc.reportMission){WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.shortLabel,y,{skin:'pill',fontSize:12,selected:doc.reportMission===i+1},x+i*w/5,w/5-4,36));y+=42;}
+    if(!rounds.length){const empty=txt('empty',doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 尚未产生组队提案记录。':'尚无已完成的组队提案。',y+18,14,{tone:'muted',lineHeight:22});y=empty.y+empty.height+12;}
     else{
-      y+=10;roundNavigation(rounds);y+=62;renderRounds(rounds,game.players,model.web?.underlay?.web?.room?.settings.anonymousTeamVote??true);
+      roundNavigation(rounds,true);y+=44;
+      const revealed=game.phase==='finished'||game.phase==='aborted';
+      const legend=txt('history-legend','图例：✓准行/护经 · ×封驳/作祟 · −弃权'+(revealed?'（已解密）':''),y,11,{tone:'muted',align:'center',lineHeight:15},x,w);
+      y+=legend.height+6;
+      renderCompactHistoryRounds(rounds,game.players,model.web?.underlay?.web?.room?.settings.anonymousTeamVote??true);
     }
     if(!doc.reportMission&&game.earlyAssassination?.windows.length){
       button('earlyHistory',(doc.earlyHistoryExpanded?'▾':'▸')+' 轮间确认记录（'+game.earlyAssassination.windows.length+' 次）',y,{skin:'accordion'});y+=48;
@@ -1334,13 +1398,14 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(modal) {
     const identity=doc.kind==='identity',brawlPrivate=(identity||doc.kind==='treasures')&&!!doc.brawlIdentity&&!!doc.brawlItems,profile=doc.kind==='account'&&doc.profileEditing,preset=doc.kind==='presets'&&doc.presetEditing,report=doc.kind==='report';
     const intrinsic=doc.kind==='art'?bodyEnd:profile?bodyEnd+94:identity||brawlPrivate?bodyEnd+footerH+17:preset||report||doc.kind==='preferences'?bodyEnd+footerH+23:y+(doc.kind==='code-editor'||adminFriends?19:sound?13:social?socialPad:13);
-    const h=brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(Math.min(available*.82,760),intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
+    const h=brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(220,intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
     const frame=add('panel','dialog-frame','',ox,fy,width,h,{team:doc.roleItem?.team,skin:doc.kind==='guanyin-window'?'mirror-frame':doc.kind==='private-notice'?(doc.noticeKind==='jingu'?'jingu-frame':'notice-frame'):profile?'profile-frame':doc.kind==='art'?'art-frame':adminFriends?'admin-card':auth?'auth-frame':sound?'sound-frame':doc.kind==='treasures'?'treasure-frame':doc.kind==='special-editor'||doc.kind==='code-editor'?'admin-card':doc.kind==='vote'?'vote-frame':'dialog-frame',fixed:true});
     nodes.splice(nodes.indexOf(frame),1);nodes.unshift(frame);
     const maxScroll=Math.max(0,intrinsic-h),scroll=Math.min(model.scroll??0,maxScroll);
-    const clipTop=fy+(doc.kind==='special-editor'?1:(bodyStart||12)+(preset?16:0)),clipBottom=fy+h-(brawlPrivate?footerH+8:profile?94:identity||preset||report||doc.kind==='preferences'?footerH+17:doc.kind==='treasures'?17:12);
+    const historyStickyNav=doc.kind==='history'&&nodes.some(n=>n.id==='round-navigation')?44:0;
+    const clipTop=fy+(doc.kind==='special-editor'?1:(bodyStart||12)+(preset?16:0))+historyStickyNav,clipBottom=fy+h-(brawlPrivate?footerH+8:profile?94:identity||preset||report||doc.kind==='preferences'?footerH+17:doc.kind==='treasures'?17:12);
     for(const node of nodes){if(node===frame)continue;node.y+=fy;if(node.fixed||identity&&node.y<fy+bodyStart){node.fixed=true;}else {node.y-=scroll;node.clipTop=clipTop;node.clipBottom=clipBottom;}}
-    if(doc.kind==='history'){const nav=nodes.find(n=>n.id==='round-navigation');if(nav){const delta=Math.max(clipTop,nav.y)-nav.y;nav.y+=delta;nav.fixed=true;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.y+=delta;n.fixed=true;}}}
+    if(doc.kind==='history'){const nav=nodes.find(n=>n.id==='round-navigation');if(nav){const targetY=fy+(bodyStart||12),delta=targetY-nav.y;nav.y+=delta;nav.fixed=true;delete nav.clipTop;delete nav.clipBottom;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.y+=delta;n.fixed=true;delete n.clipTop;delete n.clipBottom;}}}
     if(report)button(model.web!.backId??'overlayClose','📜 知道了 · 继续取经',fy+h-67,{skin:'report-ack',fontSize:17,fontFace:'calligraphy',fixed:true,primary:true},x,w,48);
     if(doc.kind==='preferences'){
       button('wish:clear','清空',fy+h-57,{skin:'waiting-secondary',fixed:true,disabled:!doc.preferences?.length},x,72,44);

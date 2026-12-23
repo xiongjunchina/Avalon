@@ -1054,3 +1054,24 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
     height: 44px; min-height: 44px; max-height: 44px;
   }
 }
+/* Compact battle chronicle modal (history) */
+.battle-history.is-compact { display: grid; gap: 8px; }
+.battle-history.is-compact .compact-legend { margin: 0; font-size: 11px; line-height: 15px; color: #78350f; text-align: center; }
+.chronicle-round.is-compact-round { padding: 8px 10px !important; display: grid; gap: 5px; }
+.chronicle-round.is-compact-round .chronicle-round-head h3 { font-size: 14px; margin: 0; }
+.chronicle-round.is-compact-round .compact-meta,
+.chronicle-round.is-compact-round .compact-hint { margin: 0; font-size: 12px; line-height: 17px; color: #3b2416; }
+.chronicle-round.is-compact-round .compact-hint { color: #78350f; font-size: 11px; }
+.chronicle-round.is-compact-round .compact-vote-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; line-height: 18px; }
+.chronicle-round.is-compact-round .compact-vote-line .approve { color: #065f46; font-weight: 700; }
+.chronicle-round.is-compact-round .compact-vote-line .reject { color: #991b1b; font-weight: 700; }
+.chronicle-round.is-compact-round .compact-vote-line .abstain { color: #92400e; font-weight: 700; }
+.chronicle-round.is-compact-round .compact-chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
+.chronicle-round.is-compact-round .compact-chip {
+  font-size: 11px; line-height: 20px; padding: 0 5px; border-radius: 5px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid #d4af3766; background: #f5f0e6; color: #584536;
+}
+.chronicle-round.is-compact-round .compact-chip.is-pass { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+.chronicle-round.is-compact-round .compact-chip.is-fail { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: 600; }
+.chronicle-round.is-compact-round .compact-chip.is-abstain { background: #fffbeb; border-color: #fcd34d; color: #92400e; font-weight: 600; }
+.chronicle-round.is-compact-round .compact-result-row { display: grid; gap: 4px; padding-top: 4px; border-top: 1px dashed #d4af3755; }

@@ -172,15 +172,17 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     if(nav){
       const safeRight=nav.right-NATIVE_CAPSULE_EXTRA_LEFT;
       const controls=nodes.filter(n=>n.fixed&&n.kind==='button'),account=controls.find(n=>n.badge==='home-avatar')!;
-      const extras=controls.filter(n=>n!==account),toolWidth=(n:WebNode)=>n.id==='sound'?32:n.id==='friends'?(web.friendRequests?60:48):44;
+      const extras=controls.filter(n=>n!==account),toolGap=4;
+      const toolWidth=(n:WebNode)=>n.id==='sound'?30:n.id==='friends'?(web.friendRequests?56:44):42;
       const belowCapsule=safeRight-homePad<172;
       top=belowCapsule?nav.bodyTop:nav.top;
       const maxWidth=(belowCapsule?w-homePad:safeRight)-homePad;
-      let active=extras,accountWidth=maxWidth-active.reduce((sum,n)=>sum+toolWidth(n)+6,0);
-      if(accountWidth<84){const friend=extras.find(n=>n.id==='friends');if(friend){const fw=web.friendRequests?60:52;active=extras.filter(n=>n!==friend);Object.assign(friend,{text:'仙友',x:homePad,y:top+36+8,width:fw,height:28,fontSize:12});modeLeft=fw+6;accountWidth=maxWidth-active.reduce((sum,n)=>sum+toolWidth(n)+6,0);}}
-      Object.assign(account,{x:homePad,y:top,width:Math.min(122,accountWidth),height:36,fontSize:12});
-      let px=homePad+account.width+6;
-      for(const n of active){Object.assign(n,{x:px,y:top,width:toolWidth(n),height:32,fontSize:12,text:n.id==='friends'?'仙友':n.id==='switch'?'换号':n.text});px+=n.width+6;}
+      let active=extras,accountWidth=maxWidth-active.reduce((sum,n)=>sum+toolWidth(n)+toolGap,0);
+      if(accountWidth<66){const friend=extras.find(n=>n.id==='friends');if(friend){const fw=web.friendRequests?56:48;active=extras.filter(n=>n!==friend);Object.assign(friend,{text:'仙友',x:homePad,y:top+36+8,width:fw,height:28,fontSize:12});modeLeft=fw+6;accountWidth=maxWidth-active.reduce((sum,n)=>sum+toolWidth(n)+toolGap,0);}}
+      const nickW=34+measureWebText(account.text,12,'sans')+10;
+      Object.assign(account,{x:homePad,y:top,width:Math.min(104,Math.max(Math.min(66,accountWidth),Math.min(accountWidth,nickW))),height:36,fontSize:12});
+      let px=homePad+account.width+toolGap;
+      for(const n of active){Object.assign(n,{x:px,y:top,width:toolWidth(n),height:32,fontSize:12,text:n.id==='friends'?'仙友':n.id==='switch'?'换号':n.text});px+=n.width+toolGap;}
       modeY=top+36+8;
     }
     const gameplayW=Math.min(homeW-modeLeft,288),gameplayX=modeLeft?homePad+modeLeft:(w-gameplayW)/2;
@@ -234,24 +236,26 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const availableH = v.height - v.top - v.bottom,tableBottom=v.height-v.bottom;
     top = Math.max(6, v.top);
     const compactView=availableH<530,tightView=availableH<470;
-    const tools=web.practice?[['bot','代操'],['practiceSeats','视角'],['practiceSettings','配置'],['guide','规则']]:[['sound','声音'],['chat','传音'],['friends','仙友'],['more','设置'],['guide','规则']];
+    const tools=web.practice?[['bot','代操'],['practiceSeats','视角'],['practiceSettings','配置'],['guide','规则']]:[['sound','声音'],['friends','仙友'],['more','设置'],['guide','规则']];
     const nav=nativeNavigation(v);
     // Keep the room toolbar on its own full-width row below the WeChat capsule so
     // native badges drawn to the left of the capsule never obstruct “规则”.
-    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top,barH=30;
+    // Chat lives in the mission heading row so the remaining three buttons stay large and tappable.
+    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top,barH=w<360||availableH<620?30:34;
     const barX=w<360?10:12,barRight=w-barX;
-    const toolW=w<360?30:36,gap=w<360?3:4;
+    const toolW=web.practice?(w<360?34:42):(w<360?40:48),gap=w<360?3:5;
+    const toolFont=web.practice?(w<360?11:12):(w<360?12:13);
     // Leave the curved end clear, including both strokes at the corners of 规则.
-    const toolsX=barRight-(nav?8:7)-tools.length*toolW-(tools.length-1)*gap;
-    const backSize=24,roomGap=w<360?4:6;
+    const toolsX=barRight-(nav?10:9)-tools.length*toolW-(tools.length-1)*gap;
+    const backSize=w<360?24:26,roomGap=w<360?4:6;
     const roomX=barX+4+backSize+roomGap;
-    const roomWidth=Math.min(118,toolsX-roomX-roomGap);
+    const roomWidth=Math.min(124,toolsX-roomX-roomGap);
     const roomTitle=web.practice?'幻境演练':'房号 '+room.code;
     const compactRoom=!web.practice&&measureWebText(roomTitle,11,'sans','700')>roomWidth-16;
     add('panel','table-toolbar-frame','',barX,barY,barRight-barX,barH,{fixed:true,skin:'table-toolbar-frame'});
     add('button',web.practice?'exitPractice':'leave','↶',barX+4,barY+(barH-backSize)/2,backSize,backSize,{fixed:true,badge:'table-toolbar'});
     add('button','copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{fixed:true,badge:'table-toolbar',skin:compactRoom?'table-compact-room':undefined,detail:room.members.length+'/'+count+'人 · 复制'});
-    tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+3,toolW,barH-6,{fixed:true,badge:'table-toolbar',fontSize:10,count:id==='friends'?web.friendRequests:undefined}));
+    tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+3,toolW,barH-6,{fixed:true,badge:'table-toolbar',fontSize:toolFont,count:id==='friends'?web.friendRequests:undefined}));
     y=barY+barH+(game&&w<560?4:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
@@ -296,7 +300,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       add('button',canStart?'start':'practice',canStart?'敕令发牌 · 开始':'幻境试玩 · '+count+'人',26+aw,y+8,aw,44,{skin:canStart?'setup-submit':'waiting-secondary',fontSize:13,fontFace:'sans',primary:canStart});y+=66;
       const preferences=model.rows.find(row=>row.id==='rolePreferences');
       if(preferences){add('button',preferences.id,preferences.text,12,y,w-24,44,{skin:'waiting-secondary',fontSize:13,fontFace:'sans'});y+=52;}
-      add('label','waiting-missions-heading','五难人数与本局配置',12,y,w-24,28,{skin:'setup-caption',fontSize:15,fontFace:'display'});y+=32;
+      const chatW=web.practice?0:w<360?68:78;
+      add('label','waiting-missions-heading','五难人数与本局配置',12,y,w-24-(chatW?chatW+6:0),28,{skin:'setup-caption',fontSize:15,fontFace:'sans'});
+      if(chatW)add('button','chat','💬 传音',w-12-chatW,y,chatW,28,{skin:'chat-inline-trigger',fontSize:12,fontFace:'sans',weight:'700'});
+      y+=32;
       drawQuests(y);y+=questH+8;drawVoiceFooter();
       const maxScroll=Math.max(0,y-bottom),scroll=Math.min(model.scroll??0,maxScroll);
       for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=bottom;}
@@ -438,7 +445,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     // Continue real document flow: progress follows the menus immediately.
     // A viewport-sized spacer creates a conspicuous empty region after scroll.
     y=utilityY+utilityH+(snug?4:actionStyle.gap)+extra(10);
-    add('label','mission-overview-heading','五难进度 · 点击查看记录',12,y,w-24,28+extra(4),{skin:'current-summary',fontSize:12});y+=32+extra(10);drawQuests(y);y+=questH+(snug?4:8)+extra(4);drawScore(y);y+=28+extra(4);
+    const overviewH=28+extra(4),chatW=web.practice?0:w<360?68:78;
+    add('label','mission-overview-heading',w<360?'五难进度':'五难进度 · 点击查看记录',12,y,w-24-(chatW?chatW+6:0),overviewH,{skin:'current-summary',fontSize:12});
+    if(chatW)add('button','chat','💬 传音',w-12-chatW,y,chatW,overviewH,{skin:'chat-inline-trigger',fontSize:12,fontFace:'sans',weight:'700'});
+    y+=32+extra(10);drawQuests(y);y+=questH+(snug?4:8)+extra(4);drawScore(y);y+=28+extra(4);
     if(voice)y+=8;
     drawVoiceFooter();
     const publicRows=model.rows.filter(r=>r.id.startsWith('brawl-public:')&&r.id!=='brawl-public:treasure-status'||r.id==='brawl-private-prompt');
@@ -534,6 +544,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const toolbar=nodes.find(n=>n.id==='table-toolbar-frame');
     const minTop=toolbar?toolbar.y+toolbar.height+4:v.top+48;
     const alertTop=Math.max(minTop,(nodes.find(n=>n.id==='current-round')?.y??0)+26);
-    alerts.slice(0, 2).forEach((row, index) => add('button', row.id, row.text, pad, alertTop + index * 52, full, 48, { fixed: true, lines: wrapText(row.text, full - 24).slice(0, 2) }));
+    alerts.slice(0, 2).forEach((row, index) => {
+      const lines=wrapText(row.text, full - 44, t => measureWebText(t, 13, 'sans', '500')).slice(0, 2);
+      const height=Math.max(40,lines.length*19+14);
+      add('button', row.id, row.text, pad, alertTop + index * (height + 6), full, height, { fixed: true, skin: 'home-alert', fontSize: 13, lines });
+    });
   }
 }

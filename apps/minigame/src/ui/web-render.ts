@@ -13,9 +13,9 @@ import { hitTest, wrapText, textGraphemes, type HitRegion, type SafeViewport } f
 import { resultHeroGeometry, layoutWebScreen, type WebNode, type WebLayout } from './web-layout.js';
 import type { ScreenModel } from './widgets.js';
 
-// Matches apps/web/src/scenes.css (Scheme A-2).
+// Strict two-font system: Noto Sans SC (all UI, titles, numbers, bold) + Ma Shan Zheng (calligraphic accents).
 const cnSans = '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif';
-const cnKaiti = '"STKaiti","Kaiti SC","Ma Shan Zheng",' + cnSans;
+const cnKaiti = '"Ma Shan Zheng","STKaiti","Kaiti SC",' + cnSans;
 const documentWidths=new Map<string,number>();
 let backdropFactory:(()=>HTMLCanvasElement)|undefined,fontRevision=0;
 const disabledTreasureButtons=new Map<string,HTMLCanvasElement>();
@@ -30,28 +30,29 @@ function drawBlurredBackdrop(canvas:HTMLCanvasElement,ctx:CanvasRenderingContext
   ctx.drawImage(cached.canvas,0,0,v.width,v.height);return true;
 }
 let sans = cnSans;
-let homeInterface='"Home Interface",'+cnSans;
+let homeInterface = cnSans;
 let nativeSans=false;
 const sansWeights:Record<string,string>={};
-let display = '"ZCOOL XiaoWei",' + cnSans;
+let display = cnSans;
 let calligraphy = '"Ma Shan Zheng",' + cnKaiti;
 export function webFontRevision(){return fontRevision;}
 export function setWebFonts(fonts: { homeInterface?:string;sans500?:string;sans600?:string;sans700?:string;sans?: string; display?: string; calligraphy?: string }) {
-  documentWidths.clear();disabledTreasureButtons.clear();fontRevision++;if(fonts.homeInterface)homeInterface=JSON.stringify(fonts.homeInterface)+','+cnSans;
+  documentWidths.clear();disabledTreasureButtons.clear();fontRevision++;
   if(fonts.sans){sans=JSON.stringify(fonts.sans)+','+cnSans;nativeSans=true;}
   for(const key of ['sans500','sans600','sans700'] as const)if(fonts[key])sansWeights[key.slice(4)]=JSON.stringify(fonts[key])+','+cnSans;
-  if (fonts.display) display = JSON.stringify(fonts.display) + ',' + cnSans;
+  // Unify display & homeInterface onto sans so the entire app renders in at most 2 font families.
+  homeInterface = sans;
+  display = sans;
   if (fonts.calligraphy) calligraphy = JSON.stringify(fonts.calligraphy) + ',' + cnKaiti;
 }
-const systemFamily='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
 function familyForFace(face:WebNode['fontFace']='sans'){
-  return face==='mono'?'monospace':face==='home'?homeInterface:face==='system'?systemFamily:face==='display'?display:face==='calligraphy'?calligraphy:sans;
+  return face==='calligraphy'?calligraphy:sans;
 }
 function resolvedFont(family:string,size:number,weight:string){
   const sansWeight=String(Math.min(700,Math.max(400,Math.round(Number(weight)/100)*100)));
-  const useFamily=family===sans&&nativeSans?(sansWeights[sansWeight]??sans):family===homeInterface&&nativeSans?homeInterface.split(',')[0]+','+(sansWeights[sansWeight]??sans):family;
-  const useWeight=family===sans&&!nativeSans?sansWeight:family.startsWith('-apple-system')||family==='monospace'||family===homeInterface&&!nativeSans?weight:'400';
-  return {font:useWeight+' '+size+'px '+useFamily,narrowDot:family===sans||family===homeInterface};
+  const useFamily=family===sans&&nativeSans?(sansWeights[sansWeight]??sans):family;
+  const useWeight=family===sans&&!nativeSans?sansWeight:'400';
+  return {font:useWeight+' '+size+'px '+useFamily,narrowDot:family===sans};
 }
 const clamp = (a: number, value: number, b: number) => Math.max(a, Math.min(value,b));
 
@@ -339,6 +340,24 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='consent-link'){
     write('《'+n.text+'》',cx,cy,n.width,12,'center',sans,'600','#075b88');return;
+  }
+  if(n.skin==='chat-inline-trigger'){
+    fill(ctx,n,gradient(ctx,n,['#0891b2','#155e75'],135),Math.min(12,n.height/2),'#cffafe');
+    write(n.text,cx,cy,n.width-10,n.fontSize??12,'center',sans,n.weight??'700','#ffffff');return;
+  }
+  if(n.skin==='compact-ballot-chip'||n.skin==='compact-task-chip'){
+    const bg=n.tone==='green'?'#ecfdf5':n.tone==='red'?'#fef2f2':n.tone==='gold'?'#fffbeb':'#f5f0e6';
+    const border=n.tone==='green'?'#6ee7b7':n.tone==='red'?'#fca5a5':n.tone==='gold'?'#fcd34d':theme.rule;
+    const ink=n.tone==='green'?'#065f46':n.tone==='red'?'#991b1b':n.tone==='gold'?'#92400e':theme.muted;
+    fill(ctx,n,bg,5,border);
+    write(n.text,cx,cy,n.width-6,n.fontSize??11,'center',sans,n.weight??'600',ink);return;
+  }
+  if(n.skin==='compact-state-pill'){
+    const bg=n.tone==='green'?'#dcfce7':n.tone==='red'?'#fee2e2':'#fef3c7';
+    const border=n.tone==='green'?'#86efac':n.tone==='red'?'#fca5a5':'#fcd34d';
+    const ink=n.tone==='green'?'#166534':n.tone==='red'?'#991b1b':'#92400e';
+    fill(ctx,n,bg,10,border);
+    write(n.text,cx,cy,n.width-8,n.fontSize??11,'center',sans,'700',ink);return;
   }
   if(n.skin==='home-alert'){
     fill(ctx,n,'#fffaf0fa',12,theme.rule);
@@ -722,7 +741,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='setup-access'){fill(ctx,n,theme.background,12,theme.rule);const lines=n.text.split('\n');write(lines[0]!,n.x+12,n.y+24,n.width-24,13,'left',sans,'700',theme.goldInk);write(lines[1]??'',n.x+12,n.y+46,n.width-24,12,'left',sans,'400',theme.muted);return;}
   if(n.skin==='replay-details'){fill(ctx,n,theme.background,12,theme.rule);return;}
   if(n.skin==='replay-notice'){fill(ctx,n,theme.background,4,'#9d875f');return;}
-  if(n.skin==='admin-replay-identity'){const family='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';fill(ctx,n,theme.field,6,'transparent');write(n.text,n.x+10,cy,n.width*.55-18,14,'left',family,'400',theme.text);const tw=measureWebText(n.detail??'',14,'system','500'),ix=n.x+n.width-10-tw-52;ctx.save();rect(ctx,ix,cy-24,48,48,4);ctx.clip();image(n.image,ix,cy-24,48,48);ctx.restore();write(n.detail??'',ix+52,cy,tw+.1,14,'left',family,'500',n.team==='blue'?theme.blue:theme.danger);return;}
+  if(n.skin==='admin-replay-identity'){const family=sans;fill(ctx,n,theme.field,6,'transparent');write(n.text,n.x+10,cy,n.width*.55-18,14,'left',family,'400',theme.text);const tw=measureWebText(n.detail??'',14,'sans','500'),ix=n.x+n.width-10-tw-52;ctx.save();rect(ctx,ix,cy-24,48,48,4);ctx.clip();image(n.image,ix,cy-24,48,48);ctx.restore();write(n.detail??'',ix+52,cy,tw+.1,14,'left',family,'500',n.team==='blue'?theme.blue:theme.danger);return;}
   if(n.skin==='replay-identity'){rule(ctx,{...n,y:n.y+n.height},theme.rule);write(n.text,n.x,cy,n.width*.55-8,14,'left',sans);const tw=measureWebText(n.detail??'',13,'sans','700'),ix=n.x+n.width-tw-54;ctx.save();rect(ctx,ix,cy-24,48,48,4);ctx.clip();fill(ctx,{...n,x:ix,y:cy-24,width:48,height:48},theme.background,4,n.team==='blue'?'#98c8e9':'#eea7a1');image(n.image,ix+1,cy-23,46,46);ctx.restore();write(n.detail??'',ix+54,cy,tw+.1,13,'left',sans,'700',n.team==='blue'?theme.blue:theme.danger);return;}
   if(n.skin==='report-ballot'){
     const d=n.fontSize??40,py=n.y,c=n.tone==='green'?theme.success:n.tone==='red'?theme.danger:theme.goldInk,edge=n.tone==='green'?'#059669':n.tone==='red'?'#dc2626':'#d97706';
@@ -1011,7 +1030,7 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     else if(n.id==='dock-waiting') {
       const lines=n.text.split('\n');lines.forEach((line,index)=>text(ctx,line,cx,cy+(index-(lines.length-1)/2)*23,n.width-8,index?12:16,index?theme.muted:theme.accent,'center',index?sans:display,'700'));
     } else {
-      if (n.id === 'score') {fill(ctx,n,gradient(ctx,n,[theme.background,theme.panel,theme.background],90),0,'transparent');rule(ctx,n,theme.rule);rule(ctx,{...n,y:n.y+n.height},theme.rule);const {parts,widths}=JSON.parse(n.detail!) as {parts:string[];widths:number[]};const rows:number[][]=[[]];let rowW=0;for(let i=0;i<parts.length;i++){if(rowW&&rowW+8+widths[i]!>n.width-12){rows.push([]);rowW=0;}rows.at(-1)!.push(i);rowW+=(rowW?8:0)+widths[i]!;}let py=n.y+4;for(const row of rows){const rh=row.some(i=>i%2)?16:11,total=row.reduce((sum,i)=>sum+widths[i]!,0)+8*(row.length-1);let px=cx-total/2;for(const i of row){if(i===6){const camps=parts[i]!.split(' ');let campX=px;for(const [j,camp]of camps.entries()){const cw=measureWebText(camp,11,'display');text(ctx,camp,campX,py+rh/2,cw+1,11,j?theme.danger:theme.blue,'left',display);campX+=cw+6;}}else if(i===2){const iw=measureWebText('♨',11,'system');text(ctx,'♨',px,py+rh/2,iw+1,11,theme.muted,'left','Segoe UI,sans-serif');text(ctx,parts[i]!.slice(1),px+iw,py+rh/2,widths[i]!-iw+1,11,theme.muted,'left',display);}else text(ctx,parts[i]!,px,py+rh/2,widths[i]!+1,11,i%2?theme.goldInk:theme.muted,'left',i%2?'Segoe UI,sans-serif':display);px+=widths[i]!+8;}py+=rh+8;}return;}
+      if (n.id === 'score') {fill(ctx,n,gradient(ctx,n,[theme.background,theme.panel,theme.background],90),0,'transparent');rule(ctx,n,theme.rule);rule(ctx,{...n,y:n.y+n.height},theme.rule);const {parts,widths}=JSON.parse(n.detail!) as {parts:string[];widths:number[]};const rows:number[][]=[[]];let rowW=0;for(let i=0;i<parts.length;i++){if(rowW&&rowW+8+widths[i]!>n.width-12){rows.push([]);rowW=0;}rows.at(-1)!.push(i);rowW+=(rowW?8:0)+widths[i]!;}let py=n.y+4;for(const row of rows){const rh=row.some(i=>i%2)?16:11,total=row.reduce((sum,i)=>sum+widths[i]!,0)+8*(row.length-1);let px=cx-total/2;for(const i of row){if(i===6){const camps=parts[i]!.split(' ');let campX=px;for(const [j,camp]of camps.entries()){const cw=measureWebText(camp,11,'sans');text(ctx,camp,campX,py+rh/2,cw+1,11,j?theme.danger:theme.blue,'left',sans);campX+=cw+6;}}else if(i===2){const iw=measureWebText('♨',11,'sans');text(ctx,'♨',px,py+rh/2,iw+1,11,theme.muted,'left',sans);text(ctx,parts[i]!.slice(1),px+iw,py+rh/2,widths[i]!-iw+1,11,theme.muted,'left',sans);}else text(ctx,parts[i]!,px,py+rh/2,widths[i]!+1,11,i%2?theme.goldInk:theme.muted,'left',sans);px+=widths[i]!+8;}py+=rh+8;}return;}
       if (model.web?.page === 'sheet' && !['page-title'].includes(n.id)) fill(ctx, n, theme.background, 10, 'rgba(212,163,89,.26)');
       const lines = n.id === 'score' || n.id === 'page-title' ? [n.text] : n.lines ?? wrapText(n.text, n.width - 20);
       const fontSize = n.id === 'score' ? 10 : n.id === 'page-title' ? 16 : n.muted ? 11 : 13;
@@ -1048,7 +1067,7 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     const fontFace = home ? homeInterface : n.kind === 'input' || n.kind === 'tab' ? sans : isDirection || isCTA ? calligraphy : home && n.height > 38 && n.kind !== 'button' ? display : sans;
     if(home&&n.muted)shadow(ctx,'#4a381e',4,1);
     const fontWt = home || n.kind === 'input' ? '400' : home && n.height <= 36 ? '500' : '700';
-    lines.forEach((line, index) => text(ctx, line, cx+(home&&n.image&&n.badge!=='home-avatar'?12:0), n.y + (n.height - lines.length * 21) / 2 + 10 + index * 21, table ? n.width-4 : home&&n.muted?n.width-10:n.width-14, home ? n.fontSize??13 : n.badge==='utility'?clamp(12,viewportWidth*.034,14):table&&(n.fixed||n.badge==='table-toolbar')?n.width<45?10:11:isDirection?14.5:14, home&&n.muted?'#fff3cc':n.kind === 'input' ? theme.muted : n.id==='logout'?theme.danger:isCTA&&n.disabled?theme.muted:isDirection||isCTA?theme.accent:theme.text, 'center', fontFace, fontWt));
+    lines.forEach((line, index) => text(ctx, line, cx+(home&&n.image&&n.badge!=='home-avatar'?12:0), n.y + (n.height - lines.length * 21) / 2 + 10 + index * 21, table ? n.width-4 : home&&n.muted?n.width-10:n.width-14, home ? n.fontSize??13 : n.badge==='utility'?clamp(12,viewportWidth*.034,14):table&&(n.fixed||n.badge==='table-toolbar')?(n.fontSize??(n.width<45?11:13)):isDirection?14.5:14, home&&n.muted?'#fff3cc':n.kind === 'input' ? theme.muted : n.id==='logout'?theme.danger:isCTA&&n.disabled?theme.muted:isDirection||isCTA?theme.accent:theme.text, 'center', fontFace, fontWt));
     ctx.restore();
   }
 }
@@ -1143,7 +1162,8 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.
   // Reverse paint order so a toast or fixed dock owns the tap instead of a covered seat.
   if(model.web!.document)return [...layout.nodes.filter(n=>!n.disabled&&['button','choice','tab'].includes(n.kind)&&n.y+n.height>(n.clipTop??v.top)&&n.y<(n.clipBottom??v.height-v.bottom)).reverse().sort((a,b)=>Number(Boolean(b.fixed))-Number(Boolean(a.fixed))),...layout.nodes.filter(n=>n.kind==='hitbox')].map(n=>navigationHitArea(n,v));
-  return [...layout.nodes].sort((a, b) => Number(Boolean(b.fixed)) - Number(Boolean(a.fixed)) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
+  const hitPriority=(n:WebNode)=>['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:0;
+  return [...layout.nodes].sort((a, b) => hitPriority(b) - hitPriority(a) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
     .filter(node => !node.disabled && !['label', 'panel', 'altar', 'metric'].includes(node.kind)
       && node.y + node.height > (node.clipTop ?? v.top) && node.y < (node.clipBottom ?? v.height - v.bottom)).map(n=>navigationHitArea(n,v));
 }

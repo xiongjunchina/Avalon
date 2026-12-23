@@ -76,7 +76,7 @@ test('Canvas never synthesizes bold for the static display and calligraphy faces
  const drawnFonts:string[]=[];let font='';
  const ctx=new Proxy({}, {set:(_,key,value)=>{if(key==='font')font=String(value);return true;},get:(_,key)=>key==='measureText'?(s:string)=>({width:s.length*7}):key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{if(key==='fillText')drawnFonts.push(font);}});
  renderScreen(guideScreen(undefined,'rules'),{getContext:()=>ctx} as unknown as HTMLCanvasElement,{width:390,height:844,top:0,bottom:0});
- assert.ok(drawnFonts.length>20);assert.ok(drawnFonts.filter(f=>/px "(?:ZCOOL XiaoWei|Ma Shan Zheng)"/.test(f)).every(f=>f.startsWith('400 ')));assert.ok(drawnFonts.some(f=>/px "Noto Sans SC"/.test(f)));
+ assert.ok(drawnFonts.length>20);assert.ok(drawnFonts.filter(f=>/px "Ma Shan Zheng"/.test(f)).every(f=>f.startsWith('400 ')));assert.ok(!drawnFonts.some(f=>/ZCOOL XiaoWei|Home Interface/.test(f)));assert.ok(drawnFonts.some(f=>/px "Noto Sans SC"/.test(f)));
  setDocumentTextMeasurer(undefined);
 });
 

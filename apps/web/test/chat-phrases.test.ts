@@ -10,19 +10,17 @@ const friendsPhrases = [
   '你踩我，那你就是坏人！',
   '这把我如果是坏人，我把火机吃了。',
   '你这个发言显然没有逻辑啊！',
-  '我觉得陈欣的发言很正啊。',
   '稳啦！！',
   '车上有坏人，我反对。',
   '你杀我呀，来，你杀我！',
-  '游戏可以输，Dennis必须死！',
-  '游戏可以输，熊叔必须死！',
 ];
 
 test('shared room-chat phrases prepend the friends phrases and retain the existing shortcuts', async () => {
   assert.deepEqual(ROOM_CHAT_PHRASES.slice(0, friendsPhrases.length), friendsPhrases);
   assert.ok(ROOM_CHAT_PHRASES.every(phrase => !/[;；]/.test(phrase)));
-  assert.equal(ROOM_CHAT_PHRASES.length, 22);
-  assert.equal(new Set(ROOM_CHAT_PHRASES).size, 22);
+  assert.ok(ROOM_CHAT_PHRASES.every(phrase => !/(Dennis|熊叔|陈欣)/.test(phrase)));
+  assert.equal(ROOM_CHAT_PHRASES.length, 19);
+  assert.equal(new Set(ROOM_CHAT_PHRASES).size, 19);
   assert.equal(ROOM_CHAT_PHRASES[friendsPhrases.length], '我是取经好人');
   assert.equal(ROOM_CHAT_PHRASES.at(-1), '相信我，我带飞');
   const panel = new PlayerPanel({} as any, { id: 'local-user', nickname: '行者' });

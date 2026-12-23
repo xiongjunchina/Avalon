@@ -1682,7 +1682,7 @@ export function GamePanel({
             <div className="chronicle-scroll-body">{g.rounds.length === 0 ? (
               <p className="muted">尚无已完成的组队提案。</p>
             ) : (
-              <BattleHistory rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={replayActions} />
+              <BattleHistory compact rounds={g.rounds} players={publicPlayers} anonymous={ended ? false : room.settings.anonymousTeamVote} replay={ended} userId={userId} brawlActions={replayActions} />
             )}
             <ExtensionHistory game={g} name={name} />
             </div>

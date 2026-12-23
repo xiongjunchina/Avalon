@@ -24,5 +24,5 @@ test('font alignment loads only the existing font subpackage once and never HD a
   const retry=installWebFonts({loadFont:path=>{paths.push(path);return path;},loadSubpackage:o=>{packages.push(o.name);o.success();}});
   retry();
   assert.deepEqual(packages,['web-fonts']);
-  assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf','web-fonts/display.ttf','web-fonts/sans700.ttf','web-fonts/homeInterface.ttf']);
+  assert.deepEqual(paths,['art/fonts/calligraphy.ttf','art/fonts/sans.ttf','web-fonts/sans700.ttf']);
 });

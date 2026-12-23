@@ -65,7 +65,7 @@ const artwork = createArtwork(wx, () => render(), baseUrl);
 const api = new MiniGameApi(platform, baseUrl);
 const nativeVoice = new NativeVoice(wx, async roomId => api.request<VoiceTicket>(`/rooms/${roomId}/wechat-voice-ticket`, { code: await platform.login() }), () => render(), MINI_GAME_VOICE_ENABLED,async (roomId, body) => (await api.request<{playerIds:(string|null)[]}>(`/rooms/${roomId}/wechat-voice-members`, body)).playerIds);
 const knownAccounts = new KnownAccounts(platform);
-const sound = new MiniGameSound(platform, baseUrl, text => { notice = text; render(); });
+const sound = new MiniGameSound(platform, baseUrl, text => showNotice(text));
 const invites = new InviteInbox();
 const copyText=(text:string)=>new Promise<void>((resolve,reject)=>{
   if(!wx.setClipboardData){reject(Error('当前设备不支持复制'));return;}
@@ -98,7 +98,22 @@ let connectionStatus = '';
 let error = '';
 let notice = '';
 const copiedNotice=new TimedNotice(()=>notice,value=>{notice=value;},()=>render());
+const timedNotice=new TimedNotice(()=>notice,value=>{notice=value;},()=>render(),undefined,undefined,4000);
+const timedError=new TimedNotice(()=>error,value=>{error=value;},()=>render(),undefined,undefined,5000);
 let announcement = '';
+let dismissedAnnouncement = '';
+const timedAnnouncement=new TimedNotice(()=>announcement,value=>{announcement=value;},()=>render(),undefined,undefined,6000);
+function showNotice(text:string,delay=4000){copiedNotice.clear();timedNotice.show(text,delay);}
+function showError(text:string,delay=5000){
+  // Keep login/form errors readable until the user edits or closes; auto-dismiss in-room/game alerts.
+  if(view==='lobby'||view==='game'||view==='practice')timedError.show(text,delay);
+  else{timedError.clear();error=text;render();}
+}
+function showAnnouncement(text:string){
+  if(!text||text.includes('欢迎光临')||text===dismissedAnnouncement){timedAnnouncement.clear();announcement='';render();return;}
+  if(view==='lobby'||view==='game'||view==='practice')timedAnnouncement.show(text,6000);
+  else{timedAnnouncement.clear();announcement=text;render();}
+}
 let pendingConfirm: { label: string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
 let rows: HitRegion[] = [];
 let scroll = 0;
@@ -125,7 +140,7 @@ function openLogin(intent?: 'create' | 'join') {
   loginAccepted = false;
   authMode = 'create';
   authIntent = intent;
-  error = ''; notice = ''; scroll = 0;
+  error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); scroll = 0;
   render();
 }
 let authMode: 'create' | 'switch' = 'create';
@@ -335,7 +350,7 @@ function render(scrollOnly=false) {
   if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) countdownTimer = setTimeout(render, 1_000);
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
-function navigate(next: typeof view) { publicStatus=undefined;practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; pendingConfirm = undefined; render(); }
+function navigate(next: typeof view) { publicStatus=undefined;practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); pendingConfirm = undefined; render(); }
 
 function finishPrivacyAction(userId:string, message:string) {
   // The server has already revoked all sessions. Never resume or register here.
@@ -467,13 +482,13 @@ function connect(next: RoomView) {
     },
     status: value => { connectionStatus = value; if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
     busy: value => { commandBusy = value; render(); },
-    error: value => { error = describeMiniGameError(new Error(value)); render(); },
+    error: value => showError(describeMiniGameError(new Error(value))),
     message: message => {
-      if(message.type==='playerCodeChanged'&&user){user={...user,playerCode:message.playerCode};knownAccounts.remember(user);if(playerPanel)playerPanel.user=user;notice='管理员已更新你的仙友码';render();}
-      if (message.type === 'roomChat') { playerPanel?.onRoomChat(message);roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3800); }
-      if (message.type === 'directChat') { playerPanel?.onDirectChat(message); notice = `${message.fromUser.nickname}：${message.text}`; render(); }
+      if(message.type==='playerCodeChanged'&&user){user={...user,playerCode:message.playerCode};knownAccounts.remember(user);if(playerPanel)playerPanel.user=user;showNotice('管理员已更新你的仙友码');}
+      if (message.type === 'roomChat') { playerPanel?.onRoomChat(message);roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950); }
+      if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`); }
       if (message.type === 'roomInvitation') { invites.receive(message.roomCode, message.fromUser.nickname); render(); }
-      if (message.type === 'systemAnnouncement') { announcement = message.enabled ? message.text : ''; render(); }
+      if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
     ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
   } });
@@ -593,14 +608,14 @@ async function select(id: string) {
   if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
   if(id==='openReplay'&&room?.game&&playerPanel)return run(async()=>{previousView='game';await playerPanel!.openReplay(room!.game!.id,'back');navigate('player');});
   if(id==='switch'&&view==='player'){authMode='switch';switchCode='';recoveryCode='';navigate('entry');auxiliary='switchAccount';render();return;}
-  if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{const password=await edit(id,'输入新密码（4–8位字符），留空则关闭密码','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);notice='密码已更新，旧邀请链接已失效，请重新分享';});
+  if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{const password=await edit(id,'输入新密码（4–8位字符），留空则关闭密码','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);showNotice('密码已更新，旧邀请链接已失效，请重新分享');});
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;dedicatedReturn=auxiliary==='setupAccess'?'setupAccess':undefined;auxiliary='dedicated';scroll=0;});
   if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=dedicatedReturn;dedicatedReturn=undefined;render();return;}
   if(id==='creationPassword')return run(async()=>{const password=await edit(id,'输入入房密码（4–8位字符），留空则不设置','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；恢复账号还需私密密钥'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
-  if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else{notice=`请告知好友房间号 ${room.code}`;render();}return;}
+  if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
   if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{copiedNotice.show('房间号已复制');},fail:()=>{error='复制失败，请重试';render();}});return;}
   if (id === 'copyRoom' && room && wx.setClipboardData) { wx.setClipboardData({ data: invitationUrl(baseUrl,room.inviteKey??room.code), success: () => { copiedNotice.show('房间邀请链接已复制'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings={...entrySettings,voiceChatEnabled:id==='mode:voice'};render();return;}
@@ -623,8 +638,9 @@ async function select(id: string) {
     if(!account.recoveryCode&&account.id!==user?.id){authMode='switch';switchCode=account.playerCode;recoveryCode='';auxiliary='switchAccount';view='entry';scroll=0;render();return;}
     return run(async()=>{await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined;navigate('entry');if(!api.session.get())await api.login();user=await api.switchAccount(account.playerCode,account.id,account.recoveryCode);knownAccounts.remember(user);if(requirePassphraseChange())return;lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();const existing=await lobby.resume();if(existing)connect(existing);else navigate('entry');});
   }
-  if (id === 'notice' || id === 'error') { notice = ''; error = ''; render(); return; }
-  if (id === 'announcement') { announcement = ''; render(); return; }
+  if (id === 'notice') { copiedNotice.clear(); timedNotice.clear(); notice = ''; render(); return; }
+  if (id === 'error') { timedError.clear(); error = ''; render(); return; }
+  if (id === 'announcement') { if(announcement)dismissedAnnouncement=announcement; timedAnnouncement.clear(); announcement = ''; render(); return; }
   if (id === 'auxiliaryClose') {
     if(auxiliary==='switchAccount'){loginAccepted=false;nickname='';recoveryCode='';error='';}
     preferenceDraft=[];publicStatus=undefined;auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return;
@@ -810,19 +826,19 @@ async function select(id: string) {
       if (draft && !connection?.send(draft)) {
         gameUi.draftKey = undefined;
         syncGameUi(gameUi, room, !suspended, user.id);
-        error = describeMiniGameError(new Error(connection?.sendBlockedReason ?? 'NETWORK'));
-      }
-      render(); return;
+        showError(describeMiniGameError(new Error(connection?.sendBlockedReason ?? 'NETWORK')));
+      } else render();
+      return;
     }
     const command = gameAction(room, user, id, gameUi);
     if (!command && ['treasure:heartProtect','treasure:heartSabotage','treasure:guanyinSkip','treasure:tinStaff', 'treasure:guanyinMirror','treasure:bambooLots','treasure:savingHair', 'treasure:humanBag', 'treasure:jinguSeal', 'treasure:bananaFan'].includes(id)) {
-      error = '当前法宝不可用，或所选目标不符合条件'; render(); return;
+      showError('当前法宝不可用，或所选目标不符合条件'); return;
     }
     if (command && (['endGame','requestAbort','assassinate'].includes(command.type) || command.type==='voteAbort'&&command.payload.approve || id === 'earlyAttempt')) {
       const abort=['endGame','requestAbort','voteAbort'].includes(command.type);
       const underlay=gameUnderlay(room,user);
       pendingConfirm = { screen:abort?abortConfirmation(room,user,underlay):undefined,cancelExecute:abort&&room.game?.abortPoll?()=>{if(room&&user){const decline=gameAction(room,user,'rejectAbort',gameUi);if(decline)connection?.send(decline);}}:undefined,underlay,label: command.type === 'endGame' ? '结束游戏并关闭房间？' : command.type === 'assassinate' ? '确认刺杀所选目标？提交后不可撤回。' : id === 'earlyAttempt' ? '确认启用提前刺杀？刺错将立即判负。' : '确认处理结束申请？',
-        execute: () => { if (room && user) { const fresh = gameAction(room, user, id, gameUi); if (fresh && !connection?.send(fresh)) { error = '正在等待上一操作确认'; } } } };
+        execute: () => { if (room && user) { const fresh = gameAction(room, user, id, gameUi); if (fresh && !connection?.send(fresh)) { showError('正在等待上一操作确认'); } } } };
       render(); return;
     }
     if (command?.type === 'brawlCommand') {
@@ -869,7 +885,8 @@ platform.onShow(options => { try{wx.setPreferredFramesPerSecond?.(60);}catch{}su
 render();
 sound.activate();
 if (typeof wx.request === 'function') void extras.announcement().then(result => {
-  announcement = result.announcement.enabled ? result.announcement.text : '';
+  if(result.announcement.enabled)showAnnouncement(result.announcement.text);
+  else{timedAnnouncement.clear();announcement='';}
   freeAccess = result.freeAccessMode;
   render();
 }).catch(() => { /* The public notice must not block login or offline practice. */ });
