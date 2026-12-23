@@ -1079,7 +1079,7 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     const fontFace = home ? homeInterface : n.kind === 'input' || n.kind === 'tab' ? sans : isDirection || isCTA ? calligraphy : home && n.height > 38 && n.kind !== 'button' ? display : sans;
     if(home&&n.muted)shadow(ctx,'#4a381e',4,1);
     const fontWt = home || n.kind === 'input' ? '400' : home && n.height <= 36 ? '500' : '700';
-    lines.forEach((line, index) => text(ctx, line, cx+(home&&n.image&&n.badge!=='home-avatar'?12:0), n.y + (n.height - lines.length * 21) / 2 + 10 + index * 21, table ? n.width-4 : home&&n.muted?n.width-10:n.width-14, home ? n.fontSize??13 : n.badge==='utility'?clamp(12,viewportWidth*.034,14):table&&(n.fixed||n.badge==='table-toolbar')?(n.fontSize??(n.width<45?11:13)):isDirection?14.5:14, home&&n.muted?'#fff3cc':n.kind === 'input' ? theme.muted : n.id==='logout'?theme.danger:isCTA&&n.disabled?theme.muted:isDirection||isCTA?theme.accent:theme.text, 'center', fontFace, fontWt));
+    lines.forEach((line, index) => text(ctx, line, cx+(home&&n.image&&n.badge!=='home-avatar'?12:0), n.y + (n.height - lines.length * 21) / 2 + 10 + index * 21, table ? n.width-4 : home&&n.muted?n.width-2:n.width-14, home ? n.fontSize??13 : n.badge==='utility'?clamp(12,viewportWidth*.034,14):table&&(n.fixed||n.badge==='table-toolbar')?(n.fontSize??(n.width<45?11:13)):isDirection?14.5:14, home&&n.muted?'#fff3cc':n.kind === 'input' ? theme.muted : n.id==='logout'?theme.danger:isCTA&&n.disabled?theme.muted:isDirection||isCTA?theme.accent:theme.text, 'center', fontFace, fontWt));
     ctx.restore();
   }
 }

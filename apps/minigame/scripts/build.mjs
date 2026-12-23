@@ -62,9 +62,11 @@ export async function buildMiniGame({
     if (!name.startsWith('display')&&(name.endsWith('.ttf') || name.endsWith('-OFL.txt'))) await copyFile(join(minigameRoot, 'assets/fonts', name), join(outDir, 'art/fonts', name));
   for(const folder of ['scenes','roles','avatars','home']){
     const target=join(outDir,'art',folder);await mkdir(target,{recursive:true});
-    if(folder==='scenes')for(const name of ['pantao-table-portrait.webp','pantao-table-portrait.png'])await rm(join(target,name),{force:true});
+    if(folder==='scenes')for(const name of ['pantao-table-portrait.webp','pantao-table-portrait.png','dawn.jpg','pavilion.jpg','sword.jpg'])await rm(join(target,name),{force:true});
     for(const name of await readdir(join(minigameRoot,'assets/compatible',folder))){
       if(!/\.(jpg|png)$/.test(name))continue;
+      // dawn, pavilion and sword are byte-identical to gate.jpg; assets.ts aliases them to save ~283 KB in the 4 MB main package.
+      if(folder==='scenes'&&['dawn.jpg','pavilion.jpg','sword.jpg'].includes(name))continue;
       if(folder==='scenes'&&name==='pantao-table-perspective.png'){const data=await readFile(join(minigameRoot,'assets/compatible',folder,name));if(data.length>150*1024)throw Error('PERSPECTIVE_TABLE_OVER_BUDGET');if(!data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||data[25]!==3)throw Error('PERSPECTIVE_TABLE_MUST_BE_COMPACT_INDEXED_PNG');}
       await copyFile(join(minigameRoot,'assets/compatible',folder,name),join(target,name));
       if(name.endsWith('.jpg'))await rm(join(target,name.replace(/\.jpg$/,'.webp')),{force:true});

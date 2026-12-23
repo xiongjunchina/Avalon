@@ -39,7 +39,7 @@ export function createArtwork(runtime: WxRuntime, redraw: () => void, baseUrl = 
     cache.set(name, entry);
     image.onload = () => { entry.ready = true; revision++;redraw(); };
     image.onerror = () => { entry.retryAt = Date.now() + 30_000; };
-    const packagedName=name.replace(/\.webp$/,'.jpg');
+    const packagedName=name.replace(/\.webp$/,'.jpg').replace(/^scenes\/(dawn|pavilion|sword)\.jpg$/,'scenes/gate.jpg');
     image.src = name.startsWith('hd-art/') ? name : name.startsWith('data:') || name.startsWith('https:') ? name : name.startsWith('/art/') ? applicationUrl(baseUrl,name) : `art/${packagedName}`;
     return preview;
   } };

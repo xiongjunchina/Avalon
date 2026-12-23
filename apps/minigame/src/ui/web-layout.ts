@@ -218,9 +218,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('button','practice','🐒 幻境单人试玩 ›',w/2-72,actionsY+actionH+fg,144,practiceH,{fontSize:14});
     const linksY=actionsY+actionH+fg+practiceH+fg+1,linkSize=cssClamp(11,w*.0325,14),linkH=compact?34:38;
     const links=[['guide','玩法与角色'],[web.user?'account':'loginOpen','📜 功果簿'],[web.user?'logout':'loginOpen',web.user?'🚪 退出登录':'登录 / 注册']];
-    const widths=links.map(([,t])=>measureWebText(t!,linkSize,'home','400')+10),linkW=widths.reduce((a,b)=>a+b,0)+40;
+    const widths=links.map(([,t])=>measureWebText(t!,linkSize,'sans','400')+18),linkW=widths.reduce((a,b)=>a+b,0)+32;
     let linkX=(w-linkW)/2;add('label','footer-rule','',homePad,linksY-1,homeW,1);
-    links.forEach(([id,t],i)=>{add('button',id!,t!,linkX,linksY,widths[i]!,linkH,{muted:true,fontSize:linkSize});linkX+=widths[i]!;if(i<2){add('label','footer-dot:'+i,'·',linkX+4,linksY,12,linkH);linkX+=20;}});
+    links.forEach(([id,t],i)=>{add('button',id!,t!,linkX,linksY,widths[i]!,linkH,{muted:true,fontSize:linkSize});linkX+=widths[i]!;if(i<2){add('label','footer-dot:'+i,'·',linkX+2,linksY,12,linkH);linkX+=16;}});
     if(promotion)add('label','home-promotion','公测盛典 · 全特权限时免费畅玩中',homePad,linksY+linkH+4,homeW,13,{skin:'home-copy',fontSize:10});
     const last = nodes.filter(n=>n.id!=='home-duel').reduce((max, node) => Math.max(max, node.y + node.height), 0);
     const maxScroll = Math.max(0, last - bottom);
