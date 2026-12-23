@@ -243,3 +243,72 @@ test('voice refuses native join without an exit API and releases a late join aft
   complete();await waitTurn();
   assert.equal(exits,2);assert.ok(!v.joined&&v.microphoneMuted);
 });
+
+test('stale server voice presence re-attests without rejoining VoIP and preserves tags across transient errors',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:10_000});
+  let tickets=0,joins=0,rejectMode:'none'|'network'|'identity'='none';
+  const nonces:string[]=[];
+  const v=new NativeVoice({
+    ...privacyGranted,authorize:o=>o.success(),
+    joinVoIPChat:o=>{joins++;o.success({openIdList:['wx-a','wx-b']});},
+    exitVoIPChat:o=>o.success(),
+  },async()=>{
+    tickets++;
+    return {groupId:'g',nonceStr:'n'+tickets,timeStamp:1,signature:'s'};
+  },()=>{},true,async(_,body)=>{
+    if(body.leave)return [];
+    nonces.push(body.nonceStr);
+    if(rejectMode==='network')throw Error('NETWORK_TIMEOUT');
+    if(rejectMode==='identity'&&body.nonceStr==='n1')throw Error('WECHAT_VOICE_IDENTITY');
+    return ['player-a','player-b'];
+  });
+  v.syncRoom('r',6);await v.join();
+  assert.equal(joins,1);assert.equal(tickets,1);
+  assert.deepEqual(v.playerStates,{'player-a':'live','player-b':'live'});
+
+  // Transient network failure must keep resolved badges alive and retry in 5s.
+  rejectMode='network';
+  t.mock.timers.tick(45_000);await waitTurn();
+  assert.deepEqual(v.playerStates,{'player-a':'live','player-b':'live'});
+  assert.equal(tickets,1);
+  rejectMode='none';
+  t.mock.timers.tick(5_000);await waitTurn();
+  assert.deepEqual(v.playerStates,{'player-a':'live','player-b':'live'});
+
+  // Expired/restarted server presence (403 WECHAT_VOICE_IDENTITY) must re-attest
+  // a fresh nonce via ticket() without rejoining wx.joinVoIPChat and recover tags immediately.
+  rejectMode='identity';
+  t.mock.timers.tick(45_000);await waitTurn();await waitTurn();
+  assert.equal(joins,1);
+  assert.equal(tickets,2);
+  assert.deepEqual(nonces.slice(-2),['n1','n2']);
+  assert.deepEqual(v.playerStates,{'player-a':'live','player-b':'live'});
+  await v.leave();
+});
+
+test('rebind on WECHAT_VOICE_IDENTITY obeys a 60s cooldown and clears badges on persistent refusal',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:10_000});
+  let tickets=0,failIdentity=false;
+  const v=new NativeVoice({
+    ...privacyGranted,authorize:o=>o.success(),
+    joinVoIPChat:o=>o.success({openIdList:['wx-a','wx-b']}),
+    exitVoIPChat:o=>o.success(),
+  },async()=>{
+    tickets++;
+    return {groupId:'g',nonceStr:'n'+tickets,timeStamp:1,signature:'s'};
+  },()=>{},true,async(_,body)=>{
+    if(body.leave)return [];
+    if(failIdentity)throw Error('WECHAT_VOICE_IDENTITY');
+    return ['player-a','player-b'];
+  });
+  v.syncRoom('r',6);await v.join();
+  assert.deepEqual(v.playerStates,{'player-a':'live','player-b':'live'});
+  failIdentity=true;
+  t.mock.timers.tick(45_000);await waitTurn();await waitTurn();
+  assert.equal(tickets,2);
+  assert.deepEqual(v.playerStates,{});
+  // Next 45s retry is still inside the 60s cooldown window — must not call ticket() again.
+  t.mock.timers.tick(45_000);await waitTurn();
+  assert.equal(tickets,2);
+  await v.leave();
+});

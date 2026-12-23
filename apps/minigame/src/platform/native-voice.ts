@@ -1,7 +1,8 @@
 type Callbacks<T = void> = { success(value: T): void; fail?(error: unknown): void };
 export type VoiceTicket = { groupId: string; nonceStr: string; timeStamp: number; signature: string };
 type ResolveMembers = (roomId:string, input:{nonceStr:string;openIdList:string[];leave?:boolean})=>Promise<(string|null)[]>;
-type VoiceMapping = { nonceStr:string; busy:boolean; timer?:ReturnType<typeof setTimeout> };
+type VoiceMapping = { nonceStr:string; busy:boolean; timer?:ReturnType<typeof setTimeout>; rebindAfter?:number };
+const TRANSIENT_VOICE_ERROR = /^(?:NETWORK(?:_[A-Z]+)?|RATE_LIMITED|HTTP_5\d\d)$/;
 export interface NativeVoiceRuntime {
   requirePrivacyAuthorize?(options: Callbacks): void;
   authorize?(options: Callbacks & { scope: 'scope.record' }): void;
@@ -41,15 +42,18 @@ export class NativeVoice {
     if(!this.joined)return {};const speakers=new Set(this.speakerIds);
     return Object.fromEntries(this.memberIds.filter(id=>this.identities.has(id)).map(id=>[this.identities.get(id)!,speakers.has(id)?'speaking':'live']));
   }
-  private async refreshIdentities(retry=true){
+  private async refreshIdentities(retry=true, canRebind=true){
     const call=this.mapping;
     if(!this.resolveMembers||!call||call.busy||!this.joined||!this.roomId)return;
     clearTimeout(call.timer);
     call.busy=true;
+    const roomId=this.roomId;
     const openIdList=this.memberIds;
     let retrySoon=false;
+    let retryDelay:number|undefined;
+    let rebound=false;
     try{
-      const ids=await this.resolveMembers(this.roomId,{nonceStr:call.nonceStr,openIdList});
+      const ids=await this.resolveMembers(roomId,{nonceStr:call.nonceStr,openIdList});
       if(call!==this.mapping||openIdList!==this.memberIds)return;
       if(!Array.isArray(ids)||ids.length!==openIdList.length)return;
       this.identities.clear();
@@ -57,16 +61,38 @@ export class NativeVoice {
       // A new peer may see us before we see them. Retry once, not on every speaker event.
       retrySoon=retry&&ids.includes(null);
       this.changed();
-    }catch{
-      // Servers predating scoped mapping cannot resolve speakers. Never fall
-      // back to an unscoped GET or break a working native call.
-      if(call===this.mapping){this.identities.clear();this.changed();}
+    }catch(error){
+      const code=error instanceof Error?error.message:'';
+      if(code==='WECHAT_VOICE_IDENTITY'&&canRebind&&call===this.mapping&&this.joined&&this.roomId===roomId&&Date.now()>=(call.rebindAfter??0)){
+        // A server restart or background expiry (>15m) invalidates the in-memory
+        // presence nonce while the native WeChat audio call keeps running. Re-attest
+        // identity via ticket() without disrupting or rejoining wx.joinVoIPChat.
+        call.rebindAfter=Date.now()+60_000;
+        try{
+          const fresh=await this.ticket(roomId);
+          if(call===this.mapping&&this.joined&&this.roomId===roomId){
+            call.nonceStr=fresh.nonceStr;
+            rebound=true;
+          }
+        }catch(rebindError){
+          const rebindCode=rebindError instanceof Error?rebindError.message:'';
+          if(call===this.mapping&&!TRANSIENT_VOICE_ERROR.test(rebindCode)){this.identities.clear();this.changed();}
+          else if(call===this.mapping)retryDelay=5_000;
+        }
+      }else if(TRANSIENT_VOICE_ERROR.test(code)){
+        // Preserve already-verified speaker badges during transient network blips.
+        retryDelay=5_000;
+      }else if(call===this.mapping){
+        // Servers predating scoped mapping or explicit refusal cannot resolve speakers.
+        // Never fall back to an unscoped GET or break a working native call.
+        this.identities.clear();this.changed();
+      }
     }finally{
       call.busy=false;
       if(call===this.mapping){
-        if(openIdList!==this.memberIds)void this.refreshIdentities();
+        if(rebound||openIdList!==this.memberIds)void this.refreshIdentities(!rebound||retry,!rebound);
         else{
-          call.timer=setTimeout(()=>void this.refreshIdentities(!retrySoon),retrySoon?1500:45000);
+          call.timer=setTimeout(()=>void this.refreshIdentities(!retrySoon),retryDelay??(retrySoon?1500:45000));
           call.timer.unref?.();
         }
       }
