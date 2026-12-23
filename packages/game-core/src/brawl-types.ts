@@ -62,6 +62,17 @@ export const ROLE_CONFIG: Record<number, Role[]> = {
 export const usesFourRedClassicNine = (count: number, version: string) =>
   count === 9 && Number(version.match(/-v(\d+)$/)?.[1] ?? 0) >= 9;
 
+export const isBrawlV3OrLater = (version?: string): boolean => {
+  const n = Number(version?.match(/^brawl-v(\d+)$/)?.[1] ?? 0);
+  return Number.isFinite(n) && n >= 3;
+};
+
+/** New brawl games (brawl-v4+) replace Bai Longma's extra-seat skill with swap-in 【化龙出渊】. */
+export const isHualongBrawl = (version?: string): boolean => {
+  const n = Number(version?.match(/^brawl-v(\d+)$/)?.[1] ?? 0);
+  return Number.isFinite(n) && n >= 4;
+};
+
 export function classicRolesFor(playerCount: number, rulesetVersion = RULESET_VERSION): Role[] {
   if (playerCount === 9 && !usesFourRedClassicNine(playerCount, rulesetVersion)) return LEGACY_NINE_ROLES;
   return ROLE_CONFIG[playerCount] ?? [];

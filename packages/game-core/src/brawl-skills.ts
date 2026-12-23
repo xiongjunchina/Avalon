@@ -26,6 +26,7 @@ import {
   canSafelyBanPlayer,
   collectMissionBannedPlayerIds,
   getActiveOrdealId,
+  isPlayerBannedFromMission,
   shouldHideFailureCountInReport,
   triggerDapengExclude,
 } from './brawl-ordeals.js';
@@ -33,6 +34,7 @@ import {
   captain,
   failuresRequired,
   getLiveMissionTeam,
+  isBrawlV3OrLater,
   missionSizesFor,
   requireRule,
   RuleError,
@@ -49,7 +51,7 @@ function reachableMissionBans(g: GameState): Set<string>[] {
   // ends. Skill bans and extra seats persist during all such rotations.
   const remainingRejections = Math.max(0, BRAWL_MAX_REJECTIONS_BEFORE_FORCE - g.rejectionCount);
   const hasSleeveRotation = Object.values(g.brawl?.playerStates ?? {}).some(
-    player => !player.skillUsed && getEffectiveSkillRole(player)?.skill.skillId === 'xiuli_qiankun',
+    player => !player.skillUsed && getEffectiveSkillRole(player, g.rulesetVersion)?.skill.skillId === 'xiuli_qiankun',
   );
   const captainCount = Math.min(g.captainOrder.length, 1 + remainingRejections + Number(hasSleeveRotation));
   return Array.from({ length: captainCount }, (_, offset) => collect(
@@ -77,12 +79,25 @@ type SkillBlock = {code:string; reason:string};
 
 // Both the private controls and the command handler use these checks. The
 // handler must re-evaluate on the authoritative snapshot before any effects.
-function phaseBlock(g:GameState, skillId:string): SkillBlock | undefined {
+function phaseBlock(g:GameState, skillId:string, casterId?:string): SkillBlock | undefined {
   if (g.phase==='finished' || g.phase==='aborted') return {code:'WRONG_PHASE', reason:'对局已终局'};
   if (g.phase==='dealing') return {code:'DEAL_PENDING', reason:'正在发牌，请等待身份开放后施展法宝'};
   if (voteSkills.has(skillId)) {
     if (g.phase==='mission' || g.phase==='assassination') return {code:'WRONG_PHASE',reason:'仅在组队及表决阶段可用'};
     if (g.rejectionCount>=BRAWL_MAX_REJECTIONS_BEFORE_FORCE) return {code:'FORCED_LAUNCH_NO_VOTE',reason:'2次流局强行发车，无须表决'};
+  } else if (skillId==='hualong_chuyuan') {
+    if (!['discussion','team_vote'].includes(g.phase)) return {code:'WRONG_PHASE',reason:'仅在论道或表决阶段可用'};
+    if (g.rejectionCount>=BRAWL_MAX_REJECTIONS_BEFORE_FORCE) return {code:'FORCED_LAUNCH_NO_VOTE',reason:'2次流局强行发车，无法替位换队'};
+    const round=g.rounds.at(-1);
+    if (!round || round.mission!==g.mission || round.vote || round.result || round.cancellation) {
+      return {code:'WRONG_PHASE',reason:'当前提案无法替位换队'};
+    }
+    if (casterId) {
+      if (getLiveMissionTeam(g).includes(casterId)) return {code:'ALREADY_ON_TEAM',reason:'你已在车队中，无法替位'};
+      if (isPlayerBannedFromMission(casterId, { ...g.brawl, mission: g.mission, captainId: captain(g) })) {
+        return {code:'CASTER_BANNED',reason:'你本难被禁选，无法替位出征'};
+      }
+    }
   } else if (skillId==='longma_fuzhong') {
     if (!['role_reveal','proposing','discussion'].includes(g.phase)) return {code:'WRONG_PHASE',reason:'仅在挑选队员阶段可用'};
     if (!canAddLongmaSeat(g)) return {code:'TOO_MANY_BANNED',reason:'本难组队或轮换领队后可能缺人，无法增加席位'};
@@ -94,7 +109,7 @@ function phaseBlock(g:GameState, skillId:string): SkillBlock | undefined {
   if (skillId==='zhaoyao_baojing' && !getLiveMissionTeam(g).length) {
     return {code:'TEAM_NOT_READY',reason:'需先有队员入选车队后方可照妖'};
   }
-  if (g.rulesetVersion==='brawl-v3' && ['daofa_dianhua','jiashe_leiyin'].includes(skillId)) {
+  if (isBrawlV3OrLater(g.rulesetVersion) && ['daofa_dianhua','jiashe_leiyin'].includes(skillId)) {
     const reason='第 2 难起，点将或论道时可以传信';
     if (g.mission<2) return {code:'MISSION_NOT_REACHED',reason};
     if (g.phase!=='proposing' && g.phase!=='discussion') return {code:'WRONG_PHASE',reason};
@@ -106,6 +121,11 @@ function phaseBlock(g:GameState, skillId:string): SkillBlock | undefined {
 function targetBlock(g:GameState, caster:string, skillId:string, id:string, bans:Set<string>[]): SkillBlock | undefined {
   if (['wuxingshan_zhang','yishan_yading'].includes(skillId) && id===caster) {
     return {code:'CANNOT_TARGET_SELF',reason:'你自己·不可选'};
+  }
+  if (skillId==='hualong_chuyuan') {
+    if (id===caster) return {code:'CANNOT_TARGET_SELF',reason:'你自己·不可选'};
+    if (id===captain(g)) return {code:'CANNOT_BAN_CAPTAIN',reason:'队长·不可替'};
+    if (!getLiveMissionTeam(g).includes(id)) return {code:'NOT_ON_TEAM',reason:'未在车队中'};
   }
   if (['dakou_tuntian','pansi_jiejian'].includes(skillId)) {
     if (id===captain(g)) return {code:'CANNOT_BAN_CAPTAIN',reason:'队长·不可禁'};
@@ -135,10 +155,10 @@ export function getEligibleSkillTargetPlayers(
 export function computeSkillControl(g: GameState, userId: string): BrawlSkillControlState | undefined {
   const playerState=g.brawl?.playerStates?.[userId];
   if (!playerState) return;
-  const skill=getEffectiveSkillRole(playerState)?.skill;
+  const skill=getEffectiveSkillRole(playerState, g.rulesetVersion)?.skill;
   if (!skill || skill.actionType==='passive' || skill.skillId==='sanmei_zhenhuo') return;
   const skillId=skill.skillId;
-  const block=phaseBlock(g,skillId);
+  const block=phaseBlock(g,skillId,userId);
   if (g.phase==='finished' || g.phase==='aborted') {
     return {visible:false,canCast:false,blockedReason:block?.reason,requiresTarget:false};
   }
@@ -167,7 +187,7 @@ function withdrawBrawlProposal(g: GameState, bannedId?: string): boolean {
   const round = g.rounds.at(-1);
   if (!round || round.mission !== g.mission || round.vote || round.result || round.cancellation ||
       (bannedId && !round.team.includes(bannedId))) return false;
-  if (g.rulesetVersion === 'brawl-v3') {
+  if (isBrawlV3OrLater(g.rulesetVersion)) {
     round.cancellation = bannedId ? 'member_banned' : 'team_disbanded';
     if (round.militaryWager) round.wagerCancelled = true;
   } else if (bannedId) {
@@ -182,6 +202,43 @@ function withdrawBrawlProposal(g: GameState, bannedId?: string): boolean {
   g.teamVotes = {};
   delete g.teamVoteStartedAt;
   return true;
+}
+
+function refundMissionSkillsTargetingPlayer(g: GameState, targetId: string, reasonLabel: string): void {
+  if (!g.brawl) return;
+  const brawl = g.brawl;
+  const secrets = ensureBrawlSecrets(brawl);
+  const roundNumber = g.rounds.at(-1)?.number ?? (g.rounds.length || 1);
+  const refundOne = (roleId: string, clearFn: () => void) => {
+    const actor = g.players.find(p => hasBrawlSkillRole(brawl.playerStates?.[p.id], roleId));
+    clearFn();
+    if (!actor || !brawl.playerStates) return;
+    const ps = brawl.playerStates[actor.id];
+    const roleDef = BRAWL_ROLE_REGISTRY[roleId];
+    if (ps) ps.skillUsed = false;
+    setBrawlPrivateReceipt(
+      brawl,
+      actor.id,
+      `♻️ 因目标被${reasonLabel}，你的【${roleDef?.skill.skillName ?? '法宝'}】已自动退还保留，可在后续出征车队确定后再次施展！`,
+    );
+    recordBrawlReplayAction(brawl, {
+      roundNumber,
+      mission: g.mission,
+      phase: 'team_voting',
+      actorId: actor.id,
+      actorSeat: actor.seat,
+      actorNickname: actor.nickname,
+      roleId,
+      roleName: roleDef?.name ?? roleId,
+      skillName: roleDef?.skill.skillName ?? '法宝',
+      outcome: 'miss',
+      detail: `因目标被${reasonLabel}，先前锁定的【${roleDef?.skill.skillName ?? '法宝'}】未消耗并已自动退还保留。`,
+    });
+  };
+  if (secrets.guanyinGanluTargetId === targetId) refundOne('guanyin_pusa', () => { secrets.guanyinGanluTargetId = undefined; });
+  if (secrets.jinjiaoHuluTargetId === targetId) refundOne('jinjiao_dawang', () => { secrets.jinjiaoHuluTargetId = undefined; });
+  if (secrets.yutuMihunTargetId === targetId) refundOne('yutu_jing', () => { secrets.yutuMihunTargetId = undefined; });
+  if (secrets.baiyanDuchaTargetId === targetId) refundOne('baiyan_mojun', () => { secrets.baiyanDuchaTargetId = undefined; });
 }
 
 export function refundArmedMissionSkillsOnProposalAbort(g: GameState, reasonLabel: string): void {
@@ -237,14 +294,14 @@ export function executeBrawlSkill(
   const playerState = g.brawl.playerStates[userId];
   requireRule(playerState, 'PLAYER_NOT_FOUND');
   requireRule(!playerState.skillUsed, 'SKILL_ALREADY_USED');
-  const role = getEffectiveSkillRole(playerState);
+  const role = getEffectiveSkillRole(playerState, g.rulesetVersion);
   requireRule(role, 'ROLE_NOT_FOUND');
   requireRule(skillId === role.skill.skillId, 'INVALID_SKILL');
   // Passive vision and the assassin's dedicated command are never casts.
   // Reject before the interception logic can consume an active relic.
   requireRule(role.skill.actionType !== 'passive' && skillId !== 'sanmei_zhenhuo', 'INVALID_SKILL');
 
-  const phaseError=phaseBlock(g,skillId);
+  const phaseError=phaseBlock(g,skillId,userId);
   if (phaseError) throw new RuleError(phaseError.code);
 
   const currentRoundNumber = g.phase === 'proposing'
@@ -267,7 +324,7 @@ export function executeBrawlSkill(
     const error=targetBlock(g,userId,skillId,targetPlayer.id,banSkills.has(skillId) ? reachableMissionBans(g) : []);
     if (error) throw new RuleError(error.code);
   }
-  const newRules = g.rulesetVersion === 'brawl-v3';
+  const newRules = isBrawlV3OrLater(g.rulesetVersion);
 
   // 太上老君金刚琢拦截红方主动法宝
   if (playerState.camp === 'red' && g.brawl.laojunZhuoActive) {
@@ -435,6 +492,28 @@ export function executeBrawlSkill(
       g.brawl,
       userId,
       `🍑 第 ${g.mission} 难九转仙桃已赐下护体：本难若出现失败牌，将有 ${Math.round(BRAWL_SKILL_PROBS.WANGMU_PARDON * 100)}% 概率化解 1 败（流局自动退还）！`,
+    );
+  } else if (role.skill.skillId === 'hualong_chuyuan') {
+    requireRule(targetPlayer, 'TARGET_REQUIRED');
+    const round = g.rounds.at(-1);
+    requireRule(round && round.mission === g.mission && !round.vote && !round.result && !round.cancellation, 'WRONG_PHASE');
+    const idx = round.team.indexOf(targetPlayer.id);
+    requireRule(idx >= 0, 'NOT_ON_TEAM');
+    round.team = [...round.team];
+    round.team[idx] = userId;
+    if (g.draftTeam) g.draftTeam = { ...g.draftTeam, playerIds: [...round.team] };
+    g.teamVotes = {};
+    // Preserve mandatory abstentions from active control skills so the fresh vote cannot deadlock.
+    if (g.brawl.imprisonedTargetId) g.teamVotes[g.brawl.imprisonedTargetId] = 'abstain';
+    if (g.brawl.yishanTargetId) g.teamVotes[g.brawl.yishanTargetId] = 'abstain';
+    g.phase = 'team_vote';
+    refundMissionSkillsTargetingPlayer(g, targetPlayer.id, '白龙马化龙出渊替下');
+    const actorP = g.players.find(p => p.id === userId);
+    customSummary = `白龙马【化龙出渊】：将【${targetPlayer.seat}号 · ${targetPlayer.nickname}】请下车队，由【${actorP?.seat ?? ''}号 · ${actorP?.nickname ?? ''}】顶替出征！已清空已投选票，锁定新阵容进入表决（不增加流局计数）。`;
+    setBrawlPrivateReceipt(
+      g.brawl,
+      userId,
+      `🐉 第 ${g.mission} 难化龙出渊已生效：已将【${targetPlayer.seat}号 · ${targetPlayer.nickname}】请下车队并由你顶替出征，已清空选票并锁定新阵容重新表决！`,
     );
   } else if (role.skill.skillId === 'longma_fuzhong') {
     g.brawl.extraSeatLimit = LONGMA_EXTRA_SEATS;
@@ -917,7 +996,7 @@ export function resolveMissionSkillEffects(
   }
 
   // Persisted v2 games resolve the illusion before rescues. v3 waits for the final ruling.
-  if (g.rulesetVersion !== 'brawl-v3' && secrets.baiguLijianArmed) {
+  if (!isBrawlV3OrLater(g.rulesetVersion) && secrets.baiguLijianArmed) {
     secrets.baiguLijianArmed = false;
     const baiguPlayer = g.players.find(p => hasBrawlSkillRole(brawl?.playerStates?.[p.id], 'bai_gujing'));
     if (failures >= failuresRequired(g)) {
@@ -1153,7 +1232,7 @@ export function resolveMissionSkillEffects(
 export function reportFailureCount(g: GameState, round: RoundView, result: { failures: number; passed: boolean }): number {
   const brawl = g.brawl;
   const secrets = brawl?.secrets;
-  if (g.rulesetVersion !== 'brawl-v3' || !brawl || !secrets?.baiguLijianArmed) return result.failures;
+  if (!isBrawlV3OrLater(g.rulesetVersion) || !brawl || !secrets?.baiguLijianArmed) return result.failures;
   secrets.baiguLijianArmed = false;
   const actor = g.players.find(p => hasBrawlSkillRole(brawl.playerStates?.[p.id], 'bai_gujing'));
   const applied = !result.passed && result.failures < round.team.length && !shouldHideFailureCountInReport(brawl.ordeals);

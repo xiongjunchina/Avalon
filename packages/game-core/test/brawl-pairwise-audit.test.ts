@@ -10,10 +10,11 @@ const players = Array.from({ length: 12 }, (_, i) => ({ id: `p${i + 1}`, seat: i
 const online = players.map(player => player.id);
 const act = (game: GameState, actor: string, type: Command['type'], payload: Command['payload'] = {}) => transition(game, actor, { type, payload }, online);
 
-function roster(game: GameState): string[] {
+function roster(game: GameState, avoidIds: Set<string> = new Set()): string[] {
   const bans = collectMissionBannedPlayerIds({ ...game.brawl, mission: game.mission, captainId: captain(game) });
   const size = missionSizesFor(12, true)[game.mission - 1] + (game.brawl?.extraSeatLimit ?? 0);
-  const ids = online.filter(id => !bans.has(id)).slice(0, size);
+  const eligible = online.filter(id => !bans.has(id));
+  const ids = [...eligible.filter(id => !avoidIds.has(id)), ...eligible.filter(id => avoidIds.has(id))].slice(0, size);
   assert.equal(ids.length, size, 'a legally available pair must leave enough eligible seats');
   return ids;
 }
@@ -57,8 +58,9 @@ for (let first = 0; first < active.length; first++) for (let second = first + 1;
         let game = fixture(pair[0].id, pair[1].id);
         const attempted = new Set<string>();
         const actors = pair.map(role => ({ role, id: game.players.find(player => game.brawlRoles![player.id] === role.id)!.id }));
+        const avoidFor = () => new Set(actors.filter(a => a.role.id === 'bai_longma' && !attempted.has(a.id)).map(a => a.id));
         for (let step = 0; game.mission === 2 && step < 80; step++) {
-          if (game.phase === 'proposing' && !game.draftTeam) game = act(game, captain(game), 'updateTeamDraft', { playerIds: roster(game), direction: 'counterclockwise' });
+          if (game.phase === 'proposing' && !game.draftTeam) game = act(game, captain(game), 'updateTeamDraft', { playerIds: roster(game, avoidFor()), direction: 'counterclockwise' });
           for (const actor of actors) {
             if (attempted.has(actor.id)) continue;
             const control = projectGame(game, actor.id).selfBrawl?.skillControl;
@@ -72,7 +74,7 @@ for (let first = 0; first < active.length; first++) for (let second = first + 1;
           assert.equal(view.brawl?.secrets, undefined);
           assert.equal(view.brawl?.playerStates, undefined);
           assert.equal(view.brawl?.replayTimeline, undefined);
-          if (game.phase === 'proposing') game = act(game, captain(game), 'proposeTeam', { playerIds: roster(game), direction: 'counterclockwise' });
+          if (game.phase === 'proposing') game = act(game, captain(game), 'proposeTeam', { playerIds: roster(game, avoidFor()), direction: 'counterclockwise' });
           else if (game.phase === 'discussion') game = act(game, captain(game), 'startTeamVote');
           else if (game.phase === 'team_vote') {
             const id = online.find(id => !(id in game.teamVotes));

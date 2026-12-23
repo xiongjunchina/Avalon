@@ -146,7 +146,7 @@ test('legacy and concurrent double-vote snapshots merge without duplicate weight
 });
 
 for (const role of activeRoles) test(`${role.id}: activation changes the intended state and the roster can still vote and resolve a mission`, () => {
-  let game = fixture(role.id);
+  let game = fixture(role.id, role.id === 'bai_longma' ? 'discussion' : 'proposing');
   const originalRandom = Math.random;
   try {
     Math.random = () => 0.1;
@@ -164,7 +164,7 @@ for (const role of activeRoles) test(`${role.id}: activation changes the intende
       case 'li_tianwang': assert.deepEqual(secrets.zhaoyaoResult?.teamPlayerIds, ['p1', 'p2', 'p3', 'p4']); break;
       case 'zhu_bajie': assert.equal(brawl.zhubajieDaodaArmed, true); assert.match(projectGame(game, 'p5').selfBrawl!.generalFeedback!, /本次组队表决/); break;
       case 'sha_wujing': assert.equal(brawl.shawujingBaozhangArmed, true); assert.match(projectGame(game, 'p5').selfBrawl!.generalFeedback!, /本次组队表决/); break;
-      case 'bai_longma': assert.equal(brawl.extraSeatLimit, 1); break;
+      case 'bai_longma': assert.deepEqual(game.rounds.at(-1)?.team, ['p1', 'p5', 'p3', 'p4']); assert.equal(game.phase, 'team_vote'); break;
       case 'bai_gujing': assert.equal(secrets.baiguLijianArmed, true); break;
       case 'zhizhu_jing': assert.equal(brawl.zhizhuBannedTargetId, 'p2'); break;
       case 'yutu_jing': assert.equal(secrets.yutuMihunTargetId, 'p2'); break;
@@ -179,10 +179,12 @@ for (const role of activeRoles) test(`${role.id}: activation changes the intende
       default: assert.fail(`Missing effect assertion for ${role.id}`);
     }
     assert.equal(projectGame(game, 'p9').brawl?.secrets, undefined, 'private effects stay hidden from bystanders');
-    const roster = role.id === 'bai_longma' ? ['p1', 'p3', 'p4', 'p6', 'p7'] : ['p1', 'p3', 'p4', 'p6'];
-    game = transition(game, captain(game), { type: 'proposeTeam', payload: { playerIds: roster, direction: 'counterclockwise' } }, online);
-    assert.equal(game.phase, 'discussion');
-    game = transition(game, captain(game), { type: 'startTeamVote', payload: {} }, online);
+    const roster = role.id === 'bai_longma' ? ['p1', 'p5', 'p3', 'p4'] : ['p1', 'p3', 'p4', 'p6'];
+    if (role.id !== 'bai_longma') {
+      game = transition(game, captain(game), { type: 'proposeTeam', payload: { playerIds: roster, direction: 'counterclockwise' } }, online);
+      assert.equal(game.phase, 'discussion');
+      game = transition(game, captain(game), { type: 'startTeamVote', payload: {} }, online);
+    }
     for (const id of online) if (!(id in game.teamVotes)) game = transition(game, id, { type: 'teamVote', payload: { approve: true } }, online);
     assert.equal(game.phase, 'mission');
     for (const id of roster) game = transition(game, id, { type: 'missionVote', payload: { success: true } }, online);

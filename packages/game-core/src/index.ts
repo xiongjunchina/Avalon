@@ -43,6 +43,7 @@ import {
   BRAWL_MISSION_SIZES,
   RuleError, requireRule, captain, teamOf, isEnded, failuresRequired,
   ROLE_CONFIG, RULESET_VERSION, teamSizeRange, usesFourRedClassicNine,
+  isBrawlV3OrLater, isHualongBrawl,
   missionSizesFor,
   getLiveMissionTeam,
 } from './brawl-types.js';
@@ -656,7 +657,7 @@ export function createGame(
 
     return {
       id,
-      rulesetVersion: 'brawl-v3',
+      rulesetVersion: 'brawl-v4',
       settings: { ...settings },
       players: sorted,
       roles,
@@ -829,7 +830,7 @@ function clearActiveWager(g: GameState, cancelled = false): void {
   const wager = g.brawl?.wager;
   if (!wager) return;
   const round = g.rounds.at(-1);
-  if (cancelled && g.rulesetVersion === 'brawl-v3' && round?.militaryWager &&
+  if (cancelled && isBrawlV3OrLater(g.rulesetVersion) && round?.militaryWager &&
       round.number === wager.activeRoundNumber && !round.result) round.wagerCancelled = true;
   delete wager.activeRoundNumber;
   delete wager.activeCaptainId;
@@ -842,7 +843,7 @@ function requireWagerCaptainOnTeam(g: GameState, captainId: string, team: string
 
 function cancelWager(g: GameState, round: RoundView, reason: string): void {
   if (!g.brawl) return;
-  if (g.rulesetVersion === 'brawl-v3') round.wagerCancelled = true;
+  if (isBrawlV3OrLater(g.rulesetVersion)) round.wagerCancelled = true;
   else delete round.militaryWager;
   if (g.brawl.wager?.activeRoundNumber === round.number) clearActiveWager(g);
   appendBattleEvent(g.brawl, 'wager_system', `【📜 军令状取消】${reason}，此车军令状取消，保留本局兑现机会。`,
@@ -1308,7 +1309,7 @@ export function transition(
 
           const reportedFailures = reportFailureCount(g, round, ordealResult);
           round.result = {
-            ...(g.rulesetVersion === 'brawl-v3' ? { settlement: {
+            ...(isBrawlV3OrLater(g.rulesetVersion) ? { settlement: {
               rawFailures: initialFailures, afterSkills: failures, effectiveFailures: ordealResult.failures, reportedFailures,
             }} : {}),
             passed: ordealResult.passed,
@@ -1655,6 +1656,9 @@ export function transition(
           rng,
         );
         if (phaseBeforeSkill === 'team_vote' && g.phase === 'proposing') clearBrawlVoteEffects(g, 'cancelled');
+        if (payload.skillId === 'hualong_chuyuan' && g.phase === 'team_vote') {
+          g.teamVoteStartedAt = new Date(context.now).toISOString();
+        }
         if (shouldCheckTeamVoteComplete && g.phase === 'team_vote') {
           if (Object.keys(g.teamVotes).length === g.players.length) {
             resolveTeamVoteIfComplete(g, context, rng);
@@ -1866,6 +1870,7 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
       undefined,
       g.players,
       skillControl,
+      g.rulesetVersion,
     );
   }
 

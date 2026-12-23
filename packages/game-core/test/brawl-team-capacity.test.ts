@@ -51,6 +51,7 @@ function deal(scenario: keyof typeof legacyDeals | 'swap' | 'wager', ordeals = t
     earlyAssassinationEnabled: false, rolePreferenceEnabled: !!legacy, preferenceMode: 'friends',
   }, values => values, { rolePreferences }, () => 0.45);
   if (legacy) {
+    state.rulesetVersion = 'brawl-v3';
     for (const [id, grant] of Object.entries(legacy.grants)) state.brawl!.playerStates![id].bonusRoleId = grant;
   }
   if (ordeals) {

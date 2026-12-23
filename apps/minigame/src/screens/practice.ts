@@ -126,7 +126,7 @@ export class PracticeSession {
 
   private captainSkill(game: GameState, id: string): Pick<Command, 'type' | 'payload'> | undefined {
     const control = computeSkillControl(game, id);
-    const skill = getEffectiveSkillRole(game.brawl?.playerStates?.[id])?.skill;
+    const skill = getEffectiveSkillRole(game.brawl?.playerStates?.[id], game.rulesetVersion)?.skill;
     if (!control?.canCast || !skill) return;
     const target = control.targetOptions?.find(option => !option.disabled);
     if (control.requiresTarget && !target) return;

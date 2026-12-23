@@ -170,8 +170,8 @@ function homeControl(ctx:CanvasRenderingContext2D,n:WebNode,radius:number,active
     : active || n.selected ? goldButton : paper;
   fill(ctx,n,gradient(ctx,n,colors,180),radius,join ? '#bae6fd' : theme.border);
 }
-function soundIcon(ctx: CanvasRenderingContext2D, x:number,y:number,muted=true) {
-  ctx.save();ctx.strokeStyle=theme.goldInk;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x-6,y-3);ctx.lineTo(x-3,y-3);ctx.lineTo(x+1,y-6);ctx.lineTo(x+1,y+6);ctx.lineTo(x-3,y+3);ctx.lineTo(x-6,y+3);ctx.closePath();ctx.stroke();ctx.beginPath();if(muted){ctx.moveTo(x+4,y-3);ctx.lineTo(x+9,y+3);ctx.moveTo(x+9,y-3);ctx.lineTo(x+4,y+3);}else{ctx.arc(x+1,y,5,-.8,.8);ctx.moveTo(x+7.27,y-6.46);ctx.arc(x+1,y,9,-.8,.8);}ctx.stroke();ctx.restore();
+function soundIcon(ctx: CanvasRenderingContext2D, x:number,y:number,muted=true,color=theme.goldInk) {
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-6,y-3);ctx.lineTo(x-3,y-3);ctx.lineTo(x+1,y-6);ctx.lineTo(x+1,y+6);ctx.lineTo(x-3,y+3);ctx.lineTo(x-6,y+3);ctx.closePath();ctx.stroke();ctx.beginPath();if(muted){ctx.moveTo(x+4,y-3);ctx.lineTo(x+9,y+3);ctx.moveTo(x+9,y-3);ctx.lineTo(x+4,y+3);}else{ctx.arc(x+1,y,5,-.8,.8);ctx.moveTo(x+7.27,y-6.46);ctx.arc(x+1,y,9,-.8,.8);}ctx.stroke();ctx.restore();
 }
 function drawSeatMicBadge(ctx: CanvasRenderingContext2D, x: number, y: number, state: 'live'|'speaking'|'muted'|'unjoined') {
   const r = 9, cx = x + r, cy = y + r;
@@ -657,7 +657,24 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(n.detail??'',cx,py+d+28,n.width-4,11,'center',sans,'400',n.selected?theme.success:theme.muted);return;
   }
   if(n.skin==='waiting-offline'){fill(ctx,n,theme.background,16,theme.rule);write(n.text,cx,cy,n.width-8,11,'center',sans,'400',theme.muted);return;}
-  if(n.skin==='waiting-social'){fill(ctx,n,gradient(ctx,n,paper,150),16,theme.rule);write(n.text,cx-(n.count?8:0),cy,n.width-16,12,'center',sans,'700',theme.goldInk);if(n.count){circle(ctx,n.x+n.width-19,cy,8,'#ff4d4f','transparent');write(String(n.count),n.x+n.width-19,cy,14,10,'center',sans,'700',theme.text);}return;}
+  if(n.skin==='dealing-title'){write(n.text,cx,cy,n.width,n.fontSize??24,'center',calligraphy,'700',theme.heading);return;}
+  if(n.skin==='dealing-countdown'){
+    ctx.save();shadow(ctx,'#b4530940',16,4);circle(ctx,cx,cy,Math.min(n.width,n.height)/2-2,gradient(ctx,n,['#fef3c7','#fde68a','#f5c864'],145),'#b45309');ctx.restore();
+    write(n.text,cx,cy+1,n.width-12,n.fontSize??40,'center',sans,'700','#78350f');return;
+  }
+  if(n.skin==='dealing-copy'){write(n.text,cx,cy,n.width,n.fontSize??14,'center',sans,n.weight??'500',n.tone==='muted'?theme.muted:theme.text);return;}
+  if(n.skin==='waiting-social'){
+    const voicePalette=n.id.startsWith('voice:')?(
+      n.id==='voice:join'?{colors:['#0f766e','#047857'],border:'#a7f3d0',ink:'#ffffff'}
+      :n.id==='voice:leave'?{colors:['#dc2626','#991b1b'],border:'#fecaca',ink:'#ffffff'}
+      :n.tone==='green'?{colors:['#16a34a','#15803d'],border:'#bbf7d0',ink:'#ffffff'}
+      :n.tone==='blue'?{colors:['#0284c7','#0369a1'],border:'#bae6fd',ink:'#ffffff'}
+      :n.id==='voice:microphone'?{colors:['#b45309','#92400e'],border:'#fde68a',ink:'#fffbeb'}
+      :{colors:['#0e7490','#155e75'],border:'#a5f3fc',ink:'#ffffff'}
+    ):undefined;
+    if(voicePalette){ctx.save();shadow(ctx,theme.shadow,10,3);fill(ctx,n,gradient(ctx,n,voicePalette.colors,150),16,voicePalette.border);ctx.restore();write(n.text,cx-(n.count?8:0),cy,n.width-16,n.fontSize??13,'center',sans,'700',voicePalette.ink);return;}
+    fill(ctx,n,gradient(ctx,n,paper,150),16,theme.rule);write(n.text,cx-(n.count?8:0),cy,n.width-16,12,'center',sans,'700',theme.goldInk);if(n.count){circle(ctx,n.x+n.width-19,cy,8,'#ff4d4f','transparent');write(String(n.count),n.x+n.width-19,cy,14,10,'center',sans,'700',theme.text);}return;
+  }
   if(n.skin==='waiting-accordion'){fill(ctx,n,theme.background,12,theme.rule);write(n.text,n.x+12,n.y+21,n.width-24,13,'left',sans,'600',theme.goldInk);return;}
   if(n.skin==='waiting-option'){fill(ctx,n,theme.background,8,theme.rule);write(n.text,cx,n.y+14,n.width-8,12,'center',sans,'400',theme.text);write(n.detail??'',cx,n.y+32,n.width-8,10,'center',sans,'600',theme.goldInk);return;}
   if(n.skin==='waiting-primary'){ctx.save();if(n.disabled)ctx.globalAlpha=.45;shadow(ctx,theme.shadow,14,4);fill(ctx,{...n,selected:true},gradient(ctx,n,n.selected?blueCard:[theme.field,theme.blueWash],180),14,n.selected?'#5a7e8a':'#f5dfa8');ctx.shadowBlur=0;write(n.text,cx,cy,n.width-12,n.fontSize??15,'center',sans,'700',theme.text);ctx.restore();return;}
@@ -1060,7 +1077,21 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     else if(!n.muted&&!(home&&n.id.startsWith('mode:'))){shadow(ctx);fill(ctx,n,color,radius,primary&&home?'#f5dfa8':n.selected?'#f5dfa8':theme.border);ctx.shadowBlur=0;ctx.shadowOffsetY=0;if(!n.fixed&&n.badge!=='table-toolbar')edge(ctx,n,radius);}
     if(home&&n.id.startsWith('mode:')&&n.selected){homeControl(ctx,n,16,true);}
     if(home&&n.id==='friends'&&n.count){const label=n.width<64?'仙友':'👥 仙友';text(ctx,label,cx-9,cy,n.width-26,n.fontSize??13,theme.text,'center',homeInterface,'400');circle(ctx,n.x+n.width-12,cy,8,'#dc2626','#f87171');text(ctx,String(Math.min(n.count,99)),n.x+n.width-12,cy,15,11,theme.text,'center',sans,'700');ctx.restore();return;}
-    if(n.id==='sound'){const enabled=!!(model.web?.soundPreferences?.music||model.web?.soundPreferences?.effects);soundIcon(ctx,cx,cy,!enabled);ctx.restore();return;}
+    if(n.id==='sound'){
+      const enabled=!!(model.web?.soundPreferences?.music||model.web?.soundPreferences?.effects);
+      fill(ctx,n,enabled?gradient(ctx,n,['#0f766e','#047857'],150):'#fef2f2',radius,enabled?'#99f6e4':'#dc2626');
+      soundIcon(ctx,cx,cy,!enabled,enabled?'#ffffff':'#b91c1c');ctx.restore();return;
+    }
+    if(table&&n.badge==='table-toolbar'&&n.id.startsWith('voice:')){
+      const vp=n.id==='voice:join'?{colors:['#0f766e','#047857'],border:'#a7f3d0',ink:'#ffffff'}
+        :n.id==='voice:leave'?{colors:['#dc2626','#991b1b'],border:'#fecaca',ink:'#ffffff'}
+        :n.tone==='green'?{colors:['#16a34a','#15803d'],border:'#bbf7d0',ink:'#ffffff'}
+        :n.tone==='blue'?{colors:['#0284c7','#0369a1'],border:'#bae6fd',ink:'#ffffff'}
+        :n.id==='voice:microphone'?{colors:['#b45309','#92400e'],border:'#fde68a',ink:'#fffbeb'}
+        :{colors:['#0e7490','#155e75'],border:'#a5f3fc',ink:'#ffffff'};
+      fill(ctx,n,gradient(ctx,n,vp.colors,150),radius,vp.border);
+      text(ctx,n.text,cx,cy,n.width-4,n.fontSize??(n.width<45?10:11),vp.ink,'center',sans,'700');ctx.restore();return;
+    }
     if(table&&(n.fixed||n.badge==='table-toolbar')&&['leave','exitPractice'].includes(n.id)){ctx.save();ctx.translate(n.x+1,n.y+1);ctx.strokeStyle=theme.goldInk;ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(9,14);ctx.lineTo(5,10);ctx.lineTo(9,6);ctx.moveTo(5,10);ctx.lineTo(16,10);ctx.bezierCurveTo(22,10,22,18,16,18);strokeFrame(ctx);ctx.restore();ctx.restore();return;}
     if(n.id==='copyRoom'){
       circle(ctx,n.x+8,n.y+8,3,'#22c55e','#22c55e');text(ctx,n.text,n.x+14,n.y+8,n.width-16,11,theme.accent,'left',sans,'700');text(ctx,n.detail??'',n.x+5,n.y+20,n.width-6,8,theme.muted,'left');ctx.restore();return;
@@ -1149,8 +1180,9 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
     if (!node.fixed || node.clipLeft!==undefined || node.clipRight!==undefined) { ctx.beginPath(); ctx.rect(node.clipLeft??0, node.clipTop ?? (node.fixed?v.top:layout.contentTop), (node.clipRight??v.width)-(node.clipLeft??0), (node.clipBottom ?? (node.fixed?v.height-v.bottom:layout.contentBottom)) - (node.clipTop ?? (node.fixed?v.top:layout.contentTop))); ctx.clip(); }
     drawNode(ctx, node, model, v.width, artwork); ctx.restore();
   };
-  // A modal frame belongs behind its body; fixed headers/footers remain above the raster.
-  layout.nodes.filter(n=>n.fixed&&n.id==='dialog-frame').forEach(paintVisible);
+  // A modal or legacy sheet frame belongs behind its body; fixed headers/footers remain above the raster.
+  const isBackdropPanel=(n:WebNode)=>n.id==='dialog-frame'||n.id==='sheet-frame';
+  layout.nodes.filter(n=>n.fixed&&isBackdropPanel(n)).forEach(paintVisible);
   let layerIndex=0,pending:WebNode[]=[];
   const paintBody=()=>{
     if(!pending.length)return;
@@ -1169,12 +1201,12 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   // Only the altar changes over time; do not repaint every seat and action around it.
   for(const node of moving){if(node.kind==='altar'){paintBody();paintVisible(node);}else pending.push(node);}
   paintBody();
-  layout.nodes.filter(n=>n.fixed&&n.kind==='panel'&&n.id!=='dialog-frame').forEach(paintVisible);
+  layout.nodes.filter(n=>n.fixed&&n.kind==='panel'&&!isBackdropPanel(n)).forEach(paintVisible);
   layout.nodes.filter(n=>n.fixed&&n.kind!=='panel').forEach(paintVisible);
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.
   // Reverse paint order so a toast or fixed dock owns the tap instead of a covered seat.
   if(model.web!.document)return [...layout.nodes.filter(n=>!n.disabled&&['button','choice','tab'].includes(n.kind)&&n.y+n.height>(n.clipTop??v.top)&&n.y<(n.clipBottom??v.height-v.bottom)).reverse().sort((a,b)=>Number(Boolean(b.fixed))-Number(Boolean(a.fixed))),...layout.nodes.filter(n=>n.kind==='hitbox')].map(n=>navigationHitArea(n,v));
-  const hitPriority=(n:WebNode)=>['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:0;
+  const hitPriority=(n:WebNode)=>n.id==='dismiss:invitation'?3:['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:0;
   return [...layout.nodes].sort((a, b) => hitPriority(b) - hitPriority(a) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
     .filter(node => !node.disabled && !['label', 'panel', 'altar', 'metric'].includes(node.kind)
       && node.y + node.height > (node.clipTop ?? v.top) && node.y < (node.clipBottom ?? v.height - v.bottom)).map(n=>navigationHitArea(n,v));

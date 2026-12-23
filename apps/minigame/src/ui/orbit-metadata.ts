@@ -1,3 +1,4 @@
+import type {FriendSummary, Member} from '@avalon/contracts';
 import type {ScreenModel} from './widgets.js';
 import {compactSeatRestrictions} from '../../../web/src/seat-status-layout.js';
 
@@ -19,4 +20,46 @@ export function publicPlayerStatusScreen(player:{count?:number;text:string;label
     {id:'notice:metadata',text:player.labels.join(' · ')||'暂无额外公开状态'},
     {id:'guide:metadata',text:'这里只展示本局已公开的信息。'},
   ],web:{page:'sheet',backId:'auxiliaryClose',background:'sword',underlay,document:{kind:'public-status',modal:true}}};
+}
+
+export function publicPlayerCardScreen(input:{
+  member: Member;
+  selfId: string;
+  isHost: boolean;
+  canKick: boolean;
+  inGame: boolean;
+  labels?: string[];
+  friend?: FriendSummary;
+  feedback?: string;
+}, underlay: ScreenModel): ScreenModel {
+  const { member, selfId, isHost, canKick, inGame, labels = [], friend, feedback } = input;
+  const isSelf = member.id === selfId;
+  const code = member.playerCode && /^\d{6}$/.test(member.playerCode) ? member.playerCode : undefined;
+  const statusBits = [
+    isHost ? '房主' : undefined,
+    member.online ? (inGame ? '在线' : member.ready ? '已准备' : '未准备') : '暂时离线',
+  ].filter(Boolean).join(' · ');
+  const rows: ScreenModel['rows'] = [
+    { id: 'summary:player', text: `${member.seat}号 ${member.nickname}${isSelf ? '（你）' : ''}${statusBits ? ' · ' + statusBits : ''}` },
+    { id: 'summary:playerCode', text: code ? `仙友 ID：#${code}` : '仙友 ID：暂无' },
+    ...(feedback ? [{ id: 'notice:feedback', text: feedback }] : []),
+    ...(labels.length ? [{ id: 'notice:metadata', text: labels.join(' · ') }] : []),
+    ...(code ? [{ id: `memberCode:copy:${code}`, text: '复制仙友 ID' }] : []),
+    ...(!isSelf && code ? (
+      friend?.status === 'accepted'
+        ? [{ id: 'guide:friendState', text: '✓ 你们已经是仙友了' }]
+        : friend?.status === 'pending' && friend.isSender
+          ? [{ id: 'guide:friendState', text: '已发送仙友申请，等待对方确认' }]
+          : friend?.status === 'pending'
+            ? [{ id: `memberFriend:accept:${member.id}`, text: '同意对方仙友申请' }]
+            : [{ id: `memberFriend:add:${member.id}`, text: '添加为仙友' }]
+    ) : []),
+    ...(canKick && !isSelf ? [{ id: `memberKick:${member.id}`, text: '移出房间' }] : []),
+    { id: 'guide:metadata', text: inGame ? '仅展示公开信息与仙友 ID；添加后可私聊或邀请入房。' : '点击复制仙友 ID，或直接发送仙友申请。' },
+  ];
+  return {
+    title: inGame ? '仙友公开状态' : '仙友名片',
+    rows,
+    web: { page: 'sheet', backId: 'auxiliaryClose', background: inGame ? 'sword' : 'pavilion', underlay, document: { kind: 'public-status', modal: true } },
+  };
 }

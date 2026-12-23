@@ -318,6 +318,7 @@ test('bugfix audit: team-building control skills cannot be wasted in mission pha
   game.captainIndex = 0;
   game.phase = 'proposing';
 
+  game.rulesetVersion = 'brawl-v3';
   game.brawl!.playerStates!.p1 = { userId: 'p1', seat: 1, roleId: 'yuhuang_dadi', camp: 'blue', skillUsed: false };
   game.brawl!.playerStates!.p2 = { userId: 'p2', seat: 2, roleId: 'bai_longma', camp: 'blue', skillUsed: false };
   game.brawl!.playerStates!.p3 = { userId: 'p3', seat: 3, roleId: 'rulai_fozu', camp: 'blue', skillUsed: false };

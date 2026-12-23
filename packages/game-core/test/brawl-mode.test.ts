@@ -876,6 +876,7 @@ test('brawl: Bai Longma [longma_fuzhong] allows +1 extra team member and propose
     seat: i + 1,
   }));
   const game = createGame('brawl-longma', players, { ...defaultSettings, playerCount: 6, brawlModeEnabled: true }, a => a);
+  game.rulesetVersion = 'brawl-v3';
   const longmaId = 'p3';
   game.brawl!.playerStates![longmaId] = {
     userId: longmaId,

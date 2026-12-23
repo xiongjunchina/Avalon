@@ -262,13 +262,14 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       ?[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
       :[voice.connecting?['voice:leave','连接中 · 取消']:['voice:join','加入语音并开麦']];
     const headerVoice=game&&!game.result&&voiceActions.length>0;
+    const voiceStyle=(id:string):Partial<WebNode>=>id==='voice:join'?{primary:true,tone:'green'}:id==='voice:microphone'?{tone:voice?.muted?'green':'gold'}:id==='voice:speaker'?{tone:voice?.deafened?'blue':'gold'}:id==='voice:leave'?{tone:'red'}:{};
     const drawVoiceFooter=()=>{
       if(!voice)return;
       if(!headerVoice){
         if(count>10)add('label','voice-limit','微信语音最多10人',16,y,w-32,24,{fontSize:11,skin:'waiting-summary'});
         else {
           const bw=voice.joined?(w-44)/3:w-32;
-          voiceActions.forEach(([id,title],i)=>add('button',id,title,16+i*(bw+6),y,bw,36,{skin:'waiting-social',fontSize:voice.joined?12:13}));
+          voiceActions.forEach(([id,title],i)=>add('button',id,title,16+i*(bw+6),y,bw,36,{skin:'waiting-social',fontSize:voice.joined?12:13,...voiceStyle(id)}));
         }
         y+=42;
       }
@@ -291,7 +292,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const cols=count>=7?4:3,rows=Math.ceil(count/cols),gap=6,cellW=(w-24-(cols-1)*gap)/cols;
       const cellH=Math.min(96,Math.max(84,(availableH-176)/rows));
       const seatLeft=(i:number)=>12+i%cols*(cellW+gap)+(Math.floor(i/cols)===rows-1?(cols-(count%cols||cols))*(cellW+gap)/2:0);
-      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',fontFace:'sans',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'复制链接',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:!!m});}
+      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',fontFace:'sans',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'复制链接',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});}
       y+=rows*cellH+4;
       const canStart=host&&room.members.length===count&&room.members.every(m=>m.ready),dockY=y;
       add('panel','action-dock','',10,y,w-20,60,{skin:'setup-note'});
@@ -347,7 +348,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       let x=roundRight-voiceWidth;
       roundRight=x-4;
       voiceActions.forEach(([id,title],i)=>{
-        add('button',id,title,x,y,widths[i]!,roundHeight,{badge:'table-toolbar'});
+        add('button',id,title,x,y,widths[i]!,roundHeight,{badge:'table-toolbar',...voiceStyle(id)});
         x+=widths[i]!+gap;
       });
     }
@@ -458,6 +459,20 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=bodyBottom;}
     appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:bodyBottom};
   }
+  if (web.page === 'sheet' && web.sheet === 'dealing') {
+    nodes.length = 0;
+    const countdownRow = model.rows.find(r => r.id === 'dealCountdown');
+    const statusRow = model.rows.find(r => r.id === 'status');
+    const secondsMatch = /(\d+)\s*秒/.exec(countdownRow?.text ?? '');
+    const cardW = Math.min(full, 340), cardH = 264, cardX = (w - cardW) / 2, cardY = Math.max(top + 48, (v.height - cardH) / 2);
+    add('panel', 'sheet-frame', '', cardX, cardY, cardW, cardH, { fixed: true });
+    add('label', 'dealing-title', model.title, cardX + 20, cardY + 24, cardW - 40, 34, { fixed: true, skin: 'dealing-title', fontSize: 24, fontFace: 'calligraphy', align: 'center' });
+    add('label', 'dealing-ring', secondsMatch ? secondsMatch[1]! : '…', cardX + cardW / 2 - 42, cardY + 68, 84, 84, { fixed: true, skin: 'dealing-countdown', fontSize: 40, fontFace: 'sans', weight: '700', align: 'center' });
+    if (countdownRow) add('label', 'dealCountdown', countdownRow.text, cardX + 20, cardY + 166, cardW - 40, 28, { fixed: true, skin: 'dealing-copy', fontSize: 16, fontFace: 'sans', weight: '700', align: 'center' });
+    if (statusRow) add('label', 'status', statusRow.text, cardX + 20, cardY + 198, cardW - 40, 22, { fixed: true, skin: 'dealing-copy', fontSize: 13, fontFace: 'sans', weight: '500', tone: 'muted', align: 'center' });
+    add('label', 'dealing-hint', '全员同步倒计时，结束后私下查看身份', cardX + 20, cardY + 224, cardW - 40, 22, { fixed: true, skin: 'dealing-copy', fontSize: 12, fontFace: 'sans', weight: '400', tone: 'muted', align: 'center' });
+    return { nodes, maxScroll: 0, contentTop: top, contentBottom: bottom };
+  }
   // Setup and secondary pages use the same lacquer sheet, tabs, fields and portrait cards as web.
   add('panel', 'sheet-frame', '', 8, top + 46, w - 16, bottom - top - 44, { fixed: true });
   y = top + 66;
@@ -547,7 +562,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     alerts.slice(0, 2).forEach((row, index) => {
       const lines=wrapText(row.text, full - 44, t => measureWebText(t, 13, 'sans', '500')).slice(0, 2);
       const height=Math.max(40,lines.length*19+14);
-      add('button', row.id, row.text, pad, alertTop + index * (height + 6), full, height, { fixed: true, skin: 'home-alert', fontSize: 13, lines });
+      const ay=alertTop + index * (height + 6);
+      add('button', row.id, row.text, pad, ay, full, height, { fixed: true, skin: 'home-alert', fontSize: 13, lines });
+      if(row.id==='invitation')add('button','dismiss:invitation','×',pad+full-44,ay,44,height,{fixed:true,skin:'hitbox'});
     });
   }
 }

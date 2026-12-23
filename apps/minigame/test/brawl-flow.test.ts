@@ -73,6 +73,7 @@ test('auto-play opens voting with the roster locked by the celestial swap', () =
 
 test('captain auto-play uses its available skill before assembling a proposal', () => {
   const { session, state } = practice({ ...defaultBrawlSettings, captainMode: 'seat_order', brawlOrdealsEnabled: false });
+  state.rulesetVersion = 'brawl-v3';
   state.phase = 'proposing';
   const lead = captain(state);
   const captainState = state.brawl!.playerStates![lead]!;

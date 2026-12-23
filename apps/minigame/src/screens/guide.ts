@@ -63,7 +63,7 @@ function brawlGuideScreen(roleId:string|undefined,section:'rules'|'roles'|'confi
   const rows:ScreenModel['rows']=section==='roles'?Object.values(BRAWL_ROLE_REGISTRY).map(item=>({id:'guide-role:brawl:'+item.id,text:item.name})):section==='config'?[
     {id:'guide:config:core',text:'每位神魔只使用本命技能。孙悟空、唐三藏、六耳猕猴和红孩儿固定登场，9–12 人再加入观音菩萨与黄眉老怪。其余席位随机抽取，5–6 人局不抽二郎神。'},
     ...playerConfigs('brawl'),
-    {id:'guide:config:extra',text:'白龙马可让队长额外选 1 人，也可按原人数出征。其他法宝可禁选或调整投票。以本局当前人数、禁选提示和服务端结算为准。'},
+    {id:'guide:config:extra',text:'新开乱斗局白龙马为【化龙出渊】：论道或表决阶段（未入队且未被禁选）可请下 1 名非队长队员并由自己顶替，清空选票重新表决且不加流局。旧局沿用原【龙马负重】规则。'},
   ]:[
     {id:'guide:win',text:'仙魔大乱斗：5–12 位玩家，30 位西游神魔参与隐藏身份推理。蓝方完成三次取经任务，并护住孙悟空躲过红孩儿终局刺杀获胜；红方破坏三次任务或刺中孙悟空获胜。'},
     {id:'guide:role',text:'每人私下查看真身、开局线索及本命技能。技能的可用时机、合法目标和回执只在本人私密面板显示，讨论时请勿展示底牌。'},

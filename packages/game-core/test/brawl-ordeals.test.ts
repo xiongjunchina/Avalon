@@ -24,6 +24,7 @@ const makePlayers = (count: number) =>
 test('module 0: Bai Longma feedback bug fixed & skill probability copy matches BRAWL_SKILL_PROBS', () => {
   const players = makePlayers(10);
   let game = createGame('fix-bailong', players, { ...defaultSettings, playerCount: 10, brawlModeEnabled: true }, a => a);
+  game.rulesetVersion = 'brawl-v3';
   const actorId = 'p1';
   game.brawl!.playerStates![actorId] = {
     userId: actorId,
@@ -140,6 +141,7 @@ test('module 2: Public anonymous broadcast whitelist exposes overt skills live w
   const players = makePlayers(10);
   const onlineIds = players.map(p => p.id);
   let game = createGame('broadcast-whitelist', players, { ...defaultSettings, playerCount: 10, brawlModeEnabled: true }, a => a);
+  game.rulesetVersion = 'brawl-v3';
   game.phase = 'proposing';
   game.brawl!.playerStates!.p1 = { userId: 'p1', seat: 1, roleId: 'bai_longma', camp: 'blue', skillUsed: false };
   game.brawl!.playerStates!.p2 = { userId: 'p2', seat: 2, roleId: 'bai_gujing', camp: 'red', skillUsed: false };

@@ -293,12 +293,12 @@ export const BRAWL_ROLE_REGISTRY: Record<string, BrawlRoleDef> = {
     artPrefix: 'bailong-loyal',
     motto: '踏破重山驮圣僧，化龙出渊救危途',
     skill: {
-      skillId: 'longma_fuzhong',
-      skillName: '龙马负重',
-      triggerPhase: 'team_building',
-      actionType: 'single_button',
+      skillId: 'hualong_chuyuan',
+      skillName: '化龙出渊',
+      triggerPhase: 'team_voting',
+      actionType: 'target_player',
       maxUses: 1,
-      description: '挑人时主动负重，队长当轮队伍名额上限临时 +1（多保 1 名好人上车）。',
+      description: '论道或表决时将车上1名非队长换成自己，清票重投不加流局。',
     },
   },
 

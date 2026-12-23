@@ -992,7 +992,22 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     y+=52;bodyEnd=y;
   } else if(doc.kind==='public-status'){
     modalHeader(model.title);
-    for(const [index,row] of model.rows.entries()){const line=txt(row.id,row.text,y,index===2?12:14,{fontFace:'sans',weight:index===0?'600':'400',tone:index===2?'muted':undefined,lineHeight:21});y+=line.height+12;}
+    for(const row of model.rows){
+      if(row.id==='summary:playerCode'){
+        panel('member-code-card',y,44,'friend-code-card');
+        txt(row.id,row.text,y+10,16,{fontFace:'sans',weight:'700',tone:'gold',align:'center',lineHeight:24},x+12,w-24);
+        y+=56;
+      }else if(row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberKick:')){
+        const primary=row.id.startsWith('memberFriend:');
+        const danger=row.id.startsWith('memberKick:');
+        button(row.id,row.text,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'700',primary,tone:danger?'red':undefined},x,w,44);
+        y+=52;
+      }else{
+        const muted=row.id==='guide:metadata',isFeedback=row.id==='notice:feedback',isFriendState=row.id==='guide:friendState';
+        const line=txt(row.id,row.text,y,muted?12:14,{fontFace:'sans',weight:row.id==='summary:player'||isFriendState?'700':'400',tone:muted?'muted':isFeedback||isFriendState?'green':undefined,lineHeight:21});
+        y+=line.height+12;
+      }
+    }
     bodyEnd=y;
   } else if(['confirm','tools'].includes(doc.kind)) {
     modalHeader(model.title);

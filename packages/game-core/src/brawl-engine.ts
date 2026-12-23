@@ -12,6 +12,20 @@ import type {
   SelfBrawlView,
 } from '@avalon/contracts';
 import { BRAWL_ROLE_REGISTRY, BRAWL_SKILL_PROBS } from './brawl-registry.js';
+import { isHualongBrawl } from './brawl-types.js';
+
+/** Legacy Bai Longma definition retained for pre-brawl-v4 active and historical games. */
+export const LEGACY_BAI_LONGMA_ROLE: BrawlRoleDef = {
+  ...BRAWL_ROLE_REGISTRY.bai_longma,
+  skill: {
+    skillId: 'longma_fuzhong',
+    skillName: '龙马负重',
+    triggerPhase: 'team_building',
+    actionType: 'single_button',
+    maxUses: 1,
+    description: '挑人时主动负重，队长当轮队伍名额上限临时 +1（多保 1 名好人上车）。',
+  },
+};
 
 /**
  * 显性公法不公人战报白名单：
@@ -52,9 +66,11 @@ export function doubleVotePlayerIds(state: { doubleVoteUserIds?: string[]; doubl
 }
 
 /** Only pre-change saved games can carry a granted skill in addition to the real identity. */
-export function getEffectiveSkillRole(ps: BrawlPlayerState | undefined): BrawlRoleDef | undefined {
+export function getEffectiveSkillRole(ps: BrawlPlayerState | undefined, rulesetVersion?: string): BrawlRoleDef | undefined {
   if (!ps) return undefined;
-  return BRAWL_ROLE_REGISTRY[ps.bonusRoleId ?? ps.roleId];
+  const roleId = ps.bonusRoleId ?? ps.roleId;
+  if (roleId === 'bai_longma' && rulesetVersion && !isHualongBrawl(rulesetVersion)) return LEGACY_BAI_LONGMA_ROLE;
+  return BRAWL_ROLE_REGISTRY[roleId];
 }
 
 /** Include a saved grant when resolving an existing game's effects and private receipts. */
@@ -246,6 +262,7 @@ export function projectSelfBrawlView(
   peekedMapOverride?: Record<string, BrawlPeekedRole[]>,
   players: { id: string; seat: number; nickname: string }[] = [],
   skillControl?: BrawlSkillControlState,
+  rulesetVersion?: string,
 ): SelfBrawlView | undefined {
   const playerState = state.playerStates?.[userId];
   if (!playerState) return undefined;
@@ -254,7 +271,7 @@ export function projectSelfBrawlView(
   if (!roleDef) return undefined;
 
   const bonusRoleDef = playerState.bonusRoleId ? BRAWL_ROLE_REGISTRY[playerState.bonusRoleId] : undefined;
-  const effectiveRoleDef = bonusRoleDef ?? roleDef;
+  const effectiveRoleDef = getEffectiveSkillRole(playerState, rulesetVersion) ?? roleDef;
   const effectiveRoleId = effectiveRoleDef.id;
   const secrets = state.secrets;
   const peekedMap = peekedMapOverride ?? secrets?.peekedMap ?? {};
@@ -396,7 +413,9 @@ export function projectSelfBrawlView(
     } else if (effectiveRoleId === 'wangmu_niangniang') {
       generalFeedback = `🍑 瑶池九转仙桃神威：已赐下圣桃仙气护体，本轮出征若出现失败牌有 ${Math.round(BRAWL_SKILL_PROBS.WANGMU_PARDON * 100)}% 概率当场化解赦免 1 败！`;
     } else if (effectiveRoleId === 'bai_longma') {
-      generalFeedback = '🐴 龙马负重天马显圣：已激发神足负重潜能，本轮出征车队席位上限已提升 +1！';
+      generalFeedback = effectiveRoleDef.skill.skillId === 'hualong_chuyuan'
+        ? '🐉 化龙出渊已显圣：已将目标请下车队并由你顶替出征，已清空选票并锁定新阵容重新表决！'
+        : '🐴 龙马负重天马显圣：已激发神足负重潜能，本轮出征车队席位上限已提升 +1！';
     } else if (effectiveRoleId === 'sha_wujing') {
       generalFeedback = '🌊 降妖宝杖定海蓄势：本轮表决若流局，将有 50% 概率强行镇压反转为发车通过！';
     } else if (effectiveRoleId === 'zhu_bajie') {
