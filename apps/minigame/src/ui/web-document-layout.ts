@@ -825,7 +825,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   } else if(doc.kind==='history'&&game){
     const rounds=doc.reportMission?game.rounds.filter(r=>r.mission===doc.reportMission):game.rounds;
     const failures=failuresRequiredFor(game.players.length,doc.reportMission??game.mission,!!game.brawl,game.rulesetVersion);
-    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+'（需'+missionSizeLabel(game,doc.reportMission)+'人 · '+failures+'败）':'取经录（'+rounds.length+'次提案）';
+    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+'（需'+missionSizeLabel(game,doc.reportMission)+'人 · '+failures+'张失败牌'+(failures===1?'即':'才')+'失败）':'取经录（'+rounds.length+'次提案）';
     const title=txt('dialog-title',heading,y,17,{fontFace:'sans',weight:'700',lineHeight:24,tone:'gold',fixed:true},x,w-74);
     headerH=Math.max(30,title.height)+8;
     button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,30);

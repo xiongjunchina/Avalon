@@ -241,7 +241,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     // Keep the room toolbar on its own full-width row below the WeChat capsule so
     // native badges drawn to the left of the capsule never obstruct “规则”.
     // Chat lives in the mission heading row so the remaining three buttons stay large and tappable.
-    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top,barH=w<360||availableH<620?30:34;
+    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top,barH=30;
     const barX=w<360?10:12,barRight=w-barX;
     const toolW=web.practice?(w<360?34:42):(w<360?40:48),gap=w<360?3:5;
     const toolFont=web.practice?(w<360?11:12):(w<360?12:13);
@@ -256,7 +256,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('button',web.practice?'exitPractice':'leave','↶',barX+4,barY+(barH-backSize)/2,backSize,backSize,{fixed:true,badge:'table-toolbar'});
     add('button','copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{fixed:true,badge:'table-toolbar',skin:compactRoom?'table-compact-room':undefined,detail:room.members.length+'/'+count+'人 · 复制'});
     tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+3,toolW,barH-6,{fixed:true,badge:'table-toolbar',fontSize:toolFont,count:id==='friends'?web.friendRequests:undefined}));
-    y=barY+barH+(game&&w<560?4:6);
+    y=barY+barH+(game&&w<560?2:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
       ?[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
