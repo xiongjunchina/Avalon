@@ -1,5 +1,7 @@
 # Avalon 微信小游戏：候选包、联调与发布
 
+> 英文界面微信开发者工具的导入、上传、体验验收、提审及正式发布逐项操作步骤，见[微信小游戏发布操作手册](minigame-release-runbook.md)。
+
 本轮只推进 Avalon，使用 apps/minigame 的 Canvas 小游戏工程，AppID 为 wx85ca3e7b46062c4e。旧 apps/miniprogram 网页容器不参与打包。Mafia 继续网页试玩，不放入这个 AppID，微信首屏不展示游戏大厅。
 
 ## 服务地址
