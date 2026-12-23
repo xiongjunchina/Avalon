@@ -28,7 +28,12 @@ import { wrapText, textGraphemes, type SafeViewport } from './layout.js';
 import type { ScreenModel } from './widgets.js';
 import type { WebLayout, WebNode } from './web-layout.js';
 
-const formatDate=(value:string)=>new Date(value).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const pad2=(value:number)=>String(value).padStart(2,'0');
+const formatDate=(value:string)=>{
+  const d=new Date(value);
+  if(Number.isNaN(d.getTime()))return value;
+  return d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+};
 const clamp=(a:number,n:number,b:number)=>Math.max(a,Math.min(n,b));
 let textMeasurer:((text:string,size:number,face?:WebNode['fontFace'],weight?:string)=>number)|undefined;
 export function setDocumentTextMeasurer(value:((text:string,size:number,face?:WebNode['fontFace'],weight?:string)=>number)|undefined){textMeasurer=value;}
@@ -45,7 +50,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   const adminReplay=!!doc.adminReplay;
   const modal=!!doc.modal, width=adminReplay?Math.min(v.width-24,720):doc.kind==='art'?Math.min(v.width-32,v.width*.92,480):drawer?v.width:adminFriends?Math.min(v.width-40,500):sound?Math.min(v.width-44,420):modal?Math.min(doc.kind==='treasures'?v.width*.92:v.width-20,doc.kind==='guanyin-window'?450:doc.kind==='private-notice'?(doc.noticeKind==='jingu'?380:420):doc.kind==='treasures'?440:doc.kind==='identity'?500:doc.kind==='vote'?520:570):v.width;
   const ox=(v.width-width)/2, pad=modal?(adminReplay?17:doc.profileEditing?17:doc.kind==='abort-confirm'?(v.width<=380?17:23):doc.kind==='guanyin-window'?17:doc.kind==='private-notice'?(doc.noticeKind==='bell'?21:doc.noticeKind==='jingu'?(v.width<=360?17:23):v.width<=360?15:1+clamp(16,v.width*.04,24)):doc.kind==='art'?22:adminFriends?19:doc.kind==='treasures'?17:auth?21:doc.kind==='presets'&&doc.presetEditing?21:sound?23:social?socialPad:doc.kind==='vote'?18:doc.kind==='report'?19:doc.kind==='special-editor'||doc.kind==='code-editor'?19:doc.kind==='history'?17:15):doc.kind==='guide'||doc.kind==='guide-role'?12:doc.kind==='replay'?31:18, x=ox+pad, w=width-pad*2;
-  const top=doc.kind==='privacy'&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
+  const top=['privacy','account','presets'].includes(doc.kind)&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
   let replayRoundEnd=0;
   let y=modal?(adminFriends?19:doc.kind==='treasures'?17:auth?21:sound?23:social?socialPad:doc.kind==='history'?17:13):18, headerH=39, footerH=0, bodyStart=0, bodyEnd=0;
   const add=(kind:WebNode['kind'],id:string,text:string,px:number,py:number,pw:number,ph:number,props:Partial<WebNode>={})=>{const n:WebNode={kind,id,text,x:px,y:py,width:pw,height:ph,skin:kind==='button'?'button':kind==='label'?'text':'surface',...props};nodes.push(n);return n;};
@@ -1075,17 +1080,40 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const games=doc.games??[];
         if(!games.length)para('empty',doc.activeTab==='favorites'?'暂无收藏，可在复盘中收藏对局':'暂无已完成的对局');
         const infoY=y;const info=txt('history-info','只显示你参与且已结束的对局，按结束时间倒序。'+(doc.activeTab==='favorites'?'取消收藏不会删除对局。':'中断局也保留记录。'),y+12,14,{lineHeight:25.2},x+14,w-28);const infoFrame=panel('history-info-panel',infoY,info.height+24,'hint');nodes.splice(nodes.indexOf(infoFrame),1);nodes.splice(nodes.indexOf(info),0,infoFrame);y+=info.height+40;
-        for(const g of games){const expanded=doc.expanded?.includes(g.id);let h=242;const historyCard=panel('history:'+g.id,y,h,'history-card');
-          txt('history-outcome:'+g.id,(g.result.winner===null?'中断':g.result.winner===g.self.team?'胜利':'失败'),y+14,22,{fontFace:'display'},x+12,50);txt('history-player-count:'+g.id,g.playerCount+' 人局',y+19,14,{tone:'muted'},x+64,w-152);
-          add('label','history-status:'+g.id,g.favorite?'已收藏':'已结束',x+w-63,y+14,50,30,{skin:'history-status',fontSize:12});
-          txt('history-role:'+g.id,(g.self.brawlRoleName??BRAWL_ROLE_REGISTRY[g.self.brawlRoleId??'']?.name??formatRoleName(g.self.role))+' · '+(g.self.team==='blue'?'蓝方':'红方')+' · '+(reasons[g.result.reason]??''),y+61,16,{},x+12,w-24);
-          button('game:'+g.id,'查看复盘 · '+formatDate(g.endedAt),y+109,{skin:'pill',fontSize:16},x+15,w-28,50);
-          const details=panel('history-details:'+g.id,y+169,60,'replay-details',x+12,w-24);button('details:'+g.id,(expanded?'▾':'▸')+' 对局信息',y+174,{skin:'plain-summary',fontSize:13},x+22,w-44,30);
+        for(const g of games){
+          const expanded=doc.expanded?.includes(g.id);
+          const isWin=g.result.winner!==null&&g.result.winner===g.self.team;
+          const isAborted=g.result.winner===null;
+          const cardSkin=isAborted?'history-card-aborted':isWin?'history-card-victory':'history-card-defeat';
+          const outcomeText=isAborted?'中断':isWin?'👑 胜利':'失败';
+          const outcomeTone=isAborted?'muted':isWin?'green':'red';
+          const roleLabel=g.self.brawlRoleName??BRAWL_ROLE_REGISTRY[g.self.brawlRoleId??'']?.name??formatRoleName(g.self.role);
+          const teamLabel=(g.self.team==='blue'?'蓝方':'红方')+(g.favorite?' · ★已收藏':'');
+          const reasonText=reasons[g.result.reason]??'';
+          const dateText=formatDate(g.endedAt);
+          const dateW=Math.min(130,measure(dateText,11,'sans','500')+4);
+          let h=124;
+          const historyCard=panel('history:'+g.id,y,h,cardSkin);
+          const outcomeW=measure(outcomeText,isWin?20:19,'sans','800')+6;
+          txt('history-outcome:'+g.id,outcomeText,y+10,isWin?20:19,{weight:'800',tone:outcomeTone,lineHeight:26},x+14,outcomeW);
+          txt('history-player-count:'+g.id,g.playerCount+' 人局',y+14,12,{tone:'muted',lineHeight:20},x+14+outcomeW+6,Math.max(40,w-28-outcomeW-6-dateW));
+          txt('history-ended:'+g.id,dateText,y+14,11,{tone:'muted',align:'right',lineHeight:20},x+w-12-dateW,dateW);
+          const roleW=measure(roleLabel,15,'sans','700')+6;
+          txt('history-role:'+g.id,roleLabel,y+40,15,{weight:'700',lineHeight:21},x+14,Math.min(w-90,roleW));
+          txt('history-team:'+g.id,teamLabel,y+42,12,{tone:g.self.team==='blue'?'blue':'red',lineHeight:19},x+14+Math.min(w-90,roleW)+4,Math.max(40,w-28-Math.min(w-90,roleW)-4));
+          txt('history-reason:'+g.id,reasonText,y+63,12,{tone:'muted',lineHeight:17},x+14,w-28);
+          add('label','history-rule:'+g.id,'',x+12,y+84,w-24,1,{skin:'rule'});
+          button('details:'+g.id,(expanded?'▾':'▸')+' 对局信息',y+90,{skin:'plain-summary',fontSize:13,weight:'500'},x+14,Math.max(88,w-132),28);
+          button('game:'+g.id,'查看复盘 →',y+90,{skin:'history-replay-cta',fontSize:12,weight:'700'},x+w-106,94,28);
           if(expanded){
             const roster=doc.historyRosters?.[g.id];
-            const dateY=roster?brawlRoster(roster,'history:'+g.id,y+210,x+22,w-44)+12:y+237;
-            const date=txt('history-date:'+g.id,formatDate(g.endedAt)+' · 当时昵称：'+g.self.nickname,dateY,14,{lineHeight:25.2,tone:'muted'},x+22,w-44);const uid=txt('history-id:'+g.id,'对局编号 ID：'+g.id,date.y+date.height+12,12,{lineHeight:21,tone:'muted'},x+22,w-44);details.height=uid.y+uid.height+16-details.y;h=details.y+details.height+14-y;historyCard.height=h;}
-          y+=h+12;
+            const dateY=roster?brawlRoster(roster,'history:'+g.id,y+126,x+14,w-28)+10:y+126;
+            const date=txt('history-date:'+g.id,dateText+' · 当时昵称：'+g.self.nickname,dateY,12,{lineHeight:18,tone:'muted'},x+14,w-28);
+            const uid=txt('history-id:'+g.id,'对局编号：'+g.id,date.y+date.height+4,11,{lineHeight:17,tone:'muted'},x+14,w-28);
+            h=uid.y+uid.height+12-y;
+            historyCard.height=h;
+          }
+          y+=h+10;
         }
         if(model.rows.some(r=>r.id==='more')){button('more','加载更多',y);y+=50;}
       } else if(doc.stats){

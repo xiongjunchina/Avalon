@@ -1211,16 +1211,6 @@ function App() {
                   重连
                 </button>
               )}
-              <button
-                type="button"
-                className="secondary tool-pill"
-                onClick={handleOpenChatDrawer}
-                aria-label="法坛传音"
-                style={{ position: 'relative' }}
-              >
-                💬 传音
-                {unreadChatCount > 0 && <span className="chat-unread-dot" />}
-              </button>
               <button type="button" className="secondary tool-pill room-friends-tool"
                 aria-label="仙友录" onClick={() => setFriendsModalOpen(true)}>
                 👥 仙友

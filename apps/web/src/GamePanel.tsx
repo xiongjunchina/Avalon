@@ -1407,7 +1407,21 @@ export function GamePanel({
       )}
 
       <section className="avalon-quest-board game-mission-overview" data-sound="page" aria-label="五难进度与任务记录">
-        <div className="mission-overview-heading"><h2>五难进度</h2><span>点击任务查看记录</span></div>
+        <div className="mission-overview-heading">
+          <h2>五难进度</h2>
+          <span>点击任务查看记录</span>
+          {onOpenChat && (
+            <button
+              type="button"
+              className="secondary tool-pill mission-chat-trigger"
+              onClick={onOpenChat}
+              title="法坛传音"
+            >
+              💬 传音
+              {hasUnreadChat && <span className="chat-unread-dot" />}
+            </button>
+          )}
+        </div>
         {/* Top Row: 5 Large Circular Quest Medallions (Clickable to inspect that mission's team & vote history) */}
         <div className="game-score quest-circles-row" aria-label="任务进度（点击对应任务查看组队与投票记录）">
           {g.missionSizes.map((count, i) => {

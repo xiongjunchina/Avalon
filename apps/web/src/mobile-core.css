@@ -331,8 +331,7 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   .is-live-table .game-play-priority .flank-me-pill { right: calc(50% - 15px) !important; }
   .is-live-table .game-play-priority .flank-me-pill { display: inline-flex !important; }
   .is-live-table .room-top-bar .tool-pill { padding: 3px !important; font-size: 10px !important; }
-  .is-live-table .room-top-bar .tool-pill:is([aria-label="法坛传音"], [aria-label="仙友录"], [aria-label="房间设置"], [aria-label="规则说明"]) { font-size: 0 !important; min-width: 28px !important; }
-  .is-live-table .room-top-bar .tool-pill[aria-label="法坛传音"]::before { content: "传音"; font-size: 10px; }
+  .is-live-table .room-top-bar .tool-pill:is([aria-label="仙友录"], [aria-label="房间设置"], [aria-label="规则说明"]) { font-size: 0 !important; min-width: 28px !important; }
   .is-live-table .room-top-bar .tool-pill[aria-label="仙友录"]::before { content: "仙友"; font-size: 10px; }
   .is-live-table .room-top-bar .tool-pill[aria-label="房间设置"]::before { content: "设置"; font-size: 10px; }
   .is-live-table .room-top-bar .tool-pill[aria-label="规则说明"]::before { content: "规则"; font-size: 10px; }
@@ -1075,3 +1074,9 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
 .chronicle-round.is-compact-round .compact-chip.is-fail { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: 600; }
 .chronicle-round.is-compact-round .compact-chip.is-abstain { background: #fffbeb; border-color: #fcd34d; color: #92400e; font-weight: 600; }
 .chronicle-round.is-compact-round .compact-result-row { display: grid; gap: 4px; padding-top: 4px; border-top: 1px dashed #d4af3755; }
+.mission-overview-heading { display: flex; align-items: center; gap: 8px; }
+.mission-overview-heading .mission-chat-trigger {
+  position: relative; margin-left: auto; min-height: 28px; height: 28px; padding: 0 12px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  background: linear-gradient(135deg, #0891b2, #155e75) !important; color: #ffffff !important; border-color: #cffafe !important;
+}

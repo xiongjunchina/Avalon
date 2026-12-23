@@ -798,6 +798,18 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     ctx.save();rect(ctx,n.x+2,n.y+2,n.width-4,n.height-4,22);ctx.clip();const inset=ctx.createLinearGradient(0,n.y+2,0,n.y+n.height-2);inset.addColorStop(0,'#ffffffd9');inset.addColorStop(.09,'#ffffff00');inset.addColorStop(.84,'#78350f00');inset.addColorStop(1,'#78350faa');ctx.fillStyle=inset;ctx.fillRect(n.x+2,n.y+2,n.width-4,n.height-4);ctx.restore();ctx.restore();
     const fontSize=Math.min(17,n.width*.038+1.5);art(ctx,artwork,'cloud-brown-left',n.x+62,cy-7,18,14);art(ctx,artwork,'cloud-brown-right',n.x+n.width-80,cy-7,18,14);write(n.text,cx,cy,n.width-96,fontSize,'center',calligraphy,'400','#3b1104');return;}
   if(n.skin==='code-badge'){ctx.save();shadow(ctx,'#d4a35940',8,0);fill(ctx,n,'#d4a35926',4,theme.rule);ctx.restore();write(n.text,cx,cy,n.width-8,11,'center',sans,'700',theme.goldInk);return;}
+  if(n.skin==='history-card-victory'||n.skin==='history-card-defeat'||n.skin==='history-card-aborted'){
+    const bg=n.skin==='history-card-victory'?'#eff6e9':n.skin==='history-card-defeat'?'#fdf8ef':'#f5f0e6';
+    const border=n.skin==='history-card-victory'?'#9bbc9e':'#d4af37';
+    const accent=n.skin==='history-card-victory'?'#177448':n.skin==='history-card-defeat'?'#a36365':'#b7a994';
+    ctx.save();shadow(ctx,'rgba(0,0,0,0.08)',8,2);fill(ctx,n,bg,10,border);ctx.restore();
+    ctx.save();rect(ctx,n.x,n.y,n.width,n.height,10);ctx.clip();ctx.fillStyle=accent;ctx.fillRect(n.x,n.y,4,n.height);ctx.restore();
+    return;
+  }
+  if(n.skin==='history-replay-cta'){
+    ctx.save();shadow(ctx,'rgba(2,132,199,0.28)',6,2);fill(ctx,n,gradient(ctx,n,['#0ea5e9','#0284c7','#075985'],180),6,'#bae6fd');ctx.restore();
+    write(n.text,cx,cy,n.width-10,n.fontSize??12,'center',sans,n.weight??'700','#f0f9ff');return;
+  }
   if(n.skin==='history-status'){fill(ctx,n,theme.field,2,theme.rule);write(n.text,cx,cy,n.width-8,12,'center',sans,'400',theme.muted);return;}
   if(n.skin==='voter-chip'){fill(ctx,n,theme.background,6,n.tone==='green'?'#10b981':theme.rule);const parts=/^(\d+号) (.*?)  (.*)$/.exec(n.text);if(parts){const natural=[measureWebText(parts[1]!,10,'sans','700'),Math.min(44,measureWebText(parts[2]!,11)),measureWebText(parts[3]!,10)],total=natural.reduce((a,b)=>a+b,0),available=n.width-14,scale=Math.min(1,available/total),widths=natural.map(a=>a*scale),gap=Math.max(0,(available-total)/2);let tx=n.x+7;parts.slice(1).forEach((part,i)=>{const size=i===1?11:10,lines=i===1?[part]:wrapText(part,widths[i]!,t=>measureWebText(t,size,'sans',i===0?'700':'400'));lines.forEach((line,j)=>write(line,tx,cy+(j-(lines.length-1)/2)*14,widths[i]!+.1,size,'left',sans,i===0?'700':'400',i===0?theme.goldInk:i===1?theme.text:n.tone==='green'?theme.success:theme.goldInk));tx+=widths[i]!+gap;});}else write(n.text,cx,cy,n.width-8,n.fontSize??10.5,'center',sans,'400');return;}
   if(n.skin==='badge'){box('tip');write(n.text,cx,cy,n.width-8,n.fontSize??10.5,'center',sans,'700');return;}
