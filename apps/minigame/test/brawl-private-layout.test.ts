@@ -113,7 +113,7 @@ test('private brawl identity retains usage limits tactics and the real role art 
     assert.equal(handleGameOverlay(ui,room,'identityArt'),true);
     const model=gameScreen(room,user,ui),artNodes=layoutDocument(model,{width:393,height:844,top:88,bottom:34}).nodes;
     assert.equal(model.web?.document?.brawlRoleId,roleId);
-    assert.equal(artNodes.find(n=>n.id==='role-large')?.image,'roles/'+role.artPrefix+'-160.webp');
+    assert.equal(artNodes.find(n=>n.id==='role-large')?.image,'roles/'+role.artPrefix+'-640.webp');
     assert.ok(!artNodes.some(n=>n.id==='guideArtPrev'||n.id==='guideArtNext'));
     handleGameOverlay(ui,room,'overlayClose');assert.equal(ui.overlay,'identity');
   }

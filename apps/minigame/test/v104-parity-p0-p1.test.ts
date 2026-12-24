@@ -145,3 +145,28 @@ test('P1: gameScreen emits unread/action pending and excluded assassin ids', () 
   const screen = gameScreen(room, players[0]!, { privateRoleVisible: false, ballotVisible: false });
   assert.equal(screen.web?.brawlRolePending, state.phase === 'role_reveal');
 });
+
+test('v1.0.4 patch: history modal sits cleanly below the WeChat capsule row', () => {
+  const players = Array.from({ length: 11 }, (_, i) => ({ id: `u${i}`, seat: i + 1, nickname: `仙友${i + 1}` }));
+  const settings = { ...defaultSettings, playerCount: 11 };
+  const state = createGame('g-hist', players, settings, items => [...items]);
+  const baseGame = projectGame(state, 'u0');
+  const game = {
+    ...baseGame,
+    rounds: Array.from({ length: 4 }, (_, i) => ({
+      number: i + 1, mission: i + 1, captainId: `u${i}`, team: players.slice(0, 4).map(p => p.id), direction: 'clockwise' as const,
+      vote: { approvals: 11, rejections: 0, abstentions: 0, passed: true, ballots: Object.fromEntries(players.map(p => [p.id, true])) },
+      result: { passed: i === 0, successes: i === 0 ? 4 : 2, failures: i === 0 ? 0 : 2 },
+    })),
+  };
+  const room: RoomView = {
+    id: 'rh', code: '377581', hostId: 'u0', version: 2, settings,
+    members: players.map(p => ({ ...p, ready: true, online: true })), phase: 'playing', acceptingNewMembers: true, game,
+  };
+  const screen = gameScreen(room, players[0]!, { privateRoleVisible: false, ballotVisible: false, overlay: 'history' });
+  const layout = layoutWebScreen(screen, vp);
+  const frame = layout.nodes.find(n => n.id === 'dialog-frame')!;
+  const title = layout.nodes.find(n => n.id === 'dialog-title')!;
+  assert.ok(frame.y >= vp.menuButton!.bottom + 8, `frame.y=${frame.y} must sit below ${vp.menuButton!.bottom + 8}`);
+  assert.ok(title.y > vp.menuButton!.bottom + 8, `title.y=${title.y} must sit below ${vp.menuButton!.bottom + 8}`);
+});

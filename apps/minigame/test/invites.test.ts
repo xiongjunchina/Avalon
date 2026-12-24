@@ -18,3 +18,11 @@ test('invite inbox ignores empty or overlong values', () => {
   inbox.receive('a'.repeat(201));
   assert.equal(inbox.code, undefined);
 });
+
+test('invite inbox safely decodes percent-encoded share queries', () => {
+  const inbox = new InviteInbox();
+  assert.equal(inbox.receive('abc%2D123%3D', '老X'), true);
+  assert.equal(inbox.code, 'abc-123=');
+  assert.equal(inbox.receive('%E0%A4%A', '老X'), true);
+  assert.equal(inbox.code, '%E0%A4%A');
+});
