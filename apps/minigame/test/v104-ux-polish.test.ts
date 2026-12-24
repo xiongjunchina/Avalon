@@ -13,10 +13,45 @@ const phone393: SafeViewport = {
   menuButton: { left: 293, right: 381, top: 48, bottom: 80, width: 88, height: 32 },
 };
 
-test('Guanyin copy is simplified for beginners without saying 两位仙友', () => {
+test('Guanyin copy is simplified for beginners without saying 两位仙友 or repeating task-card rules', () => {
   assert.doesNotMatch(roleDescriptions.guinevere.ability, /两位仙友/);
   assert.match(roleDescriptions.guinevere.ability, /一好一坏|一蓝一红/);
   assert.match(roleDescriptions.guinevere.ability, /黄眉老怪/);
+  for (const [role, desc] of Object.entries(roleDescriptions)) {
+    assert.doesNotMatch(desc.ability, /任务只能出成功|任务可出成功或失败/, `${role} should not repeat basic task-card rules`);
+  }
+});
+
+test('friends modal keeps a fixed height and pinned tabs across invite, friends, and add tabs', () => {
+  const heights: number[] = [];
+  const tabYs: number[] = [];
+  for (const friendTab of ['invite', 'friends', 'add'] as const) {
+    const layout = layoutWebScreen({
+      title: '仙友录',
+      rows: [],
+      web: {
+        page: 'sheet',
+        document: {
+          kind: 'friends',
+          modal: true,
+          friendTab,
+          roomCode: '441993',
+          roomMemberIds: [],
+          canInvite: true,
+          user: { id: 'u1', nickname: '老X', playerCode: '276727', avatar: 'leaf' },
+          friends: [],
+        } as never,
+      },
+    }, phone393);
+    const frame = layout.nodes.find(n => n.id === 'dialog-frame')!;
+    const tab = layout.nodes.find(n => n.id === 'friendTab:invite')!;
+    assert.ok(frame && tab);
+    heights.push(frame.height);
+    tabYs.push(tab.y);
+    assert.equal(tab.fixed, true);
+  }
+  assert.equal(new Set(heights).size, 1, `expected uniform dialog height across tabs, got ${heights.join(',')}`);
+  assert.equal(new Set(tabYs).size, 1, `expected pinned tab Y across tabs, got ${tabYs.join(',')}`);
 });
 
 test('compact classic replay uses 2-column identity chips and no-avatar round cards', async () => {

@@ -1157,8 +1157,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
 
 
       const pending=(doc.friends??[]).filter(f=>f.status==='pending'&&!f.isSender).length;
-      const tabs=[['invite','📜 房间召集'],['friends','👥 我的仙友'],['add','✨ 添加仙友']];tabs.forEach(([id,text],i)=>button('friendTab:'+id,text!,y,{skin:'social-tab',count:id==='friends'?pending:undefined,selected:doc.friendTab===id,fontSize:13,weight:'600'},x+i*(w+6)/3,(w-12)/3,38));
-      add('label','friends-tabs-rule','',x,y+46,w,1,{skin:'rule'});y+=doc.friendTab==='invite'||doc.friendTab==='add'?64:71;
+      const tabs=[['invite','📜 房间召集'],['friends','👥 我的仙友'],['add','✨ 添加仙友']];tabs.forEach(([id,text],i)=>button('friendTab:'+id,text!,y,{skin:'social-tab',count:id==='friends'?pending:undefined,selected:doc.friendTab===id,fontSize:13,weight:'600',fixed:true},x+i*(w+6)/3,(w-12)/3,38));
+      add('label','friends-tabs-rule','',x,y+46,w,1,{skin:'rule',fixed:true});y+=62;bodyStart=y;
       if(doc.friendTab==='invite') {
         if(doc.roomCode){
           panel('invite-code-card',y,214,'social-code');txt('invite-title','当前对局房间号',y+18,13,{align:'center',tone:'muted'});add('label','invite-room',doc.roomCode,x,y+48,w,48,{skin:'social-code-number'});
@@ -1468,7 +1468,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(modal) {
     const identity=doc.kind==='identity',brawlPrivate=(identity||doc.kind==='treasures')&&!!doc.brawlIdentity&&!!doc.brawlItems,profile=doc.kind==='account'&&doc.profileEditing,preset=doc.kind==='presets'&&doc.presetEditing,report=doc.kind==='report';
     const intrinsic=doc.kind==='art'?bodyEnd:profile?bodyEnd+94:identity||brawlPrivate?bodyEnd+footerH+17:preset||report||doc.kind==='preferences'?bodyEnd+footerH+23:y+(doc.kind==='code-editor'||adminFriends?19:sound?13:social?socialPad:13);
-    const h=brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(220,intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
+    const h=doc.kind==='friends'?Math.min(available-28,620):brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(220,intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
     const frame=add('panel','dialog-frame','',ox,fy,width,h,{team:doc.roleItem?.team,skin:doc.kind==='guanyin-window'?'mirror-frame':doc.kind==='private-notice'?(doc.noticeKind==='jingu'?'jingu-frame':'notice-frame'):profile?'profile-frame':doc.kind==='art'?'art-frame':adminFriends?'admin-card':auth?'auth-frame':sound?'sound-frame':doc.kind==='treasures'?'treasure-frame':doc.kind==='special-editor'||doc.kind==='code-editor'?'admin-card':doc.kind==='vote'?'vote-frame':'dialog-frame',fixed:true});
     nodes.splice(nodes.indexOf(frame),1);nodes.unshift(frame);
     const maxScroll=Math.max(0,intrinsic-h),scroll=Math.min(model.scroll??0,maxScroll);

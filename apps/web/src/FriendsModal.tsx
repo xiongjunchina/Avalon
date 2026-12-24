@@ -325,7 +325,7 @@ export function FriendsModal({
 
   return (
     <Modal label="仙友录 · 召集与好友" scene="pavilion" onClose={onClose}>
-      <div className="table-modal-sheet">
+      <div className="table-modal-sheet friends-modal-sheet">
         <div className="table-modal-head">
           <strong>仙友录 · 召集与好友</strong>
           <button type="button" className="secondary tool-pill" onClick={onClose}>

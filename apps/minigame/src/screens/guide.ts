@@ -38,7 +38,7 @@ export function guideScreen(roleId?: string, section: 'rules'|'roles'|'config' =
     { id: 'guide:role', text: '每人私下查看身份，讨论时不要展示底牌' },
     { id: 'guide:team', text: '队长选出任务队伍，按顺时针或逆时针发言' },
     { id: 'guide:vote', text: '全员赞成、反对或弃权；赞成多于反对才通过' },
-    { id: 'guide:mission', text: '任务牌局中匿名，终局公开。蓝方只能出成功牌。' },
+    { id: 'guide:mission', text: '任务牌局中匿名，终局公开。蓝方只能出成功；红方可出成功或失败。' },
     { id: 'guide:assassin', text: '三次成功后由红孩儿刺杀孙悟空' },
     { id: 'guide:lady', text: '房主开启提前刺杀后，完成两次实际任务，红孩儿可在点将或论道时发起。' },
     { id: 'guide:treasure', text: '8–12人法宝需房主开启，具体可用时机以本局提示为准' },
