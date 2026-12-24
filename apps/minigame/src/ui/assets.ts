@@ -24,12 +24,15 @@ export function createArtwork(runtime: WxRuntime, redraw: () => void, baseUrl = 
     if(/^\/art\/avatars\/wx-\d+\.webp/.test(name))name=name.slice(5).split('?')[0]!;
     const role=/^(?:\/art\/)?roles\/([a-z-]+)-(160|640)\.webp$/.exec(name);
     let preview:WxImage|undefined;
-    if(role && role[2]==='640' && !role[1]!.startsWith('brawl-')){
-      ensureHd();
-      if(hdReady){
-        const low=cache.get('roles/'+role[1]+'-160.webp');preview=low?.ready?low.image:undefined;
-        name='hd-art/'+role[1]+'-640.jpg';
-      }else name='roles/'+role[1]+'-160.webp';
+    if(role && role[2]==='640'){
+      const low=cache.get('roles/'+role[1]+'-160.webp');preview=low?.ready?low.image:undefined;
+      if(role[1]!.startsWith('brawl-')){
+        if(baseUrl){preview=artwork.get('roles/'+role[1]+'-160.webp');name='/art/roles/'+role[1]+'-640.webp';}
+        else name='roles/'+role[1]+'-160.webp';
+      }else{
+        ensureHd();
+        name=hdReady?'hd-art/'+role[1]+'-640.jpg':'roles/'+role[1]+'-160.webp';
+      }
     } else if (role) name='roles/'+role[1]+'-160.webp';
     if (!runtime.createImage || !/^(home\/(?:brawl-)?duel-mobile\.jpg|hd-art\/home-duel\.jpg|hd-art\/(?:[a-z-]+-640|scene-[a-z-]+)\.jpg|moonlit\.png|avatars\/wx-\d+\.webp|emblems\/[a-z0-9-]+\.png|scenes\/(gate|sword|pavilion|library|mirror|dawn)\.webp|scenes\/pantao-table\.png|scenes\/pantao-table-perspective\.png|roles\/[a-z-]+-160\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+|\/art\/[^\s]+)$/.test(name)) return undefined;
     const existing = cache.get(name);

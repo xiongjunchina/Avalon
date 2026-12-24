@@ -26,11 +26,13 @@ export class MiniGameSound {
     this.preferences = parseSoundPreferences(typeof raw === 'string' ? raw : null);
   }
   configure(key: keyof SoundPreferences, enabled: boolean) {
+    const turningOn = enabled && !this.preferences[key];
     this.preferences = { ...this.preferences, [key]: enabled };
     this.platform.set(SOUND_STORAGE_KEY, JSON.stringify(this.preferences));
     if (!this.preferences.music) { this.music?.stop(); this.music?.destroy(); this.music = undefined; }
     if (!this.preferences.effects) this.clearEffects();
     this.activate();
+    if (key === 'effects' && turningOn) this.effect('confirm');
   }
   activate() {
     this.active = true;

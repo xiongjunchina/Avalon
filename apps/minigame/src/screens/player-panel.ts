@@ -46,6 +46,7 @@ export class PlayerPanel {
   private chatRoomId?: string;
   private roomId?: string;
   private roomMemberIds:string[]=[];
+  private invitedUserIds = new Set<string>();
   private roomSettings?: Settings;
   private appliedSettings?: Settings;
   private canApplyPreset = false;
@@ -53,13 +54,14 @@ export class PlayerPanel {
   constructor(private readonly api: PlayerExtras, public user: User, private readonly avatarPicker?: AvatarPicker, private readonly wechatPicker?:()=>Promise<{nickname:string;avatarUrl:string}>) {}
 
   applyWechatProfile(profile:{nickname:string;avatarUrl:string}){if(!this.profileEditing||!this.profileDraft)return;this.profileDraft.nickname=profile.nickname;this.profileDraft.wechatAvatarUrl=profile.avatarUrl;this.profileDraft.avatarUrl=null;}
+  get isRoomChatOpen(){return this.page==='roomchat';}
   get friendsList(): readonly FriendSummary[] { return this.friends; }
   get incomingFriendRequests(){return this.friends.filter(f=>f.status==='pending'&&!f.isSender).length;}
   async refreshFriends(){const result=await this.api.friends();if(Array.isArray(result.friends))this.friends=result.friends;}
 
   setChatRoom(roomId: string, roomCode?: string) {
     if(roomCode)this.roomCode=roomCode;
-    if (this.chatRoomId !== roomId) { this.roomMessages = []; this.chatRoomId = roomId; }
+    if (this.chatRoomId !== roomId) { this.roomMessages = []; this.invitedUserIds.clear(); this.chatRoomId = roomId; }
   }
   onRoomChat(message: RoomChatMessage) {
     if (this.roomMessages.some(item => item.messageId === message.messageId)) return;
@@ -120,7 +122,7 @@ export class PlayerPanel {
         historyRosters:this.page==='history'?Object.fromEntries(Array.from(this.expandedReplays,
           ([id,{players,brawlRoles,brawlBonusRoles}])=>[id,{players,brawlRoles,brawlBonusRoles}])):undefined,
         stats:this.stats,games:this.games,presets:this.presets,settings:this.roomSettings??this.presetSettings,presetName:this.presetName,presetEditing:this.presetEditing,canApplyPreset:this.canApplyPreset,roomPreset:!!this.roomSettings,
-        profileEditing:this.profileEditing,profileAvatarCategory:this.profileAvatarCategory,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,roomCode:this.roomId?this.roomCode:undefined,
+        profileEditing:this.profileEditing,profileAvatarCategory:this.profileAvatarCategory,profileDraft:this.profileDraft,redeemCode:this.redeemCode,friends:this.friends,friendTab:this.friendTab,friendQuery:this.friendQuery,canInvite:!!this.roomId,roomMemberIds:this.roomMemberIds,invitedUserIds:[...this.invitedUserIds],roomCode:this.roomId?this.roomCode:undefined,
         chatDraft:this.chatDraft,chatFriend:this.selectedFriend,quickExpanded:this.quickExpanded,replay:this.replay,
         messages:this.page==='direct'?this.direct.map(m=>({id:m.id,text:m.message,name:m.isSelf?'我':this.selectedFriend?.nickname??'',self:Boolean(m.isSelf),timestamp:m.createdAt})):this.roomMessages.map(m=>({id:m.messageId,text:m.text,name:m.seat+'号 '+m.nickname,self:m.fromUserId===this.user.id,timestamp:m.timestamp}))}};
       if(['direct','roomchat'].includes(this.page))result.rows.push(...(this.page==='direct'?['来开一局？','马上上线！','稍等我两分钟','今晚几点开战？','速来，三缺一！','上局打得漂亮！']:ROOM_CHAT_PHRASES).map((text,i)=>({id:'quick:'+i,text})));
@@ -226,7 +228,7 @@ export class PlayerPanel {
     if(id==='uploadAvatar'&&this.profileEditing&&this.profileDraft){if(!this.avatarPicker)throw new Error('当前微信版本不支持上传头像');this.profileDraft.avatarUrl=await this.avatarPicker();this.profileDraft.wechatAvatarUrl=null;return;}
     if(id.startsWith('joinFriend:')&&!this.roomId){const friend=this.friends.find(f=>f.id===id.slice(11)&&f.status==='accepted'&&f.online);if(friend?.roomCode)return {joinCode:friend.roomCode};return;}
     if(id.startsWith('acceptFriend:')){await this.api.acceptFriend(id.slice(13));await this.open('friends',{roomId:this.roomId});return;}
-    if(id.startsWith('inviteFriend:')&&this.roomId){const friend=this.friends.find(f=>f.id===id.slice(13)&&f.status==='accepted');if(friend){const result=await this.api.invite(this.roomId,friend.id);this.feedback=result.online?'邀请已发送':'仙友暂不在线，可通过微信分享房间号';}return;}
+    if(id.startsWith('inviteFriend:')&&this.roomId){const friend=this.friends.find(f=>f.id===id.slice(13)&&f.status==='accepted');if(friend&&!this.invitedUserIds.has(friend.id)){const result=await this.api.invite(this.roomId,friend.id);this.invitedUserIds.add(friend.id);this.feedback=result.online?'邀请已发送':'仙友暂不在线，可通过微信分享房间号';}return;}
     if(id.startsWith('removeFriend:')){const friend=this.friends.find(f=>f.id===id.slice(13));if(friend)this.pending={label:'删除仙友 '+friend.nickname+'？',action:()=>this.api.removeFriend(friend.id)};return;}
     if(id==='quickToggle'){this.quickExpanded=!this.quickExpanded;return;}
     if(id.startsWith('quick:')){if(this.chatSending)return;const text=this.model().rows.find(r=>r.id===id)?.text;if(text){this.chatDraft=text;return this.handle(this.page==='direct'?'chat:send':'chat:sendroom',input);}return;}
@@ -256,17 +258,17 @@ export class PlayerPanel {
     if (id.startsWith('game:')) { await this.openReplay(id.slice(5)); return; }
     if (id === 'favorite' && this.replay) { const value = !this.replay.favorite; await this.api.favorite(this.replay.id, value); this.replay.favorite = value; return; }
     if (id === 'save' && this.roomSettings) { const name = await input('预设名称', 24); if (name) { await this.api.savePreset(name, this.roomSettings); await this.open('presets'); } return; }
-    if (id.startsWith('apply:')) { const preset = this.presets.find(item => item.id === id.slice(6)); if (preset && this.canApplyPreset) this.appliedSettings = preset.settings;else if(preset&&!this.roomSettings){this.presetEditing=true;this.presetName=preset.name;this.presetSettings={...preset.settings};this.feedback='正在编辑“'+preset.name+'”，保存后生效。';} return; }
+    if (id.startsWith('apply:')) { const preset = this.presets.find(item => item.id === id.slice(6)); if (preset && this.canApplyPreset) { this.appliedSettings = preset.settings; this.feedback = '预设已应用'; } else if(preset&&!this.roomSettings){this.presetEditing=true;this.presetName=preset.name;this.presetSettings={...preset.settings};this.feedback='正在编辑“'+preset.name+'”，保存后生效。';} return; }
     if (id.startsWith('delete:')) { const preset = this.presets.find(item => item.id === id.slice(7)); if (preset) this.pending = { label: `删除预设 ${preset.name}？`, action: () => this.api.deletePreset(preset.id) }; return; }
     if (id === 'add') { const query = await input('仙友码或昵称', 50); if (query) { await this.api.requestFriend(query); await this.open('friends', { roomId: this.roomId }); } return; }
     if (id.startsWith('friend:')) { this.selectedFriend = this.friends.find(friend => friend.id === id.slice(7)); if (this.selectedFriend) { this.direct = (await this.api.directChat(this.selectedFriend.id)).messages; this.page = 'direct'; this.chatDraft='';this.quickExpanded=false; } return; }
-    if (id === 'send' && this.selectedFriend) { const text = await input('私聊消息', 500); if (text) { await this.api.sendDirect(this.selectedFriend.id, text); this.direct = (await this.api.directChat(this.selectedFriend.id)).messages; } return; }
+    if (id === 'send' && this.selectedFriend) { const text = await input('私聊消息', 300); if (text) { await this.api.sendDirect(this.selectedFriend.id, text); this.direct = (await this.api.directChat(this.selectedFriend.id)).messages; } return; }
     if (id === 'accept' && this.selectedFriend) { await this.api.acceptFriend(this.selectedFriend.id); await this.open('friends', { roomId: this.roomId }); return; }
     if(id==='refresh:direct'&&this.selectedFriend){this.direct=(await this.api.directChat(this.selectedFriend.id)).messages;return;}
     if (id === 'refresh:friends') { await this.open('friends', { roomId: this.roomId }); return; }
-    if (id === 'invite' && this.selectedFriend && this.roomId) { const result = await this.api.invite(this.roomId, this.selectedFriend.id); this.feedback = result.online ? '邀请已发送' : '仙友暂不在线，可通过微信分享房间号'; return; }
+    if (id === 'invite' && this.selectedFriend && this.roomId && !this.invitedUserIds.has(this.selectedFriend.id)) { const result = await this.api.invite(this.roomId, this.selectedFriend.id); this.invitedUserIds.add(this.selectedFriend.id); this.feedback = result.online ? '邀请已发送' : '仙友暂不在线，可通过微信分享房间号'; return; }
     if (id === 'remove' && this.selectedFriend) { const friend = this.selectedFriend; this.pending = { label: `删除仙友 ${friend.nickname}？`, action: () => this.api.removeFriend(friend.id) }; return; }
-    if (id === 'sendroom' && this.roomId) { const text = await input('房间消息', 200); if (text) await this.api.roomChat(this.roomId, text); }
+    if (id === 'sendroom' && this.roomId) { const text = await input('房间消息', 100); if (text) await this.api.roomChat(this.roomId, text); }
   }
   takeAppliedSettings() { const settings = this.appliedSettings; this.appliedSettings = undefined; return settings; }
 }

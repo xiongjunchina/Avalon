@@ -68,6 +68,8 @@ function brawlGuideScreen(roleId:string|undefined,section:'rules'|'roles'|'confi
     {id:'guide:win',text:'5–12 人、30 位神魔推理。蓝方完成 3 次任务并护住孙悟空赢；红方破坏 3 次任务或刺中孙悟空赢。'},
     {id:'guide:role',text:'私下查看真身、线索与本命技能；讨论时别亮底牌。'},
     {id:'guide:preferences',text:'心仪选角最多选 5 位，不保证命中。欢乐局影响阵营概率，认真局先分阵营再匹配。'},
+    {id:'guide:design',text:'30 位神魔围绕弱技能博弈设计：主动技整局限用 1 次，不影响基本胜负规则（蓝方只出成功，红方可出成功或失败）。'},
+    {id:'guide:host',text:'房主建房可开关八十一难奇劫、心仪选角（欢乐/认真）、画皮惑眼、提前刺杀与匿名投票；开局后规则锁定。'},
     {id:'guide:team',text:'队长选人论道后全员表决。赞成多于反对才通过；平票或全员弃权计 1 次流局。'},
     {id:'guide:force',text:'两流必发：每难流局 2 次后，第 3 次组队免表决直接出征。'},
     {id:'guide:mission',text:'队员匿名出牌：蓝方只能成功，红方可成功或失败。迷雾隐藏牌数，终局复盘公开。'},

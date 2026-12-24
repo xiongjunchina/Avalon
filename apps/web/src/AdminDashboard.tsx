@@ -110,11 +110,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [roomSubTab, setRoomSubTab] = useState<'active' | 'history'>('active');
   const [activeRooms, setActiveRooms] = useState<AdminRoomSummary[]>([]);
   const [gameHistory, setGameHistory] = useState<AdminGameSummary[]>([]);
+  const [moreGames, setMoreGames] = useState(false);
   const [inspectingReplay, setInspectingReplay] = useState<Replay | null>(null);
   const [replayLoading, setReplayLoading] = useState(false);
 
   // Redemption Codes Data
   const [codes, setCodes] = useState<RedemptionCodeItem[]>([]);
+  const [selectedCode, setSelectedCode] = useState<RedemptionCodeItem | null>(null);
   const [codeGenCount, setCodeGenCount] = useState(5);
   const [codeGenDays, setCodeGenDays] = useState(30);
   const [codeGenNote, setCodeGenNote] = useState('');
@@ -213,10 +215,10 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   };
 
   // Load Users
-  const loadUsers = async (query = '') => {
+  const loadUsers = async (query = '', offset = 0) => {
     try {
-      const data = await adminApi<{ users: AdminUserSummary[]; total: number }>(`/users?query=${encodeURIComponent(query)}`);
-      setUsers(data.users);
+      const data = await adminApi<{ users: AdminUserSummary[]; total: number }>(`/users?query=${encodeURIComponent(query)}&offset=${offset}`);
+      setUsers(prev => offset > 0 ? [...prev, ...data.users.filter(u => !prev.some(p => p.id === u.id))] : data.users);
       setUserTotal(data.total);
     } catch {
       // ignore
@@ -224,14 +226,15 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   };
 
   // Load Rooms
-  const loadRooms = async () => {
+  const loadRooms = async (gamesOffset = 0) => {
     try {
       const [rData, gData] = await Promise.all([
         adminApi<{ rooms: AdminRoomSummary[] }>('/rooms'),
-        adminApi<{ games: AdminGameSummary[] }>('/games'),
+        adminApi<{ games: AdminGameSummary[] }>(`/games?offset=${gamesOffset}`),
       ]);
       setActiveRooms(rData.rooms);
-      setGameHistory(gData.games);
+      setGameHistory(prev => gamesOffset > 0 ? [...prev, ...gData.games.filter(g => !prev.some(p => p.id === g.id))] : gData.games);
+      setMoreGames(gData.games.length === 20);
     } catch {
       // ignore
     }
@@ -268,6 +271,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const toggleFreeAccessMode = async () => {
     if (!settings) return;
     const nextMode = !settings.freeAccessMode;
+    if (!confirm(nextMode ? '确定恢复公测全员免费模式吗？' : '确定切换为商业化运营模式吗？')) return;
     try {
       await adminApi('/settings', { key: 'free_access_mode', value: nextMode });
       setSettings(s => s ? { ...s, freeAccessMode: nextMode } : s);
@@ -513,6 +517,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             className="admin-tool-btn"
             onClick={() => {
               if (activeTab === 'overview') { void loadOverview(); void loadSettings(); }
+              else if (activeTab === 'strategy') { void loadSettings(); }
               else if (activeTab === 'users') { void loadUsers(userSearchQuery); }
               else if (activeTab === 'rooms') { void loadRooms(); }
               else if (activeTab === 'codes') { void loadCodes(); }
@@ -700,6 +705,10 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                       className="admin-tool-btn"
                       onClick={async () => {
                         if (!settings) return;
+                        if (!Number.isInteger(settings.adRewardHours) || settings.adRewardHours < 1 || settings.adRewardHours > 720) {
+                          alert('特权时长须为 1–720 之间的整数小时');
+                          return;
+                        }
                         await adminApi('/settings', { key: 'ad_reward_hours', value: settings.adRewardHours });
                         alert('已保存特权时长设置！');
                       }}
@@ -965,6 +974,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 ))
               )}
             </div>
+            {users.length < userTotal && (
+              <div style={{ textAlign: 'center', marginTop: '12px' }}>
+                <button type="button" className="admin-tool-btn" onClick={() => void loadUsers(userSearchQuery, users.length)}>
+                  加载更多用户（{users.length}/{userTotal}）
+                </button>
+              </div>
+            )}
 
             {/* Friend Network Modal */}
             {userFriendsModal && (
@@ -1002,6 +1018,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     </ul>
                   )}
                 </div>
+                {moreGames && (
+                  <div style={{ textAlign: 'center', marginTop: '12px' }}>
+                    <button type="button" className="admin-tool-btn" onClick={() => void loadRooms(gameHistory.length)}>
+                      加载更多历史对局
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1172,6 +1195,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     ))
                   )}
                 </div>
+                {moreGames && (
+                  <div style={{ textAlign: 'center', marginTop: '12px' }}>
+                    <button type="button" className="admin-tool-btn" onClick={() => void loadRooms(gameHistory.length)}>
+                      加载更多历史对局
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1260,7 +1290,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                       </tr>
                     ) : (
                       codes.map(c => (
-                        <tr key={c.code}>
+                        <tr key={c.code} onClick={() => setSelectedCode(prev => prev?.code === c.code ? null : c)} style={{ cursor: 'pointer' }}>
                           <td>
                             <code style={{ fontSize: '14px', color: '#ffd875', fontWeight: 700, letterSpacing: '1px' }}>
                               {c.code}
@@ -1288,6 +1318,14 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   </tbody>
                 </table>
               </div>
+              {selectedCode && (
+                <div style={{ marginTop: '12px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(255,216,117,0.08)', border: '1px solid rgba(255,216,117,0.28)', fontSize: '13px', color: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                  <span>
+                    <code style={{ color: '#ffd875', fontWeight: 700 }}>{selectedCode.code}</code> · {selectedCode.days}天 · {selectedCode.note || '无备注'} · {selectedCode.redeemerNickname ? `已由 ${selectedCode.redeemerNickname} 兑换` : '未使用'}
+                  </span>
+                  <button type="button" className="admin-tool-btn" onClick={() => setSelectedCode(null)}>收起</button>
+                </div>
+              )}
             </div>
           </div>
         )}

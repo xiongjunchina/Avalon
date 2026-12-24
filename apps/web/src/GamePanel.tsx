@@ -1012,6 +1012,11 @@ export function GamePanel({
           : <p className="ended-waiting-host-pill">等待房主返回等待区</p>}
         {onOpenReplay && <button type="button" className="btn-replay-history secondary"
           onClick={() => onOpenReplay(g.id)}>查看完整复盘</button>}
+        <div className="dock-utility-row ended-utility-links">
+          {self && <button type="button" className="secondary tool-pill dock-utility-btn treasure-trigger-btn" disabled={!connected || (!isBrawl && !treasureEntry.canOpen)} onClick={() => isBrawl ? setIdentityOpen(true) : openTreasure()}>法宝</button>}
+          <button type="button" className="secondary tool-pill dock-utility-btn history-trigger-btn" data-sound="page" onClick={() => setHistoryOpen(v => !v)}>取经录</button>
+          {onOpenGuide && <button type="button" className="secondary tool-pill dock-utility-btn guide-trigger-btn" onClick={onOpenGuide}>识妖谱</button>}
+        </div>
       </div>}
 
       {/* 4. Bottom Dynamic Action Dock */}
@@ -1121,6 +1126,17 @@ export function GamePanel({
             <p className="dock-compact-text" aria-label={`发言顺序：${names(speakingOrder())}`}>
               {round?.militaryWager ? '📜 领队已立军令状亲征 · ' : ''}论道发言顺序：{speakingOrder().map(id => g.players.find(p => p.id === id)?.seat).join(' ➔ ')}
             </p>
+            {captain && (
+              <button
+                type="button"
+                className="secondary tool-pill core-action"
+                disabled={disabled || !round}
+                data-sound="tap"
+                onClick={() => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: (round?.direction ?? direction) === 'clockwise' ? 'counterclockwise' : 'clockwise' } })}
+              >
+                {(round?.direction ?? direction) === 'clockwise' ? '顺时针发言' : '逆时针发言'}
+              </button>
+            )}
             {captain ? (
               <button
                 disabled={disabled || !isTeamCountValid || discussionCooldown}
@@ -1230,7 +1246,7 @@ export function GamePanel({
                   >
                     <option value="">请点击上方玩家卡片或下拉选择目标</option>
                     {g.players
-                      .filter(p => p.id !== userId)
+                      .filter(p => p.id !== userId && p.id !== g.selfBrawl?.dapengExcludedPlayerId && p.id !== g.selfBrawl?.shituoExcludedPlayerId && !(self?.evilIds ?? []).includes(p.id))
                       .map(p => (
                         <option key={p.id} value={p.id}>
                           {name(p.id)}

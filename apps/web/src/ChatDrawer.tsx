@@ -16,6 +16,7 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
   const [busy, setBusy] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
+  const [sendError, setSendError] = useState('');
   const streamEndRef = useRef<HTMLDivElement | null>(null);
   const previousMessageCount = useRef(messages.length);
   const recognitionRef = useRef<any>(null);
@@ -93,6 +94,7 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
     const content = (contentToSend ?? text).trim();
     if (!content || busy) return;
     setBusy(true);
+    setSendError('');
     try {
       await api(`/rooms/${roomId}/chat`, { text: content });
       onSent?.(content);
@@ -100,7 +102,7 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
       // Auto close drawer after sending so view returns immediately to game table
       onClose();
     } catch (err) {
-      alert(describe(err));
+      setSendError(describe(err));
     } finally {
       setBusy(false);
     }
@@ -172,6 +174,11 @@ export function ChatDrawer({ roomId, messages, onClose, onSent }: ChatDrawerProp
           </div>
         )}
 
+        {sendError && (
+          <div role="alert" className="chat-drawer-voice-notice" style={{ color: '#b91c1c' }}>
+            {sendError}
+          </div>
+        )}
         <p className="chat-content-safety-notice">{CHAT_CONTENT_SAFETY_NOTICE}</p>
         {/* Input Bar */}
         <form

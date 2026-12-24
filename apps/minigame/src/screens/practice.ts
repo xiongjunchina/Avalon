@@ -101,6 +101,10 @@ export class PracticeSession {
         if ((player.id !== this.user.id || autoSelf) && !(player.id in this.game.teamVotes)) apply(player.id, { type: 'teamVote', payload: { approve: true } });
       }
     } else if (game.phase === 'mission') {
+      if (!autoSelf) {
+        const selfView = projectGame(game, this.user.id);
+        if (selfView.self?.treasures?.heartBell?.available) return false;
+      }
       for (const id of game.rounds.at(-1)?.team ?? []) {
         if (this.game.phase !== 'mission') break;
         if ((id !== this.user.id || autoSelf) && !(id in this.game.missionVotes)) apply(id, { type: 'missionVote', payload: { success: teamOf(this.game.roles[id]!) !== 'red' || this.game.mission === 1 } });
@@ -108,7 +112,8 @@ export class PracticeSession {
     } else if (game.phase === 'guanyin_window') {
       const id = game.players.find(player => game.roles[player.id] === 'guinevere')?.id;
       if (!id || (id === this.user.id && !autoSelf)) return false;
-      apply(id, { type: 'useTreasure', payload: { action: 'guanyinMirror', skip: true } });
+      const blindSpot = game.rounds.at(-1)?.team.find(memberId => memberId !== id);
+      apply(id, { type: 'useTreasure', payload: blindSpot ? { action: 'guanyinMirror', targetId: blindSpot } : { action: 'guanyinMirror', skip: true } });
     } else if (game.phase === 'early_window') {
       const id = game.players.find(player => game.roles[player.id] === 'assassin')?.id;
       if (!id || (id === this.user.id && !autoSelf)) return false;

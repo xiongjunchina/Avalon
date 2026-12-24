@@ -30,7 +30,7 @@ test('setup C roster replaces the rules with grouped classic roles or fixed braw
 });
 test('setup C explains the nine-player minion and the five-player ordeal exception in the matching mode',()=>{
   const classic=render({settings:{...defaultSettings,playerCount:9,treasuresEnabled:true}});
-  assert.match(classic,/9人局的女妖精没有专属法宝/);
+  assert.match(classic,/9人局的?女妖精没有专属法宝/);
   const brawl=render({settings:{...defaultBrawlSettings,playerCount:5,brawlOrdealsEnabled:true}});
   assert.match(brawl,/前四难各抽1张奇劫.*第五难无奇劫.*不抽狮驼死战/);
   assert.doesNotMatch(brawl,/副法宝|没有专属法宝/);

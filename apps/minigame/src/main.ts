@@ -1,4 +1,5 @@
 import './platform/runtime-compat.js';
+import {brawlReplaySkills} from '../../web/src/brawl-replay-labels.js';
 import {startDrill, chooseDrill, drillView} from '@avalon/game-core';
 import {FrameDiagnostics} from './ui/frame-diagnostics.js';
 import {createRenderQueue} from './ui/render-queue.js';
@@ -68,7 +69,7 @@ const knownAccounts = new KnownAccounts(platform);
 const sound = new MiniGameSound(platform, baseUrl, text => showNotice(text));
 const invites = new InviteInbox();
 const timedInviteBanner=new TimedNotice(()=>invites.bannerVisible?'1':'',value=>{if(!value)invites.dismissBanner();},()=>render(),undefined,undefined,8000);
-function receiveInvite(raw:string|undefined,sender?:string){if(invites.receive(raw,sender))timedInviteBanner.show('1',8000);}
+function receiveInvite(raw:string|undefined,sender?:string,senderAvatar?:string){if(invites.receive(raw,sender,senderAvatar))timedInviteBanner.show('1',8000);}
 const copyText=(text:string)=>new Promise<void>((resolve,reject)=>{
   if(!wx.setClipboardData){reject(Error('当前设备不支持复制'));return;}
   wx.setClipboardData({data:text,success:resolve,fail:reject});
@@ -103,9 +104,40 @@ const copiedNotice=new TimedNotice(()=>notice,value=>{notice=value;},()=>render(
 const timedNotice=new TimedNotice(()=>notice,value=>{notice=value;},()=>render(),undefined,undefined,4000);
 const timedError=new TimedNotice(()=>error,value=>{error=value;},()=>render(),undefined,undefined,5000);
 let announcement = '';
-let dismissedAnnouncement = '';
+const READ_KEYS_STORAGE = 'avalon_minigame_read_keys';
+const readPersistedState = () => {
+  try {
+    const raw = platform.get(READ_KEYS_STORAGE);
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, string> : {};
+  } catch { return {}; }
+};
+const initialReadState = readPersistedState();
+let dismissedAnnouncement = initialReadState.dismissedAnnouncement ?? '';
+const persistReadState = () => {
+  try {
+    platform.set(READ_KEYS_STORAGE, JSON.stringify({
+      dismissedAnnouncement,
+      guanyinResultReadKey: gameUi.guanyinResultReadKey ?? '',
+      heartBellReadKey: gameUi.heartBellReadKey ?? '',
+      jinguReadKey: gameUi.jinguReadKey ?? '',
+    }));
+  } catch { /* Non-fatal if storage quota is unavailable. */ }
+};
+let unreadRoomChatCount = 0;
+let directToastFriendId = '';
+let seenAbortPollKey = '';
+let lastCountdownSecond = -1;
+let discussionPhaseKey = '';
+let discussionCooldownActive = false;
+let discussionCooldownTimer: ReturnType<typeof setTimeout> | undefined;
+let voteLatePhaseKey = '';
+let voteLateDue = false;
+let voteLateTimer: ReturnType<typeof setTimeout> | undefined;
+let guanyinSubmitting = false;
+let guideModeOverride: boolean | undefined;
 const timedAnnouncement=new TimedNotice(()=>announcement,value=>{announcement=value;},()=>render(),undefined,undefined,6000);
-function showNotice(text:string,delay=4000){copiedNotice.clear();timedNotice.show(text,delay);}
+function showNotice(text:string,delay=4000,fromDirectFriendId=''){directToastFriendId=fromDirectFriendId;copiedNotice.clear();timedNotice.show(text,delay);}
 function showError(text:string,delay=5000){
   // Keep login/form errors readable until the user edits or closes; auto-dismiss in-room/game alerts.
   if(view==='lobby'||view==='game'||view==='practice')timedError.show(text,delay);
@@ -196,7 +228,12 @@ let setupIntent: 'create' | 'room' | 'practice' = 'create';
 let entrySettings: Settings = { ...defaultSettings, captainMode: 'random_order', anonymousTeamVote: true, earlyAssassinationEnabled: true };
 let editableSettings = entrySettings;
 const serverClock=new ServerClock();
-const gameUi: GameUiState = { privateRoleVisible: false, ballotVisible: false, selectedIds: [], direction: 'clockwise' };
+const gameUi: GameUiState = {
+  privateRoleVisible: false, ballotVisible: false, selectedIds: [], direction: 'clockwise',
+  guanyinResultReadKey: initialReadState.guanyinResultReadKey || undefined,
+  heartBellReadKey: initialReadState.heartBellReadKey || undefined,
+  jinguReadKey: initialReadState.jinguReadKey || undefined,
+};
 
 function updateEditableSettings(settings: Settings) {
   editableSettings = settings;
@@ -204,16 +241,40 @@ function updateEditableSettings(settings: Settings) {
 }
 
 function guideBrawlMode() {
+  if (guideModeOverride !== undefined) return guideModeOverride;
   const settings = guideReturn === 'practice' ? practice?.settings
     : guideReturn === 'game' || guideReturn === 'lobby' ? room?.settings
     : guideReturn === 'settings' ? editableSettings : entrySettings;
   return Boolean(settings?.brawlModeEnabled);
 }
+function syncGameTimers() {
+  const activeGame = view === 'practice' ? practice?.view().game : view === 'game' ? room?.game : undefined;
+  const nextDiscussionKey = activeGame?.phase === 'discussion' ? `${activeGame.id}:${activeGame.rounds.length}` : '';
+  if (nextDiscussionKey !== discussionPhaseKey) {
+    if (discussionCooldownTimer) { clearTimeout(discussionCooldownTimer); discussionCooldownTimer = undefined; }
+    discussionPhaseKey = nextDiscussionKey;
+    if (nextDiscussionKey) {
+      discussionCooldownActive = true;
+      discussionCooldownTimer = setTimeout(() => { discussionCooldownTimer = undefined; discussionCooldownActive = false; if (view === 'game' || view === 'practice') render(); }, 900);
+    } else discussionCooldownActive = false;
+  }
+  const nextVoteKey = activeGame?.phase === 'team_vote' ? `${activeGame.id}:${activeGame.rounds.length}` : '';
+  if (nextVoteKey !== voteLatePhaseKey) {
+    if (voteLateTimer) { clearTimeout(voteLateTimer); voteLateTimer = undefined; }
+    voteLatePhaseKey = nextVoteKey;
+    voteLateDue = false;
+    if (nextVoteKey) {
+      voteLateTimer = setTimeout(() => { voteLateTimer = undefined; voteLateDue = true; if (view === 'game' || view === 'practice') render(); }, 3000);
+    }
+  }
+  if (activeGame?.phase !== 'guanyin_window') guanyinSubmitting = false;
+}
 
 function setupSettingsModel():ScreenModel {
   const result=settingsScreen(editableSettings),roomSettings=setupIntent==='room';
+  const settingsLocked=roomSettings&&(!room||room.hostId!==user?.id||room.phase!=='waiting');
   result.web={...result.web!,background:'library',backId:'cancelSettings',
-    document:{...result.web!.document!,activeTab:roomSettings?'room':'setup',setupTab,modal:roomSettings},
+    document:{...result.web!.document!,activeTab:roomSettings?'room':'setup',setupTab,modal:roomSettings,settingsLocked},
     underlay:roomSettings&&room&&user?(room.game?gameUnderlay(room,user):lobbyScreen(room,user)):undefined};
   if(setupIntent==='create')result.rows.unshift(...creationAccessRows());
   if(!roomSettings)result.rows=result.rows.filter(row=>row.id!=='apply').concat([...(setupIntent==='create'?[{id:'createRoom',text:'敕令开坛 · 创建房间'}]:[]),{id:'startPractice',text:'幻化分身试玩此板子'}]);
@@ -292,7 +353,7 @@ function model(): ScreenModel {
     page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),
     document:{kind:'rejudge',modal:true,drill:drillView(drill)}
   }});
-  if(auxiliary==='setupAccess')return feedback({title:'房号与密码',rows:creationAccessRows(),web:{page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),document:{kind:'setup-access',modal:true,settings:editableSettings}}});
+  if(auxiliary==='setupAccess')return feedback({title:'房号与密码',rows:creationAccessRows(),web:{page:'sheet',background:'library',backId:'auxiliaryClose',underlay:setupSettingsModel(),document:{kind:'setup-access',modal:true,settings:editableSettings,dedicatedSelected:Boolean(selectedDedicated),creationPasswordMode:creationAccess.password===null?'none':typeof creationAccess.password==='string'?'set':selectedDedicated?'keep':'none'}}});
   if(auxiliary==='dedicated')return feedback({title:'选择开桌方式',rows:[{id:'dedicated:normal',text:'普通房 · 随机房号'},...dedicatedRooms.map(r=>({id:'dedicated:'+r.id,text:r.code+' · '+r.name+(r.activeRoomId?'（已开桌）':''),disabled:!!r.activeRoomId}))],web:{page:'sheet',background:'library',backId:'auxiliaryClose',document:{kind:'tools',modal:true}}});
   if (auxiliary === 'switchAccount') {
     const dialog=entryScreen(undefined,undefined,true);
@@ -303,6 +364,7 @@ function model(): ScreenModel {
   if (auxiliary === 'sound') return feedback({ title: '声音设置', rows: [
     { id: 'sound:music', text: '背景音乐：' + (sound.preferences.music ? '开' : '关') },
     { id: 'sound:effects', text: '游戏音效：' + (sound.preferences.effects ? '开' : '关') },
+    ...nativeVoice.rows(),
   ], web: { page: 'sheet', background: 'library', backId: 'auxiliaryClose',document:{kind:'sound',modal:true,soundPreferences:sound.preferences},underlay:view==='practice'&&practice?gameUnderlay(practice.view(),practice.user):room&&user?(room.game?gameUnderlay(room,user):lobbyScreen(room,user)):entryScreen(user,'',false) } });
   if (view==='practice'&&auxiliary === 'practiceSeats' && practice) return feedback({title:'选择演练视角',rows:[],web:{page:'sheet',background:'sword',backId:'auxiliaryClose',document:{kind:'practice-seats',modal:true,practiceSeatOffsets,practiceSeats:practice.perspectives().map(p=>({id:p.id,seat:p.seat,nickname:p.nickname,roleName:p.roleName??formatRoleName(p.role),bonusRoleName:p.bonusRoleName,current:p.id===practice!.user.id}))},underlay:gameUnderlay(practice.view(),practice.user)}});
   if(view==='practice'&&auxiliary==='practiceSeatInfo'&&practice){const p=practice.perspectives().find(p=>p.id===practiceSeatInfoId);if(p)return feedback({title:'演练身份与法宝',rows:[{id:'summary:player',text:p.seat+'号 '+p.nickname},{id:'notice:role',text:'本局人物：'+p.roleName},{id:'guide:bonus',text:'附加法宝人物：'+(p.bonusRoleName??'无')}],web:{page:'sheet',background:'sword',backId:'practiceSeatsBack',document:{kind:'public-status',modal:true},underlay:gameUnderlay(practice.view(),practice.user)}});}
@@ -335,7 +397,27 @@ function model(): ScreenModel {
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
   result.web.friendRequests=playerPanel?.incomingFriendRequests??0;
-  if(view==='game'||view==='lobby'){result.web.chatBubbles=roomBubbles.snapshot();if(MINI_GAME_VOICE_ENABLED)result.web.voice={players:nativeVoice.playerStates,message:nativeVoice.message,joined:nativeVoice.joined,connecting:nativeVoice.connecting,muted:nativeVoice.microphoneMuted,deafened:nativeVoice.speakerMuted,members:nativeVoice.members,speakers:nativeVoice.speakers};}
+  if(view==='game'||view==='lobby'){result.web.unreadChatCount=unreadRoomChatCount;result.web.chatBubbles=roomBubbles.snapshot();if(MINI_GAME_VOICE_ENABLED)result.web.voice={players:nativeVoice.playerStates,message:nativeVoice.message,joined:nativeVoice.joined,connecting:nativeVoice.connecting,muted:nativeVoice.microphoneMuted,deafened:nativeVoice.speakerMuted,members:nativeVoice.members,speakers:nativeVoice.speakers};}
+  const liveGame = view === 'practice' ? practice?.view().game : view === 'game' ? room?.game : undefined;
+  if (liveGame && (view === 'game' || view === 'practice')) {
+    result.web.discussionCooldown = discussionCooldownActive;
+    if (liveGame.phase === 'discussion') {
+      const roundDir = liveGame.rounds.at(-1)?.direction ?? 'clockwise';
+      const sorted = [...liveGame.players].sort((a, b) => a.seat - b.seat);
+      const startIdx = Math.max(0, sorted.findIndex(p => p.id === liveGame.captainId));
+      const order: string[] = [];
+      for (let step = 0; step < sorted.length; step++) {
+        const idx = (startIdx + (roundDir === 'counterclockwise' ? -step : step) + sorted.length) % sorted.length;
+        order.push(String(sorted[idx]!.seat));
+      }
+      result.web.discussionOrder = order.join(' → ');
+    }
+    if (result.web.document?.kind === 'vote' && voteLateDue && liveGame.phase === 'team_vote') {
+      const voted = new Set(liveGame.teamVote?.votedIds ?? []);
+      result.web.document.voteLateAwaiting = liveGame.players.filter(p => !voted.has(p.id)).map(p => p.seat + '号 ' + p.nickname);
+    }
+    if (result.web.document?.kind === 'guanyin-window') result.web.document.guanyinSubmitting = guanyinSubmitting;
+  }
   result.web.freeAccess=freeAccess;
   result.web.waitingMissionsExpanded=waitingMissionsExpanded;
   result = feedback(result);
@@ -386,7 +468,15 @@ function render(scrollOnly=false) {
   if(animated){let lastVisual=frameNow();const frame=()=>{if(suspended||generation!==motionGeneration)return;const now=frameNow();if(Date.now()>=scrollingUntil&&now-lastVisual>=1000/30){lastVisual=now;paintFrame({...current,scroll,web:{...current.web!,animationTime:Date.now()-motionEpoch}},layout);}visualRaf!(frame);};visualRaf!(frame);}
   // Countdown updates remain separate from visual animation.
 
-  if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) countdownTimer = setTimeout(render, 1_000);
+  if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) {
+    const endIso = room?.game?.phase === 'dealing' ? room.game.dealEndsAt : room?.game?.guanyinEndsAt;
+    const remSec = endIso ? Math.max(0, Math.ceil((Date.parse(endIso) - serverClock.now()) / 1000)) : -1;
+    if (remSec !== lastCountdownSecond) {
+      lastCountdownSecond = remSec;
+      if (remSec >= 1 && remSec <= 3) sound.effect('tick');
+    }
+    countdownTimer = setTimeout(render, 100);
+  } else lastCountdownSecond = -1;
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
 function navigate(next: typeof view) { publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); pendingConfirm = undefined; syncReadyReminder(); render(); }
@@ -492,6 +582,7 @@ function applyPracticeAction(action: (local: PracticeSession) => void) {
 
 function connect(next: RoomView) {
   roomBubbles.sync(next.id);
+  if (room?.id !== next.id) { unreadRoomChatCount = 0; seenAbortPollKey = ''; }
   connection?.stop();
   nativeVoice.syncRoom(next.id, next.settings.playerCount);
   practice = undefined;
@@ -512,11 +603,46 @@ function connect(next: RoomView) {
       if (!practice) {
         if (changedGame) resetGamePerspective(snapshot, user?.id, !suspended);
         else syncGameUi(gameUi, snapshot, !suspended, user?.id);
+        persistReadState();
         if (suspended) hideGameSensitiveView();
       }
+      syncGameTimers();
       if (view === 'entry' || view === 'lobby' || view === 'game') {
         if (snapshot.game && snapshot.phase !== 'waiting') view = 'game';
         else view = 'lobby';
+      }
+      const abortPoll = snapshot.game?.abortPoll;
+      const nextAbortKey = abortPoll && !['finished', 'aborted'].includes(snapshot.game!.phase)
+        ? `${snapshot.game!.id}:${abortPoll.requestedBy}:${abortPoll.approvals}` : '';
+      if (!nextAbortKey) seenAbortPollKey = '';
+      else if (
+        nextAbortKey !== seenAbortPollKey &&
+        !practice &&
+        user &&
+        snapshot.hostId === user.id &&
+        abortPoll!.requestedBy !== user.id &&
+        !pendingConfirm &&
+        view === 'game'
+      ) {
+        seenAbortPollKey = nextAbortKey;
+        const underlay = gameUnderlay(snapshot, user);
+        pendingConfirm = {
+          screen: abortConfirmation(snapshot, user, underlay),
+          underlay,
+          label: '确认处理结束申请？',
+          cancelExecute: () => {
+            if (room && user && room.game?.abortPoll) {
+              const decline = gameAction(room, user, 'rejectAbort', gameUi);
+              if (decline) connection?.send(decline);
+            }
+          },
+          execute: () => {
+            if (room && user && room.game?.abortPoll) {
+              const approve = gameAction(room, user, 'approveAbort', gameUi);
+              if (approve && !connection?.send(approve)) showError('正在等待上一操作确认');
+            }
+          },
+        };
       }
       syncReadyReminder();
       render();
@@ -526,9 +652,13 @@ function connect(next: RoomView) {
     error: value => showError(describeMiniGameError(new Error(value))),
     message: message => {
       if(message.type==='playerCodeChanged'&&user){user={...user,playerCode:message.playerCode};knownAccounts.remember(user);if(playerPanel)playerPanel.user=user;showNotice('管理员已更新你的仙友码');}
-      if (message.type === 'roomChat') { playerPanel?.onRoomChat(message);roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950); }
-      if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`); }
-      if (message.type === 'roomInvitation') { receiveInvite(message.roomCode, message.fromUser.nickname); render(); }
+      if (message.type === 'roomChat') {
+        playerPanel?.onRoomChat(message);
+        if (!(view === 'player' && playerPanel?.isRoomChatOpen) && message.fromUserId !== user?.id) unreadRoomChatCount += 1;
+        roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950);
+      }
+      if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`, 5000, message.fromUser.id); }
+      if (message.type === 'roomInvitation') { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? undefined); render(); }
       if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
     ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; syncReadyReminder(); if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
@@ -610,7 +740,8 @@ async function select(id: string) {
     });
     form.choose(id);render();return;
   }
-  if(id==='privacy:open' && view==='player' && user && playerPanel && !room){
+  if(id==='privacy:open' && view==='player' && user && playerPanel){
+    if(room){showError('请先离开当前房间后再进行隐私与注销操作');return;}
     privacyForm=new AccountPrivacy(user);scroll=0;error='';notice='';render();return;
   }
   if (id === 'web:open' && room && user) { auxiliary = 'webHandoff'; scroll = 0; render(); return; }
@@ -655,15 +786,19 @@ async function select(id: string) {
   });
   if (id === 'leave' && view === 'game' && ['finished', 'aborted'].includes(room?.game?.phase ?? '')) { lobby?.leave(); return; }
   if (id === 'leave' && view === 'game') id = room?.hostId === user?.id ? 'endGame' : 'requestAbort';
-  if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
+  if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256,true); if (!key) return; await adminPanel.open(key); navigate('admin'); });
   if(id==='openReplay'&&room?.game&&playerPanel)return run(async()=>{previousView='game';await playerPanel!.openReplay(room!.game!.id,'back');navigate('player');});
   if(id==='switch'&&view==='player'){authMode='switch';switchCode='';recoveryCode='';navigate('entry');auxiliary='switchAccount';render();return;}
   if(id==='roomPassword'&&room&&room.hostId===user?.id&&room.phase==='waiting')return run(async()=>{const password=await edit(id,'输入新密码（4–8位字符），留空则关闭密码','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');const r=await api.request<{room:RoomView}>(`/rooms/${room!.id}/password`,{password:password||null,expectedVersion:room!.version});room=r.room;lobby?.setRoom(room);showNotice('密码已更新，旧邀请链接已失效，请重新分享');});
   if(id==='chooseDedicated')return run(async()=>{dedicatedRooms=(await api.request<{rooms:DedicatedRoom[]}>('/me/dedicated-rooms')).rooms;dedicatedReturn=auxiliary==='setupAccess'?'setupAccess':undefined;auxiliary='dedicated';scroll=0;});
   if(id.startsWith('dedicated:')){const selected=dedicatedRooms.find(r=>r.id===id.slice(10));if(selected?.activeRoomId)return;selectedDedicated=selected;creationAccess=selected?{dedicatedRoomId:selected.id}:{};editableSettings={...(selected?.settings??entrySettings)};auxiliary=dedicatedReturn;dedicatedReturn=undefined;render();return;}
-  if(id==='creationPassword')return run(async()=>{const password=await edit(id,'输入入房密码（4–8位字符），留空则不设置','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});
+  if(id==='creationPassword'){return run(async()=>{const password=await edit(id,'输入入房密码（4–8位字符），留空则不设置','',8);if(password===undefined)return;if(password&&(password.length<4||password.length>8))throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password:password||null};});}
+  if(id==='passwordMode:keep'){const next={...creationAccess};delete next.password;creationAccess=next;render();return;}
+  if(id==='passwordMode:none'){creationAccess={...creationAccess,password:null};render();return;}
+  if(id==='passwordMode:set')return run(async()=>{const password=await edit('creationPassword','输入入房密码（4–8位字符）','',8);if(password===undefined)return;if(password.length<4||password.length>8)throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password};});
+  if(id.startsWith('forgetAccount:')){const targetId=id.slice('forgetAccount:'.length);try{knownAccounts.forget(targetId);showNotice('已移除本机快捷账号');}catch{showError('移除失败，请重试');}render();return;}
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
-  if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；恢复账号还需私密密钥'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
+  if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；换设备登录还需要自己的账号口令。'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
   if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{copiedNotice.show('房间号已复制');},fail:()=>{error='复制失败，请重试';render();}});return;}
@@ -688,9 +823,20 @@ async function select(id: string) {
     if(!account.recoveryCode&&account.id!==user?.id){authMode='switch';switchCode=account.playerCode;recoveryCode='';auxiliary='switchAccount';view='entry';scroll=0;render();return;}
     return run(async()=>{await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;user=undefined;lobby=undefined;playerPanel=undefined;navigate('entry');if(!api.session.get())await api.login();user=await api.switchAccount(account.playerCode,account.id,account.recoveryCode);knownAccounts.remember(user);if(requirePassphraseChange())return;lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();const existing=await lobby.resume();if(existing)connect(existing);else navigate('entry');});
   }
-  if (id === 'notice') { copiedNotice.clear(); timedNotice.clear(); notice = ''; render(); return; }
+  if (id === 'notice') {
+    const targetFriendId = directToastFriendId;
+    directToastFriendId = '';
+    copiedNotice.clear(); timedNotice.clear(); notice = '';
+    if (targetFriendId && playerPanel) return run(async () => {
+      if (view === 'entry' || view === 'lobby' || view === 'game') previousView = view;
+      await playerPanel!.open('friends', { roomId: room?.id, roomMemberIds: room?.members.map(m => m.id) });
+      await playerPanel!.handle('friend:' + targetFriendId, (label, maxLength) => edit('chat:input', label, '', maxLength ?? 200));
+      navigate('player');
+    });
+    render(); return;
+  }
   if (id === 'error') { timedError.clear(); error = ''; render(); return; }
-  if (id === 'announcement') { if(announcement)dismissedAnnouncement=announcement; timedAnnouncement.clear(); announcement = ''; render(); return; }
+  if (id === 'announcement') { if(announcement){dismissedAnnouncement=announcement;persistReadState();} timedAnnouncement.clear(); announcement = ''; render(); return; }
   if (id === 'dismiss:invitation') { timedInviteBanner.clear(); invites.take(); render(); return; }
   if (id === 'auxiliaryClose') {
     if(auxiliary==='switchAccount'){loginAccepted=false;nickname='';recoveryCode='';error='';}
@@ -719,8 +865,10 @@ async function select(id: string) {
     if(!member)return undefined;
     const friend=playerPanel?.friendsList.find(f=>f.id===targetId);
     const inGame=Boolean(room.game&&view==='game');
+    const ended=Boolean(room.game&&['finished','aborted'].includes(room.game.phase));
+    const brawlSkills=ended&&room.game?.brawl?.enabled?brawlReplaySkills(room.game.revealedBrawlRoles?.[targetId],room.game.brawl.playerStates?.[targetId]?.bonusRoleId):[];
     const underlay=inGame?gameUnderlay(room,user):lobbyScreen(room,user);
-    return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,labels,friend,feedback:cardFeedback||undefined},underlay);
+    return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
   };
   const openMemberCard=(targetId:string,labels:string[]=[])=>{
     const card=buildMemberCard(targetId,labels);
@@ -797,6 +945,16 @@ async function select(id: string) {
       navigate(room ? room.game ? 'game' : 'lobby' : 'entry'); return;
     }
     if (id === 'practiceSettings') { setupIntent = 'practice'; setupTab='rules'; editableSettings = { ...practice.settings }; navigate('settings'); return; }
+    if (id === 'practiceRestart') { startPractice(practice.settings, practice); return; }
+    if (id.startsWith('assassin-pick:')) { gameUi.targetId = id.slice(14); render(); return; }
+    if (id === 'ended:details' && activeRoom.game?.result) {
+      const g = activeRoom.game, res = g.result!;
+      const myRole = g.revealedRoles?.[practice.user.id];
+      const selfLabel = g.revealedBrawlRoles?.[practice.user.id] ?? myRole ?? '未知';
+      const seat = activeRoom.members.find(m => m.id === practice!.user.id)?.seat ?? 1;
+      publicStatus = publicPlayerStatusScreen({ count: seat, text: practice.user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + res.reason, '我的底牌：' + selfLabel] }, gameUnderlay(activeRoom, practice.user));
+      auxiliary = 'publicStatus'; scroll = 0; render(); return;
+    }
     if (id === 'bot') { applyPracticeAction(local => local.stepBot(true)); return; }
     if (id === 'direction' || id.startsWith('player:')) {
       const draft = id === 'direction' ? draftEdit(activeRoom, practice.user) : selectGameTarget(activeRoom, practice.user, id.slice(7));
@@ -819,7 +977,12 @@ async function select(id: string) {
     scroll = playerPanelScroll(before,playerPanel!.model(),scroll);
     user = playerPanel!.user;
     const applied = playerPanel!.takeAppliedSettings();
-    if (applied && room?.hostId === user.id) lobby?.updateSettings(normalizedModeSettings(applied));
+    if (applied && room?.hostId === user.id) {
+      lobby?.updateSettings(normalizedModeSettings(applied));
+      navigate('lobby');
+      showNotice('预设已应用');
+      return;
+    }
     if (outcome === 'back') navigate(previousView);
     else if(outcome&&typeof outcome==='object')connect(await joinWithPassword(outcome.joinCode));
   }, id.startsWith('page:') || id.startsWith('friendTab:') || id === 'profileToggle' || id.startsWith('profile:') && id !== 'profile:save' || id === 'uploadAvatar');
@@ -835,7 +998,8 @@ async function select(id: string) {
     }
   });
   if (view === 'guide') {
-    if (id === 'back') { guideRoleId=undefined;guideArt=false;guideChaptersOpen=false;navigate(guideReturn); }
+    if (id === 'back') { guideModeOverride=undefined;guideRoleId=undefined;guideArt=false;guideChaptersOpen=false;navigate(guideReturn); }
+    else if (id === 'guide:mode:classic' || id === 'guide:mode:brawl') { guideModeOverride = id === 'guide:mode:brawl'; guideRoleId = undefined; guideArt = false; guideChaptersOpen = false; scroll = 0; render(); }
     else if(id==='guide:chapters'){guideChaptersOpen=!guideChaptersOpen;render();}
     else if(id==='guide:directory'||id.startsWith('guide-jump:')){guideChaptersOpen=false;const target=id==='guide:directory'?'guide-directory':id.slice('guide-jump:'.length);const layout=layoutWebScreen({...model(),scroll:0},viewport),node=layout.nodes.find(n=>n.id===target);if(node)scroll=Math.max(0,node.y-viewport.top-76);render();}
     else if (id==='guideArt'){guideGalleryScroll=scroll;guideArt=true;scroll=0;render();}
@@ -871,7 +1035,6 @@ async function select(id: string) {
       await nativeVoice.leave();connection?.stop();connection=undefined;room=undefined;
       let newlyCreated=false;
       if (authMode==='switch') {
-        if (!api.session.get()) await api.login();
         user=await api.loginWithPassphrase(switchCode,recoveryCode);
       } else {
         const result=await api.loginAfterConsent(nickname.trim()||undefined);
@@ -884,10 +1047,12 @@ async function select(id: string) {
     if (id === 'join' && lobby) { joinKey = ''; error = ''; notice = ''; auxiliary = 'join'; scroll = 0; render(); return; }
     if (id === 'switch') { authMode = 'switch'; switchCode = ''; recoveryCode = ''; auxiliary = 'switchAccount'; scroll = 0; render(); return; }
     if (id === 'logout') return run(async () => { nativeVoice.syncRoom(undefined,0); await nativeVoice.leave(); connection?.stop(); connection = undefined; room = undefined; user = undefined; lobby = undefined; playerPanel = undefined; await api.logout(); render(); });
-    if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });
+    if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256,true); if (!key) return; await adminPanel.open(key); navigate('admin'); });
     if ((id === 'account' || id === 'friends') && playerPanel) return run(async () => { previousView = 'entry'; await playerPanel!.open(id); navigate('player'); });
   }
   if (view === 'settings') {
+    if (id === 'more' && room && user && setupIntent === 'room') { navigate('lobby'); auxiliary = 'roomTools'; scroll = 0; render(); return; }
+    if (id === 'presets' && room && user && playerPanel && room.hostId === user.id && setupIntent === 'room') return run(async () => { previousView = 'lobby'; await playerPanel!.open('presets', { roomId: room!.id, settings: room!.settings, canApplyPreset: true }); navigate('player'); });
     if (id === 'setup:offline' || id === 'setup:web') { updateEditableSettings({ ...editableSettings, voiceChatEnabled: id === 'setup:web' }); render(); return; }
     if(id==='drill:open'){drill=startDrill();auxiliary='rejudge';scroll=0;render();return;}
     if(auxiliary==='rejudge' && id.startsWith('drill:')){
@@ -925,11 +1090,19 @@ async function select(id: string) {
         if (member) { pendingConfirm = { underlay:model(),label: `移除 ${member.nickname}？`, execute: () => { if (room?.hostId === user?.id) lobby?.kick(targetId); } }; render(); }
       }
     }
-    else if (id === 'chat' && playerPanel) return run(async () => { previousView = 'lobby'; await playerPanel!.open('roomchat', { roomId: room!.id }); navigate('player'); });
+    else if (id === 'chat' && playerPanel) return run(async () => { unreadRoomChatCount = 0; previousView = 'lobby'; await playerPanel!.open('roomchat', { roomId: room!.id }); navigate('player'); });
     return;
   }
   if (view === 'game' && room && user) {
-    if (id === 'chat' && playerPanel) return run(async () => { previousView = 'game'; await playerPanel!.open('roomchat', { roomId: room!.id }); navigate('player'); });
+    if (id === 'ended:details' && room.game?.result) {
+      const g = room.game, res = g.result!;
+      const myRole = g.revealedRoles?.[user.id];
+      const selfLabel = g.revealedBrawlRoles?.[user.id] ?? myRole ?? '未知';
+      publicStatus = publicPlayerStatusScreen({ count: room.members.find(m => m.id === user!.id)?.seat ?? 1, text: user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + res.reason, '我的底牌：' + selfLabel] }, gameUnderlay(room, user));
+      auxiliary = 'publicStatus'; scroll = 0; render(); return;
+    }
+    if (id.startsWith('assassin-pick:')) { gameUi.targetId = id.slice(14); render(); return; }
+    if (id === 'chat' && playerPanel) return run(async () => { unreadRoomChatCount = 0; previousView = 'game'; await playerPanel!.open('roomchat', { roomId: room!.id }); navigate('player'); });
     if (id === 'direction' || id.startsWith('player:')) {
       const targetId = id.startsWith('player:') ? id.slice(7) : undefined;
       const draft = id === 'direction' ? draftEdit(room, user) : selectGameTarget(room, user, targetId!);
@@ -977,7 +1150,14 @@ async function select(id: string) {
       render(); return;
     }
     if (command && !connection?.send(command)) { error = '正在等待上一操作确认'; render(); }
-    else if (command) { platform.vibrate('medium'); if (command.type === 'useTreasure') { gameUi.targetId = undefined; render(); } }
+    else if (command) {
+      platform.vibrate('medium');
+      if (command.type === 'useTreasure') {
+        if (room.game?.phase === 'guanyin_window') guanyinSubmitting = true;
+        gameUi.targetId = undefined;
+        render();
+      }
+    }
   }
 }
 

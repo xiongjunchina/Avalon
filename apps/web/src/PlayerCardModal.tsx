@@ -20,6 +20,7 @@ export function PlayerCardModal({
   allowFriendActions,
   canKick = false,
   onKick,
+  onEditProfile,
   onClose,
   label = '仙友名片',
   extraContent,
@@ -31,6 +32,7 @@ export function PlayerCardModal({
   allowFriendActions: boolean;
   canKick?: boolean;
   onKick?: () => void;
+  onEditProfile?: () => void;
   onClose: () => void;
   label?: string;
   extraContent?: ReactNode;
@@ -134,6 +136,11 @@ export function PlayerCardModal({
               复制仙友 ID
             </button>
           )}
+          {isSelf && !inGame && onEditProfile && (
+            <button type="button" onClick={onEditProfile}>
+              修改昵称与头像
+            </button>
+          )}
           {allowFriendActions && !isSelf && code && (
             friend?.status === 'accepted' ? (
               <p className="player-card-friend-state">已是你的仙友</p>
@@ -155,9 +162,11 @@ export function PlayerCardModal({
             </button>
           )}
         </div>
-        {!isSelf && code && allowFriendActions && !friend && (
+        {isSelf && !inGame && onEditProfile ? (
+          <p className="player-card-tip">可修改昵称与头像，或复制仙友 ID 分享给好友。</p>
+        ) : !isSelf && code && allowFriendActions && !friend ? (
           <p className="player-card-tip">点击复制仙友 ID，或直接发送仙友申请。</p>
-        )}
+        ) : null}
       </section>
     </Modal>
   );

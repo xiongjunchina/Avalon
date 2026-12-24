@@ -21,6 +21,8 @@ import {
 } from '@avalon/contracts';
 import {
   BRAWL_PLAYER_CONFIG,
+  computeSkillControl,
+  getEffectiveSkillRole,
   practiceTeamCommands,
   ROLE_CONFIG,
   captain as getCaptainId,
@@ -794,7 +796,17 @@ function App() {
         }
       } else if (next.phase === 'proposing' || next.phase === 'discussion') {
         const cap = getCaptainId(next);
-        for (const command of practiceTeamCommands(next)) next = transition(next, cap, command, onlineIds);
+        if (next.phase === 'proposing' && next.brawl?.enabled) {
+          const control = computeSkillControl(next, cap);
+          const skill = getEffectiveSkillRole(next.brawl?.playerStates?.[cap], next.rulesetVersion)?.skill;
+          const target = control?.targetOptions?.find(option => !option.disabled);
+          if (control?.canCast && skill && (!control.requiresTarget || target)) {
+            next = transition(next, cap, { type: 'brawlCommand', payload: { action: 'useSkill', skillId: skill.skillId, targetPlayerId: target?.playerId } }, onlineIds);
+          }
+        }
+        if (getCaptainId(next) === cap && ['proposing', 'discussion'].includes(next.phase)) {
+          for (const command of practiceTeamCommands(next)) next = transition(next, cap, command, onlineIds);
+        }
       } else if (next.phase === 'team_vote') {
         for (const p of next.players) {
           if (next.phase !== 'team_vote') break;
@@ -822,7 +834,7 @@ function App() {
             next = transition(
               next,
               pid,
-              { type: 'missionVote', payload: { success: !isEvil } },
+              { type: 'missionVote', payload: { success: !isEvil || next.mission === 1 } },
               onlineIds
             );
           }
@@ -836,7 +848,7 @@ function App() {
           onlineIds
         );
       } else if (next.phase === 'assassination') {
-        const assassin = next.players.find(p => next.roles[p.id] === 'assassin')!.id;
+        const assassin = next.players.find(p => next.roles[p.id] === 'assassin' || next.brawl?.playerStates?.[p.id]?.roleId === 'hong_haier')!.id;
         const privateBrawl = next.brawl ? projectGame(next, assassin).selfBrawl : undefined;
         const target = next.players.find(p => p.id !== assassin &&
           p.id !== privateBrawl?.dapengExcludedPlayerId && p.id !== privateBrawl?.shituoExcludedPlayerId);
@@ -981,11 +993,28 @@ function App() {
                 </svg>
               </button>
               <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles} brawlRoles={practiceGame.brawlRoles}
+                brawlBonusRoles={practiceGame.brawl?.playerStates ? Object.fromEntries(Object.entries(practiceGame.brawl.playerStates).filter(([, s]) => s.bonusRoleId).map(([id, s]) => [id, s.bonusRoleId!])) : undefined}
                 value={practiceUserId} onChange={setPracticeUserId} />
             </div>
             <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
             <div className="room-top-right">
               <SoundButton />
+              {!isEnded(practiceGame) && ['proposing', 'discussion'].includes(practiceGame.phase) && getCaptainId(practiceGame) !== practiceUserId && (
+                <button
+                  type="button"
+                  className="secondary tool-pill"
+                  onClick={() => setPracticeUserId(getCaptainId(practiceGame))}
+                >
+                  切到领队
+                </button>
+              )}
+              <button
+                type="button"
+                className="secondary tool-pill"
+                onClick={() => { setSetupSettings(practiceGame.settings); setSetupOpen(true); setPracticeGame(null); }}
+              >
+                配置
+              </button>
               {!isEnded(practiceGame) && (
                 <button
                   type="button"
@@ -1376,7 +1405,10 @@ function App() {
                         {m?.id === user.id && (
                           <button type="button" className="seat-avatar-edit-badge"
                             aria-label="修改我的昵称与头像" title="修改昵称与头像"
-                            onClick={() => setProfileEditorOpen(true)}>
+                            onClick={e => {
+                              e.stopPropagation();
+                              setProfileEditorOpen(true);
+                            }}>
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                               <path d="m15 4 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
                             </svg>
@@ -1571,6 +1603,10 @@ function App() {
                 onKick={() => {
                   setSelectedMemberId(undefined);
                   setKickTarget(target);
+                }}
+                onEditProfile={() => {
+                  setSelectedMemberId(undefined);
+                  setProfileEditorOpen(true);
                 }}
                 onClose={() => setSelectedMemberId(undefined)}
               />

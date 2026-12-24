@@ -29,10 +29,11 @@ export function publicPlayerCardScreen(input:{
   canKick: boolean;
   inGame: boolean;
   labels?: string[];
+  brawlSkills?: string[];
   friend?: FriendSummary;
   feedback?: string;
 }, underlay: ScreenModel): ScreenModel {
-  const { member, selfId, isHost, canKick, inGame, labels = [], friend, feedback } = input;
+  const { member, selfId, isHost, canKick, inGame, labels = [], brawlSkills = [], friend, feedback } = input;
   const isSelf = member.id === selfId;
   const code = member.playerCode && /^\d{6}$/.test(member.playerCode) ? member.playerCode : undefined;
   const statusBits = [
@@ -44,6 +45,7 @@ export function publicPlayerCardScreen(input:{
     { id: 'summary:playerCode', text: code ? `仙友 ID：#${code}` : '仙友 ID：暂无' },
     ...(feedback ? [{ id: 'notice:feedback', text: feedback }] : []),
     ...(labels.length ? [{ id: 'notice:metadata', text: labels.join(' · ') }] : []),
+    ...brawlSkills.map((skill, idx) => ({ id: 'notice:brawlSkill:' + idx, text: skill })),
     ...(code ? [{ id: `memberCode:copy:${code}`, text: '复制仙友 ID' }] : []),
     ...(isSelf && !inGame ? [{ id: 'editMyProfile', text: '修改昵称与头像' }] : []),
     ...(!isSelf && code ? (

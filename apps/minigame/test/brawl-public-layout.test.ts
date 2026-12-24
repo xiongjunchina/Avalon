@@ -121,13 +121,16 @@ test('every brawl portrait has a small packaged JPEG', async () => {
   assert.ok(addedBytes < 250_000, 'new portraits should remain compact');
 });
 
-test('new brawl artwork stays local and does not request an absent HD variant', () => {
+test('new brawl artwork requests remote 640px webp while falling back instantly to local preview', () => {
   const images: WxImage[] = []; let subpackages = 0;
   const runtime = { loadSubpackage: () => { subpackages++; }, createImage: () => { const image = { width: 160, height: 160, src: '', onload: null, onerror: null } as WxImage; images.push(image); return image; } } as unknown as WxRuntime;
   const artwork = createArtwork(runtime, () => {}, 'https://offline.invalid/avalon');
   artwork.get('roles/brawl-erlang-640.webp');
-  assert.equal(images[0]?.src, 'art/roles/brawl-erlang-160.jpg');
-  images[0]!.onload?.();
-  assert.equal(artwork.get('roles/brawl-erlang-160.webp'), images[0]);
+  const srcs = images.map(i => i.src);
+  assert.ok(srcs.includes('https://offline.invalid/avalon/art/roles/brawl-erlang-640.webp'));
+  const local = images.find(i => i.src === 'art/roles/brawl-erlang-160.jpg');
+  assert.ok(local);
+  local.onload?.();
+  assert.equal(artwork.get('roles/brawl-erlang-160.webp'), local);
   assert.equal(subpackages, 0);
 });

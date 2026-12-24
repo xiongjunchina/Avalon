@@ -1,12 +1,13 @@
 export class InviteInbox {
-  private pending?: { code: string; sender?: string };
+  private pending?: { code: string; sender?: string; senderAvatar?: string };
   private dismissed = false;
   get code() { return this.pending?.code; }
+  get senderAvatar() { return this.pending?.senderAvatar; }
   get bannerVisible() { return Boolean(this.pending && !this.dismissed); }
-  receive(raw: string | undefined, sender?: string): boolean {
+  receive(raw: string | undefined, sender?: string, senderAvatar?: string): boolean {
     const code = raw?.trim();
     if (!code || code.length > 200) return false;
-    this.pending = { code, ...(sender ? { sender } : {}) };
+    this.pending = { code, ...(sender ? { sender } : {}), ...(senderAvatar ? { senderAvatar } : {}) };
     this.dismissed = false;
     return true;
   }

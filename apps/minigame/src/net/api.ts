@@ -39,6 +39,7 @@ export class MiniGameApi {
         header: {
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(path==='/sessions/switch'?{'X-Avalon-Client':'minigame'}:{}),
           ...(!path.startsWith('/sessions/')&&!(path==='/me'&&method==='GET')&&this.expectedUserId?{'X-Avalon-User':this.expectedUserId}:{}),
         },
         ...(body === undefined ? {} : { data: body }),
@@ -102,13 +103,12 @@ export class MiniGameApi {
     return this.restoreAccount(playerCode,expectedUserId,{passphrase});
   }
   private async restoreAccount(playerCode:string,expectedUserId:string|undefined,proof:{recoveryCode?:string;passphrase?:string}):Promise<User>{
-    if (!this.session.get()) throw new Error('UNAUTHENTICATED');
     const restore=()=>this.request<{ user: User; token: string }>('/sessions/switch', { playerCode, ...(expectedUserId?{expectedUserId}:{}),...proof });
     let result:{user:User;token:string};
     try{result=await restore();}
     catch(error){
       if(!(proof.recoveryCode||proof.passphrase)||!(error instanceof Error)||error.message!=='UNAUTHENTICATED')throw error;
-      this.clearSession();await this.login();result=await restore();
+      this.clearSession();result=await restore();
     }
     if (!result.token) throw new Error('SESSION_TOKEN_MISSING');
     if((expectedUserId&&result.user.id!==expectedUserId)||result.user.playerCode!==playerCode)throw Error('SESSION_IDENTITY_CHANGED');

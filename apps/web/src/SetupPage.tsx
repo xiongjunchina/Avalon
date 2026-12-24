@@ -41,7 +41,7 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
     {key:'autoRevealRoleEnabled',label:'倒计时后亮明真身',short:'倒计时亮真身'},
     {key:'treasuresEnabled',label:'专属法宝',note:'8–12人可用',available:settings.playerCount>=8},
   ];
-  function mode(enabled:boolean){onChange(enabled?{brawlModeEnabled:true,brawlOrdealsEnabled:true}:{brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false,rolePreferenceEnabled:false,guardianPerksEnabled:false});}
+  function mode(enabled:boolean){onChange(enabled?{brawlModeEnabled:true,brawlOrdealsEnabled:true,treasuresEnabled:false,guardianPerksEnabled:false}:{brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false,rolePreferenceEnabled:false,guardianPerksEnabled:false});}
   return <section className="setup-c" aria-label="创建房间">
     <header className="setup-c-nav"><button type="button" className="setup-c-back" aria-label="返回首页" onClick={onBack}>‹</button><h1>开启{brawl?'乱斗':''}{settings.voiceChatEnabled?'语音房':'常规房'}</h1><div className="setup-c-tools">{soundControl}<button type="button" onClick={onGuide}>规则</button></div></header>
     <div className="setup-c-segments" role="radiogroup" aria-label="玩法模式选择"><button type="button" role="radio" aria-checked={!brawl} onClick={()=>mode(false)}>经典模式</button><button type="button" role="radio" aria-checked={brawl} onClick={()=>mode(true)}>仙魔大乱斗</button></div>

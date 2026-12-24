@@ -46,10 +46,16 @@ export function brawlTimelineText(a:BrawlReplayAction,actualRoleId?:string,bonus
 export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):BrawlItem[] {
   const b=game.brawl;
   if(!b?.enabled)return [];
-  if(ended(game))return (b.replayTimeline??[]).map(a=>({id:'brawl-public:timeline:'+a.id,text:brawlTimelineText(a,game.revealedBrawlRoles?.[a.actorId],b.playerStates?.[a.actorId]?.bonusRoleId)}));
+  if(ended(game)){
+    const sorted=[...(b.replayTimeline??[])].sort((a,c)=>a.roundNumber-c.roundNumber||a.mission-c.mission);
+    return sorted.map(a=>({id:'brawl-public:timeline:'+a.id,text:brawlTimelineText(a,game.revealedBrawlRoles?.[a.actorId],b.playerStates?.[a.actorId]?.bonusRoleId)}));
+  }
   const rows:BrawlItem[]=[];
   const add=(id:string,text:string)=>rows.push({id:'brawl-public:'+id,text});
   const name=(id:string)=>{const p=game.players.find(p=>p.id===id);return p?p.seat+'号 '+p.nickname:'未知席位';};
+  if(game.selfBrawl?.skillControl?.canCast||game.selfBrawl?.canWagerInspect){
+    rows.push({id:'brawl-private-prompt',text:'✨ 你有可用的乱斗法宝或查验，点击查看'});
+  }
   if(game.rejectionCount>=BRAWL_MAX_REJECTIONS_BEFORE_FORCE)add('force','两流必发 · 本次组队后直接出征');
   const ordealId=getActiveOrdealId(b.ordeals,game.mission);
   if(ordealId){const o=BRAWL_ORDEAL_REGISTRY[ordealId]; add('ordeal',o.name+' · '+o.description);}
@@ -66,6 +72,8 @@ export function brawlPublicRows(game:GameView,userId:string,ui:GameUiState):Braw
   for(const id of new Set([...(b.doubleVoteUserIds??[]),...(b.doubleVoteUserId?[b.doubleVoteUserId]:[])]))add('doubleVote:'+id,'表决票权加倍 · '+name(id));
   if(b.wager?.activeCaptainId)add('wager','军令状已立 · '+name(b.wager.activeCaptainId));
   if(b.wager?.redeemedCount)add('redeemed','军令状已兑现');
+  const liveEvents=b.events.filter(e=>e.visibility==='anonymous_broadcast'&&e.summary.trim()).slice(-4);
+  for(const ev of liveEvents)add('event:'+ev.id,'实况 · '+ev.summary);
   if(canStake(game,userId) && ui.stakeWager && !ui.selectedIds?.includes(userId))add('wagerCaptain','已选立军令状，请将队长加入出征队伍，或取消立状。');
   if(canStake(game,userId))rows.push({id:'brawl:wager:toggle',text:ui.stakeWager?'✓ 已选立军令状 · 队长须出征':'立军令状 · 队长须出征'});
   add('treasure-status','法宝与回执 · 点击「法宝」私下查看');

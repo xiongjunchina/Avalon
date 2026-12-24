@@ -386,7 +386,7 @@ test('compact replay keeps captain, direction and team cleanly inside the round 
 test('direct chat scrolls messages independently and matches web input limit',async()=>{
  const {user}=parityFixture('game'),d=parityPlayerData(),messages=Array.from({length:20},(_,i)=>({id:'message'+i,senderId:d.friends[0]!.id,receiverId:user.id,message:'很长的仙友消息，用于检查独立滚动。'.repeat(4),isSelf:false,createdAt:'2026-10-22T00:00:00Z'})),panel=new PlayerPanel({friends:async()=>({friends:d.friends}),directChat:async()=>({messages})} as any,user);
  await panel.open('friends');await panel.handle('friend:'+d.friends[0]!.id,async()=>undefined);
- const model=panel.model(),first=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}),last=layoutWebScreen({...model,scroll:first.maxScroll},{width:320,height:568,top:0,bottom:0});assert.ok(first.maxScroll>0);assert.equal(first.nodes.find(n=>n.id==='chat:send')!.y,last.nodes.find(n=>n.id==='chat:send')!.y);assert.ok(last.nodes.some(n=>n.id==='chat:input'&&n.text==='🎙️'));assert.ok(last.nodes.find(n=>n.id==='chat:message19')!.y<last.contentBottom);
+ const model=panel.model(),first=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}),last=layoutWebScreen({...model,scroll:first.maxScroll},{width:320,height:568,top:0,bottom:0});assert.ok(first.maxScroll>0);assert.equal(first.nodes.find(n=>n.id==='chat:send')!.y,last.nodes.find(n=>n.id==='chat:send')!.y);assert.ok(last.nodes.some(n=>n.id==='chat:input'&&n.text==='⌨️'));assert.ok(last.nodes.find(n=>n.id==='chat:message19')!.y<last.contentBottom);
  let limit=0;await panel.handle('chat:input',async(_label,max)=>{limit=max??0;return '测试';});assert.equal(limit,300);
 });
 

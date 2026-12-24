@@ -21,8 +21,12 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     return add('label',id,text,x,y,width,lines.length*lineHeight,{skin:'text',fontFace:face,fontSize:size,lineHeight,lines,align:'left',...extra});
   };
   add('panel','brawl-guide-toolbar','',pad,top,w,38,{skin:'reading-sheet',fixed:true});
-  button(model.web!.backId??'back',doc.kind==='art'?'关闭':'返回',pad+4,top+2,34,34,{fixed:true});
-  copy('page-title',doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱',pad+48,top+7,w-60,18,{fontFace:'calligraphy',lineHeight:25,lines:[doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱'],tone:'gold',fixed:true});
+  button(model.web!.backId??'back',doc.kind==='art'?'关闭':'返回',pad+4,top+2,40,34,{fixed:true});
+  copy('page-title',doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱',pad+50,top+7,w-(doc.kind==='art'?62:142),18,{fontFace:'calligraphy',lineHeight:25,lines:[doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱'],tone:'gold',fixed:true});
+  if(doc.kind!=='art'){
+    button('guide:mode:classic','经典',pad+w-88,top+4,40,30,{skin:'pill',fontSize:11,fixed:true});
+    button('guide:mode:brawl','乱斗',pad+w-44,top+4,40,30,{skin:'pill',fontSize:11,selected:true,fixed:true});
+  }
   let contentTop=top+46,y=contentTop;
   if(doc.kind!=='art'){
     ['rules','roles','config'].forEach((id,i)=>button('guide:'+id,['乱斗规则','三十神魔','人数配置'][i]!,pad+i*(w+6)/3,y,(w-12)/3,34,{skin:'auth-tab',fixed:true,selected:doc.activeTab===id}));
@@ -40,7 +44,7 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
   const role=BRAWL_ROLE_REGISTRY[doc.brawlRoleId??''];
   if(role){
     const diameter=Math.min(doc.kind==='art'?280:180,iw),portraitY=y+2;
-    add(doc.kind==='art'?'portrait':'button',doc.kind==='art'?'role-large':'guideArt',role.fullName,(v.width-diameter)/2,portraitY,diameter,diameter,{skin:'art-circle',image:'roles/'+role.artPrefix+'-160.webp',team:role.camp});
+    add(doc.kind==='art'?'portrait':'button',doc.kind==='art'?'role-large':'guideArt',role.fullName,(v.width-diameter)/2,portraitY,diameter,diameter,{skin:'art-circle',image:'roles/'+role.artPrefix+(doc.kind==='art'?'-640.webp':'-160.webp'),team:role.camp});
     y=portraitY+diameter+12;
     const name=copy('brawl-guide-role-name',role.fullName,ix,y,iw,22,{fontFace:'calligraphy',tone:role.camp,lineHeight:30,align:'center'});y+=name.height+3;
     const title=copy('brawl-guide-role-title',roleTitle(role),ix,y,iw,12,{tone:'gold',lineHeight:19,align:'center'});y+=title.height+8;
@@ -72,12 +76,17 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     const groups=doc.activeTab==='config'?[
       {id:'config',eyebrow:'01 / 人数配额',title:'5–12人，固定领军与天机盲盒',ids:model.rows.map(row=>row.id)},
     ]:[
-      {id:'win',eyebrow:'01 / 胜负与身份',title:'五难取经，真假相争',ids:['guide:win','guide:role']},
-      {id:'team',eyebrow:'02 / 组队与出征',title:'领队点将，众仙论道',ids:['guide:team','guide:force','guide:mission']},
+      {id:'win',eyebrow:'01 / 胜负与身份',title:'五难取经，真假相争',ids:['guide:win','guide:role','guide:design']},
+      {id:'team',eyebrow:'02 / 组队与出征',title:'领队点将，众仙论道',ids:['guide:team','guide:force','guide:mission','guide:host']},
       {id:'ordeals',eyebrow:'03 / 奇劫与军令',title:'奇劫变局，法宝破局',ids:['guide:wager','guide:ordeals',...model.rows.filter(row=>row.id.startsWith('guide:ordeal:')).map(row=>row.id)]},
       {id:'privacy',eyebrow:'04 / 公法与私密',title:'公屏知法，终局见真',ids:['guide:privacy']},
     ];
     const rendered=new Set<string>();
+    if(doc.activeTab==='rules'){
+      const jw=(iw-18)/4;
+      groups.forEach((group,gi)=>button('guide-jump:brawl-section-title:'+group.id,['胜负','组队','奇劫','公法'][gi]!,ix+gi*(jw+6),y,jw,28,{skin:'pill',fontSize:11.5}));
+      y+=36;
+    }
     for(const group of groups){section(group.id,group.eyebrow,group.title);for(const id of group.ids){const row=model.rows.find(item=>item.id===id);if(row){para(row.id,row.text);rendered.add(row.id);}}}
     for(const row of model.rows)if(!rendered.has(row.id))para(row.id,row.text);
   }

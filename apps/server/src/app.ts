@@ -248,7 +248,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const {user,token}=result;
     loginAttempts.success(playerCode,req.ip);
     setSession(reply, token);
-    return miniGameToken ? { user, token } : { user };
+    return miniGameToken || req.headers['x-avalon-client'] === 'minigame' ? { user, token } : { user };
   });
   app.post('/api/sessions/minigame', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async req => {
     const appId = process.env.WECHAT_MINIGAME_APP_ID;

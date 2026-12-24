@@ -10,17 +10,20 @@ export interface PracticeSeatPickerProps {
   players: Player[];
   roles: Record<string, Role>;
   brawlRoles?: Record<string, string>;
+  brawlBonusRoles?: Record<string, string>;
   value: string;
   onChange: (id: string) => void;
 }
 
-export function PracticeSeatOptions({gameId='practice',rulesetVersion,players,roles,brawlRoles,value,onChange}:PracticeSeatPickerProps){
+export function PracticeSeatOptions({gameId='practice',rulesetVersion,players,roles,brawlRoles,brawlBonusRoles,value,onChange}:PracticeSeatPickerProps){
   const loyalGuardians=assignLoyalGuardians(gameId,players,roles,rulesetVersion);
   const femaleDemons=assignFemaleDemons(gameId,players,roles);
   return <div className="practice-view-options" aria-label="演练玩家列表">{players.map(p=>{
-    const role=brawlRoles
+    const baseRole=brawlRoles
       ? BRAWL_ROLE_REGISTRY[brawlRoles[p.id]]?.name??'身份待分配'
       : roles[p.id]?getRoleGalleryItem(roles[p.id],loyalGuardians[p.id],femaleDemons[p.id]).name:'身份待分配';
+    const bonusName=brawlBonusRoles?.[p.id]?BRAWL_ROLE_REGISTRY[brawlBonusRoles[p.id]]?.name:undefined;
+    const role=bonusName?`${baseRole}（附${bonusName}）`:baseRole;
     const selected=p.id===value;
     return <button key={p.id} type="button" className="secondary practice-view-option" aria-pressed={selected}
       data-player-id={p.id} aria-label={`${p.seat}号 ${p.nickname}，${role}${selected?'，当前视角':''}`}

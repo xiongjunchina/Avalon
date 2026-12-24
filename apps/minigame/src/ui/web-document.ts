@@ -15,6 +15,10 @@ export interface WebDocument {
   setupTab?:'rules'|'roster';
   noticeKind?:'mirror'|'bell'|'jingu';
   remainingSeconds?:number;
+  discussionOrder?:string;
+  discussionCooldown?:boolean;
+  voteLateAwaiting?:string[];
+  guanyinSubmitting?:boolean;
   kind: 'privacy' | 'rejudge' | 'practice-seats' | 'public-status' | 'setup-access' | 'passphrase-reminder' | 'passphrase' | 'join' | 'abort-confirm' | 'guanyin-window' | 'private-notice' | 'admin-friends' | 'code-editor' | 'auth' | 'special-editor' | 'sound' | 'preferences' | 'identity' | 'vote' | 'mission' | 'treasures' | 'report' | 'history' | 'art' | 'confirm' | 'tools' | 'account' | 'presets' | 'friends' | 'chat' | 'guide' | 'guide-role' | 'admin' | 'replay' | 'settings';
   privacy?:{confirming:boolean;ready:boolean;requiresPassphrase:boolean};
   missionChoice?:boolean;
@@ -26,6 +30,7 @@ export interface WebDocument {
   adminOverview?: AdminOverview;
   adminUsers?:AdminUserSummary[];
   adminUserTotal?:number;
+  adminReviews?:{id:string;kind:string;content:string;userId:string;createdAt:string}[];
   adminCleanup?:{selectedCount:number;excludedIds:string[]};
   adminUserQuery?:string;
   adminFriendOwner?:string;
@@ -57,6 +62,7 @@ export interface WebDocument {
   historyRosters?: Record<string, Pick<Replay,'players'|'brawlRoles'|'brawlBonusRoles'>>;
   presets?: SettingPreset[];
   settings?: Settings;
+  settingsLocked?: boolean;
   presetName?: string;
   presetEditing?:boolean;
   canApplyPreset?: boolean;
@@ -70,6 +76,9 @@ export interface WebDocument {
   friendQuery?: string;
   roomCode?: string;
   roomMemberIds?:string[];
+  invitedUserIds?:string[];
+  dedicatedSelected?:boolean;
+  creationPasswordMode?:'keep'|'none'|'set';
   canInvite?: boolean;
   messages?: { id: string; text: string; name: string; self: boolean; timestamp?: string }[];
   chatDraft?: string;

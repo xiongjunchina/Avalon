@@ -11,7 +11,7 @@ type Props = {
 // Render these controls only inside the collapsible private identity panel.
 export function PrivateExtensions({game:g,disabled,send}:Props) {
   return <>
-    {g.self?.canDecideEarly&&<section className="early-choice"><h3>提前刺杀 · 已解锁</h3><p>立即进入刺杀：命中孙悟空，群妖胜；刺错，取经人胜。</p><div className="action-pair"><button disabled={disabled} onClick={()=>send({type:'earlyAssassinationDecision',payload:{attempt:true}})}>启用提前刺杀</button></div></section>}
+    {g.self?.canDecideEarly&&<section className="early-choice"><h3>提前刺杀 · 已解锁</h3><p>立即进入刺杀：命中孙悟空，群妖胜；刺错，取经人胜。</p><div className="action-pair"><button disabled={disabled} onClick={()=>send({type:'earlyAssassinationDecision',payload:{attempt:true}})}>启用提前刺杀</button>{g.phase==='early_window'&&<button type="button" className="secondary" disabled={disabled} onClick={()=>send({type:'earlyAssassinationDecision',payload:{attempt:false}})}>继续对局</button>}</div></section>}
   </>;
 }
 export function ExtensionStep() {

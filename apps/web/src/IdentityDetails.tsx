@@ -619,6 +619,7 @@ export function IdentityDetails({
             {getBrawlTacticalTip(selfBrawl.roleId) || (selfBrawl.camp === 'blue'
               ? '凝聚仙佛神力，明辨真假猴王，严防妖魔作祟，护持灵山大道。'
               : '潜伏同流隐匿妖气，伺机制造失败，混淆视听以夺天机。')}
+            {selfBrawl.bonusRoleId && getBrawlTacticalTip(selfBrawl.bonusRoleId) ? ` ｜ 附带仙宝心法：${getBrawlTacticalTip(selfBrawl.bonusRoleId)}` : ''}
           </p>
         </div>
       ) : (

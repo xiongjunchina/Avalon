@@ -210,9 +210,13 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
     web: { page: 'table', room: { ...publicRoom, game: publicGame }, user, selectedIds: ui.selectedIds, targetId: ui.targetId, missionChoice: ui.missionChoice,
       missionSubmittedId:game.phase==='mission'&&self?.missionVoted?user.id:undefined,
       seatAllyId:!game.result&&self?.role==='percival'?self.treasures?.jinguAllyId:undefined,
-      ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded } };
+      ownTeam:game.result ? self?.team : undefined, warning:ui.warning, recordsExpanded:ui.recordsExpanded,
+      brawlActionPending:Boolean(!game.result&&game.selfBrawl&&(game.selfBrawl.skillControl?.canCast||game.selfBrawl.canWagerInspect)),
+      brawlRolePending:Boolean(!game.result&&game.phase==='role_reveal'&&self&&!self.confirmed),
+      canAssassinate:Boolean(game.phase==='assassination'&&self?.role==='assassin'),
+      assassinExcludedIds:game.phase==='assassination'&&self?.role==='assassin'?[user.id,...(game.selfBrawl?.dapengExcludedPlayerId?[game.selfBrawl.dapengExcludedPlayerId]:[]),...(game.selfBrawl?.shituoExcludedPlayerId?[game.selfBrawl.shituoExcludedPlayerId]:[])]:undefined } };
   if (game.phase === 'dealing') return { title: '即将发牌', rows: ordered.filter(row => ['dealCountdown', 'status'].includes(row.id)),
-    web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop' } };
+    web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop', settings: room.settings } };
   return ui.overlay && ui.overlay!=='result' ? gameOverlayScreen(room, user, ui, base, now) : base;
 }
 
@@ -364,7 +368,8 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
     document: {kind,remainingSeconds:game.guanyinEndsAt?Math.max(0,Math.ceil((Date.parse(game.guanyinEndsAt)-now)/1000)):GUANYIN_WINDOW_MS/1000,noticeKind:ui.noticeKind,modal:true,treasureTargetsExpanded:ui.treasureTargetsExpanded,game:{...base.web!.room!.game!,players:game.players.map(p=>({...room.members.find(m=>m.id===p.id),...p}))},...(brawlItems?{brawlItems,brawlIdentity:game.selfBrawl}:{}),...(ui.privateRoleVisible && ['identity','treasures','art','private-notice','guanyin-window'].includes(ui.overlay??'')?{self}:{}),user,
       ...(ui.overlay==='art'&&ui.privateRoleVisible&&game.selfBrawl?{brawlMode:true,brawlRoleId:game.selfBrawl.roleId}:{}),
       roleItem:ui.overlay==='art'&&ui.privateRoleVisible&&self&&!game.brawl?.enabled?getRoleGalleryItem(self.role,self.loyalGuardian,self.femaleDemon):undefined,
-      missionChoice:ui.overlay==='mission'?ui.missionChoice:undefined,voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='mission'?self?.missionVoted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission} } };
+      missionChoice:ui.overlay==='mission'?ui.missionChoice:undefined,voteChoice:ui.overlay==='vote' ? ui.voteChoice : undefined,submitted:ui.overlay==='mission'?self?.missionVoted:ui.overlay==='vote' ? self?.teamVoted||voteSuppressed(game,user.id) : undefined,earlyHistoryExpanded:ui.earlyHistoryExpanded,reportMission:ui.reportMission,
+      discussionOrder:game.phase==='discussion'?[...game.players].sort((a,b)=>a.seat-b.seat).map(p=>p.seat).join(game.rounds.at(-1)?.direction==='counterclockwise'?' ← ':' → '):undefined} } };
 
 }
 
@@ -418,8 +423,10 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
         ...(!treasures.bananaFan.armed && targetId ? { targetId } : {}) } };
   }
   if (action === 'rematch' && (game.phase === 'finished' || game.phase === 'aborted') && room.hostId === user.id) command = { type: 'returnToLobby', payload: {} };
-  if (action === 'requestAbort' && !['finished', 'aborted'].includes(game.phase)) command = { type: 'requestAbort', payload: {} };
-  if (action === 'endGame' && room.hostId === user.id && !['finished', 'aborted'].includes(game.phase)) command = { type: 'endGame', payload: {} };
+  if (action === 'requestAbort' && !game.abortPoll && !['finished', 'aborted'].includes(game.phase)) command = { type: 'requestAbort', payload: {} };
+  if (action === 'endGame' && room.hostId === user.id && !['finished', 'aborted'].includes(game.phase)) {
+    command = game.abortPoll ? { type: 'voteAbort', payload: { approve: true } } : { type: 'endGame', payload: {} };
+  }
   if (room.hostId === user.id && game.abortPoll && !['finished', 'aborted'].includes(game.phase) && ['approveAbort', 'rejectAbort'].includes(action)) command = { type: 'voteAbort', payload: { approve: action === 'approveAbort' } };
   if (!command) return undefined;
   return { ...command, commandId: commandId(), expectedVersion: room.version } as Command;
