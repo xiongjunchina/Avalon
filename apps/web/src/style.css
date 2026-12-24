@@ -1,5 +1,7 @@
 :root {
-  --sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --system-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --mono: "SF Mono", "Menlo", "Consolas", ui-monospace, monospace;
+  --sans: "Noto Sans SC", var(--system-sans);
   --display: var(--sans);
   --calligraphy: "Ma Shan Zheng", "STKaiti", "Kaiti SC", cursive, sans-serif;
   font-family: var(--sans);

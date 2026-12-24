@@ -402,7 +402,7 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   flex: 0 0 18px !important;
 }
 .is-live-table .game-play-priority .table-seats-grid[data-orbit-layout="perspective"] .flank-nickname {
-  font: 700 12px/16px var(--sans) !important;
+  font: 400 12px/16px var(--system-sans) !important;
 }
 .is-live-table .game-play-priority [data-orbit-layout="perspective"] .ended-seat-role-pill {
   padding-inline: 0 !important;

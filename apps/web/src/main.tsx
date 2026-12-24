@@ -1191,7 +1191,7 @@ function App() {
                     className={`conn-inline-dot ${connection === '已连接' ? 'is-online' : 'is-offline'}`}
                     aria-hidden="true"
                   />
-                  房号 {room.code}
+                  房号 <span style={{ fontFamily: 'var(--mono)', fontVariantNumeric: 'tabular-nums' }}>{room.code}</span>
                 </span>
                 <small>
                   {room.members.length}/{room.settings.playerCount}人 · 复制

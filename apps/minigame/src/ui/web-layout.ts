@@ -251,7 +251,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const roomX=barX+4+backSize+roomGap;
     const roomWidth=Math.min(124,toolsX-roomX-roomGap);
     const roomTitle=web.practice?'幻境演练':'房号 '+room.code;
-    const compactRoom=!web.practice&&measureWebText(roomTitle,11,'sans','700')>roomWidth-16;
+    const compactRoom=!web.practice&&(measureWebText('房号 ',11,'sans','700')+measureWebText(room.code,11,'mono','700'))>roomWidth-16;
     add('panel','table-toolbar-frame','',barX,barY,barRight-barX,barH,{fixed:true,skin:'table-toolbar-frame'});
     add('button',web.practice?'exitPractice':'leave','↶',barX+4,barY+(barH-backSize)/2,backSize,backSize,{fixed:true,badge:'table-toolbar'});
     add('button','copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{fixed:true,badge:'table-toolbar',skin:compactRoom?'table-compact-room':undefined,detail:room.members.length+'/'+count+'人 · 复制'});
@@ -292,7 +292,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const cols=count>=7?4:3,rows=Math.ceil(count/cols),gap=6,cellW=(w-24-(cols-1)*gap)/cols;
       const cellH=Math.min(96,Math.max(84,(availableH-176)/rows));
       const seatLeft=(i:number)=>12+i%cols*(cellW+gap)+(Math.floor(i/cols)===rows-1?(cols-(count%cols||cols))*(cellW+gap)/2:0);
-      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',fontFace:'sans',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'复制链接',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});}
+      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',seatLeft(i),y+Math.floor(i/cols)*cellH,cellW,cellH,{skin:'waiting-seat',fontFace:'system',weight:'400',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'复制链接',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});}
       y+=rows*cellH+4;
       const canStart=host&&room.members.length===count&&room.members.every(m=>m.ready),dockY=y;
       add('panel','action-dock','',10,y,w-20,60,{skin:'setup-note'});

@@ -20,7 +20,7 @@ export function layoutPracticeSeats(model:ScreenModel,v:SafeViewport,measure:(te
  add('label','practice-seats-current','当前视角：'+(current?.seat??'?')+'号 · 点击一行切换',rowX,fy+46,rowW,18,{skin:'text',fontFace:'sans',fontSize:12,align:'left',fixed:true});
  for(const [id,text,left,w] of [['seat','席号',8,28],['nickname','昵称',44,nicknameBase],['role','人物',roleStart,roleW]] as const)add('label','practice-seats-column:'+id,text,rowX+left,fy+72,w,18,{skin:'text',fontFace:'sans',fontSize:12,weight:'600',align:'left',fixed:true});
  choices.forEach((p,index)=>{
-  const nicknameWidth=Math.max(nicknameBase,measure(p.nickname,13,'sans','600')+1),roleX=44+nicknameWidth+8,markX=roleX+roleW+8,contentWidth=markX+38,maxX=Math.max(0,contentWidth-rowW),offset=Math.max(0,Math.min(model.web!.document!.practiceSeatOffsets?.[p.id]??0,maxX));
+  const nicknameWidth=Math.max(nicknameBase,measure(p.nickname,13,'system','400')+1),roleX=44+nicknameWidth+8,markX=roleX+roleW+8,contentWidth=markX+38,maxX=Math.max(0,contentWidth-rowW),offset=Math.max(0,Math.min(model.web!.document!.practiceSeatOffsets?.[p.id]??0,maxX));
   const x=rowX-offset,y=clipTop+index*step-scroll,clip={clipLeft:rowX,clipRight:rowX+rowW,clipTop,clipBottom};
   add('button','practiceSeat:'+p.id,p.nickname,x,y,contentWidth,rowH,{skin:'practice-seat-row',selected:p.current,fontSize:13,practiceSeat:{...p,nicknameWidth,roleX,roleWidth:roleW,markX},...clip,...(maxX?{scrollMaxX:maxX}:{})});
   if(p.bonusRoleName)add('button','practiceSeatInfo:'+p.id,p.roleName,x+roleX,y+4,roleW,36,{skin:'practice-seat-info',selected:p.current,fontSize:13,detail:p.bonusRoleName,...clip});

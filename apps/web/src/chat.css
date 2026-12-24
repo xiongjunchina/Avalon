@@ -584,7 +584,9 @@
   word-break: keep-all !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  font-family: var(--system-sans) !important;
   font-size: 13px !important;
+  font-weight: 400 !important;
   line-height: 20px !important;
   color: #241208 !important;
 }

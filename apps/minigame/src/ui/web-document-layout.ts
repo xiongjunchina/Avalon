@@ -233,7 +233,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const captain=players.find(p=>p.id===r.captainId);
       const metaText='领队：'+(captain?captain.seat+'号'+captain.nickname:'未知')+'('+(r.direction==='clockwise'?'↻':'↺')+') · 出征：'+r.team.map(playerName).join('、');
       const metaLines=wrapText(metaText,innerW,t=>measure(t,11.5));
-      txt('round-party:'+r.number,metaText,cy,11.5,{lines:metaLines,lineHeight:16},innerX,innerW);
+      txt('round-party:'+r.number,metaText,cy,11.5,{fontFace:'system',weight:'400',lines:metaLines,lineHeight:16},innerX,innerW);
       cy+=metaLines.length*16+4;
       if(proposalNotice(r)){const noticeLines=wrapText(proposalNotice(r),innerW,t=>measure(t,11));txt('round-cancellation:'+r.number,proposalNotice(r),cy,11,{tone:'muted',lines:noticeLines,lineHeight:15},innerX,innerW);cy+=noticeLines.length*15+3;}
       if(r.vote?.forced){txt('round-forced:'+r.number,'两流必发 · 免表决直接出征',cy,11,{tone:'gold',lineHeight:16},innerX,innerW);cy+=18;}
@@ -1004,7 +1004,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     for(const row of model.rows){
       if(row.id==='summary:playerCode'){
         panel('member-code-card',y,44,'friend-code-card');
-        txt(row.id,row.text,y+10,16,{fontFace:'sans',weight:'700',tone:'gold',align:'center',lineHeight:24},x+12,w-24);
+        add('label',row.id,row.text,x+12,y+10,w-24,24,{skin:'member-code-value',fontFace:'mono',fontSize:16,tone:'gold',align:'center',lineHeight:24});
         y+=56;
       }else if(row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberKick:')){
         const primary=row.id.startsWith('memberFriend:');
@@ -1012,8 +1012,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         button(row.id,row.text,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'700',primary,tone:danger?'red':undefined},x,w,44);
         y+=52;
       }else{
-        const muted=row.id==='guide:metadata',isFeedback=row.id==='notice:feedback',isFriendState=row.id==='guide:friendState';
-        const line=txt(row.id,row.text,y,muted?12:14,{fontFace:'sans',weight:row.id==='summary:player'||isFriendState?'700':'400',tone:muted?'muted':isFeedback||isFriendState?'green':undefined,lineHeight:21});
+        const muted=row.id==='guide:metadata',isFeedback=row.id==='notice:feedback',isFriendState=row.id==='guide:friendState',isPlayer=row.id==='summary:player';
+        const line=txt(row.id,row.text,y,muted?12:14,{fontFace:isPlayer?'system':'sans',weight:isPlayer?'400':isFriendState?'700':'400',tone:muted?'muted':isFeedback||isFriendState?'green':undefined,lineHeight:21});
         y+=line.height+12;
       }
     }
@@ -1077,10 +1077,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(!modal&&!['account','presets','guide','guide-role'].includes(doc.kind)&&!(doc.kind==='settings'&&doc.activeTab==='setup')){add('label','page-title',title,x,doc.kind==='replay'?39:y,w,doc.kind==='replay'?71:54,{skin:doc.kind==='replay'?'replay-heading':'page-heading',fontSize:doc.kind==='replay'?30:26,fontFace:'display',align:doc.kind==='replay'?'left':'center'});y+=72;}
     if(doc.kind==='account'||doc.kind==='presets') {
       y=18;
-      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22)+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22)),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,174.4375+profileExtra,'account-profile');
+      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,174.4375+profileExtra,'account-profile');
       add('portrait','account-avatar',user.nickname,x+12,y+36,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
       txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
-      add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'display',lines:nameLines,lineHeight:30,align:'left'});
+      add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'system',weight:'400',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
       txt('account-help','ID公开；换设备用「ID + 口令」登录。',y+74+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;

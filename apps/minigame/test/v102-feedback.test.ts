@@ -72,7 +72,7 @@ test('in-room alerts render with close affordance, own top tap priority and auto
   assert.equal(hitTest(hits, alert.x + alert.width - 10, alert.y + alert.height / 2)?.id, 'notice');
 });
 
-test('Canvas renders exclusively in two font families (Noto Sans SC and Ma Shan Zheng)', () => {
+test('Canvas renders in scheme B1 families (Noto Sans SC, Ma Shan Zheng, monospace codes, system sans nicknames)', () => {
   setWebFonts({ sans: 'Noto Sans SC', calligraphy: 'Ma Shan Zheng', display: 'ZCOOL XiaoWei', homeInterface: 'Home Interface' });
   const drawnFonts: string[] = [];
   let font = '';
@@ -81,7 +81,8 @@ test('Canvas renders exclusively in two font families (Noto Sans SC and Ma Shan 
   renderWebScreen(gameScreen(room, user, { privateRoleVisible: false, ballotVisible: false }), { getContext: () => ctx } as unknown as HTMLCanvasElement, phone393);
   setDocumentTextMeasurer(undefined);
   assert.ok(drawnFonts.length > 0);
-  assert.ok(!drawnFonts.some(f => /ZCOOL XiaoWei|Home Interface|Segoe UI|monospace/i.test(f)), drawnFonts.join('\n'));
+  assert.ok(!drawnFonts.some(f => /ZCOOL XiaoWei|Home Interface|Segoe UI/i.test(f)), drawnFonts.join('\n'));
+  assert.ok(drawnFonts.some(f => /monospace/i.test(f)), 'room code should use monospace under scheme B1');
 });
 
 test('compact chronicle modal keeps ten decrypted 12-player rounds concise and hides named chat presets', () => {

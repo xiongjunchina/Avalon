@@ -485,7 +485,7 @@ select option { background: #26100e; }
   letter-spacing: 5px !important;
   font-size: 20px !important;
   text-align: center !important;
-  font-family: monospace !important;
+  font-family: var(--mono) !important;
   font-weight: 700 !important;
 }
 .guest-known-list {
@@ -1226,7 +1226,7 @@ main.app-shell.is-live-table {
   white-space: nowrap; letter-spacing: 0; color: inherit;
 }
 .practice-view-number { color: #78350f; font-weight: 700; }
-.practice-view-player-name { white-space: nowrap; color: #241208; }
+.practice-view-player-name { white-space: nowrap; color: #241208; font-family: var(--system-sans); font-weight: 400; }
 .practice-view-role { white-space: nowrap; color: #78350f; font: 600 13px/20px var(--sans); }
 .practice-view-current { flex: 0 0 18px; color: #78350f; font: 800 16px/20px var(--sans); text-align: center; }
 .practice-view-sheet .practice-view-options .practice-view-option[aria-pressed="true"] {
@@ -2195,9 +2195,9 @@ main.app-shell.is-live-table {
   border-radius: 6px !important;
   clip-path: polygon(6px 0%, calc(100% - 6px) 0%, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0% 50%) !important;
   color: #fff2d5 !important;
-  font-family: var(--display) !important;
+  font-family: var(--system-sans) !important;
   font-size: 12.5px !important;
-  font-weight: 700 !important;
+  font-weight: 400 !important;
   padding: 0 8px !important;
   margin-top: 2px !important;
   letter-spacing: 0.5px !important;
@@ -4728,7 +4728,7 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
 
 .flank-nickname,
 .is-live-table .flank-nickname {
-  font: 700 10px/1 var(--sans) !important;
+  font: 400 10px/1 var(--system-sans) !important;
   color: #241208 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
@@ -5835,7 +5835,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   letter-spacing: 4px;
   color: #831843 !important;
   text-shadow: none !important;
-  font-family: monospace;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .room-invite-btn-row {
@@ -5994,7 +5995,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
 
 .friend-name {
   font-size: 14.5px;
-  font-weight: 700;
+  font-family: var(--system-sans);
+  font-weight: 400;
   color: #241208 !important;
   white-space: nowrap;
   overflow: hidden;
@@ -6004,7 +6006,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
 .friend-code {
   font-size: 12px;
   color: #78350f !important;
-  font-family: monospace;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .friend-room-status {
@@ -6118,7 +6121,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   font-weight: 900;
   letter-spacing: 3px;
   color: #831843 !important;
-  font-family: monospace;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .copy-mini-btn {
@@ -6425,7 +6429,8 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   font-size: 12px;
   color: rgba(255, 244, 214, 0.65);
   margin: 0;
-  font-family: monospace;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .toast-room-code strong {
