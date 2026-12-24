@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { roleDescriptions } from '../../../packages/contracts/src/role-descriptions.js';
+import { parityFixture, parityPlayerData } from '../scripts/parity-fixture.js';
+import { PlayerPanel } from '../src/screens/player-panel.js';
+import { gameScreen } from '../src/screens/game.js';
+import { layoutWebScreen } from '../src/ui/web-layout.js';
+import { renderWebScreen } from '../src/ui/web-render.js';
+import type { SafeViewport } from '../src/ui/layout.js';
+
+const phone393: SafeViewport = {
+  width: 393, height: 844, top: 44, bottom: 34,
+  menuButton: { left: 293, right: 381, top: 48, bottom: 80, width: 88, height: 32 },
+};
+
+test('Guanyin copy is simplified for beginners without saying 两位仙友', () => {
+  assert.doesNotMatch(roleDescriptions.guinevere.ability, /两位仙友/);
+  assert.match(roleDescriptions.guinevere.ability, /一好一坏|一蓝一红/);
+  assert.match(roleDescriptions.guinevere.ability, /黄眉老怪/);
+});
+
+test('compact classic replay uses 2-column identity chips and no-avatar round cards', async () => {
+  const { user } = parityFixture('game', 9);
+  const data = parityPlayerData();
+  const baseRound = data.replay.rounds[0]!;
+  data.replay.rounds = [1, 2, 3].map(n => ({ ...baseRound, number: n, mission: n }));
+  const panel = new PlayerPanel({ replay: async () => data.replay } as any, user);
+  await panel.openReplay(data.replay.id, 'page:history');
+  const layout = layoutWebScreen(panel.model(), phone393);
+  const identities = layout.nodes.filter(n => n.id.startsWith('replay-player:'));
+  assert.equal(identities.length, data.replay.players.length);
+  assert.ok(identities.every(n => n.skin === 'replay-identity-compact'));
+  assert.equal(new Set(identities.map(n => n.x)).size, 2);
+  assert.ok(layout.nodes.some(n => n.id === 'replay-legend'));
+  assert.ok(!layout.nodes.some(n => n.id.startsWith('round-team:') || n.id.startsWith('round-captain-token:')));
+  const frames = layout.nodes.filter(n => n.id.startsWith('round-vote-frame:'));
+  assert.equal(frames.length, 3);
+  const avgH = frames.reduce((s, n) => s + n.height, 0) / frames.length;
+  assert.ok(avgH < 240, `expected compact replay round < 240px, got ${avgH.toFixed(1)}px`);
+});
+
+test('account password rule sits cleanly below buttons in red, and critical setup toggles are red', async () => {
+  const { user } = parityFixture('game');
+  const d = parityPlayerData();
+  const panel = new PlayerPanel({ statistics: async () => d.stats } as any, user);
+  await panel.open('account');
+  const account = layoutWebScreen(panel.model(), phone393).nodes;
+  const help = account.find(n => n.id === 'account-help')!;
+  const passphraseBtn = account.find(n => n.id === 'setPassphrase')!;
+  const recovery = account.find(n => n.id === 'account-recovery-help')!;
+  const tabFrame = account.find(n => n.id === 'account-tab-frame')!;
+  assert.equal(help.tone, 'red');
+  assert.equal(recovery.tone, 'red');
+  assert.ok(recovery.y >= passphraseBtn.y + passphraseBtn.height + 8, 'recovery rule must not crowd buttons');
+  assert.ok(recovery.y + recovery.height + 8 <= tabFrame.y, 'recovery rule must not overlap tabs');
+});
+
+test('game score bar uses score-bar skin and paints blue/red camp ratios separately', () => {
+  const { room, user } = parityFixture('game', 11);
+  const model = gameScreen(room, user, { privateRoleVisible: false, ballotVisible: false });
+  const layout = layoutWebScreen(model, phone393);
+  const score = layout.nodes.find(n => n.id === 'score')!;
+  assert.equal(score.skin, 'score-bar');
+  assert.match(score.text, /仙6 妖5/);
+  const colors: { text: string; fillStyle: string }[] = [];
+  const state = { fillStyle: '', font: '' };
+  const ctx = new Proxy(state, {
+    set(target, key, value) { (target as Record<string | symbol, unknown>)[key] = value; return true; },
+    get(target, key) {
+      if (key in target) return (target as Record<string | symbol, unknown>)[key];
+      if (key === 'measureText') return (s: string) => ({ width: s.length * 7 });
+      if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => ({ addColorStop() {} });
+      if (key === 'fillText') return (text: string) => { colors.push({ text, fillStyle: String(target.fillStyle) }); };
+      return () => {};
+    },
+  });
+  renderWebScreen(model, { getContext: () => ctx } as unknown as HTMLCanvasElement, phone393, undefined, layout);
+  const xian = colors.find(c => c.text === '仙6');
+  const yao = colors.find(c => c.text === '妖5');
+  assert.ok(xian && yao);
+  assert.notEqual(xian.fillStyle, yao.fillStyle);
+});

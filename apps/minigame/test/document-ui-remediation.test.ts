@@ -132,17 +132,14 @@ test('narrow replay ballots and seven-member task cards keep horizontal labels w
   const model:ScreenModel={title:'复盘',rows:[],web:{page:'sheet',document:{kind:'replay',replay}}};
   for(const width of [320,393]){
     const nodes=layoutDocument(model,{...viewport,width,height:844}).nodes;
-    for(const [prefix,count] of [['public-ballot:1:',12],['task-card:1:',7]] as const){
+    const frame=nodes.find(n=>n.id==='round-vote-frame:1')!;
+    for(const [prefix,count,skin] of [['public-ballot:1:',12,'compact-ballot-chip'],['task-card:1:',7,'compact-task-chip']] as const){
       const cards=nodes.filter(n=>n.id.startsWith(prefix));
       assert.equal(cards.length,count);
-      assert.ok(cards.every(n=>n.width>=70),`${width}px ${prefix} needs a readable card width`);
+      assert.ok(cards.every(n=>n.skin===skin&&n.height===22),`${width}px ${prefix} uses compact chips`);
       for(const card of cards){
-        const detailWidth=Math.max(11,card.width-26),lines=wrapText(card.detail??'',detailWidth,t=>measureWebText(t,11));
-        assert.equal(lines.length,1,`${width}px ${card.detail} must stay horizontal`);
-        const paintedBottom=card.y+(card.fontSize??38)+28.875+4+lines.length*11;
-        assert.ok(paintedBottom<=card.y+card.height,`${card.id} state must remain inside its card`);
-        const nextRow=cards.find(n=>n.y>card.y);
-        if(nextRow)assert.ok(paintedBottom<nextRow.y,`${card.id} state must not touch the next row`);
+        assert.ok(card.x>=frame.x&&card.x+card.width<=frame.x+frame.width+.1,`${card.id} must remain inside frame`);
+        assert.ok(card.y+card.height<=frame.y+frame.height+.1,`${card.id} must not overflow frame`);
       }
     }
     const unknownCard=nodes.find(n=>n.id==='task-card:1:'+unknown)!;

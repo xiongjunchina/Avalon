@@ -313,7 +313,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const ended=Boolean(game.result),wins=game.rounds.filter(r=>r.result?.passed).length,losses=game.rounds.filter(r=>r.result&&!r.result.passed).length;
     const blue=(game.brawl?BRAWL_BASE_ROLE_CONFIG[count]!:classicRolesFor(count,game.rulesetVersion)).filter(role=>teamOf(role)==='blue').length;
     const scoreParts=['护经 '+wins+':'+losses+' 群妖','◇','流局 '+game.rejectionCount+'/'+(game.brawl?2:5),'◇',count+'人','◇','仙'+blue+' 妖'+(count-blue)];
-    const drawScore=(at:number)=>add('label','score',scoreParts.join('  '),12,at,w-24,28,{skin:'waiting-summary',fontSize:11,align:'center',lines:[scoreParts.join('  ')]});
+    const drawScore=(at:number)=>add('label','score',scoreParts.join('  '),12,at,w-24,28,{skin:'score-bar',fontSize:11,align:'center',lines:[scoreParts.join('  ')],detail:JSON.stringify({parts:scoreParts,widths:scoreParts.map(p=>measureWebText(p,11,'sans','600')),maxRejections:game.brawl?2:5,rejections:game.rejectionCount})});
     const stage=game.phase,proposing=stage==='proposing'||stage==='discussion',captain=game.players.find(p=>p.id===game.captainId);
     const selected=['discussion','team_vote','guanyin_window','mission'].includes(stage)?game.rounds.at(-1)?.team??[]:web.selectedIds??game.draftTeam?.playerIds??[];
     const sizeLabel=missionSizeLabel(game),validTeamSize=missionTeamRules(game).valid(selected);

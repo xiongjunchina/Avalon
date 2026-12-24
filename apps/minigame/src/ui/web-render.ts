@@ -303,7 +303,8 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='setup-c-toggle'){
     ctx.save();if(n.disabled)ctx.globalAlpha=.6;
-    write(n.text,n.x,n.detail?n.y+16:cy,n.width-42,n.fontSize??13,'left',sans,'500','#382713');
+    const critical=n.tone==='red';
+    write(n.text,n.x,n.detail?n.y+16:cy,n.width-42,n.fontSize??13,'left',sans,critical?'700':n.weight??'500',critical?theme.danger:'#382713');
     if(n.detail)write(n.detail,n.x,n.y+33,n.width-42,11,'left',sans,'400','#8a6b43');
     const sw=34,sh=20,sx=n.x+n.width-sw;fill(ctx,{...n,x:sx,y:cy-sh/2,width:sw,height:sh},n.selected?'#176b7b':'#969a90',10,'transparent');
     circle(ctx,sx+(n.selected?sw-sh/2:sh/2),cy,8,'#fffdf5','transparent');ctx.restore();return;
@@ -327,6 +328,38 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='setup-caption'){const width=Math.min(n.width,measureWebText(n.text,n.fontSize??14,'display')+16);fill(ctx,{...n,width},'#fefcf5ed',8,'#d6bd7e99');write(n.text,n.x+8,cy,n.width-8,n.fontSize??14,'left',display,'600',theme.heading);return;}
   if(n.skin==='setup-note'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');return;}
+  if(n.skin==='score-bar'){
+    fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');
+    const parsed=n.detail?JSON.parse(n.detail) as {parts:string[];widths:number[];rejections?:number;maxRejections?:number}:undefined;
+    if(!parsed){write(n.text,cx,cy,n.width-12,11,'center',sans,'600',theme.muted);return;}
+    const {parts,widths,rejections=0,maxRejections=5}=parsed;
+    const gap=6,totalW=widths.reduce((s,v)=>s+v,0)+gap*(parts.length-1);
+    let px=Math.max(n.x+8,cx-totalW/2);
+    for(const [i,part] of parts.entries()){
+      if(i===0){
+        const m=/^(护经\s*)(\d+:\d+)(\s*群妖)$/.exec(part);
+        if(m){
+          const w1=measureWebText(m[1]!,11,'sans','700'),w2=measureWebText(m[2]!,11,'sans','700'),w3=measureWebText(m[3]!,11,'sans','700');
+          write(m[1]!,px,cy,w1+1,11,'left',sans,'700',theme.blue);
+          write(m[2]!,px+w1,cy,w2+1,11,'left',sans,'700',theme.text);
+          write(m[3]!,px+w1+w2,cy,w3+1,11,'left',sans,'700',theme.danger);
+        }else write(part,px,cy,widths[i]!+1,11,'left',sans,'600',theme.text);
+      }else if(i===6){
+        const camps=part.split(/\s+/);let cx2=px;
+        camps.forEach((camp,j)=>{
+          const cw=measureWebText(camp,11,'sans','700');
+          write(camp,cx2,cy,cw+2,11,'left',sans,'700',j?theme.danger:theme.blue);
+          cx2+=cw+5;
+        });
+      }else if(i===2){
+        write(part,px,cy,widths[i]!+2,11,'left',sans,rejections>=maxRejections-1?'700':'600',rejections>=maxRejections-1?theme.danger:theme.muted);
+      }else{
+        write(part,px,cy,widths[i]!+2,11,'left',sans,'500',theme.muted);
+      }
+      px+=widths[i]!+gap;
+    }
+    return;
+  }
   if(n.skin==='waiting-summary'){fill(ctx,n,'#fefcf5e8',10,'#d6bd7e99');write(n.text,cx,cy,n.width-14,n.fontSize??11,'center',sans,'500',theme.muted);return;}
   if(n.skin==='waiting-secondary'){fill(ctx,n,'#fefcf5ed',12,theme.rule);write(n.text,cx,cy,n.width-20,n.fontSize??14,'center',sans,'600',theme.goldInk);return;}
   if(n.skin==='consent-check'){
@@ -759,6 +792,16 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='replay-details'){fill(ctx,n,theme.background,12,theme.rule);return;}
   if(n.skin==='replay-notice'){fill(ctx,n,theme.background,4,'#9d875f');return;}
   if(n.skin==='admin-replay-identity'){const family=sans;fill(ctx,n,theme.field,6,'transparent');write(n.text,n.x+10,cy,n.width*.55-18,14,'left',family,'400',theme.text);const tw=measureWebText(n.detail??'',14,'sans','500'),ix=n.x+n.width-10-tw-52;ctx.save();rect(ctx,ix,cy-24,48,48,4);ctx.clip();image(n.image,ix,cy-24,48,48);ctx.restore();write(n.detail??'',ix+52,cy,tw+.1,14,'left',family,'500',n.team==='blue'?theme.blue:theme.danger);return;}
+  if(n.skin==='replay-identity-compact'){
+    const isBlue=n.team==='blue';
+    fill(ctx,n,isBlue?'#f0f7ff':'#fff5f5',8,isBlue?'#93c5fd':'#fca5a5');
+    const thumb=28,ix=n.x+6,iy=cy-thumb/2;
+    ctx.save();rect(ctx,ix,iy,thumb,thumb,5);ctx.clip();image(n.image,ix,iy,thumb,thumb);ctx.restore();
+    const tx=ix+thumb+6,tw=Math.max(20,n.x+n.width-tx-6);
+    write(n.text,tx,n.y+13,tw,11.5,'left',sans,'600',theme.text);
+    write(n.detail??'',tx,n.y+29,tw,11.5,'left',sans,'700',isBlue?theme.blue:theme.danger);
+    return;
+  }
   if(n.skin==='replay-identity'){rule(ctx,{...n,y:n.y+n.height},theme.rule);write(n.text,n.x,cy,n.width*.55-8,14,'left',sans);const tw=measureWebText(n.detail??'',13,'sans','700'),ix=n.x+n.width-tw-54;ctx.save();rect(ctx,ix,cy-24,48,48,4);ctx.clip();fill(ctx,{...n,x:ix,y:cy-24,width:48,height:48},theme.background,4,n.team==='blue'?'#98c8e9':'#eea7a1');image(n.image,ix+1,cy-23,46,46);ctx.restore();write(n.detail??'',ix+54,cy,tw+.1,13,'left',sans,'700',n.team==='blue'?theme.blue:theme.danger);return;}
   if(n.skin==='report-ballot'){
     const d=n.fontSize??40,py=n.y,c=n.tone==='green'?theme.success:n.tone==='red'?theme.danger:theme.goldInk,edge=n.tone==='green'?'#059669':n.tone==='red'?'#dc2626':'#d97706';
@@ -945,9 +988,9 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
       ctx.restore();
     }
     const countY=n.y+n.height-42;
-    fill(ctx,{...n,x:cx-16,y:countY,width:32,height:20},theme.background,10);
-    text(ctx,n.count+'人',cx,countY+10,30,11.5,theme.accent,'center',sans,'700');
-    if(n.detail==='需2败')text(ctx,n.detail,cx,n.y+n.height-10,n.width-3,9.5,theme.goldInk);
+    fill(ctx,{...n,x:cx-16,y:countY,width:32,height:20},n.detail==='需2败'?'#fef2f2':theme.background,10,n.detail==='需2败'?'#fca5a5':theme.border);
+    text(ctx,n.count+'人',cx,countY+10,30,11.5,'#b91c1c','center',sans,'700');
+    if(n.detail==='需2败')text(ctx,n.detail,cx,n.y+n.height-10,n.width-3,10,'#dc2626','center',sans,'700');
   } else if (n.kind === 'seat') {
       const diameter = 40, left = n.x < viewportWidth / 2;
       const avatarX = left ? n.x : n.x + n.width - diameter;

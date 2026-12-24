@@ -69,20 +69,20 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     for(const p of game.players){
       const roleId=game.brawlRoles?.[p.id],role=BRAWL_ROLE_REGISTRY[roleId??''];
       const skills=brawlReplaySkills(roleId,game.brawlBonusRoles?.[p.id]);
-      const left=role?50:0;
-      const name=txt(prefix+'-player:'+p.id,p.seat+'号 '+p.nickname+' · '+(role?.name??'未知乱斗角色'),py+8,13,
-        {weight:'700',tone:role?.camp,lineHeight:19},px+left,pw-left);
+      const left=role?40:0;
+      const name=txt(prefix+'-player:'+p.id,p.seat+'号 '+p.nickname+' · '+(role?.name??'未知乱斗角色'),py+5,12.5,
+        {weight:'700',tone:role?.camp,lineHeight:18},px+left,pw-left);
       let end=name.y+name.height;
       if(skills.length){
         const lines=skills.flatMap(text=>{
-          const formatted=measure(text,12)>pw-left?text.replace('（源自','\n（源自'):text;
-          return wrapText(formatted,pw-left,t=>measure(t,12));
+          const formatted=measure(text,11.5)>pw-left?text.replace('（源自','\n（源自'):text;
+          return wrapText(formatted,pw-left,t=>measure(t,11.5));
         });
-        const skill=txt(prefix+'-skills:'+p.id,skills.join('\n'),end+2,12,{lineHeight:18,tone:'gold',lines},px+left,pw-left);
+        const skill=txt(prefix+'-skills:'+p.id,skills.join('\n'),end+1,11.5,{lineHeight:16,tone:'gold',lines},px+left,pw-left);
         end=skill.y+skill.height;
       }
-      const next=Math.max(py+58,end+8);
-      if(role)add('portrait',prefix+'-art:'+p.id,'',px,(py+next-42)/2,42,42,{skin:'avatar',image:'roles/'+role.artPrefix+'-160.webp'});
+      const next=Math.max(py+44,end+6);
+      if(role)add('portrait',prefix+'-art:'+p.id,'',px,(py+next-32)/2,32,32,{skin:'avatar',image:'roles/'+role.artPrefix+'-160.webp'});
       add('label',prefix+'-divider:'+p.id,'',px,next,pw,1,{skin:'rule'});
       py=next+1;
     }
@@ -216,8 +216,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         // Replay inspection and early-window records are rendered once in the shared disclosure sections below.
       }
   };
-  const renderCompactHistoryRounds=(rounds:RoundView[],players:Player[],anonymous:boolean)=>{
-    const revealed=doc.game?.phase==='finished'||doc.game?.phase==='aborted';
+  const renderCompactHistoryRounds=(rounds:RoundView[],players:Player[],anonymous:boolean,isReplay=false)=>{
+    const revealed=isReplay||doc.game?.phase==='finished'||doc.game?.phase==='aborted';
     const cardPad=8,innerX=x+cardPad,innerW=w-cardPad*2,chipGap=3,chipH=22;
     const playerName=(id:string)=>{const p=players.find(item=>item.id===id);return p?p.seat+'号'+p.nickname:'未知';};
     for(const r of rounds){
@@ -229,7 +229,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const missionLabel=WUYUE_MISSIONS[r.mission-1]?.title??('任务'+r.mission);
       txt('round:'+r.number,'第'+r.number+'次 · '+missionLabel,cy,13,{weight:'700',tone:'gold',lineHeight:20},innerX,innerW-stateW-6);
       add('label','round-state:'+r.number,state,innerX+innerW-stateW,cy,stateW,20,{skin:'compact-state-pill',fontSize:11,tone:stateTone});
-      cy+=24;
+      cy+=23;
       const captain=players.find(p=>p.id===r.captainId);
       const metaText='领队：'+(captain?captain.seat+'号'+captain.nickname:'未知')+'('+(r.direction==='clockwise'?'↻':'↺')+') · 出征：'+r.team.map(playerName).join('、');
       const metaLines=wrapText(metaText,innerW,t=>measure(t,11.5));
@@ -270,6 +270,15 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           cy+=Math.ceil(r.team.length/cols)*(chipH+chipGap)+2;
         }
         if(revealed&&r.result.settlement){const sLines=wrapText(settlementText(r.result),innerW,t=>measure(t,11));txt('round-settlement:'+r.number,settlementText(r.result),cy,11,{tone:'muted',lines:sLines,lineHeight:15},innerX,innerW);cy+=sLines.length*15+2;}
+      }
+      if(isReplay){
+        const actions=(doc.replay?.brawlReplayTimeline??[]).filter(action=>action.roundNumber===r.number&&action.roundNumber!==0&&action.phase!=='game_start'&&action.phase!=='assassination');
+        for(const action of actions){
+          const text='⚡ '+brawlTimelineText(action,doc.replay?.brawlRoles?.[action.actorId],doc.replay?.brawlBonusRoles?.[action.actorId]);
+          const lines=wrapText(text,innerW,t=>measure(t,11));
+          txt('round-brawl:'+action.id,text,cy,11,{tone:'gold',lines,lineHeight:15},innerX,innerW);
+          cy+=lines.length*15+2;
+        }
       }
       frame.height=cy-y+cardPad-2;
       y=frame.y+frame.height+8;
@@ -1073,13 +1082,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
       add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'display',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
-      txt('account-help','玩家 ID 为公开编号；换设备可用玩家 ID 与账号口令登录。',y+74+profileExtra,11.5,{},x+78,w-90);
+      txt('account-help','ID公开；换设备用「ID + 口令」登录。',y+74+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
       button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
       button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,doc.roomPreset?w:(w-8)/2,40);
       if(!doc.roomPreset)button('privacy:open','隐私与注销',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);
-      y+=46;
-      const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可使用符号。忘记或未设置时可联系管理员。',y,12,{lineHeight:18,weight:'400'});y+=recoveryNote.height+14;
+      y+=50;
+      const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可用符号。忘记可联系管理员。',y,12,{lineHeight:18,weight:'600',tone:'red'});y+=recoveryNote.height+16;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {
@@ -1134,7 +1143,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       } else if(doc.stats){
         y-=6;const s=doc.stats;const metrics=[[s.completed,'完成对局'],[s.wins,'胜利'],[s.losses,'失败'],[s.winRate==null?'—':Math.round(s.winRate*100)+'%','总胜率']];
         panel('stat-grid',y,58,'metrics');metrics.forEach(([value,label],i)=>add('label','metric:'+i,String(value),x+i*w/4,y,w/4,58,{skin:'metric',detail:String(label),fontSize:20}));y+=72;
-        const statHint=txt('statistics-aborted','另有 '+s.aborted+' 局中断，不计入胜负与胜率。统计以最终获胜阵营为准，包含提前刺杀。',y+12,14,{lineHeight:25.2},x+14,w-28);const statFrame=panel('statistics-aborted:panel',y,statHint.height+24,'hint');nodes.splice(nodes.indexOf(statFrame),1);nodes.splice(nodes.indexOf(statHint),0,statFrame);y+=statHint.height+24+14;
+        const statHint=txt('statistics-aborted','另 '+s.aborted+' 局中断不计胜负；提前刺杀按终局胜方统计。',y+10,12.5,{lineHeight:19},x+14,w-28);const statFrame=panel('statistics-aborted:panel',y,statHint.height+20,'hint');nodes.splice(nodes.indexOf(statFrame),1);nodes.splice(nodes.indexOf(statHint),0,statFrame);y+=statHint.height+20+12;
         heading('faction-heading','阵营战绩');y-=2;
         for(const [i,team] of ['blue','red'].entries()){const score=s.byTeam[team as 'blue'|'red'];scoreCard('team:'+team,team==='blue'?'蓝方阵营':'红方阵营',score,x+i*(w+8)/2,y,(w-8)/2,team==='blue'?'emblems/blue-faction.png':'emblems/red-faction.png',team as 'blue'|'red');}y+=205.875;
         const brawlScores=Object.entries(s.byBrawlRole??{});
@@ -1227,11 +1236,11 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       panel('guide-directory',y,dh,'card');txt('guide-index-label',doc.activeTab==='roles'?'角色目录':'规则目录',y+10,12,{tone:'gold'},x+8,w-16);
       chapters.forEach((c,i)=>button('guide-jump:'+c.id,c.label,y+31.796875+Math.floor(i/3)*46,{skin:'pill',fontSize:12},x+8+i%3*(w-10)/3,(w-22)/3,40));y+=dh+8;
       if(doc.roleItem){const item=doc.roleItem,presence=rolePresenceLabel('classic',item.role);
-        if(presence){const label=txt('guide-presence:'+item.id,presence,y,13,{tone:'gold',align:'center',weight:'700'});y+=label.height+4;}
+        if(presence){const pw=Math.min(w,measure(presence,12,'sans','700')+20);add('label','guide-presence:'+item.id,presence,x+(w-pw)/2,y,pw,22,{skin:'compact-state-pill',tone:'red',fontSize:12,weight:'700'});y+=28;}
         add('button','guideArt',item.fullName,x,y,w,142,{skin:'identity-card',image:'roles/'+item.artPrefix+'-160.webp',detail:item.title+'|'+item.motto,team:item.team});y+=156;
         for(const r of model.rows.filter(r=>r.id.startsWith('role-')))para(r.id,r.text,14);
       } else if(doc.activeTab==='roles') {
-        const introPrivacy=txt('guide-privacy','这里介绍《嘻游 · 谁是真悟空》全部神魔人物的通用规则，不显示本局谁拿到了什么身份。准确角色仅由本人查看，终局才公开。点击任意法相可鉴赏高清立绘大图。',y-2,12.5,{lineHeight:18.125});y=introPrivacy.y+introPrivacy.height+12;
+        const introPrivacy=txt('guide-privacy','以下为各角色通用规则，点击法相可看大图。',y-2,12,{lineHeight:18,tone:'muted'});y=introPrivacy.y+introPrivacy.height+10;
         for(const team of ['blue','red'] as const){add('label','guide-faction:'+team,team==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道',x,y,w,40,{skin:'guide-faction',team});y+=48;
           for(const role of Object.keys(roleNames).filter(r=>teamOf(r as Role)===team) as Role[]){
             const item=getRoleGalleryItem(role),frame=panel('guide-anchor:'+role,y,1,team==='blue'?'guide-role-blue':'guide-role-red');y+=5;
@@ -1245,7 +1254,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             y+=7;frame.height=y-frame.y;y+=8;
           }y+=4;
         }
-        const privacy=txt('guide-end-privacy','蓝方所有角色的任务牌都只能选成功，红方所有角色都可以选成功或失败。红方互认仅显示阵营，不揭示队友的具体角色。',y,12.5,{tone:'muted'});y+=privacy.height+12;
+        const privacy=txt('guide-end-privacy','蓝方任务只能出成功，红方可出成功或失败。红方互认只看阵营，不知队友具体角色。',y,12,{tone:'muted'});y+=privacy.height+12;
       }
       else {
         webGuideSections.forEach((section,si)=>{
@@ -1343,9 +1352,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           txt('setup-rules-heading','对局规则',y+10,15,{weight:'700',lineHeight:22},x+12,w-24);y+=39;
           button('captainMode','队长分配',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环'},x+12,w-24,42);y+=42;
           if(!settings.brawlModeEnabled){button('rejectionScope','流局计数',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'},x+12,w-24,42);y+=42;}
-          const choices:[keyof typeof settings,string,string?][]=[['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['rolePreferenceEnabled','心仪选角'],['brawlOrdealsEnabled','八十一难奇劫'],['brawlPhantomVisionEnabled','画皮惑眼']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
+          const choices:[keyof typeof settings,string,string?,boolean?][]=[['anonymousTeamVote','匿名组队投票',undefined,true],['earlyAssassinationEnabled','提前刺杀',undefined,true],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['rolePreferenceEnabled','心仪选角'],['brawlOrdealsEnabled','八十一难奇劫'],['brawlPhantomVisionEnabled','画皮惑眼']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
           const toggleW=(w-34)/2;
-          choices.forEach(([id,title,detail],i)=>button(String(id),title,y+Math.floor(i/2)*46,{skin:'setup-c-toggle',fontFace:'sans',fontSize:13,weight:'500',detail,selected:Boolean(settings[id])&&(id!=='treasuresEnabled'||settings.playerCount>=8),disabled:id==='treasuresEnabled'&&settings.playerCount<8},x+12+i%2*(toggleW+10),toggleW,46));y+=Math.ceil(choices.length/2)*46+8;
+          choices.forEach(([id,title,detail,critical],i)=>button(String(id),title,y+Math.floor(i/2)*46,{skin:'setup-c-toggle',fontFace:'sans',fontSize:13,weight:critical?'700':'500',tone:critical?'red':undefined,detail,selected:Boolean(settings[id])&&(id!=='treasuresEnabled'||settings.playerCount>=8),disabled:id==='treasuresEnabled'&&settings.playerCount<8},x+12+i%2*(toggleW+10),toggleW,46));y+=Math.ceil(choices.length/2)*46+8;
           preferenceField(settings,'',12);frame.height=y-frame.y;y+=9;
           if(!settings.brawlModeEnabled&&settings.playerCount===9&&settings.treasuresEnabled)para('settings-treasure-rule',classicNineMinionNote,12,'setup-c-frame');
           if(settings.brawlModeEnabled){const note=txt('brawl-rejections','两流必发：每难两次流局后，第三轮强制出征。'+(settings.brawlOrdealsEnabled?brawlOrdealNote(settings.playerCount):''),y+8,12,{lineHeight:19,tone:'muted'},x+12,w-24);const frame=panel('brawl-rejections:panel',y,note.height+16,'setup-c-frame');nodes.splice(nodes.indexOf(frame),1);nodes.splice(nodes.indexOf(note),0,frame);y+=frame.height+8;}
@@ -1362,26 +1371,44 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       y=adminReplay?(v.width>=430?70:77):124;const replayFrame=panel('replay-frame',22,1,'guide-section',13,v.width-26);nodes.splice(nodes.indexOf(replayFrame),1);nodes.unshift(replayFrame);if(adminReplay)nodes.splice(nodes.indexOf(replayFrame),1);
       if(!adminReplay)button(model.web?.backId??'back','返回记录',47,{skin:'pill',fixed:true,fontSize:14},x+w-102,94,48);
       for(const row of model.rows.filter(r=>r.id==='favorite')){button(row.id,row.text,y-.5,{skin:'pill'},x,90,45);y+=50;}
-      if(!adminReplay)y+=19;panel('replay-result-panel',y,adminReplay?118:135,adminReplay?'admin-replay-result':'replay-hero');txt('replay-result',g.result.winner===null?'本局中断':g.result.winner==='blue'?'蓝方获胜':'红方获胜',y+(adminReplay?15:20),adminReplay?25:24,{fontFace:'display',tone:'gold',align:adminReplay?'center':undefined,lineHeight:adminReplay?25:36},x+(adminReplay?15:24),w-(adminReplay?30:48));txt('replay-reason',(reasons[g.result.reason]??g.result.reason)+(g.result.targetId?' · 刺杀目标：'+name(g.result.targetId):''),y+(adminReplay?60:74),adminReplay?16:15,{align:adminReplay?'center':undefined,lineHeight:adminReplay?28:22.5},x+(adminReplay?15:24),w-(adminReplay?30:48));y+=adminReplay?132:155.5;
-      const identities=panel('replay-identities',y,46,'replay-details');txt('replay-identities-heading','全员最终身份（'+g.players.length+' 人）',y+10,15,{fontFace:'display',tone:'gold',lines:['全员最终身份（'+g.players.length+' 人）']},x+12,w-24);y+=46;
+      if(!adminReplay)y+=8;panel('replay-result-panel',y,adminReplay?118:84,adminReplay?'admin-replay-result':'replay-hero');txt('replay-result',g.result.winner===null?'本局中断':g.result.winner==='blue'?'蓝方获胜':'红方获胜',y+(adminReplay?15:14),adminReplay?25:22,{fontFace:'display',tone:g.result.winner==='blue'?'blue':g.result.winner==='red'?'red':'gold',align:adminReplay?'center':'center',lineHeight:adminReplay?25:30},x+(adminReplay?15:16),w-(adminReplay?30:32));txt('replay-reason',(reasons[g.result.reason]??g.result.reason)+(g.result.targetId?' · 刺杀目标：'+name(g.result.targetId):''),y+(adminReplay?60:48),adminReplay?16:13,{align:'center',lineHeight:adminReplay?28:20},x+(adminReplay?15:16),w-(adminReplay?30:32));y+=adminReplay?132:96;
+      const identities=panel('replay-identities',y,36,'replay-details');txt('replay-identities-heading','全员最终身份（'+g.players.length+' 人）',y+8,14,{fontFace:'display',tone:'gold',lines:['全员最终身份（'+g.players.length+' 人）']},x+12,w-24);y+=36;
       if(g.brawlRoles||g.settings.brawlModeEnabled){
         y=brawlRoster(g,'replay',y,x+12,w-24);
       }else{
         const guardians=assignLoyalGuardians(g.id,g.players,g.roles,g.rulesetVersion),demons=assignFemaleDemons(g.id,g.players,g.roles);
-        for(const p of g.players){
-          const role=g.roles[p.id];if(!role)continue;
-          const item=getRoleGalleryItem(role,guardians[p.id],demons[p.id]);
-          add('label','replay-player:'+p.id,name(p.id),x+12,y,w-24,adminReplay?64:76,
-            {skin:adminReplay?'admin-replay-identity':'replay-identity',image:'roles/'+item.artPrefix+'-160.webp',detail:formatRoleName(role,guardians[p.id],demons[p.id]),team:item.team});
-          y+=adminReplay?72:76;
+        if(adminReplay){
+          for(const p of g.players){
+            const role=g.roles[p.id];if(!role)continue;
+            const item=getRoleGalleryItem(role,guardians[p.id],demons[p.id]);
+            add('label','replay-player:'+p.id,name(p.id),x+12,y,w-24,64,
+              {skin:'admin-replay-identity',image:'roles/'+item.artPrefix+'-160.webp',detail:formatRoleName(role,guardians[p.id],demons[p.id]),team:item.team});
+            y+=72;
+          }
+        }else{
+          const cols=2,gap=6,cw=(w-24-gap)/cols,rowH=42;
+          g.players.forEach((p,i)=>{
+            const role=g.roles[p.id];if(!role)return;
+            const item=getRoleGalleryItem(role,guardians[p.id],demons[p.id]);
+            add('label','replay-player:'+p.id,p.seat+'号 '+p.nickname,x+12+i%cols*(cw+gap),y+Math.floor(i/cols)*(rowH+gap),cw,rowH,
+              {skin:'replay-identity-compact',image:'roles/'+item.artPrefix+'-160.webp',detail:formatRoleName(role,guardians[p.id],demons[p.id]),team:item.team});
+          });
+          y+=Math.ceil(g.players.length/cols)*(rowH+gap)-gap;
         }
       }
-      y+=12;identities.height=y-identities.y;y+=18;
+      y+=10;identities.height=y-identities.y;y+=12;
       const lifecycle=(g.brawlReplayTimeline??[]).filter(action=>action.roundNumber===0||action.phase==='game_start'||action.phase==='assassination'||!g.rounds.some(r=>r.number===action.roundNumber));
       if(lifecycle.length){heading('brawl-timeline','开局与终局法宝记录');for(const action of lifecycle)para('brawl-timeline:'+action.id,brawlTimelineText(action,g.brawlRoles?.[action.actorId],g.brawlBonusRoles?.[action.actorId]));}
-      txt('replay-rounds','逐轮记录',y,21,{fontFace:'display'});y+=42;
-      roundNavigation(g.rounds);y+=adminReplay?70.796875:78;
-      renderRounds(g.rounds,g.players,false);replayRoundEnd=y;
+      txt('replay-rounds','逐轮记录',y,17,{fontFace:'display'});y+=28;
+      roundNavigation(g.rounds,!adminReplay);y+=adminReplay?70.796875:44;
+      if(!adminReplay){
+        const legend=txt('replay-legend','图例：✓准行  ×封驳  −旁观 ｜ 护经＝成功牌  作祟＝失败牌',y,11,{tone:'muted',align:'center',lineHeight:16},x,w);
+        y+=legend.height+6;
+        renderCompactHistoryRounds(g.rounds,g.players,false,true);
+      }else{
+        renderRounds(g.rounds,g.players,false);
+      }
+      replayRoundEnd=y;
       for(const [key,label,items] of [['inspections','宝镜查验记录',g.inspections.map(i=>'第'+i.afterMission+'难：'+name(i.inspectorId)+' 查验 '+name(i.targetId)+'，随后交接给被查验者。')],['earlyWindows','轮间确认记录',g.earlyWindows.map(e=>'第'+e.afterProposal+'次提案后：'+(e.decision==='skip'?'跳过提前刺杀':'发起提前刺杀')+'（完成任务 '+e.afterMission+' 后）')]] as const){if(!items.length)continue;const opened=doc.expanded?.includes(key),frame=panel('replay-'+key,y,70,'replay-details');button('details:'+key,(opened?'▾':'▸')+' '+label,y+10,{skin:'plain-summary',fontSize:13},x+12,w-24,30);y+=70;if(opened){for(const [i,value] of items.entries()){const n=txt('replay-'+key+':'+i,value,y,14,{lineHeight:25.1875},x+12,w-24);y+=n.height+14;}y+=12;frame.height=y-frame.y;}y+=adminReplay?0:8;}
       const audit=adminReplay?g.roleAssignmentAudit:undefined;
       if(audit&&g.endedAt&&g.result){
@@ -1405,7 +1432,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const privacy=txt('replay-privacy','仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。',y+15,16,{lineHeight:28,tone:'muted',emphasis:[{text:'仅本局参与者可看。',color:theme.goldInk}]},x+31,w-62),notice=panel('replay-privacy-frame',y,privacy.height+30,'replay-notice',x+12,w-24);nodes.splice(nodes.indexOf(notice),1);nodes.splice(nodes.indexOf(privacy),0,notice);y+=notice.height+28;metadata.height=y-metadata.y;
       }y+=8;
 
-      if(doc.user){const hint=txt('replay-favorite-hint','收藏只在你的个人中心可见，不会创建公开链接。取消收藏保留历史对局。',y,14,{lineHeight:25.1875,tone:'muted'});y+=hint.height+14;}replayFrame.height=y-4;
+      if(doc.user){const hint=txt('replay-favorite-hint','收藏仅自己可见，取消后仍保留记录。',y,12,{lineHeight:18,tone:'muted'});y+=hint.height+10;}replayFrame.height=y-4;
     }
     else {
       if(model.subtitle)para('subtitle',model.subtitle,13);

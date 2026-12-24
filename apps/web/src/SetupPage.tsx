@@ -31,13 +31,13 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
   const [inspected,setInspected]=useState<SetupRosterItem|null>(null);
   const roster=buildSetupRoster(settings),brawl=Boolean(settings.brawlModeEnabled);
   const invalidPassword=typeof access.password==='string'&&(access.password.length<4||access.password.length>8);
-  const controls:ReadonlyArray<{key:keyof Settings;label:string;short?:string;note?:string;available?:boolean}>=brawl?[
-    {key:'anonymousTeamVote',label:'匿名组队投票'},{key:'earlyAssassinationEnabled',label:'提前刺杀'},
+  const controls:ReadonlyArray<{key:keyof Settings;label:string;short?:string;note?:string;available?:boolean;critical?:boolean}>=brawl?[
+    {key:'anonymousTeamVote',label:'匿名组队投票',critical:true},{key:'earlyAssassinationEnabled',label:'提前刺杀',critical:true},
     {key:'autoRevealRoleEnabled',label:'倒计时后亮明真身',short:'倒计时亮真身'},
     {key:'rolePreferenceEnabled',label:'心仪选角',note:'最多预选5位'},
     {key:'brawlOrdealsEnabled',label:'八十一难奇劫'},{key:'brawlPhantomVisionEnabled',label:'画皮惑眼'},
   ]:[
-    {key:'anonymousTeamVote',label:'匿名组队投票'},{key:'earlyAssassinationEnabled',label:'提前刺杀'},
+    {key:'anonymousTeamVote',label:'匿名组队投票',critical:true},{key:'earlyAssassinationEnabled',label:'提前刺杀',critical:true},
     {key:'autoRevealRoleEnabled',label:'倒计时后亮明真身',short:'倒计时亮真身'},
     {key:'treasuresEnabled',label:'专属法宝',note:'8–12人可用',available:settings.playerCount>=8},
   ];
@@ -54,7 +54,7 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
       <section className="setup-c-card setup-c-rule-card"><header><h2>对局规则</h2><span>常用设置直接调整</span></header>
         <div className="setup-c-select"><label htmlFor="setup-c-captain">队长分配</label><span className="setup-c-select-field"><select id="setup-c-captain" value={settings.captainMode} onChange={e=>onChange({captainMode:e.target.value as Settings['captainMode']})}><option value="seat_order">按座位循环</option><option value="random_order">开局打乱一次，整局循环</option></select></span></div>
         {!brawl&&<div className="setup-c-select"><label htmlFor="setup-c-rejections">流局计数</label><span className="setup-c-select-field"><select id="setup-c-rejections" value={settings.rejectionScope} onChange={e=>onChange({rejectionScope:e.target.value as Settings['rejectionScope']})}><option value="game">全局累计，5次判负</option><option value="mission">单次任务累计，5次判负</option></select></span></div>}
-        <div className="setup-c-switches">{controls.map(c=><label className="setup-c-toggle" key={c.key}><span>{c.short??c.label}{c.note&&<small>{c.note}</small>}</span><input type="checkbox" role="switch" aria-label={c.label} checked={c.available!==false&&Boolean(settings[c.key])} disabled={c.available===false} onChange={e=>onChange({[c.key]:e.target.checked})}/></label>)}</div>
+        <div className="setup-c-switches">{controls.map(c=><label className="setup-c-toggle" key={c.key}><span style={c.critical?{color:'#b91c1c',fontWeight:700}:undefined}>{c.short??c.label}{c.note&&<small>{c.note}</small>}</span><input type="checkbox" role="switch" aria-label={c.label} checked={c.available!==false&&Boolean(settings[c.key])} disabled={c.available===false} onChange={e=>onChange({[c.key]:e.target.checked})}/></label>)}</div>
         <PreferenceModeField compact id="setup-c-preference" settings={settings} onChange={onChange}/>
         {!brawl&&settings.playerCount===9&&settings.treasuresEnabled&&<p className="setup-c-rule-note">{classicNineMinionNote}</p>}
         {brawl&&<p className="setup-c-rule-note">每难两流必发，第2–4难队长亲征可立军令状。{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}开启画皮会混入1名假红。</p>}

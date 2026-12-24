@@ -43,7 +43,7 @@ test('replay restores the actual cards in a completed fog round, while the live 
   const replay={id:'game',settings:defaultBrawlSettings,playerCount:5,players,roles:{p1:'merlin',p2:'assassin'},self:{seat:1,team:'blue',role:'merlin'},rounds,inspections:[],earlyWindows:[],result:{winner:'blue',reason:'merlin_survived'}} as unknown as import('@avalon/contracts').Replay;
   const model:ScreenModel={title:'复盘',rows:[],web:{page:'sheet',document:{kind:'replay',replay}}};
   const replayNodes=layoutDocument(model,v).nodes;
-  assert.equal(replayNodes.find(n=>n.id==='round-result-count:1')?.text,'1|1');
+  assert.match(replayNodes.find(n=>n.id==='round-result:1')?.text??'',/成功×1.*失败×1/);
   assert.equal(replayNodes.find(n=>n.id==='task-card:1:p2')?.detail,'作祟');
   const live:ScreenModel={title:'战报',rows:[],web:{page:'sheet',backId:'overlayClose',document:{kind:'report',modal:true,reportMission:1,game:{phase:'proposing',rounds,players,mission:2} as unknown as import('@avalon/contracts').GameView}}};
   const nodes=layoutDocument(live,v).nodes;

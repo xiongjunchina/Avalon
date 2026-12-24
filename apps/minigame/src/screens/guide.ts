@@ -61,20 +61,20 @@ function brawlGuideScreen(roleId:string|undefined,section:'rules'|'roles'|'confi
     {id:'guide:roles',text:'返回乱斗角色图鉴'},
   ],web:{page:'sheet',background:'library',backId:art?'guideArtClose':'guide:roles',underlay:art?{...brawlGuideScreen(undefined,'roles',false,0),scroll:galleryScroll}:undefined,document:{kind:art?'art':'guide-role',modal:art,brawlMode:true,brawlRoleId:role.id,activeTab:section}}};
   const rows:ScreenModel['rows']=section==='roles'?Object.values(BRAWL_ROLE_REGISTRY).map(item=>({id:'guide-role:brawl:'+item.id,text:item.name})):section==='config'?[
-    {id:'guide:config:core',text:'每位神魔只使用本命技能。孙悟空、唐三藏、六耳猕猴和红孩儿固定登场，9–12 人再加入观音菩萨与黄眉老怪。其余席位随机抽取，5–6 人局不抽二郎神。'},
+    {id:'guide:config:core',text:'每名神魔只用本命技能。悟空、唐僧、六耳、红孩儿必出，9–12人加观音与黄眉；其余随机抽，5–6人不抽二郎神。'},
     ...playerConfigs('brawl'),
-    {id:'guide:config:extra',text:'新开乱斗局白龙马为【化龙出渊】：论道或表决阶段（未入队且未被禁选）可请下 1 名非队长队员并由自己顶替，清空选票重新表决且不加流局。旧局沿用原【龙马负重】规则。'},
+    {id:'guide:config:extra',text:'新局白龙马为【化龙出渊】：论道或表决时（未入队且未被禁）可替下1名非队长，清票重投不加流局。旧局沿用【龙马负重】。'},
   ]:[
-    {id:'guide:win',text:'仙魔大乱斗：5–12 位玩家，30 位西游神魔参与隐藏身份推理。蓝方完成三次取经任务，并护住孙悟空躲过红孩儿终局刺杀获胜；红方破坏三次任务或刺中孙悟空获胜。'},
-    {id:'guide:role',text:'每人私下查看真身、开局线索及本命技能。技能的可用时机、合法目标和回执只在本人私密面板显示，讨论时请勿展示底牌。'},
-    {id:'guide:preferences',text:'心仪选角开启后可私选最多 5 位神魔，不保证命中。好友欢乐局中志愿会影响阵营概率。认真推理局先随机分阵营并保留连色保护，再在同阵营内匹配志愿。'},
-    {id:'guide:team',text:'队长按当前任务人数选人并进入论道，之后发起全员组队表决。准行票多于封驳票才通过；平票或全员旁观记一次流局。'},
-    {id:'guide:force',text:'两流必发：每难累计两次流局后，第三次组队进入论道，领队确认后跳过组队表决直接出征。法宝造成的撤队按相应规则处理。'},
-    {id:'guide:mission',text:'只有出征队员匿名提交任务牌。蓝方只能提交成功，红方可提交成功或失败。神魔法宝可能调整最终结果；混沌迷雾会隐藏本难具体牌数，终局复盘还原。'},
-    {id:'guide:wager',text:'军令状：第 2–4 难队长可在提名时自愿亲征立状。成功后获私密阵营查验，整局最多兑现一次；失败则下难禁止入队。具体资格和目标以本局提示为准。'},
-    {id:'guide:ordeals',text:'八十一难奇劫由房主开局前选择。开启后，5–6 人局'+brawlOrdealNote(5)+'7–12 人局'+brawlOrdealNote(7)+'当前奇劫公开，未来奇劫不提前展示。'},
+    {id:'guide:win',text:'5–12 人、30 位神魔推理。蓝方完成 3 次任务并护住孙悟空赢；红方破坏 3 次任务或刺中孙悟空赢。'},
+    {id:'guide:role',text:'私下查看真身、线索与本命技能；讨论时别亮底牌。'},
+    {id:'guide:preferences',text:'心仪选角最多选 5 位，不保证命中。欢乐局影响阵营概率，认真局先分阵营再匹配。'},
+    {id:'guide:team',text:'队长选人论道后全员表决。赞成多于反对才通过；平票或全员弃权计 1 次流局。'},
+    {id:'guide:force',text:'两流必发：每难流局 2 次后，第 3 次组队免表决直接出征。'},
+    {id:'guide:mission',text:'队员匿名出牌：蓝方只能成功，红方可成功或失败。迷雾隐藏牌数，终局复盘公开。'},
+    {id:'guide:wager',text:'军令状：第 2–4 难队长可亲征立状；成获私密查验，败则下难禁入队。'},
+    {id:'guide:ordeals',text:'八十一难奇劫：5–6人局'+brawlOrdealNote(5)+'7–12人局'+brawlOrdealNote(7)+'仅公开当前奇劫。'},
     ...Object.values(BRAWL_ORDEAL_REGISTRY).map(ordeal=>({id:'guide:ordeal:'+ordeal.id,text:ordeal.name+'：'+ordeal.description})),
-    {id:'guide:privacy',text:'实时公屏只展示规则允许的匿名宣告；法宝底牌、线索及查验结果仍保密。终局复盘公开真实身份、组队票、任务牌与完整斗法时间线。'},
+    {id:'guide:privacy',text:'局内仅公开允许的匿名战报；终局复盘解密身份、票型与出牌。'},
   ];
   return {title:'仙魔大乱斗 · 识妖谱',rows,web:{page:'sheet',background:'library',backId:'back',document:{kind:'guide',brawlMode:true,activeTab:section}}};
 }

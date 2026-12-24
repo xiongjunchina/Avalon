@@ -111,7 +111,7 @@ async function cropImageToSquareDataUrl(file: File, size = 160): Promise<string>
 export function StatisticsView({stats}:{stats:Statistics}) {
   return <>
     <div className="stat-grid" aria-label="我的战绩"><div><strong>{stats.completed}</strong><span>完成对局</span></div><div><strong>{stats.wins}</strong><span>胜利</span></div><div><strong>{stats.losses}</strong><span>失败</span></div><div><strong>{rate(stats)}</strong><span>总胜率</span></div></div>
-    <p className="hint">另有 {stats.aborted} 局中断，不计入胜负与胜率。统计以最终获胜阵营为准，包含提前刺杀。</p>
+    <p className="hint">另 {stats.aborted} 局中断不计胜负；提前刺杀按终局胜方统计。</p>
     <section className="stats-section" aria-labelledby="faction-stats-title">
       <div className="ornament-heading"><div><h2 id="faction-stats-title">阵营战绩</h2></div></div>
       <div className="faction-grid">{(['blue','red'] as const).map(team=>{const s=stats.byTeam[team];return <article className={`faction-card allegiance-${team}`} key={team} aria-label={`${team==='blue'?'蓝方':'红方'}战绩`}>

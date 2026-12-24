@@ -212,7 +212,7 @@ test('replay title and round navigation stay visible when the document reaches i
  for(const width of [320,390,430]){
   const view={...viewport,width,height:width===320?568:width===430?932:844},initial=layoutWebScreen(panel.model(),view),nodes=layoutWebScreen({...panel.model(),scroll:100000},view).nodes;
   const title=nodes.find(n=>n.id==='page-title')!,nav=nodes.find(n=>n.id==='round-navigation')!,back=nodes.find(n=>n.id==='page:history')!;
-  assert.equal(title.y,0);assert.ok(title.fixed&&nav.fixed&&back.fixed);assert.equal(nav.y,Math.max(72,initial.nodes.find(n=>n.id==='round-navigation')!.y-initial.maxScroll));assert.equal(back.y,8);
+  assert.equal(title.y,Math.max(0,39-initial.maxScroll));assert.ok(title.fixed&&nav.fixed&&back.fixed);assert.equal(nav.y,Math.max(72,initial.nodes.find(n=>n.id==='round-navigation')!.y-initial.maxScroll));assert.equal(back.y,title.y+8);
   for(const n of nodes.filter(n=>n.id.startsWith('round-jump:')))assert.ok(n.fixed&&n.y>=nav.y&&n.y+n.height<=nav.y+nav.height);
  }
 });
@@ -223,10 +223,10 @@ test('replay six-member missions retain a single row and readable labels on narr
  data.replay.rounds[0]!.team=data.replay.players.slice(0,6).map(p=>p.id);
  const panel=new PlayerPanel({replay:async()=>data.replay} as any,user);await panel.openReplay(data.replay.id,'page:history');
  for(const width of [320,390,430]){
-  const nodes=layoutWebScreen(panel.model(),{...viewport,width}).nodes,team=nodes.filter(n=>n.id.startsWith('round-team:1:'));
-  assert.equal(team.length,6);assert.equal(new Set(team.map(n=>n.y)).size,1);
-  const frame=nodes.find(n=>n.id==='round-party:1')!;
-  for(const n of team){assert.ok(n.x>=frame.x&&n.x+n.width<=frame.x+frame.width);assert.ok(n.y+n.height<=frame.y+frame.height);}
+  const nodes=layoutWebScreen(panel.model(),{...viewport,width}).nodes,party=nodes.find(n=>n.id==='round-party:1')!,frame=nodes.find(n=>n.id==='round-vote-frame:1')!;
+  for(const p of data.replay.players.slice(0,6))assert.ok(party.text.includes(p.seat+'号'+p.nickname));
+  assert.ok(party.x>=frame.x&&party.x+party.width<=frame.x+frame.width+.1);
+  assert.ok(party.y+party.height<=frame.y+frame.height+.1);
  }
 });
 
@@ -300,8 +300,8 @@ test('long replay navigation remains one scrollable row with reachable final rou
   const max=buttons[0]!.scrollMaxX!;assert.ok(max>0);
   const end=layoutWebScreen({...model,horizontalScroll:max},{...viewport,width}).nodes.filter(n=>n.id.startsWith('round-jump:')).at(-1)!;
   assert.ok(end.x>=end.clipLeft!&&end.x+end.width<=end.clipRight!+.01);
-  const result=initial.nodes.find(n=>n.id==='round-result:1')!,privacy=initial.nodes.find(n=>n.id==='round-result-privacy:1')!;
-  assert.ok(privacy.y+privacy.height<=result.y+result.height);
+  const result=initial.nodes.find(n=>n.id==='round-result:1')!,frame=initial.nodes.find(n=>n.id==='round-vote-frame:1')!;
+  assert.ok(result.y+result.height<=frame.y+frame.height+.1);
  }
 });
 
@@ -372,9 +372,14 @@ test('submitted vote explanation stays inside its responsive card',()=>{
 });
 
 
-test('wide replay keeps captain and direction on one row while narrow screens wrap',async()=>{
+test('compact replay keeps captain, direction and team cleanly inside the round card at 320px and 430px',async()=>{
  const {user}=parityFixture('game'),d=parityPlayerData(),panel=new PlayerPanel({replay:async()=>d.replay} as any,user);await panel.openReplay(d.replay.id,'page:history');
- for(const width of [320,430]){const nodes=layoutWebScreen(panel.model(),{...viewport,width}).nodes,frame=nodes.find(n=>n.id==='round-captain:1')!,captain=nodes.find(n=>n.id==='round-captain-token:1')!,direction=nodes.find(n=>n.id==='round-direction:1')!;if(width===430){assert.equal(frame.height,60);assert.ok(direction.x>=captain.x+captain.width);}else{assert.equal(frame.height,94.25);assert.ok(direction.y>=captain.y+captain.height);}}
+ for(const width of [320,430]){
+  const nodes=layoutWebScreen(panel.model(),{...viewport,width}).nodes,frame=nodes.find(n=>n.id==='round-vote-frame:1')!,party=nodes.find(n=>n.id==='round-party:1')!;
+  assert.match(party.text,/领队：.*[↻↺].*出征：/);
+  assert.ok(party.x>=frame.x&&party.x+party.width<=frame.x+frame.width+.1);
+  assert.ok(party.y+party.height<=frame.y+frame.height+.1);
+ }
 });
 
 
