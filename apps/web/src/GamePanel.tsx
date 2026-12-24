@@ -35,6 +35,7 @@ import { HeartBellDialog, heartBellNoticeKey } from './HeartBell';
 import { MissionReportDialog } from './MissionReportDialog';
 import { PartyBanner } from './PlayerToken';
 import { Modal } from './Modal';
+import { PlayerCardModal } from './PlayerCardModal';
 import { IdentityDetails } from './IdentityDetails';
 import { SeatMicBadge } from './SeatMicBadge';
 import { AssassinationSword, SeatCornerBadges, SeatMetadataStrip } from './SeatMetadataStrip';
@@ -505,6 +506,10 @@ export function GamePanel({
         g.selfBrawl?.shituoExcludedPlayerId === playerId
       ) return;
       setTarget(prev => (prev === playerId ? '' : playerId));
+      return;
+    }
+    if (room.id !== 'practice-room' && room.members.some(m => m.id === playerId)) {
+      setSeatDetailsId(playerId);
     }
   }
 
@@ -799,10 +804,12 @@ export function GamePanel({
               : ['discussion', 'team_vote', 'guanyin_window', 'mission'].includes(effectivePhase) && Boolean(round?.team.includes(p.id)));
           const isTargeted =
             g.phase === 'assassination' && target === p.id;
+          const isActionSelect =
+            (['proposing', 'discussion'].includes(effectivePhase) && captain && canEditSeat(p.id)) ||
+            (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId);
           const canTapSeat =
             !disabled &&
-            ((['proposing', 'discussion'].includes(effectivePhase) && captain && canEditSeat(p.id)) ||
-              (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId));
+            (isActionSelect || (room.id !== 'practice-room' && Boolean(member) && !(['proposing', 'discussion'].includes(effectivePhase) && captain) && !(g.phase === 'assassination' && self?.role === 'assassin')));
           const revealedRole = ended && g.revealedRoles ? g.revealedRoles[p.id] : undefined;
           const revealedBrawlRoleId = ended ? (g.revealedBrawlRoles?.[p.id] ?? g.brawl?.playerStates?.[p.id]?.roleId) : undefined;
           const revealedBrawlRole = revealedBrawlRoleId ? BRAWL_ROLE_REGISTRY[revealedBrawlRoleId] : undefined;
@@ -1349,17 +1356,38 @@ export function GamePanel({
       {seatDetailsId && (() => {
         const player=g.players.find(p=>p.id===seatDetailsId);
         if(!player)return null;
+        const member=room.members.find(m=>m.id===player.id);
         const state=ended ? g.brawl?.playerStates?.[player.id] : undefined;
         const role=g.revealedBrawlRoles?.[player.id] ?? state?.roleId;
         const revealed=g.revealedRoles?.[player.id];
-        return <Modal label="玩家身份与状态" onClose={()=>setSeatDetailsId(undefined)}>
-          <section className="seat-details-sheet">
-            <header><h2>{player.seat}号 {player.nickname}</h2><button type="button" onClick={()=>setSeatDetailsId(undefined)}>关闭</button></header>
-            {ended && <p>{role?BRAWL_ROLE_REGISTRY[role]?.name:revealed?getRoleGalleryItem(revealed,revealedLoyalGuardians[player.id],revealedFemaleDemons[player.id]).name:''}</p>}
-            {ended && brawlReplaySkills(role,state?.bonusRoleId).map(line=><p key={line}>{line}</p>)}
-            <div className="seat-details-badges">{arenaBadges.get(player.id)?.map((badge,i)=><p key={i} title={badge.title}>{badge.text}{badge.title && badge.title!==badge.text?` · ${badge.title}`:''}</p>)}</div>
-          </section>
-        </Modal>;
+        const isOnlineRoom=room.id!=='practice-room';
+        return <PlayerCardModal
+          label={isOnlineRoom ? '仙友名片' : '玩家身份与状态'}
+          member={{
+            id: player.id,
+            seat: player.seat,
+            nickname: player.nickname,
+            online: member?.online ?? true,
+            ready: member?.ready,
+            playerCode: member?.playerCode,
+          }}
+          selfId={userId}
+          isHost={room.hostId===player.id}
+          inGame={true}
+          allowFriendActions={isOnlineRoom}
+          onClose={()=>setSeatDetailsId(undefined)}
+          extraContent={
+            <>
+              {ended && <p className="player-card-role">{role?BRAWL_ROLE_REGISTRY[role]?.name:revealed?getRoleGalleryItem(revealed,revealedLoyalGuardians[player.id],revealedFemaleDemons[player.id]).name:''}</p>}
+              {ended && brawlReplaySkills(role,state?.bonusRoleId).map(line=><p key={line} className="player-card-skill">{line}</p>)}
+              {(arenaBadges.get(player.id)?.length??0)>0 && (
+                <div className="seat-details-badges">
+                  {arenaBadges.get(player.id)?.map((badge,i)=><p key={i} title={badge.title}>{badge.text}{badge.title && badge.title!==badge.text?` · ${badge.title}`:''}</p>)}
+                </div>
+              )}
+            </>
+          }
+        />;
       })()}
 
       {/* 八十一难 · 本难奇劫法则说明 + 公法不公人天机播报 */}

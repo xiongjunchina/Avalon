@@ -5905,6 +5905,118 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   line-height: 1.45;
 }
 
+/* Player Card Modal (Waiting Room & Online Game Table) */
+.table-modal-sheet.player-card-sheet {
+  width: min(92vw, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-card-identity {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #241208;
+}
+
+.player-card-seat {
+  font-weight: 700;
+  color: #78350f;
+  margin-right: 6px;
+}
+
+.player-card-nickname {
+  font-family: var(--system-sans);
+  font-weight: 400;
+  color: #241208;
+}
+
+.player-card-status {
+  color: #6b533b;
+  font-size: 13px;
+}
+
+.player-card-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.2px solid #d4af37;
+  background: linear-gradient(180deg, #fffdf6 0%, #f5ebd2 100%);
+  color: #78350f;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.player-card-code-digits {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #78350f;
+}
+
+.player-card-role,
+.player-card-skill {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #241208;
+}
+
+.player-card-feedback {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #166534;
+  text-align: center;
+}
+
+.player-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-card-actions > button {
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.player-card-kick-btn {
+  background: #fff1f2 !important;
+  color: #b91c1c !important;
+  border: 1.2px solid #fca5a5 !important;
+  box-shadow: none !important;
+}
+
+.player-card-friend-state {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.player-card-tip {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #6b533b;
+  text-align: center;
+}
+
 .no-room-invite-prompt {
   display: flex;
   flex-direction: column;

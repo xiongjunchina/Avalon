@@ -45,6 +45,7 @@ export function publicPlayerCardScreen(input:{
     ...(feedback ? [{ id: 'notice:feedback', text: feedback }] : []),
     ...(labels.length ? [{ id: 'notice:metadata', text: labels.join(' · ') }] : []),
     ...(code ? [{ id: `memberCode:copy:${code}`, text: '复制仙友 ID' }] : []),
+    ...(isSelf && !inGame ? [{ id: 'editMyProfile', text: '修改昵称与头像' }] : []),
     ...(!isSelf && code ? (
       friend?.status === 'accepted'
         ? [{ id: 'guide:friendState', text: '✓ 你们已经是仙友了' }]
@@ -55,7 +56,7 @@ export function publicPlayerCardScreen(input:{
             : [{ id: `memberFriend:add:${member.id}`, text: '添加为仙友' }]
     ) : []),
     ...(canKick && !isSelf ? [{ id: `memberKick:${member.id}`, text: '移出房间' }] : []),
-    { id: 'guide:metadata', text: inGame ? '仅展示公开信息与仙友 ID；添加后可私聊或邀请入房。' : '点击复制仙友 ID，或直接发送仙友申请。' },
+    { id: 'guide:metadata', text: isSelf ? (inGame ? '仅展示你的公开状态与仙友 ID。' : '可修改昵称与头像，或复制仙友 ID 分享给好友。') : inGame ? '仅展示公开信息与仙友 ID；添加后可私聊或邀请入房。' : '点击复制仙友 ID，或直接发送仙友申请。' },
   ];
   return {
     title: inGame ? '仙友公开状态' : '仙友名片',

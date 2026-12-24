@@ -1006,8 +1006,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         panel('member-code-card',y,44,'friend-code-card');
         add('label',row.id,row.text,x+12,y+10,w-24,24,{skin:'member-code-value',fontFace:'mono',fontSize:16,tone:'gold',align:'center',lineHeight:24});
         y+=56;
-      }else if(row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberKick:')){
-        const primary=row.id.startsWith('memberFriend:');
+      }else if(row.id==='editMyProfile'||row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberKick:')){
+        const primary=row.id==='editMyProfile'||row.id.startsWith('memberFriend:');
         const danger=row.id.startsWith('memberKick:');
         button(row.id,row.text,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'700',primary,tone:danger?'red':undefined},x,w,44);
         y+=52;
@@ -1068,7 +1068,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         else drawActions([row],1);
       }
       y+=4;
-      button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'600',lines:['返回法坛'],primary:false});y+=50;
+      const backLabel=model.web!.sheet==='ready'?'稍后准备':'返回法坛';
+      button(model.web!.backId??'overlayClose',backLabel,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'600',lines:[backLabel],primary:false});y+=50;
     }
     bodyEnd=y;
   } else {
@@ -1162,7 +1163,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(doc.friendTab==='invite') {
         if(doc.roomCode){
           panel('invite-code-card',y,214,'social-code');txt('invite-title','当前对局房间号',y+18,13,{align:'center',tone:'muted'});add('label','invite-room',doc.roomCode,x,y+48,w,48,{skin:'social-code-number'});
-          button('copyRoom','🔗 复制对局邀请链接',y+108,{skin:'social-primary',fontSize:14,weight:'600'},x+19,(w-48)/2,42);button('copyRoomCode','📋 复制房间号',y+108,{skin:'social-tab',fontSize:14,weight:'600'},x+29+(w-48)/2,(w-48)/2,42);
+          button('copyRoom','🔗 复制邀请链接',y+108,{skin:'social-primary',fontSize:w<340?12:13,weight:'600'},x+19,(w-48)/2,42);button('copyRoomCode','📋 复制房间号',y+108,{skin:'social-tab',fontSize:w<340?12:13,weight:'600'},x+29+(w-48)/2,(w-48)/2,42);
           txt('invite-hint','复制后可直接发送到微信、QQ 等群聊，朋友点击链接即可一键入席！',y+160,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+19,w-38);y+=226;
           txt('invite-friends-heading','一键召集在线仙友',y,14,{tone:'gold',fontFace:'display'});button('refresh:friends','↻',y,{skin:'social-tab',fontSize:12},x+w-24,24,24);y+=24;
           const friends=doc.friends?.filter(f=>f.status==='accepted')??[];
@@ -1193,7 +1194,6 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             y+=130;
           }
         }
-        if(!doc.friends?.length)para('empty','还没有仙友，前往「添加仙友」发送申请吧。');
       }
 
       y+=doc.friendTab==='friends'?-8:doc.friendTab==='add'?-4:6;

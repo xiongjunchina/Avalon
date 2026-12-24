@@ -1,6 +1,7 @@
 import {finishField,usePrivateDraft} from './field-editing';
 import './array-at-compat';
 import { deployment } from './deployment';
+import { PlayerCardModal } from './PlayerCardModal';
 import { QuestMedallion } from './QuestMedallion';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -172,6 +173,7 @@ function App() {
     err=>setError('无法恢复语音：'+(err instanceof Error?err.message:'请检查网络或麦克风权限')));
   const voiceWakeLock=useVoiceWakeLock(voiceState.status!=='disconnected');
   const [friendsModalOpen, setFriendsModalOpen] = useState(false);
+  const [selectedMemberId, setSelectedMemberId] = useState<string>();
   const [pendingInvitation, setPendingInvitation] = useState<{
     fromUser: User;
     roomId: string;
@@ -1305,17 +1307,19 @@ function App() {
                   return (
                     <div
                       key={i}
-                      role={!m ? 'button' : undefined}
-                      tabIndex={!m ? 0 : undefined}
-                      aria-label={!m ? `${i + 1}号空位，复制邀请链接` : undefined}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={m ? `${i + 1}号 ${m.nickname}，查看仙友名片` : `${i + 1}号空位，复制邀请链接`}
                       onKeyDown={e => {
-                        if (!m && (e.key === 'Enter' || e.key === ' ')) {
+                        if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          copyInviteLink();
+                          if (m) setSelectedMemberId(m.id);
+                          else copyInviteLink();
                         }
                       }}
                       onClick={() => {
-                        if (!m) copyInviteLink();
+                        if (m) setSelectedMemberId(m.id);
+                        else copyInviteLink();
                       }}
                       className={[
                         'table-seat-card',
@@ -1551,6 +1555,27 @@ function App() {
               </div>
             </div>
           )}
+
+          {/* Player Card Modal (Waiting Room) */}
+          {selectedMemberId && !room.game && (() => {
+            const target = room.members.find(item => item.id === selectedMemberId);
+            if (!target) return null;
+            return (
+              <PlayerCardModal
+                member={target}
+                selfId={user.id}
+                isHost={room.hostId === target.id}
+                inGame={false}
+                allowFriendActions={true}
+                canKick={host}
+                onKick={() => {
+                  setSelectedMemberId(undefined);
+                  setKickTarget(target);
+                }}
+                onClose={() => setSelectedMemberId(undefined)}
+              />
+            );
+          })()}
 
           {/* Host Kick Confirmation Modal */}
           {kickTarget && (

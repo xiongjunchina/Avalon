@@ -24,7 +24,7 @@ import { askText, cancelTextInput, editingLayout, editingText, maskInput, tapTex
 import { hitTest, renderScreen, type ScreenModel } from './ui/widgets.js';
 import { entryScreen } from './screens/entry.js';
 import { joinScreen } from './screens/join.js';
-import { canChooseRoles, commandId, LobbyController, lobbyScreen, preferenceList, readyReminder, rolePreferenceScreen } from './screens/lobby.js';
+import { canChooseRoles, commandId, LobbyController, lobbyScreen, needsReadyReminder, preferenceList, READY_REMINDER_DELAY_MS, readyReminder, rolePreferenceScreen } from './screens/lobby.js';
 import { settingsScreen, toggleSetting, SettingsChoice } from './screens/settings.js';
 import { normalizedModeSettings, selectGameMode } from './screens/modes.js';
 import { canSelectGamePlayer, filterTeamSelection, gameAction, gameScreen, gameUnderlay, gameTeamSize, handleGameOverlay, syncGameUi, type GameUiState } from './screens/game.js';
@@ -161,6 +161,34 @@ let dedicatedRooms: DedicatedRoom[] = [];
 let creationAccess: {dedicatedRoomId?:string;password?:string|null} = {};
 let selectedDedicated: DedicatedRoom | undefined;
 let reminderDismissed = '';
+let readyReminderRoomId = '';
+let readyReminderDue = false;
+let readyReminderTimer: ReturnType<typeof setTimeout> | undefined;
+function clearReadyTimer() { if (readyReminderTimer) { clearTimeout(readyReminderTimer); readyReminderTimer = undefined; } }
+function syncReadyReminder() {
+  const waitingUnready = Boolean(room && user && needsReadyReminder(room, user.id));
+  if (!room || !user || !waitingUnready) {
+    clearReadyTimer();
+    readyReminderRoomId = '';
+    readyReminderDue = false;
+    return;
+  }
+  if (readyReminderRoomId !== room.id) {
+    clearReadyTimer();
+    readyReminderRoomId = room.id;
+    readyReminderDue = false;
+    if (reminderDismissed !== room.id) {
+      const targetRoomId = room.id;
+      readyReminderTimer = setTimeout(() => {
+        readyReminderTimer = undefined;
+        if (room?.id === targetRoomId && user && needsReadyReminder(room, user.id) && reminderDismissed !== targetRoomId) {
+          readyReminderDue = true;
+          if (view === 'lobby' && !auxiliary && !pendingConfirm) render();
+        }
+      }, READY_REMINDER_DELAY_MS);
+    }
+  }
+}
 let dedicatedReturn:'setupAccess'|undefined;
 let guideReturn: 'entry' | 'lobby' | 'game' | 'practice' | 'settings' = 'entry';
 let freeAccess = true;
@@ -249,8 +277,14 @@ function model(): ScreenModel {
   if (pendingConfirm) return feedback({ title: '确认操作',
     rows: [{ id: 'notice', text: pendingConfirm.label }, { id: 'confirm:yes', text: '确认执行' }, { id: 'confirm:no', text: '取消' }], web: { page: 'sheet', background:'sword',backId:'confirm:no',document:{kind:'confirm',modal:true},underlay:pendingConfirm.underlay } });
   let result: ScreenModel;
-  if (view === 'lobby' && room && user && !auxiliary && reminderDismissed !== room.id && readyReminder(room, user.id)) return feedback({
-    title: '大家都在等你', rows: [{ id: 'guide:ready', text: '其他玩家均已准备，只差你一位。' }, { id: 'ready', text: '我已准备' }, { id: 'readyLater', text: '稍后准备' }],
+  const isLastUnready = room && user ? readyReminder(room, user.id) : false;
+  if (view === 'lobby' && room && user && !auxiliary && reminderDismissed !== room.id && needsReadyReminder(room, user.id) && (isLastUnready || readyReminderDue)) return feedback({
+    title: isLastUnready ? '大家都在等你' : '入席后，请点击准备',
+    rows: [
+      { id: 'guide:ready', text: isLastUnready ? '其他玩家均已准备，只差你一位。' : '确认房间玩法后，请准备好开始本局。' },
+      { id: 'ready', text: '我已准备' },
+      { id: 'readyLater', text: '稍后准备' },
+    ],
     web: { page: 'sheet', sheet: 'ready', background: 'pavilion', backId: 'readyLater',document:{kind:'tools',modal:true},underlay:lobbyScreen(room,user) },
   });
   if (auxiliary === 'join') return feedback(joinScreen(user, joinKey, joinSubmitting));
@@ -355,7 +389,7 @@ function render(scrollOnly=false) {
   if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) countdownTimer = setTimeout(render, 1_000);
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
-function navigate(next: typeof view) { publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); pendingConfirm = undefined; render(); }
+function navigate(next: typeof view) { publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); pendingConfirm = undefined; syncReadyReminder(); render(); }
 
 function finishPrivacyAction(userId:string, message:string) {
   // The server has already revoked all sessions. Never resume or register here.
@@ -465,6 +499,7 @@ function connect(next: RoomView) {
   playerPanel?.setChatRoom(next.id,next.code);
   resetGamePerspective(next, user?.id, !suspended);
   lobby?.setRoom(next);
+  syncReadyReminder();
   connection = new MiniGameRoomConnection({ api, platform, roomId: next.id, userId:user?.id, baseUrl, handlers: {
     snapshot: snapshot => {
       const changedGame = snapshot.game?.id !== room?.game?.id;
@@ -483,6 +518,7 @@ function connect(next: RoomView) {
         if (snapshot.game && snapshot.phase !== 'waiting') view = 'game';
         else view = 'lobby';
       }
+      syncReadyReminder();
       render();
     },
     status: value => { connectionStatus = value; if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
@@ -495,7 +531,7 @@ function connect(next: RoomView) {
       if (message.type === 'roomInvitation') { receiveInvite(message.roomCode, message.fromUser.nickname); render(); }
       if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
-    ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
+    ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; syncReadyReminder(); if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
   } });
   lobby?.setConnection(connection);
   navigate(next.game ? 'game' : 'lobby');
@@ -607,7 +643,16 @@ async function select(id: string) {
   if(id==='settingChoice:close'){settingsChoice.close();render();return;}
   if(id.startsWith('settingChoice:value:')){const selected=settingsChoice.choose(id.slice(20));if(!selected){render();return;}id=selected;}
   else {const settings=model().web?.document?.settings;if(settings&&settingsChoice.open(id,settings)){render();return;}settingsChoice.close();}
-  if (id === 'readyLater') { reminderDismissed = room?.id ?? ''; render(); return; }
+  if (id === 'readyLater') { clearReadyTimer(); readyReminderDue = false; reminderDismissed = room?.id ?? ''; render(); return; }
+  if (id === 'editMyProfile' && view === 'lobby' && room && user && playerPanel) return run(async () => {
+    auxiliary = undefined; publicStatus = undefined; publicStatusTargetId = undefined; publicStatusLabels = []; publicStatusFeedback = '';
+    previousView = 'lobby';
+    await playerPanel!.open('account');
+    if (!playerPanel!.model().web?.document?.profileEditing) {
+      await playerPanel!.handle('profileToggle', (label, maxLength) => edit('profile:nickname', label, '', maxLength ?? 20));
+    }
+    navigate('player');
+  });
   if (id === 'leave' && view === 'game' && ['finished', 'aborted'].includes(room?.game?.phase ?? '')) { lobby?.leave(); return; }
   if (id === 'leave' && view === 'game') id = room?.hostId === user?.id ? 'endGame' : 'requestAbort';
   if (id === 'admin') return run(async () => { const key = await edit(id,'管理员口令','',256); if (!key) return; await adminPanel.open(key); navigate('admin'); });

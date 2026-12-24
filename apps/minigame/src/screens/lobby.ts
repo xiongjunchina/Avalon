@@ -87,6 +87,12 @@ export function lobbyScreen(room: RoomView, user: User, status = ''): ScreenMode
   ] };
 }
 
+export const READY_REMINDER_DELAY_MS = 3000;
+
+export function needsReadyReminder(room: RoomView, userId: string): boolean {
+  return room.phase === 'waiting' && room.members.some(member => member.id === userId && !member.ready);
+}
+
 export function readyReminder(room: RoomView, userId: string): boolean {
   return room.phase === 'waiting' && room.members.length === room.settings.playerCount
     && room.members.some(member => member.id === userId && !member.ready)

@@ -4,6 +4,8 @@ import { roleDescriptions } from '../../../packages/contracts/src/role-descripti
 import { parityFixture, parityPlayerData } from '../scripts/parity-fixture.js';
 import { PlayerPanel } from '../src/screens/player-panel.js';
 import { gameScreen } from '../src/screens/game.js';
+import { lobbyScreen, needsReadyReminder, READY_REMINDER_DELAY_MS, readyReminder } from '../src/screens/lobby.js';
+import { publicPlayerCardScreen } from '../src/ui/orbit-metadata.js';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
 import { renderWebScreen } from '../src/ui/web-render.js';
 import type { SafeViewport } from '../src/ui/layout.js';
@@ -52,6 +54,52 @@ test('friends modal keeps a fixed height and pinned tabs across invite, friends,
   }
   assert.equal(new Set(heights).size, 1, `expected uniform dialog height across tabs, got ${heights.join(',')}`);
   assert.equal(new Set(tabYs).size, 1, `expected pinned tab Y across tabs, got ${tabYs.join(',')}`);
+  const inviteLayout = layoutWebScreen({
+    title: '仙友录', rows: [],
+    web: { page: 'sheet', document: { kind: 'friends', modal: true, friendTab: 'invite', roomCode: '441993', roomMemberIds: [], canInvite: true, user: { id: 'u1', nickname: '老X', playerCode: '276727', avatar: 'leaf' }, friends: [] } as never },
+  }, phone393);
+  assert.equal(inviteLayout.nodes.find(n => n.id === 'copyRoom')?.text, '🔗 复制邀请链接');
+  const friendsLayout = layoutWebScreen({
+    title: '仙友录', rows: [],
+    web: { page: 'sheet', document: { kind: 'friends', modal: true, friendTab: 'friends', roomCode: '441993', roomMemberIds: [], canInvite: true, user: { id: 'u1', nickname: '老X', playerCode: '276727', avatar: 'leaf' }, friends: [] } as never },
+  }, phone393);
+  assert.equal(friendsLayout.nodes.filter(n => n.text.includes('还没有仙友')).length, 1, 'empty friends list must not duplicate empty hint');
+});
+
+test('score-card paints win-rate percentage without truncating bold digits', () => {
+  const painted: string[] = [];
+  const ctx = new Proxy({}, {
+    set: () => true,
+    get: (_, key) => key === 'measureText'
+      ? (s: string) => ({ width: s.length * 14 })
+      : key === 'createLinearGradient' || key === 'createRadialGradient'
+        ? () => ({ addColorStop() {} })
+        : (...args: unknown[]) => { if (key === 'fillText') painted.push(String(args[0])); },
+  });
+  renderWebScreen({ title: '', rows: [], web: { page: 'sheet' } }, { getContext: () => ctx } as unknown as HTMLCanvasElement, phone393, undefined, {
+    nodes: [{ id: 'camp:blue', kind: 'panel', skin: 'score-card', text: '蓝方阵营', detail: '71%|6胜 2负|8局完成', team: 'blue', x: 16, y: 100, width: 176, height: 180 }],
+    maxScroll: 0, contentTop: 44, contentBottom: 810,
+  });
+  assert.ok(painted.includes('71%'), `expected 71% without truncation, got ${painted.join(',')}`);
+  assert.ok(!painted.some(t => t.includes('…')));
+});
+
+test('waiting room exposes self profile edit badge and self card button; ready reminder covers non-full rooms at 3s', () => {
+  const { room, user } = parityFixture('waiting', 9);
+  const waitingRoom = { ...room, game: undefined, phase: 'waiting' as const, members: room.members.map((m, i) => ({ ...m, ready: i !== 0 })) };
+  const layout = layoutWebScreen(lobbyScreen(waitingRoom, user, '已连接'), phone393);
+  const editBadge = layout.nodes.find(n => n.id === 'editMyProfile');
+  assert.ok(editBadge && editBadge.skin === 'waiting-edit-badge');
+  const selfCard = publicPlayerCardScreen({ member: waitingRoom.members[0]!, selfId: user.id, isHost: true, canKick: false, inGame: false }, lobbyScreen(waitingRoom, user));
+  const otherCard = publicPlayerCardScreen({ member: waitingRoom.members[1]!, selfId: user.id, isHost: false, canKick: true, inGame: false }, lobbyScreen(waitingRoom, user));
+  assert.ok(selfCard.rows.some(r => r.id === 'editMyProfile'));
+  assert.ok(!otherCard.rows.some(r => r.id === 'editMyProfile'));
+
+  assert.equal(READY_REMINDER_DELAY_MS, 3000);
+  const partialRoom = { ...waitingRoom, members: [{ ...waitingRoom.members[0]!, ready: false }] };
+  assert.equal(readyReminder(partialRoom, user.id), false);
+  assert.equal(needsReadyReminder(partialRoom, user.id), true);
+  assert.equal(needsReadyReminder({ ...partialRoom, members: [{ ...partialRoom.members[0]!, ready: true }] }, user.id), false);
 });
 
 test('compact classic replay uses 2-column identity chips and no-avatar round cards', async () => {

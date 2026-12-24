@@ -697,6 +697,10 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(n.text,cx,py+d+11,n.width-4,12,'center',systemSans,'400',n.selfPlayer?theme.blue:theme.text);
     write(n.detail??'',cx,py+d+28,n.width-4,11,'center',sans,'400',n.selected?theme.success:theme.muted);return;
   }
+  if(n.skin==='waiting-edit-badge'){
+    ctx.save();shadow(ctx,theme.shadow,6,2);circle(ctx,cx,cy,10,'#fefcf5','#b45309');ctx.restore();
+    write('✎',cx,cy+.5,18,12,'center',sans,'700','#78350f');return;
+  }
   if(n.skin==='waiting-offline'){fill(ctx,n,theme.background,16,theme.rule);write(n.text,cx,cy,n.width-8,11,'center',sans,'400',theme.muted);return;}
   if(n.skin==='dealing-title'){write(n.text,cx,cy,n.width,n.fontSize??24,'center',calligraphy,'700',theme.heading);return;}
   if(n.skin==='dealing-countdown'){
@@ -893,9 +897,9 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     else if(n.image){art(ctx,artwork,n.image.slice(8,-4),cx-d/2,py,d,d);write(n.team==='blue'?'取经正果':'群妖乱道',cx,n.y+52.5,n.width-18,11,'center',display,'400',ink);}
     write(n.text,cx,n.y+(isRole?70.5:67),n.width-14,isRole?13:14,'center',display,'700',isRole?theme.text:ink);
     const [rate,record,footer]=n.detail?.split('|')??[],rateSize=isRole?16:20,labelSize=isRole?10.5:11;
-    ctx.font='400 '+rateSize+'px '+display;const rw=ctx.measureText(rate??'—').width,total=rw+4+labelSize*2;
-    write(rate??'—',cx-total/2,n.y+(isRole?88:88),rw+2,rateSize,'left',display,'700',isRole?theme.goldInk:ink);
-    write('胜率',cx+total/2,n.y+(isRole?90:91),labelSize*2+2,labelSize,'right',sans,'400',theme.muted);
+    const rw=measureWebText(rate??'—',rateSize,'display','700'),lw=measureWebText('胜率',labelSize,'sans','400'),total=rw+4+lw;
+    write(rate??'—',cx-total/2,n.y+(isRole?88:88),rw+4,rateSize,'left',display,'700',isRole?theme.goldInk:ink);
+    write('胜率',cx+total/2,n.y+(isRole?90:91),lw+2,labelSize,'right',sans,'400',theme.muted);
     const rule=(dy:number,alpha:string)=>fill(ctx,{...n,x:n.x+9,y:n.y+dy,width:n.width-18,height:1},alpha,0,'transparent');
     if(isRole)write((record??'').replace(' · ','    '),cx,n.y+111,n.width-14,11,'center',sans,'400',ink);
     else {rule(103,theme.rule);const counts=(record??'').match(/\d+/g)??['0','0'];counts.forEach((v,i)=>{write(v,cx+(i?18:-18),n.y+117,n.width/2-8,15,'center',display,'400',ink);write(i?'失败':'胜利',cx+(i?18:-18),n.y+137,n.width/2-8,11,'center',sans,'400',theme.muted);});}
