@@ -10,6 +10,7 @@ export function settingsScreen(input: Settings): ScreenModel {
   return { title: '房间玩法', subtitle: '点击逐项切换，返回后应用', web: { page: 'setup', settings, document: { kind: 'settings', settings } }, rows: [
     ...gameModeOptions,
     { id: 'playerCount', text: `人数：${settings.playerCount}（点击增加）` },
+    ...(settings.voiceChatEnabled ? [{ id: 'discussionMode', text: `论道交流：${settings.discussionMode === 'ordered' ? '麦序论道' : '自由讨论'}` }] : []),
     { id: 'captainMode', text: `队长：${settings.captainMode === 'seat_order' ? '座位循环' : '随机顺序'}` },
     ...(brawl ? [
       { id: 'brawlOrdealsEnabled', text: `八十一难奇劫：${settings.brawlOrdealsEnabled ? '开' : '关'}` },

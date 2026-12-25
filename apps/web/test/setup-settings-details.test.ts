@@ -55,4 +55,15 @@ test('ordinary room and preset editors retain mode, count and room-type controls
   assert.match(html, /game-mode-field/);
   assert.match(html, /player-count-field/);
   assert.match(html, /id="room-voice"/);
+  assert.doesNotMatch(html, /id="room-discussion"/);
+});
+
+test('voice room settings display discussion mode selector for ordered or free voice turns', () => {
+  const html = renderToStaticMarkup(createElement(SettingsFields, {
+    settings: { ...defaultSettings, voiceChatEnabled: true, discussionMode: 'ordered' },
+    onChange: () => {},
+  }));
+  assert.match(html, /id="room-discussion"/);
+  assert.match(html, /麦序论道（按队长方向依次发言）/);
+  assert.match(html, /全员自由讨论/);
 });

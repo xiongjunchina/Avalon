@@ -1,4 +1,3 @@
-import { Rejudge } from './Rejudge';
 import { PreferenceModeField } from './PreferenceModeField';
 import {useState,type CSSProperties,type ReactNode} from 'react';
 import {defaultAnonymousTeamVote,type Settings} from '@avalon/contracts';
@@ -27,7 +26,6 @@ function SetupRoleDetail({item,playerCount,onClose}:{item:SetupRosterItem;player
   </Modal>;
 }
 export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onChange,onReplaceSettings,onAccessChange,onCreate,onPractice,onBack,onGuide}:SetupPageProps){
-  const [drilling,setDrilling]=useState(false);
   const [inspected,setInspected]=useState<SetupRosterItem|null>(null);
   const roster=buildSetupRoster(settings),brawl=Boolean(settings.brawlModeEnabled);
   const invalidPassword=typeof access.password==='string'&&(access.password.length<4||access.password.length>8);
@@ -60,7 +58,6 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
         {brawl&&<p className="setup-c-rule-note">每难两流必发，第2–4难队长亲征可立军令状。{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}</p>}
       </section>
       <RoomCreationAccess compact value={access} onChange={onAccessChange} onSettings={onReplaceSettings}/>
-      <button type="button" className="setup-c-guide" onClick={()=>setDrilling(true)}>重判这一难 · 3 道推理题 <span>›</span></button>
       <p className="setup-c-voice-note">{settings.voiceChatEnabled?'网页语音需全员使用网页版，与微信语音不互通。':'普通房不启用内置语音，可同桌交流或自行通话。'}</p>
     </div>
     {tab==='roster'&&<section className="setup-c-tabpanel setup-c-roster" id="setup-c-roster" role="tabpanel" aria-labelledby="setup-c-roster-tab">
@@ -68,7 +65,6 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
       <div className="setup-c-roster-notes"><p className="setup-c-roster-note">{roster.note}</p></div>
       <button type="button" className="setup-c-guide" onClick={onGuide}>{brawl?'查看30位仙魔图鉴与规则':'查看角色图鉴与规则'} <span>›</span></button>
     </section>}
-    {drilling&&<Rejudge onClose={()=>setDrilling(false)}/>}
     {inspected&&<SetupRoleDetail item={inspected} playerCount={settings.playerCount} onClose={()=>setInspected(null)}/>}
   </section>;
 }

@@ -55,15 +55,13 @@ test('production setup tabs replace content while preserving count, settings, pa
   assert.equal(create[0]!.data.password,'Abc!48');assert.equal(create[0]!.data.settings.playerCount,11);
 });
 
-test('production setup keeps brawl preferences and auto-reveal editable and opens matching brawl details',async t=>{
+test('production setup keeps brawl auto-reveal editable and opens matching brawl details',async t=>{
   const f=await fixture();t.after(f.dispose);await f.app.select('create');await f.app.select('gameMode:brawl');await f.app.select('count:11');
-  const prior=f.app.model().web.document.settings.rolePreferenceEnabled;
-  await f.app.select('rolePreferenceEnabled');assert.equal(f.app.model().web.document.settings.rolePreferenceEnabled,!prior);
   await f.app.select('autoRevealRoleEnabled');assert.equal(f.app.model().web.document.settings.autoRevealRoleEnabled,true);
   await f.app.select('setupTab:roster');await f.app.select('setupRole:brawl:guanyin_pusa');
   assert.equal(f.app.model().web.document.brawlRoleId,'guanyin_pusa');
   await f.app.select('back');assert.equal(f.app.model().web.document.setupTab,'roster');
-  assert.equal(f.app.model().web.document.settings.rolePreferenceEnabled,!prior);
+  assert.equal(f.app.model().web.document.settings.autoRevealRoleEnabled,true);
 });
 
 test('dedicated selection remains available in the access modal and carries saved room settings to creation',async t=>{
@@ -75,31 +73,10 @@ test('dedicated selection remains available in the access modal and carries save
   const request=f.calls.find(c=>c.path.endsWith('/rooms'))!;assert.equal(request.data.dedicatedRoomId,'00000000-0000-4000-8000-000000000043');assert.equal(request.data.password,undefined);assert.equal(request.data.settings.playerCount,8);
 });
 
-test('rejudge allows only local decisions and preserves the setup draft on exit',async t=>{
+test('production setup rules panel does not include retired drill entry',async t=>{
   const f=await fixture();t.after(f.dispose);
   await f.app.select('create');
-  await f.app.select('count:11');
-  const requests=f.calls.length;
-  await f.app.select('drill:open');
-  const doc=()=>f.app.model().web.document;
-  assert.equal(doc().kind,'rejudge');
-  assert.equal(doc().drill.reveal,undefined);
-  const assertReachable=(id:string)=>{
-    for (const width of [320,393,1280]){
-      const v={width,height:568,top:24,bottom:18};
-      const model=f.app.model();
-      const last=layoutDocument({...model,scroll:layoutDocument(model,v).maxScroll},v);
-      const target=last.nodes.find(n=>n.id===id)!;
-      assert.ok(target.y+target.height<=last.contentBottom && target.y>=last.contentTop,id);
-    }
-  };
-  assertReachable('drill:submit');
-  for(const id of ['seat:1','seat:2','seat:3','vote:true','submit'])await f.app.select('drill:'+id);
-  assert.match(doc().drill.reveal.join(''),/原局队伍/);
-  assertReachable('drill:next');
-  await f.app.select('drill:next');
-  assert.equal(doc().drill.seats.length,6);
-  await f.app.select('auxiliaryClose');
-  assert.equal(doc().settings.playerCount,11);
-  assert.equal(f.calls.length,requests);
+  const v={width:393,height:852,top:24,bottom:18};
+  const layout=layoutDocument(f.app.model(),v);
+  assert.equal(layout.nodes.some(n=>n.id==='drill:open'),false);
 });

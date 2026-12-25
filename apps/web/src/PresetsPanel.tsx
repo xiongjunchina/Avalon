@@ -49,6 +49,19 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
     <label htmlFor={`${prefix}-voice`}>房间类型</label><select id={`${prefix}-voice`} value={settings.voiceChatEnabled ? 'voice' : 'regular'} onChange={e=>onChange({voiceChatEnabled: e.target.value === 'voice'})}><option value="regular">普通房（线下或自行通话）</option><option value="voice">网页语音房（声网实时语音）</option></select>
     </>}
     <RoomVoiceHint enabled={settings.voiceChatEnabled} />
+    {settings.voiceChatEnabled && (
+      <>
+        <label htmlFor={`${prefix}-discussion`}>论道交流</label>
+        <select
+          id={`${prefix}-discussion`}
+          value={settings.discussionMode}
+          onChange={e => onChange({ discussionMode: e.target.value as Settings['discussionMode'] })}
+        >
+          <option value="free">全员自由讨论</option>
+          <option value="ordered">麦序论道（按队长方向依次发言）</option>
+        </select>
+      </>
+    )}
     <label htmlFor={`${prefix}-captain`}>队长分配</label><select id={`${prefix}-captain`} value={settings.captainMode} onChange={e=>onChange({captainMode:e.target.value as Settings['captainMode']})}><option value="seat_order">按座位循环</option><option value="random_order">开局打乱一次，整局循环</option></select>
 
     {!isBrawl ? (
