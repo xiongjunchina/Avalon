@@ -34,14 +34,13 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
   const controls:ReadonlyArray<{key:keyof Settings;label:string;short?:string;note?:string;available?:boolean;critical?:boolean}>=brawl?[
     {key:'anonymousTeamVote',label:'匿名组队投票',critical:true},{key:'earlyAssassinationEnabled',label:'提前刺杀',critical:true},
     {key:'autoRevealRoleEnabled',label:'倒计时后亮明真身',short:'倒计时亮真身'},
-    {key:'rolePreferenceEnabled',label:'心仪选角',note:'最多预选5位'},
-    {key:'brawlOrdealsEnabled',label:'八十一难奇劫'},{key:'brawlPhantomVisionEnabled',label:'画皮惑眼'},
+    {key:'brawlOrdealsEnabled',label:'八十一难奇劫'},
   ]:[
     {key:'anonymousTeamVote',label:'匿名组队投票',critical:true},{key:'earlyAssassinationEnabled',label:'提前刺杀',critical:true},
     {key:'autoRevealRoleEnabled',label:'倒计时后亮明真身',short:'倒计时亮真身'},
     {key:'treasuresEnabled',label:'专属法宝',note:'8–12人可用',available:settings.playerCount>=8},
   ];
-  function mode(enabled:boolean){onChange(enabled?{brawlModeEnabled:true,brawlOrdealsEnabled:true,treasuresEnabled:false,guardianPerksEnabled:false}:{brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false,rolePreferenceEnabled:false,guardianPerksEnabled:false});}
+  function mode(enabled:boolean){onChange(enabled?{brawlModeEnabled:true,brawlOrdealsEnabled:true,treasuresEnabled:false,guardianPerksEnabled:false,rolePreferenceEnabled:false,brawlPhantomVisionEnabled:false}:{brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false,rolePreferenceEnabled:false,guardianPerksEnabled:false});}
   return <section className="setup-c" aria-label="创建房间">
     <header className="setup-c-nav"><button type="button" className="setup-c-back" aria-label="返回首页" onClick={onBack}>‹</button><h1>开启{brawl?'乱斗':''}{settings.voiceChatEnabled?'语音房':'常规房'}</h1><div className="setup-c-tools">{soundControl}<button type="button" onClick={onGuide}>规则</button></div></header>
     <div className="setup-c-segments" role="radiogroup" aria-label="玩法模式选择"><button type="button" role="radio" aria-checked={!brawl} onClick={()=>mode(false)}>经典模式</button><button type="button" role="radio" aria-checked={brawl} onClick={()=>mode(true)}>仙魔大乱斗</button></div>
@@ -57,7 +56,7 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
         <div className="setup-c-switches">{controls.map(c=><label className="setup-c-toggle" key={c.key}><span style={c.critical?{color:'#b91c1c',fontWeight:700}:undefined}>{c.short??c.label}{c.note&&<small>{c.note}</small>}</span><input type="checkbox" role="switch" aria-label={c.label} checked={c.available!==false&&Boolean(settings[c.key])} disabled={c.available===false} onChange={e=>onChange({[c.key]:e.target.checked})}/></label>)}</div>
         <PreferenceModeField compact id="setup-c-preference" settings={settings} onChange={onChange}/>
         {!brawl&&settings.playerCount===9&&settings.treasuresEnabled&&<p className="setup-c-rule-note">{classicNineMinionNote}</p>}
-        {brawl&&<p className="setup-c-rule-note">每难两流必发，第2–4难队长亲征可立军令状。{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}开启画皮会混入1名假红。</p>}
+        {brawl&&<p className="setup-c-rule-note">每难两流必发，第2–4难队长亲征可立军令状。{settings.brawlOrdealsEnabled&&brawlOrdealNote(settings.playerCount)}</p>}
       </section>
       <RoomCreationAccess compact value={access} onChange={onAccessChange} onSettings={onReplaceSettings}/>
       <button type="button" className="setup-c-guide" onClick={()=>setDrilling(true)}>重判这一难 · 3 道推理题 <span>›</span></button>

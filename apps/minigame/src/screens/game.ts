@@ -161,7 +161,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   const ballots = game.teamVote?.ballots ?? round?.vote?.ballots;
   if (ballots) rows.push(...Object.entries(ballots).map(([id, ballot]) => ({ id: `ballot:${id}`, text: `${playerLabel(id)}：${ballot === 'abstain' ? '弃权' : ballot ? '赞成' : '反对'}` })));
   if (game.phase === 'role_reveal' && self && !self.confirmed) rows.push({ id: 'confirmRole', text: '已看清身份' });
-  if (game.phase === 'proposing' && game.captainId === user.id) rows.push(
+  if (['proposing', 'role_reveal'].includes(game.phase) && game.captainId === user.id) rows.push(
     { id: 'direction', text: `方向：${ui.direction === 'counterclockwise' ? '逆时针' : '顺时针'}` },
     { id: 'draft', text: `同步队伍草稿 ${ui.selectedIds?.length ?? 0}人` },
     { id: 'propose', text: `提交队伍 ${ui.selectedIds?.length ?? 0}/${missionSizeLabel(game)}` },
@@ -391,7 +391,7 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   const brawlPayload=action.startsWith('brawl:')?brawlCommand(game,user.id,action,ui):undefined;
   if(brawlPayload)command={type:'brawlCommand',payload:brawlPayload};
   if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id) command = { type: 'updateTeamDraft', payload: { playerIds: selection, direction: ui.direction ?? 'clockwise' } };
-  if (action === 'propose' && validWager && validDraft && game.phase === 'proposing' && game.captainId === user.id && team.valid(selection)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
+  if (action === 'propose' && validWager && validDraft && ['proposing', 'role_reveal'].includes(game.phase) && game.captainId === user.id && team.valid(selection)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
   if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id && round && team.valid(round.team)) command = { type: 'startTeamVote', payload: {} };
   if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id) && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
   if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id) && ['missionSuccess', 'missionFail'].includes(action) && (action !== 'missionFail' || self.team === 'red')) command = { type: 'missionVote', payload: { success: action === 'missionSuccess' } };

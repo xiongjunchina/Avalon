@@ -525,7 +525,7 @@ export class PostgresStore {
       if(g?.phase==='dealing') {
         if(!g.dealEndsAt||!Number.isFinite(Date.parse(g.dealEndsAt)))throw new DomainError('SERVICE_UNAVAILABLE',503);
         if(this.now()<Date.parse(g.dealEndsAt))return {changed:false,deadline:g.dealEndsAt};
-        g.phase='role_reveal';delete g.dealEndsAt;
+        g.phase='proposing';delete g.dealEndsAt;
         await this.saveGame(c,roomId,g);
         await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[roomId]);
         return {changed:true};

@@ -63,9 +63,7 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
           ['anonymousTeamVote', '匿名组队投票'],
           ['earlyAssassinationEnabled', '提前刺杀'],
           ['autoRevealRoleEnabled', '倒计时后亮明真身'],
-          ['rolePreferenceEnabled', '心仪选角（最多预选 5 位神魔）'],
           ['brawlOrdealsEnabled', '八十一难奇劫'],
-          ['brawlPhantomVisionEnabled', '画皮惑眼（高阶：孙悟空眼中混入 1 位无辜假红）'],
         ] as const).map(([key,label])=><div className="check" key={key}><label htmlFor={`${prefix}-${key}`}>{label}</label><input id={`${prefix}-${key}`} type="checkbox" checked={Boolean(settings[key])} onChange={e=>onChange({[key]:e.target.checked})}/></div>)}
         <PreferenceModeField id={prefix+'-preference'} settings={settings} onChange={onChange}/>
         <p className="hint" style={{ color: '#92400e', fontWeight: 600 }}>每难两流必发，流局 2 次后第 3 轮跳过表决，强制发车。第 2~4 难队长亲征可立军令状。5–8 人局固定 4 位核心，9–12 人局固定 6 位核心。

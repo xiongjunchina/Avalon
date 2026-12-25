@@ -619,7 +619,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
         const widths=runs.map(r=>measureWebText(r.text,n.fontSize??13,n.fontFace,r.weight));let px=n.align==='center'?cx-widths.reduce((a,b)=>a+b,0)/2:n.x;
         runs.forEach((r,j)=>{write(r.text,px,n.y+lh/2+i*lh,widths[j]!+.1,n.fontSize??13,'left',family,r.weight,r.color);px+=widths[j]!;});
       });
-    }else lines.forEach((line,i)=>write(line,n.align==='left'?n.x:n.align==='right'?n.x+n.width:cx,n.y+lh/2+i*lh,n.width,n.fontSize??13,n.align??'center'));
+    }else lines.forEach((line,i)=>write(line,n.align==='left'?n.x:n.align==='right'?n.x+n.width:cx,n.y+lh/2+i*lh,n.width+(lines.length>1?4:0),n.fontSize??13,n.align??'center'));
     return;
   }
   if(n.skin==='result-hero') {

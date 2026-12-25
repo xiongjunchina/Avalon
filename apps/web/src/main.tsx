@@ -1482,18 +1482,6 @@ function App() {
                       <span className="waiting-btn-text">🐒 幻境试玩（{room.settings.playerCount}人）</span>
                     </button>
                   )}
-                  {room.settings.brawlModeEnabled && room.settings.rolePreferenceEnabled && (
-                    <button
-                      type="button"
-                      className="secondary tool-pill waiting-role-pref-btn"
-                      onClick={() => setRolePrefModalOpen(true)}
-                      title="设置心仪出战角色（最多可预选 5 位神魔）"
-                    >
-                      <span className="waiting-btn-text">
-                        🎭 心仪角色 {room.selfRolePreferences && room.selfRolePreferences.length > 0 ? `(${room.selfRolePreferences.length}/5)` : '(未设)'}
-                      </span>
-                    </button>
-                  )}
                 </div>
               </div>
               {/* Bottom Waiting Voice & Social Action Bar */}

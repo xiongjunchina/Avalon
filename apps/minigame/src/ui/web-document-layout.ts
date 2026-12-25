@@ -232,7 +232,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       cy+=23;
       const captain=players.find(p=>p.id===r.captainId);
       const metaText='领队：'+(captain?captain.seat+'号'+captain.nickname:'未知')+'('+(r.direction==='clockwise'?'↻':'↺')+') · 出征：'+r.team.map(playerName).join('、');
-      const metaLines=wrapText(metaText,innerW,t=>measure(t,11.5));
+      const metaLines=wrapText(metaText,Math.max(60,innerW-6),t=>measure(t,11.5,'system','400'));
       txt('round-party:'+r.number,metaText,cy,11.5,{fontFace:'system',weight:'400',lines:metaLines,lineHeight:16},innerX,innerW);
       cy+=metaLines.length*16+4;
       if(proposalNotice(r)){const noticeLines=wrapText(proposalNotice(r),innerW,t=>measure(t,11));txt('round-cancellation:'+r.number,proposalNotice(r),cy,11,{tone:'muted',lines:noticeLines,lineHeight:15},innerX,innerW);cy+=noticeLines.length*15+3;}
@@ -1394,7 +1394,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           txt('setup-rules-heading','对局规则',y+10,15,{weight:'700',lineHeight:22},x+12,w-24);y+=39;
           button('captainMode','队长分配',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环'},x+12,w-24,42);y+=42;
           if(!settings.brawlModeEnabled){button('rejectionScope','流局计数',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'},x+12,w-24,42);y+=42;}
-          const choices:[keyof typeof settings,string,string?,boolean?][]=[['anonymousTeamVote','匿名组队投票',undefined,true],['earlyAssassinationEnabled','提前刺杀',undefined,true],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['rolePreferenceEnabled','心仪选角'],['brawlOrdealsEnabled','八十一难奇劫'],['brawlPhantomVisionEnabled','画皮惑眼']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
+          const choices:[keyof typeof settings,string,string?,boolean?][]=[['anonymousTeamVote','匿名组队投票',undefined,true],['earlyAssassinationEnabled','提前刺杀',undefined,true],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['brawlOrdealsEnabled','八十一难奇劫']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
           const toggleW=(w-34)/2;
           choices.forEach(([id,title,detail,critical],i)=>button(String(id),title,y+Math.floor(i/2)*46,{skin:'setup-c-toggle',fontFace:'sans',fontSize:13,weight:critical?'700':'500',tone:critical?'red':undefined,detail,selected:Boolean(settings[id])&&(id!=='treasuresEnabled'||settings.playerCount>=8),disabled:id==='treasuresEnabled'&&settings.playerCount<8},x+12+i%2*(toggleW+10),toggleW,46));y+=Math.ceil(choices.length/2)*46+8;
           preferenceField(settings,'',12);frame.height=y-frame.y;y+=9;
@@ -1412,7 +1412,15 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const g=doc.replay,name=(id:string)=>{const p=g.players.find(p=>p.id===id);return p?p.seat+' 号 '+p.nickname:'未知成员';};
       y=adminReplay?(v.width>=430?70:77):124;const replayFrame=panel('replay-frame',22,1,'guide-section',13,v.width-26);nodes.splice(nodes.indexOf(replayFrame),1);nodes.unshift(replayFrame);if(adminReplay)nodes.splice(nodes.indexOf(replayFrame),1);
       if(!adminReplay)button(model.web?.backId??'back','返回记录',47,{skin:'pill',fixed:true,fontSize:14},x+w-102,94,48);
-      for(const row of model.rows.filter(r=>r.id==='favorite')){button(row.id,row.text,y-.5,{skin:'pill'},x,90,45);y+=50;}
+      const favRow=model.rows.find(r=>r.id==='favorite');
+      if(favRow){
+        button(favRow.id,favRow.text,y-.5,{skin:'pill'},x,90,45);
+        button('copyReplayId:'+g.id,'复制编号',y-.5,{skin:'pill',fontSize:13},x+98,100,45);
+        y+=50;
+      }else{
+        button('copyReplayId:'+g.id,'复制对局编号',y-.5,{skin:'pill',fontSize:13},x,110,45);
+        y+=50;
+      }
       if(!adminReplay)y+=8;
       const myOutcome=g.result.winner===null?'中断':g.result.winner===g.self.team?'你赢了':'你输了';
       panel('replay-result-panel',y,adminReplay?118:102,adminReplay?'admin-replay-result':'replay-hero');
@@ -1475,7 +1483,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const metadataOpen=doc.expanded?.includes('metadata');
       const metadata=panel('replay-metadata',y,70,'replay-details');button('details:metadata',(metadataOpen?'▾':'▸')+' 时间、编号与规则配置',y+10,{skin:'plain-summary',fontSize:13},x+12,w-24,30);y+=70;
       if(metadataOpen){const result=g.result.winner===null?'中断':g.result.winner===g.self.team?'胜利':'失败';const date=txt('replay-date','开始 '+formatDate(g.startedAt)+'\n结束 '+formatDate(g.endedAt)+' · 你的结果：'+result,y+2,14,{lineHeight:25.1875},x+12,w-24);y=date.y+date.height+14;
-        const uid=txt('replay-uid','对局编号 ID：'+g.id,y,11.5,{lineHeight:20.6875},x+12,w-24);y+=uid.height+14;
+        const uid=txt('replay-uid','对局编号 ID：'+g.id+'（点击复制）',y,11.5,{lineHeight:20.6875},x+12,w-24);y+=uid.height+14;
         const settings=txt('replay-settings',settingsText(g.settings,g.rulesetVersion)+'\n规则版本：'+g.rulesetVersion,y,14,{lineHeight:25.1875},x+12,w-24);y+=settings.height+16;
         const privacy=txt('replay-privacy','仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。',y+15,16,{lineHeight:28,tone:'muted',emphasis:[{text:'仅本局参与者可看。',color:theme.goldInk}]},x+31,w-62),notice=panel('replay-privacy-frame',y,privacy.height+30,'replay-notice',x+12,w-24);nodes.splice(nodes.indexOf(notice),1);nodes.splice(nodes.indexOf(privacy),0,notice);y+=notice.height+28;metadata.height=y-metadata.y;
       }y+=8;
@@ -1556,17 +1564,12 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   return {nodes,maxScroll,contentTop:top,contentBottom:bottom};
 
   function preferenceField(settings:NonNullable<typeof doc.settings>,prefix='',inset=0){
-    if(!settings.brawlModeEnabled || !settings.rolePreferenceEnabled)return;
-    const mode=preferenceModeInfo(settings.preferenceMode);
-    button(prefix+'preferenceMode','选角方式',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:mode.label},x+inset,w-2*inset,44);y+=48;
-    const hint=txt('preference-help',mode.detail,y,12,{lineHeight:18,tone:'muted'},x+inset,w-2*inset);y+=hint.height+10;
+    return;
   }
   function brawlSettings(settings:NonNullable<typeof doc.settings>,prefix='',compact=false){
-    settingRow(prefix+'rolePreferenceEnabled','心仪选角','在等待区私选最多 5 位神魔，不保证命中。',settings.rolePreferenceEnabled);
-    preferenceField(settings,prefix);
-    for(const [id,label,detail] of [['brawlOrdealsEnabled','八十一难','每难一劫，按奇劫规则展开取经。'],['brawlPhantomVisionEnabled','画皮惑眼','大圣视野混入一位仙友，增加辨认难度。']] as const){
+    for(const [id,label,detail] of [['brawlOrdealsEnabled','八十一难','每难一劫，按奇劫规则展开取经。']] as const){
       const description=id==='brawlOrdealsEnabled'&&settings.playerCount<=6?'仅前四难触发奇劫。':
-        compact?(id==='brawlOrdealsEnabled'?'每难触发一项奇劫。':'大圣视野混入一位仙友。'):detail;
+        compact?'每难触发一项奇劫。':detail;
       settingRow(prefix+id,label,description,settings[id]);
     }
     const hint='乱斗按每难累计流局，两次流局后强制出征。'+(settings.brawlOrdealsEnabled?brawlOrdealNote(settings.playerCount):''),lines=wrapText(hint,w-24,t=>measure(t,11.5,'sans')),height=lines.length*18+16;
@@ -1582,8 +1585,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       txt('special-count-label','对局人数',y,12.5,{lineHeight:18.75});y+=24.75;for(let count=5;count<=12;count++)button('special:setting:count:'+count,String(count),y,{skin:'admin-count',fontSize:13,selected:settings.playerCount===count},x+(count-5)*(w+3)/8,(w-21)/8,32);y+=52;
       button('special:setting:brawlModeEnabled','仙魔大乱斗',y+4,{skin:'admin-toggle',fontSize:13,selected:settings.brawlModeEnabled},x,w,38);y+=47;
       if(settings.brawlModeEnabled){
-        for(const [key,label] of [['rolePreferenceEnabled','心仪选角'],['brawlOrdealsEnabled','八十一难奇劫'],['brawlPhantomVisionEnabled','画皮惑眼']] as const){button('special:setting:'+key,label,y+4,{skin:'admin-toggle',fontSize:13,selected:settings[key]},x,w,38);y+=47;}
-        if(settings.rolePreferenceEnabled){const mode=preferenceModeInfo(settings.preferenceMode);txt('special-setting-label:preferenceMode','选角方式',y,12.5,{weight:'600',lineHeight:18.75});y+=24.75;button('special:setting:preferenceMode',mode.label,y,{skin:'admin-select',fontSize:13.5},x,w,38);y+=44;}
+        for(const [key,label] of [['brawlOrdealsEnabled','八十一难奇劫']] as const){button('special:setting:'+key,label,y+4,{skin:'admin-toggle',fontSize:13,selected:settings[key]},x,w,38);y+=47;}
       }
       for(const [key,label,value] of [['voiceChatEnabled','网页端声网兼容',settings.voiceChatEnabled?'开启（仅网页声网）':'关闭（不影响微信语音）'],['captainMode','队长分配',settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环'],...(!settings.brawlModeEnabled?[['rejectionScope','流局计数',settings.rejectionScope==='game'?'全局累计，5 次判负':'单次任务累计，5 次判负']]:[])]){txt('special-setting-label:'+key,label!,y,12.5,{weight:'600',lineHeight:18.75});y+=24.75;button('special:setting:'+key,value!,y,{skin:'admin-select',fontSize:13.5},x,w,38);y+=38;if(key==='voiceChatEnabled'){const hint=txt('special-voice-hint',roomVoiceGuidance({settings}),y,13,{lineHeight:19.5,tone:'muted'});y+=hint.height+12;}}
       for(const [key,label] of [['anonymousTeamVote','匿名组队投票'],['earlyAssassinationEnabled','提前刺杀'],['autoRevealRoleEnabled','倒计时后亮明真身'],...(!settings.brawlModeEnabled?[['treasuresEnabled','专属法宝（8-12人专属）'] as const]:[])] as const){button('special:setting:'+key,label,y+4,{skin:'admin-toggle',fontSize:13,selected:settings[key]},x,w,38);y+=47;}return;

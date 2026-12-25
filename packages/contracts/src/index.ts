@@ -79,6 +79,8 @@ export function normalizeBrawlSettings(settings: Settings): Settings {
     brawlModeEnabled: true,
     guardianPerksEnabled: false,
     treasuresEnabled: false,
+    rolePreferenceEnabled: false,
+    brawlPhantomVisionEnabled: false,
   };
 }
 export const defaultAnonymousTeamVote = (playerCount: number) => playerCount < 8;

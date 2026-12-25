@@ -319,10 +319,19 @@ export function ReplayView({replay:g}:{replay:Replay}) {
   }));
   const selfId=g.players.find(p=>p.seat===g.self.seat)?.id;
   const roleName = g.self.brawlRoleName || roleNames[g.self.role];
+  const [copiedId, setCopiedId] = useState(false);
+  const handleCopyId = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(g.id).then(() => {
+        setCopiedId(true);
+        setTimeout(() => setCopiedId(false), 2000);
+      }).catch(() => {});
+    }
+  };
   return <>
     <div className={`replay-result result-${outcomeKind(g)}`}><div className="replay-result-heading"><h2>{outcome(g)}</h2><span>{g.playerCount} 人局 · {g.result.winner===null?'本局中断':`${g.result.winner==='blue'?'蓝方':'红方'}获胜`}</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div><p><strong>{roleName}</strong> · {g.self.team==='blue'?'蓝方':'红方'} · {g.self.seat} 号位</p><p className="replay-result-reason">{reasons[g.result.reason]}{g.result.targetId?` · 刺杀目标：${name(g.result.targetId)}`:''}</p></div>
     <details className="replay-identities chronicle-details" open><summary>全员最终身份 <span>{g.players.length} 人</span></summary><HistoryRoster replay={g}/></details>
-    <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><p className="hint game-uid-line">对局编号 ID：<span>{g.id}</span></p>
+    <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><p className="hint game-uid-line">对局编号 ID：<span>{g.id}</span> <button type="button" className="secondary compact-button" style={{ marginLeft: 8, padding: '2px 8px', fontSize: 12 }} onClick={handleCopyId}>{copiedId ? '已复制' : '复制编号'}</button></p>
     <p className="hint">{settingsText(g.settings,g.rulesetVersion)}<br/>规则版本：{g.rulesetVersion}</p>
     <p className="notice">仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。</p>
 </details>
@@ -337,8 +346,17 @@ export function ReplayView({replay:g}:{replay:Replay}) {
 }
 function ReplayPanel({id,onBack}:{id:string;onBack:()=>void}) {
   const [replay,setReplay]=useState<Replay|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
+  const [copiedNotice,setCopiedNotice]=useState('');
   useEffect(()=>{let active=true;setError('');api<Replay>(`/games/${id}/replay`).then(r=>{if(active)setReplay(r);}).catch(e=>{if(active)setError(describe(e));});return()=>{active=false;};},[id,retry]);
-  return <section className="panel replay account-replay chronicle-surface"><div className="section-head replay-heading"><h1>对局复盘</h1><div className="replay-heading-actions">{replay&&<button className="secondary compact-button" disabled={busy} aria-pressed={replay.favorite} onClick={()=>{setBusy(true);setError('');void api<{favorite:boolean}>(`/me/favorites/${id}`,undefined,replay.favorite?'DELETE':'PUT').then(r=>setReplay(g=>g?{...g,favorite:r.favorite}:g)).catch(e=>setError(describe(e))).finally(()=>setBusy(false));}}>{replay.favorite?'取消收藏':'收藏这局'}</button>}<button className="secondary compact-button" onClick={onBack} aria-label="返回对局记录" title="返回对局记录"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div></div>
+  const handleCopy = () => {
+    if (replay && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(replay.id).then(() => {
+        setCopiedNotice('已复制');
+        setTimeout(() => setCopiedNotice(''), 2000);
+      }).catch(() => {});
+    }
+  };
+  return <section className="panel replay account-replay chronicle-surface"><div className="section-head replay-heading"><h1>对局复盘</h1><div className="replay-heading-actions">{replay&&<button type="button" className="secondary compact-button" onClick={handleCopy} title="复制对局编号 ID 发给好友或 AI">{copiedNotice || '复制对局编号'}</button>}{replay&&<button className="secondary compact-button" disabled={busy} aria-pressed={replay.favorite} onClick={()=>{setBusy(true);setError('');void api<{favorite:boolean}>(`/me/favorites/${id}`,undefined,replay.favorite?'DELETE':'PUT').then(r=>setReplay(g=>g?{...g,favorite:r.favorite}:g)).catch(e=>setError(describe(e))).finally(()=>setBusy(false));}}>{replay.favorite?'取消收藏':'收藏这局'}</button>}<button className="secondary compact-button" onClick={onBack} aria-label="返回对局记录" title="返回对局记录"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div></div>
     <div className="replay-body">
     {error&&<p className="error" role="alert">{error}<button className="secondary" onClick={()=>setRetry(n=>n+1)}>重新读取复盘</button></p>}
     {!replay&&!error?<div className="history-loading" role="status" aria-label="正在读取复盘"><span/><span/></div>:replay&&<><ReplayView replay={replay}/><p className="hint replay-footnote">收藏仅自己可见，取消收藏仍保留历史对局。</p></>}

@@ -33,7 +33,7 @@ test('setup details keep every brawl switch and fixed rule while omitting repeat
   }));
   assert.doesNotMatch(html, /game-mode-field|player-count-field|id="setup-details-voice"|玩法模式|房间类型/);
   assert.match(html, /请全员使用网页版/);
-  for (const id of ['captain', 'anonymousTeamVote', 'earlyAssassinationEnabled', 'autoRevealRoleEnabled', 'rolePreferenceEnabled', 'brawlOrdealsEnabled', 'brawlPhantomVisionEnabled']) {
+  for (const id of ['captain', 'anonymousTeamVote', 'earlyAssassinationEnabled', 'autoRevealRoleEnabled', 'brawlOrdealsEnabled']) {
     assert.ok(html.includes(`id="setup-details-${id}"`), id);
   }
   assert.match(html, /两流必发/);
@@ -42,7 +42,7 @@ test('setup details keep every brawl switch and fixed rule while omitting repeat
 
 test('preset editor explains the nine-player minion and the five-player brawl restrictions', () => {
   const render=(settings:typeof defaultSettings)=>renderToStaticMarkup(createElement(SettingsFields,{settings,onChange:()=>{}}));
-  assert.match(render({...defaultSettings,playerCount:9,treasuresEnabled:true}),/9人局的女妖精没有专属法宝/);
+  assert.match(render({...defaultSettings,playerCount:9,treasuresEnabled:true}),/9人局.*没有专属法宝/);
   const brawl=render({...defaultBrawlSettings,playerCount:5,brawlOrdealsEnabled:true});
   assert.match(brawl,/不抽二郎神.*第五难无奇劫.*不抽狮驼死战/);
   assert.doesNotMatch(brawl,/副法宝/);

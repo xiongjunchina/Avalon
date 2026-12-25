@@ -50,8 +50,7 @@ export class LobbyController {
 }
 
 export function canChooseRoles(room: RoomView, userId: string): boolean {
-  return room.phase === 'waiting' && room.settings.brawlModeEnabled && room.settings.rolePreferenceEnabled
-    && (!room.viewerId || room.viewerId === userId) && room.members.some(member => member.id === userId);
+  return false;
 }
 
 export function preferenceList(ids: readonly string[] | undefined, playerCount: number): string[] {

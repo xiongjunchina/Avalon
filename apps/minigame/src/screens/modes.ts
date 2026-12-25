@@ -10,6 +10,6 @@ export function normalizedModeSettings(settings: Settings): Settings {
 }
 
 export function selectGameMode(settings: Settings, brawlModeEnabled: boolean): Settings {
-  if (settings.brawlModeEnabled === brawlModeEnabled) return settings;
-  return { ...settings, brawlModeEnabled, brawlOrdealsEnabled: brawlModeEnabled, ...(!brawlModeEnabled ? {rolePreferenceEnabled:false,brawlPhantomVisionEnabled:false} : {}) };
+  if (settings.brawlModeEnabled === brawlModeEnabled) return { ...settings, rolePreferenceEnabled: false, brawlPhantomVisionEnabled: false };
+  return { ...settings, brawlModeEnabled, brawlOrdealsEnabled: brawlModeEnabled, rolePreferenceEnabled: false, brawlPhantomVisionEnabled: false };
 }

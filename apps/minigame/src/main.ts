@@ -822,6 +822,17 @@ async function select(id: string) {
   if(id.startsWith('forgetAccount:')){const targetId=id.slice('forgetAccount:'.length);try{knownAccounts.forget(targetId);showNotice('已移除本机快捷账号');}catch{showError('移除失败，请重试');}render();return;}
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；换设备登录还需要自己的账号口令。'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
+  if ((id.startsWith('copyReplayId:') || id === 'replay-uid') && wx.setClipboardData) {
+    const replayId = id.startsWith('copyReplayId:') ? id.slice('copyReplayId:'.length) : (model().web?.document?.replay?.id ?? '');
+    if (replayId) {
+      wx.setClipboardData({
+        data: replayId,
+        success: () => { copiedNotice.show('对局编号 ID 已复制'); },
+        fail: () => { error = '复制失败，请重试'; render(); }
+      });
+      return;
+    }
+  }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
   if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{copiedNotice.show('房间号已复制');},fail:()=>{error='复制失败，请重试';render();}});return;}

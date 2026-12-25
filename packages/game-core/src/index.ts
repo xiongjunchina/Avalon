@@ -1033,11 +1033,11 @@ export function transition(
 
   switch (action.type) {
     case 'confirmRole': {
-      requireRule(g.phase === 'role_reveal', 'WRONG_PHASE');
+      requireRule(g.phase === 'role_reveal' || g.phase === 'proposing', 'WRONG_PHASE');
       if (!g.confirmed.includes(userId)) {
         g.confirmed.push(userId);
       }
-      if (g.confirmed.length === g.players.length) {
+      if (g.confirmed.length === g.players.length && g.phase === 'role_reveal') {
         g.phase = 'proposing';
         delete g.dealEndsAt;
       }
