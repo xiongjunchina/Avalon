@@ -27,10 +27,10 @@ test('room and preset forms show a mode only for brawl with preferences enabled'
   assert.doesNotMatch(render({ ...defaultSettings, rolePreferenceEnabled:true }), /选角方式/);
   assert.doesNotMatch(render({ ...enabled, rolePreferenceEnabled:false }), /选角方式/);
   assert.match(render(enabled), /value="friends" selected="">好友欢乐局/);
-  assert.match(settingsText(enabled), /心仪选角 · 好友欢乐局/);
+  assert.doesNotMatch(settingsText(enabled), /心仪选角/);
   const deduction = { ...enabled, preferenceMode:'deduction' as const };
   assert.match(render(deduction), /value="deduction" selected="">认真推理局/);
-  assert.match(settingsText(deduction), /心仪选角 · 认真推理局/);
+  assert.doesNotMatch(settingsText(deduction), /心仪选角/);
 });
 
 test('brawl preference omits Erlang and his saved wish for five and six only', () => {

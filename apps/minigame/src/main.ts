@@ -69,7 +69,11 @@ const knownAccounts = new KnownAccounts(platform);
 const sound = new MiniGameSound(platform, baseUrl, text => showNotice(text));
 const invites = new InviteInbox();
 const timedInviteBanner=new TimedNotice(()=>invites.bannerVisible?'1':'',value=>{if(!value)invites.dismissBanner();},()=>render(),undefined,undefined,8000);
-function receiveInvite(raw:string|undefined,sender?:string,senderAvatar?:string){const ok=invites.receive(raw,sender,senderAvatar);if(ok)timedInviteBanner.show('1',8000);return ok;}
+function receiveInvite(raw:string|undefined,sender?:string,senderAvatar?:string){
+  const ok=invites.receive(raw,sender,senderAvatar);
+  if(ok){try{timedInviteBanner.show('1',8000);}catch{/* safe redraw guard */}}
+  return ok;
+}
 const TERMINAL_INVITE_ERRORS = new Set(['ROOM_NOT_FOUND','ROOM_CLOSED','GAME_FINISHED','GAME_IN_PROGRESS','JOIN_DISABLED','ROOM_FULL','已取消入房']);
 async function tryJoinPendingInvite(){
   const code=invites.code;
@@ -92,7 +96,6 @@ const copyText=(text:string)=>new Promise<void>((resolve,reject)=>{
   if(!wx.setClipboardData){reject(Error('当前设备不支持复制'));return;}
   wx.setClipboardData({data:text,success:resolve,fail:reject});
 });
-receiveInvite(wx.getLaunchOptionsSync?.().query?.invite);
 const adminPanel = new AdminPanel(new AdminApi(platform, baseUrl, () => api.session.get()), text => new Promise<void>((resolve, reject) => {
   if (!wx.setClipboardData) { reject(new Error('当前设备不支持复制')); return; }
   wx.setClipboardData({ data: text, success: resolve, fail: reject });
@@ -1229,6 +1232,10 @@ platform.onShow(options => {
   }
   connection?.resume(); render();
 });
+const launchInvite = wx.getLaunchOptionsSync?.()?.query?.invite;
+if (launchInvite) {
+  receiveInvite(launchInvite);
+}
 render();
 sound.activate();
 if (typeof wx.request === 'function') void extras.announcement().then(result => {

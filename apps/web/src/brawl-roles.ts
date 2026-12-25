@@ -43,7 +43,7 @@ export const BRAWL_PHASE_NAMES: Record<string, string> = {
 };
 
 export const BRAWL_TACTICAL_TIPS: Record<string, string> = {
-  sun_wukong: '开局能识破除黄眉老怪外的妖魔。若开启画皮惑眼，视野中会混入 1 位蓝方。借发言引导队伍，隐藏真身，防范红孩儿刺杀。',
+  sun_wukong: '开局能识破除黄眉老怪外的妖魔。借发言引导队伍，隐藏真身，防范红孩儿刺杀。',
   tang_seng: '开局看见孙悟空与六耳猕猴，却不知谁真谁假。通过点将、表决与发言辨识真大圣。',
   rulai_fozu: '强力控场。在挑人或论道阶段祭出五行山掌禁锢嫌疑极大的坏人，使其当轮既不能进队也不能投票，强行粉碎坏人车（受防死锁人数护栏约束）。',
   yuhuang_dadi: `天尊救场（须在出征结算前提前降旨蓄力；若车队流局自动退还）。本轮任务若失败将自动降旨赦免（1 败 ${pct(BRAWL_SKILL_PROBS.YUHUANG_ONE_FAIL)} 概率逆转为胜，2 败 ${pct(BRAWL_SKILL_PROBS.YUHUANG_TWO_FAIL)} 概率逆转为胜），关键时刻力挽狂澜。`,

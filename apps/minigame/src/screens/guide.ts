@@ -2,7 +2,7 @@ import { brawlOrdealNote, guidePlayerConfig } from '../../../web/src/setup-roste
 import type { ScreenModel } from '../ui/widgets.js';
 import { ALL_GALLERY_ROLES, roleNames, WUYUE_MISSIONS } from '../../../web/src/roles.js';
 import { classicNineMinionNote, classicTreasureDescription, roleDescriptions, roleTreasures } from '../../../../packages/contracts/src/role-descriptions.js';
-import { BRAWL_ROLE_REGISTRY, BRAWL_ORDEAL_REGISTRY } from '@avalon/game-core';
+import { BRAWL_ROLE_REGISTRY, BRAWL_ORDEAL_REGISTRY, BRAWL_PLAYER_CONFIG } from '@avalon/game-core';
 import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
 
 export function guideGalleryRoleIds(brawlMode=false):string[]{return brawlMode?Object.keys(BRAWL_ROLE_REGISTRY).map(id=>'brawl:'+id):ALL_GALLERY_ROLES.map(role=>role.id);}
@@ -12,10 +12,19 @@ function playerConfigs(mode:'classic'|'brawl') {
     const count=i+5;
     const {blue,red,blueRoles,redRoles,missions,twoFailHint}=guidePlayerConfig(mode,count);
     const title=count+' 人局（'+blue+'蓝 '+red+'红）';
-    const composition=mode==='classic'
-      ? [ ...blueRoles,...redRoles ].map(role=>roleNames[role]).join('、')
-      : '仙佛 '+blue+' 人 · 妖魔 '+red+' 人';
-    return {id:'guide:config:'+count,text:[title,composition,'五难出征人数：'+missions.map(m=>m.size).join(' / '),twoFailHint].join('\n')};
+    if(mode==='classic'){
+      const composition=[ ...blueRoles,...redRoles ].map(role=>roleNames[role]).join('、');
+      return {id:'guide:config:'+count,text:[title,composition,'五难出征人数：'+missions.map(m=>m.size).join(' / '),twoFailHint].join('\n')};
+    }
+    const cfg = BRAWL_PLAYER_CONFIG[count];
+    const is9Plus = count >= 9;
+    const coreBlue = is9Plus ? '孙悟空、唐三藏、观音菩萨' : '孙悟空、唐三藏';
+    const coreRed = is9Plus ? '红孩儿、六耳猕猴、黄眉老怪' : '红孩儿、六耳猕猴';
+    const drawBlue = `仙佛抽 ${cfg.blueDrawCount} 位${count <= 6 ? '（不抽二郎神）' : ''}`;
+    const drawRed = cfg.redDrawCount > 0 ? `妖魔抽 ${cfg.redDrawCount} 位` : '妖魔无额外盲盒';
+    const coreText = `固定出场：${coreBlue} ｜ ${coreRed}`;
+    const drawText = `随机名额：${drawBlue} ｜ ${drawRed}`;
+    return {id:'guide:config:'+count,text:[title,coreText,drawText,'五难出征人数：'+missions.map(m=>m.size).join(' / '),twoFailHint].join('\n')};
   });
 }
 
@@ -63,13 +72,11 @@ function brawlGuideScreen(roleId:string|undefined,section:'rules'|'roles'|'confi
   const rows:ScreenModel['rows']=section==='roles'?Object.values(BRAWL_ROLE_REGISTRY).map(item=>({id:'guide-role:brawl:'+item.id,text:item.name})):section==='config'?[
     {id:'guide:config:core',text:'每名神魔只用本命技能。悟空、唐僧、六耳、红孩儿必出，9–12人加观音与黄眉；其余随机抽，5–6人不抽二郎神。'},
     ...playerConfigs('brawl'),
-    {id:'guide:config:extra',text:'新局白龙马为【化龙出渊】：论道或表决时（未入队且未被禁）可替下1名非队长，清票重投不加流局。旧局沿用【龙马负重】。'},
   ]:[
     {id:'guide:win',text:'5–12 人、30 位神魔推理。蓝方完成 3 次任务并护住孙悟空赢；红方破坏 3 次任务或刺中孙悟空赢。'},
     {id:'guide:role',text:'私下查看真身、线索与本命技能；讨论时别亮底牌。'},
-    {id:'guide:preferences',text:'心仪选角最多选 5 位，不保证命中。欢乐局影响阵营概率，认真局先分阵营再匹配。'},
     {id:'guide:design',text:'30 位神魔围绕弱技能博弈设计：主动技整局限用 1 次，不影响基本胜负规则（蓝方只出成功，红方可出成功或失败）。'},
-    {id:'guide:host',text:'房主建房可开关八十一难奇劫、心仪选角（欢乐/认真）、画皮惑眼、提前刺杀与匿名投票；开局后规则锁定。'},
+    {id:'guide:host',text:'房主建房可开关八十一难奇劫、提前刺杀与匿名投票；开局后规则锁定。'},
     {id:'guide:team',text:'队长选人论道后全员表决。赞成多于反对才通过；平票或全员弃权计 1 次流局。'},
     {id:'guide:force',text:'两流必发：每难流局 2 次后，第 3 次组队免表决直接出征。'},
     {id:'guide:mission',text:'队员匿名出牌：蓝方只能成功，红方可成功或失败。迷雾隐藏牌数，终局复盘公开。'},

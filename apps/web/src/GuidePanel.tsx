@@ -27,7 +27,7 @@ const brawlRuleChapters = [
   '仙魔三界对决',
   '人数配额与固定领军',
   '两流必发与奇劫军令状',
-  '房主设置与心仪选角',
+  '房主设置与规则说明',
   '30位弱技能设计',
   '天机战报公法不公人',
 ];
@@ -149,7 +149,7 @@ export function BrawlGuideRules() {
           </div>
         </div>
         <ul>
-          <li><strong>开局基础视野</strong>：<strong>孙悟空</strong>看清红方妖气，但看不见佛相匿形的<strong>黄眉老怪</strong>（若开启【画皮惑眼】还会混入 1 位无辜蓝方假红气）；<strong>唐三藏</strong>能看见孙悟空与六耳猕猴，但不知谁真谁假；<strong>红方妖魔</strong>彼此相认，但<strong>孤狼牛魔王</strong>不与群妖互认（大圣仍能见其妖气）。</li>
+          <li><strong>开局基础视野</strong>：<strong>孙悟空</strong>看清红方妖气，但看不见佛相匿形的<strong>黄眉老怪</strong>；<strong>唐三藏</strong>能看见孙悟空与六耳猕猴，但不知谁真谁假；<strong>红方妖魔</strong>彼此相认，但<strong>孤狼牛魔王</strong>不与群妖互认（大圣仍能见其妖气）。</li>
           <li><strong>节奏保障</strong>：大乱斗模式取消传统“五次流局直接判负”，全面采用固定基础规则<strong>【两流必发】</strong>，让每一难都直奔真枪实弹的推理交锋。</li>
         </ul>
       </section>
@@ -224,15 +224,11 @@ export function BrawlGuideRules() {
       </section>
 
       <section id="guide-brawl-rule-4" className="panel guide-section">
-        <p className="eyebrow">04 / 房主设置与心仪选角</p>
+        <p className="eyebrow">04 / 房主设置与规则说明</p>
         <h2>独立大乱斗配置、高阶信息迷雾与 30 角色独立战绩</h2>
         <dl className="guide-options">
           <dt>精简专属大乱斗选项（无经典版冗余项）</dt>
-          <dd>本作已全面独立演进为《嘻游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>（匿名仅限局中，终局复盘公开组队票和任务牌）、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>、<strong>心仪选角</strong>、<strong>八十一难奇劫</strong>与<strong>画皮惑眼</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
-          <dt>画皮惑眼（高阶可选开关）</dt>
-          <dd>开启后，系统开局从除孙悟空、唐三藏外的蓝方仙友中随机选定 1 人笼罩虚幻妖气，在孙悟空的火眼金睛中误显红光！打破“大圣全知上帝视角”，迫使双方深化推理博弈，终局复盘将揭晓假红真身。</dd>
-          <dt>心仪神魔选角（最多 5 位志愿）</dt>
-          <dd>房主开启后，每人在等待区按意愿顺序私选最多 5 位神魔，不保证命中。<strong>好友欢乐局</strong>中志愿会影响阵营概率。<strong>认真推理局</strong>先随机分阵营并保留连色保护，再在同阵营内匹配志愿。其他玩家看不到你的选择。</dd>
+          <dd>本作已全面独立演进为《嘻游 · 仙魔大乱斗》，房主可自由调节 <strong>5–12 人局</strong>、<strong>普通房 / 声网实时语音房</strong>、<strong>队长分配（座位循环 / 开局随机）</strong>、<strong>匿名或实名组队投票</strong>（匿名仅限局中，终局复盘公开组队票和任务牌）、<strong>提前刺杀</strong>、<strong>倒计时后自动亮牌</strong>与<strong>八十一难奇劫</strong>；传统经典版的“护法天机”“8–12 人经典法宝”“五次流局判负”均已移除，由 30 位神魔独立神通与固定【两流必发】全面替代。</dd>
           <dt>30 位神魔独立建档战绩</dt>
           <dd>每局结束后，桌面全员直接亮明 30 位神魔真实法相与名号；个人中心「我的战绩」按 30 位神魔角色各自独立统计出场与胜率，绝不混归为传统护法或女妖精。</dd>
         </dl>

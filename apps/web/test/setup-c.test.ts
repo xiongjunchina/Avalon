@@ -18,7 +18,8 @@ test('setup C rules tab exposes current-mode rules without appending portraits o
   assert.doesNotMatch(classic,/更多设置与角色配置|setup-role-item|待分配角色/);
   for(const text of ['队长分配','流局计数','匿名组队投票','提前刺杀','倒计时后亮明真身','专属法宝'])assert.ok(classic.includes(text),text);
   const brawl=render({settings:{...defaultBrawlSettings,playerCount:11}});
-  for(const text of ['心仪选角','八十一难奇劫','画皮惑眼','两流必发'])assert.ok(brawl.includes(text),text);
+  for(const text of ['八十一难奇劫','两流必发','提前刺杀'])assert.ok(brawl.includes(text),text);
+  assert.doesNotMatch(brawl,/心仪选角|画皮惑眼/);
   assert.doesNotMatch(brawl,/专属法宝（8|流局计数/);
 });
 test('setup C roster replaces the rules with grouped classic roles or fixed brawl cores and unassigned places',()=>{
