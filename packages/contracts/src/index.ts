@@ -14,6 +14,7 @@ export const settingsSchema = z.object({
   autoRevealRoleEnabled: z.boolean().default(false),
   treasuresEnabled: z.boolean().default(false),
   rolePreferenceEnabled: z.boolean().default(false),
+  discussionMode: z.enum(['free', 'ordered']).default('free'),
   // Omitted by existing clients and presets. Wishes keep their original weight.
   preferenceMode: z.enum(['friends', 'deduction']).optional(),
   brawlModeEnabled: z.boolean().default(false),
@@ -56,6 +57,7 @@ export const defaultSettings: Settings = {
   autoRevealRoleEnabled: false,
   treasuresEnabled: false,
   rolePreferenceEnabled: false,
+  discussionMode: 'free',
   brawlModeEnabled: false,
   brawlOrdealsEnabled: false,
   brawlPhantomVisionEnabled: false,
@@ -110,8 +112,9 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.object({ ...base, type: z.literal('setRolePreferences'), payload: z.object({ preferences: z.array(z.string().min(1).max(32)).max(5).refine(arr => new Set(arr).size === arr.length, 'DUPLICATE_PREFERENCES') }).strict() }).strict(),
   z.object({ ...base, type: z.literal('updateSettings'), payload: settingsSchema }).strict(),
   z.object({ ...base, type: z.literal('setAdmission'), payload: z.object({ acceptingNewMembers: z.boolean() }).strict() }).strict(),
-  ...(['startGame', 'confirmRole', 'startTeamVote', 'returnToLobby', 'requestAbort', 'endGame'] as const).map(type =>
+  ...(['startGame', 'confirmRole', 'startTeamVote', 'returnToLobby', 'requestAbort', 'endGame', 'passSpeakerTurn'] as const).map(type =>
     z.object({ ...base, type: z.literal(type), payload: z.object({}).strict() }).strict()),
+  z.object({ ...base, type: z.literal('togglePlayerMute'), payload: z.object({ targetUserId: z.string().uuid(), muted: z.boolean() }).strict() }).strict(),
   z.object({ ...base, type: z.literal('proposeTeam'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(7), direction: z.enum(['clockwise', 'counterclockwise']), militaryWager: z.boolean().optional() }).strict() }).strict(),
   z.object({ ...base, type: z.literal('updateTeamDraft'), payload: z.object({ playerIds: z.array(z.string().uuid()).max(7), direction: z.enum(['clockwise', 'counterclockwise']) }).strict() }).strict(),
   z.object({ ...base, type: z.literal('teamVote'), payload: z.object({ approve: z.union([z.boolean(), z.literal('abstain')]) }).strict() }).strict(),
@@ -458,6 +461,16 @@ export interface SelfTreasures extends TreasureAvailability {
     targetId?: string;
   };
 }
+export interface DiscussionState {
+  mode: 'free' | 'ordered';
+  step?: 'captain_intro' | 'member_speech' | 'captain_summary';
+  speakerId?: string;
+  speakerSeat?: number;
+  speakerEndsAt?: string;
+  secondsRemaining?: number;
+  order?: number[];
+}
+
 export interface GameView {
   id: string; rulesetVersion: string; phase: GamePhase; players: Player[];
   dealEndsAt?: string;
@@ -473,6 +486,8 @@ export interface GameView {
   assassinId?: string;
   humanBagBannedPlayerId?: string;
   bananaFanNotice?: string;
+  discussion?: DiscussionState;
+  mutedPlayerIds?: string[];
   result?: GameResult; revealedRoles?: Record<string, Role>;
   revealedBrawlRoles?: Record<string, string>;
   abortPoll?: { requestedBy: string; approvals: number; required: number; voted: boolean };

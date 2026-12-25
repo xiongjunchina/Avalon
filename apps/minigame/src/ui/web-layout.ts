@@ -37,6 +37,7 @@ export interface WebSurface {
   brawlRolePending?:boolean;
   discussionCooldown?:boolean;
   discussionOrder?:string;
+  pttPressing?:boolean;
   voteLateAwaiting?:string[];
   guanyinSubmitting?:boolean;
   canAssassinate?:boolean;
@@ -327,7 +328,15 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const selected=['discussion','team_vote','guanyin_window','mission'].includes(stage)?game.rounds.at(-1)?.team??[]:web.selectedIds??game.draftTeam?.playerIds??[];
     const sizeLabel=missionSizeLabel(game),validTeamSize=missionTeamRules(game).valid(selected);
     const assassin=stage==='assassination'?game.players.find(p=>p.id===game.assassinId):undefined;
-    const phaseText=proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
+    const orderedDiscussion = stage === 'discussion' && game.discussion?.mode === 'ordered';
+    const currentSpeaker = orderedDiscussion ? game.players.find(p => p.id === game.discussion?.speakerId) : undefined;
+    const speakerEndMs = game.discussion?.speakerEndsAt ? Date.parse(game.discussion.speakerEndsAt) : 0;
+    const remSec = orderedDiscussion ? Math.max(0, Math.ceil((speakerEndMs - Date.now()) / 1000)) : 0;
+    const stepLabel = game.discussion?.step === 'captain_intro' ? '领队初案陈述' : game.discussion?.step === 'member_speech' ? '仙友依次论道' : '领队总结陈述';
+    const speakerLabel = currentSpeaker ? currentSpeaker.seat + '号 ' + currentSpeaker.nickname : '';
+    const phaseText = orderedDiscussion
+      ? '麦序论道 · ' + stepLabel + ' · ' + speakerLabel + ' · ' + remSec + 's'
+      : proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
     // Keep the orbit independent of phase, badges, voice and the keyboard.
     // Spend extra screen height on spacing only after reserving the controls.
     const arenaW=w-24,opening=openingSpace(game,arenaW,tableBottom-y);
@@ -361,7 +370,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         x+=widths[i]!+gap;
       });
     }
-    const shortPhase=proposing?(captain?.seat??'?')+'号'+(stage==='proposing'?'点将':'论道')+' '+selected.length+'/'+sizeLabel:stage==='assassination'?(assassin?'红孩儿 '+assassin.seat+'号 '+assassin.nickname+' 刺杀中':'等待红孩儿刺杀'):stage==='mission'?'已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0):(model.rows.find(r=>r.id==='status')?.text.split(' · ').at(-1)??'等待操作');
+    const shortPhase=orderedDiscussion
+      ? '麦序 · ' + (currentSpeaker ? currentSpeaker.seat + '号' : '') + ' ' + remSec + 's'
+      : proposing?(captain?.seat??'?')+'号'+(stage==='proposing'?'点将':'论道')+' '+selected.length+'/'+sizeLabel:stage==='assassination'?(assassin?'红孩儿 '+assassin.seat+'号 '+assassin.nickname+' 刺杀中':'等待红孩儿刺杀'):stage==='mission'?'已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0):(model.rows.find(r=>r.id==='status')?.text.split(' · ').at(-1)??'等待操作');
     const myRole=game.revealedRoles?.[web.user?.id??''];
     const ownTeam=myRole?teamOf(myRole):web.ownTeam;
     const outcome=game.result?.winner===null?'本局不计胜负':game.result?.winner===ownTeam?'本局胜利！':'本局失败';
@@ -440,6 +451,24 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       add('choice','mission-choice:success','任务成功',px,py,cw,missionControlHeight,{...core,skin:'mission-inline-card',selected:web.missionChoice===true,tone:'green'});
       add('choice','mission-choice:fail','任务失败',px+cw+gap,py,cw,missionControlHeight,{...core,skin:'mission-inline-card',selected:web.missionChoice===false,tone:'red'});
       add('button','submitMission','确认提交',px+(cw+gap)*2,py,confirmW,missionControlHeight,{...core,skin:'mission-inline-submit',primary:true,disabled:web.missionChoice===undefined});
+    }else if(orderedDiscussion){
+      const isCurrentSpeaker=game.discussion?.speakerId===web.user?.id;
+      const contextW=(pw-actionStyle.gap)/2;
+      const core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
+      if(isCurrentSpeaker){
+        if(game.discussion?.step==='captain_summary'){
+          const pttLabel=web.pttPressing?'🎙️ 正在发言...':'🎙️ 按住发言 · '+remSec+'s';
+          add('button','ptt:talk',pttLabel,px,py,contextW,buttonH,{...core,tone:'green',primary:true});
+          add('button','startTeamVote','锁定并开启投票',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:true,disabled:!validTeamSize});
+        }else{
+          const pttLabel=web.pttPressing?'🎙️ 正在发言...':'🎙️ 按住发言';
+          add('button','ptt:talk',pttLabel,px,py,contextW,buttonH,{...core,tone:'green',primary:true});
+          add('button','discussion:pass','提前过麦 · '+remSec+'s',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:false});
+        }
+      }else{
+        const listenText=currentSpeaker?(currentSpeaker.seat+'号 '+currentSpeaker.nickname+' 正在发言 · 静听中 ('+remSec+'s)'):'静候仙友发言...';
+        add('label','dock-waiting',listenText,px,py,pw,buttonH,{skin:'text',fontSize:13,align:'center',weight:'700'});
+      }
     }else if(proposing&&captain?.id===web.user?.id){
       const contextW=(pw-actionStyle.gap)/2,core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
       add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py,contextW,buttonH,{...core,disabled:teamDraftLocked(game)});

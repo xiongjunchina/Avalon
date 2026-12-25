@@ -1393,6 +1393,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
           const frame=panel('setup-rules:frame',y,1,'setup-c-frame');
           txt('setup-rules-heading','对局规则',y+10,15,{weight:'700',lineHeight:22},x+12,w-24);y+=39;
           button('captainMode','队长分配',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.captainMode==='seat_order'?'按座位循环':'开局打乱一次，整局循环'},x+12,w-24,42);y+=42;
+          if(settings.voiceChatEnabled){button('discussionMode','论道交流',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.discussionMode==='ordered'?'麦序论道（按队长方向依次发言）':'全员自由讨论'},x+12,w-24,42);y+=42;}
           if(!settings.brawlModeEnabled){button('rejectionScope','流局计数',y,{skin:'setup-c-field',fontFace:'sans',fontSize:13,weight:'600',detail:settings.rejectionScope==='game'?'全局累计，5次判负':'每难累计，5次判负'},x+12,w-24,42);y+=42;}
           const choices:[keyof typeof settings,string,string?,boolean?][]=[['anonymousTeamVote','匿名组队投票',undefined,true],['earlyAssassinationEnabled','提前刺杀',undefined,true],['autoRevealRoleEnabled','倒计时亮真身'],...(settings.brawlModeEnabled?[['brawlOrdealsEnabled','八十一难奇劫']] as [keyof typeof settings,string][]:[['treasuresEnabled','专属法宝',settings.playerCount>=8?'8–12人可用':'8人起可用']] as [keyof typeof settings,string,string][])];
           const toggleW=(w-34)/2;

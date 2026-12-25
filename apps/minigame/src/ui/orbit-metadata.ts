@@ -28,12 +28,14 @@ export function publicPlayerCardScreen(input:{
   isHost: boolean;
   canKick: boolean;
   inGame: boolean;
+  isMuted?: boolean;
+  canToggleMute?: boolean;
   labels?: string[];
   brawlSkills?: string[];
   friend?: FriendSummary;
   feedback?: string;
 }, underlay: ScreenModel): ScreenModel {
-  const { member, selfId, isHost, canKick, inGame, labels = [], brawlSkills = [], friend, feedback } = input;
+  const { member, selfId, isHost, canKick, inGame, isMuted, canToggleMute, labels = [], brawlSkills = [], friend, feedback } = input;
   const isSelf = member.id === selfId;
   const code = member.playerCode && /^\d{6}$/.test(member.playerCode) ? member.playerCode : undefined;
   const statusBits = [
@@ -57,6 +59,7 @@ export function publicPlayerCardScreen(input:{
             ? [{ id: `memberFriend:accept:${member.id}`, text: '同意对方仙友申请' }]
             : [{ id: `memberFriend:add:${member.id}`, text: '添加为仙友' }]
     ) : []),
+    ...(canToggleMute && !isSelf ? [{ id: `playerMute:toggle:${member.id}`, text: isMuted ? '🔊 解除闭麦' : '🔇 临时闭麦' }] : []),
     ...(canKick && !isSelf ? [{ id: `memberKick:${member.id}`, text: '移出房间' }] : []),
     { id: 'guide:metadata', text: isSelf ? (inGame ? '仅展示你的公开状态与仙友 ID。' : '可修改昵称与头像，或复制仙友 ID 分享给好友。') : inGame ? '仅展示公开信息与仙友 ID；添加后可私聊或邀请入房。' : '点击复制仙友 ID，或直接发送仙友申请。' },
   ];

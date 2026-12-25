@@ -11,6 +11,7 @@ const defaultSettings: Settings = {
   earlyAssassinationEnabled: false,
   guardianPerksEnabled: false,
   voiceChatEnabled: false,
+  discussionMode: 'free',
   autoRevealRoleEnabled: false,
   treasuresEnabled: true,
   rolePreferenceEnabled: false,

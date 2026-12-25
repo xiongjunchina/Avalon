@@ -194,6 +194,10 @@ export class NativeVoice {
     await this.join(microphone,speaker);
   }
   async toggleMicrophone(){await this.mute(!this.microphoneMuted,this.speakerMuted);}
+  async setMicrophoneMuted(muted:boolean){
+    if(!this.joined||this.microphoneMuted===muted)return;
+    await this.mute(muted,this.speakerMuted,false);
+  }
   async toggleSpeaker(){await this.mute(this.microphoneMuted,!this.speakerMuted);}
   private async mute(microphone:boolean,speaker:boolean,cleanup=true){
     if(!this.joined||!this.wx.updateVoIPChatMuteConfig)throw Error('请先加入微信语音');

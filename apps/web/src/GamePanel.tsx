@@ -1116,53 +1116,104 @@ export function GamePanel({
 
         {g.phase === 'discussion' && (
           <div className="dock-panel">
-            {captain && (
-              <p className="dock-rule-hint">
-                —◇ {isForcedLaunchTurn
-                    ? '🔥 流局已满 2 次 · 本轮跳过表决，论道完毕后强制发车'
-                    : '众仙论道中 · 领队仍可点击头像微调阵容 · 全员陈述完毕后开启投票'} ◇—
-              </p>
-            )}
-            <p className="dock-compact-text" aria-label={`发言顺序：${names(speakingOrder())}`}>
-              {round?.militaryWager ? '📜 领队已立军令状亲征 · ' : ''}论道发言顺序：{speakingOrder().map(id => g.players.find(p => p.id === id)?.seat).join(' ➔ ')}
-            </p>
-            {captain && (
-              <button
-                type="button"
-                className="secondary tool-pill core-action"
-                disabled={disabled || !round}
-                data-sound="tap"
-                onClick={() => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: (round?.direction ?? direction) === 'clockwise' ? 'counterclockwise' : 'clockwise' } })}
-              >
-                {(round?.direction ?? direction) === 'clockwise' ? '顺时针发言' : '逆时针发言'}
-              </button>
-            )}
-            {captain ? (
-              <button
-                disabled={disabled || !isTeamCountValid || discussionCooldown}
-                className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
-                onClick={() => send({ type: 'startTeamVote', payload: {} })}
-              >
-                <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
-                <span className="btn-cta-text">
-                  {discussionCooldown
-                    ? '进入论道发言中…'
-                    : isTeamCountValid
-                    ? (isForcedLaunchTurn ? '🔥 强制发车 · 直接出征' : '已确认阵容 · 开启投票')
-                    : `待补全人选（${selected.length}/${sizeLabel}）`}
-                </span>
-                <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
-              </button>
+            {g.discussion?.mode === 'ordered' ? (
+              (() => {
+                const isSpeaker = g.discussion.speakerId === userId;
+                const speakerPlayer = g.players.find(p => p.id === g.discussion?.speakerId);
+                const stepLabel = g.discussion.step === 'captain_intro' ? 'Step 1 领队初案陈述' : g.discussion.step === 'member_speech' ? 'Step 2 仙友依次论道' : 'Step 3 领队总结并锁定开启投票';
+                return (
+                  <>
+                    <p className="dock-rule-hint">
+                      —◇ 麦序论道 · {stepLabel} ◇—
+                    </p>
+                    <p className="dock-compact-text">
+                      当前发言：{speakerPlayer?.seat}号 {speakerPlayer?.nickname} · 麦序上限 60s
+                    </p>
+                    {isSpeaker ? (
+                      g.discussion.step === 'captain_summary' ? (
+                        <button
+                          disabled={disabled || !isTeamCountValid}
+                          className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
+                          onClick={() => send({ type: 'startTeamVote', payload: {} })}
+                        >
+                          <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
+                          <span className="btn-cta-text">锁定并开启投票</span>
+                          <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="secondary tool-pill core-action"
+                          disabled={disabled}
+                          data-sound="tap"
+                          onClick={() => send({ type: 'passSpeakerTurn', payload: {} })}
+                        >
+                          提前过麦
+                        </button>
+                      )
+                    ) : (
+                      <div className="dock-waiting-hero">
+                        <span className="dock-waiting-icon" aria-hidden="true">🎙️</span>
+                        <div className="dock-waiting-body">
+                          <strong className="dock-waiting-title">{speakerPlayer?.seat}号 {speakerPlayer?.nickname} 正在发言</strong>
+                          <p className="dock-waiting-desc">当前为麦序独占发言，其他仙友请静听。发言完毕或提前交接后自动流转。</p>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()
             ) : (
-              <div className="dock-waiting-hero">
-                <span className="dock-waiting-icon" aria-hidden="true">🗣️</span>
-                <div className="dock-waiting-body">
-                  <strong className="dock-waiting-title">领队已完成预选 · 请按论道顺序发言</strong>
-                  <p className="dock-waiting-desc">
-                    领队 <strong>{captainPlayer?.nickname}</strong> 已完成本轮阵容预选。请众仙按发言顺序依次陈述，发言完毕后由领队开启投票
+              <>
+                {captain && (
+                  <p className="dock-rule-hint">
+                    —◇ {isForcedLaunchTurn
+                        ? '🔥 流局已满 2 次 · 本轮跳过表决，论道完毕后强制发车'
+                        : '众仙论道中 · 领队仍可点击头像微调阵容 · 全员陈述完毕后开启投票'} ◇—
                   </p>
-                </div>
-              </div>
+                )}
+                <p className="dock-compact-text" aria-label={`发言顺序：${names(speakingOrder())}`}>
+                  {round?.militaryWager ? '📜 领队已立军令状亲征 · ' : ''}论道发言顺序：{speakingOrder().map(id => g.players.find(p => p.id === id)?.seat).join(' ➔ ')}
+                </p>
+                {captain && (
+                  <button
+                    type="button"
+                    className="secondary tool-pill core-action"
+                    disabled={disabled || !round}
+                    data-sound="tap"
+                    onClick={() => send({ type: 'updateTeamDraft', payload: { playerIds: selected, direction: (round?.direction ?? direction) === 'clockwise' ? 'counterclockwise' : 'clockwise' } })}
+                  >
+                    {(round?.direction ?? direction) === 'clockwise' ? '顺时针发言' : '逆时针发言'}
+                  </button>
+                )}
+                {captain ? (
+                  <button
+                    disabled={disabled || !isTeamCountValid || discussionCooldown}
+                    className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
+                    onClick={() => send({ type: 'startTeamVote', payload: {} })}
+                  >
+                    <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
+                    <span className="btn-cta-text">
+                      {discussionCooldown
+                        ? '进入论道发言中…'
+                        : isTeamCountValid
+                        ? (isForcedLaunchTurn ? '🔥 强制发车 · 直接出征' : '已确认阵容 · 开启投票')
+                        : `待补全人选（${selected.length}/${sizeLabel}）`}
+                    </span>
+                    <span className="btn-cloud-flourish right" aria-hidden="true"><CloudFlourish side="right" /></span>
+                  </button>
+                ) : (
+                  <div className="dock-waiting-hero">
+                    <span className="dock-waiting-icon" aria-hidden="true">🗣️</span>
+                    <div className="dock-waiting-body">
+                      <strong className="dock-waiting-title">领队已完成预选 · 请按论道顺序发言</strong>
+                      <p className="dock-waiting-desc">
+                        领队 <strong>{captainPlayer?.nickname}</strong> 已完成本轮阵容预选。请众仙按发言顺序依次陈述，发言完毕后由领队开启投票
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -1390,6 +1441,13 @@ export function GamePanel({
           selfId={userId}
           isHost={room.hostId===player.id}
           inGame={true}
+          canKick={false}
+          isMuted={Boolean(g.mutedPlayerIds?.includes(player.id))}
+          canToggleMute={!ended && room.hostId === userId && player.id !== userId}
+          onToggleMute={() => {
+            const muted = !g.mutedPlayerIds?.includes(player.id);
+            send({ type: 'togglePlayerMute', payload: { targetUserId: player.id, muted } });
+          }}
           allowFriendActions={isOnlineRoom}
           onClose={()=>setSeatDetailsId(undefined)}
           extraContent={

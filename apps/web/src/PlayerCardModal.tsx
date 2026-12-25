@@ -19,6 +19,9 @@ export function PlayerCardModal({
   inGame,
   allowFriendActions,
   canKick = false,
+  isMuted = false,
+  canToggleMute = false,
+  onToggleMute,
   onKick,
   onEditProfile,
   onClose,
@@ -31,6 +34,9 @@ export function PlayerCardModal({
   inGame: boolean;
   allowFriendActions: boolean;
   canKick?: boolean;
+  isMuted?: boolean;
+  canToggleMute?: boolean;
+  onToggleMute?: () => void;
   onKick?: () => void;
   onEditProfile?: () => void;
   onClose: () => void;
@@ -155,6 +161,11 @@ export function PlayerCardModal({
                 {busy ? '发送中…' : '添加为仙友'}
               </button>
             )
+          )}
+          {canToggleMute && !isSelf && onToggleMute && (
+            <button type="button" className="player-card-mute-btn" onClick={onToggleMute}>
+              {isMuted ? '🔊 解除闭麦' : '🔇 临时闭麦'}
+            </button>
           )}
           {canKick && !isSelf && onKick && (
             <button type="button" className="player-card-kick-btn" onClick={onKick}>

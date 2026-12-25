@@ -15,6 +15,7 @@ const settings: Settings = {
   earlyAssassinationEnabled: false,
   autoRevealRoleEnabled: false,
   voiceChatEnabled: false,
+  discussionMode: 'free',
   treasuresEnabled: false,
   guardianPerksEnabled: false,
   captainMode: 'seat_order',

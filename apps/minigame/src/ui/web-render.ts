@@ -507,8 +507,13 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
       labels.forEach((label,index)=>{const width=widths[index]!,critical=restrictions.includes(label);fill(ctx,{...n,selected:false,x,y:wellY,width,height:15},critical?(label==='禁投'?'#6e345e':'#a91e43'):'#5c451e',4,'#fff0c9');write(label,x+width/2,wellY+7.5,width-6,10,'center',sans,'700','#fffaf0');x+=width+gap;});
     }
     if(n.micState==='speaking'){
-      const pulse=1+0.5*(1+Math.sin((model.web?.animationTime??0)/220));
-      ctx.save();ctx.beginPath();ctx.arc(cx,py+d/2,d/2+2+pulse*2,0,Math.PI*2);ctx.strokeStyle='#16a34a';ctx.lineWidth=2;ctx.globalAlpha=0.7;strokeFrame(ctx);ctx.restore();
+      const t=(model.web?.animationTime??0)/220;
+      const pulse1=1+0.5*(1+Math.sin(t));
+      const pulse2=1+0.5*(1+Math.sin(t+Math.PI/2));
+      ctx.save();
+      ctx.beginPath();ctx.arc(cx,py+d/2,d/2+3+pulse1*3.5,0,Math.PI*2);ctx.strokeStyle='#22c55e';ctx.lineWidth=1.5;ctx.globalAlpha=Math.max(0.15,0.45*(1-pulse1/2.5));strokeFrame(ctx);
+      ctx.beginPath();ctx.arc(cx,py+d/2,d/2+1.5+pulse2*1.5,0,Math.PI*2);ctx.strokeStyle='#16a34a';ctx.lineWidth=2.5;ctx.globalAlpha=0.85;strokeFrame(ctx);
+      ctx.restore();
     }
     circle(ctx,cx,py+d/2,d/2,theme.background,n.selected?'#6d28d9':n.team==='blue'?'#2563eb':n.team==='red'?'#be123c':theme.border);
     if(n.online===false){ctx.save();ctx.globalAlpha=0.55;image(n.image,cx-d/2+1,py+1,d-2,d-2,true);ctx.restore();circle(ctx,cx+d/2-5,py+d-5,5,'#64748b','#ffffff');}
@@ -530,8 +535,9 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     const vote:Record<string,[string,string]>={'赞成':['✓','#146d42'],'反对':['×','#a11d3b'],'弃权':['−','#674c18'],'已投':['▣','#4f5268'],'已出牌':['▣','#4f5268']};
     if(n.detail&&vote[n.detail]){const [symbol,surface]=vote[n.detail]!;corner('vote',symbol,surface,'#ffffff');}
     const numberX=cx-d/2+10;
-    fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},theme.background,3,theme.rule);
-    write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',theme.goldInk);
+    const isSpeaking=n.micState==='speaking';
+    fill(ctx,{...n,x:numberX-10,y:py+d-12,width:22,height:12},isSpeaking?'#15803d':theme.background,3,isSpeaking?'#4ade80':theme.rule);
+    write(String(n.count)+'号',numberX+1,py+d-6,22,10,'center',sans,'700',isSpeaking?'#ffffff':theme.goldInk);
     if(n.micState)drawSeatMicBadge(ctx,Math.min(n.x+n.width-18,cx+d/2-9),py+d-16,n.micState);
     const captainName=n.badge?.includes('队长');
     fill(ctx,{...n,y:py+d+2,height:nameH},captainName?'#78350f':'#fefcf5ed',5,captainName?'#d4af37':'transparent');
@@ -708,8 +714,13 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='waiting-seat') {
     const d=Math.min(42,Math.max(30,n.height-48)),py=n.y+8;
     if(n.micState==='speaking'){
-      const pulse=1+0.5*(1+Math.sin((model.web?.animationTime??0)/220));
-      ctx.save();ctx.beginPath();ctx.arc(cx,py+d/2,d/2+2+pulse*2,0,Math.PI*2);ctx.strokeStyle='#16a34a';ctx.lineWidth=2;ctx.globalAlpha=0.7;strokeFrame(ctx);ctx.restore();
+      const t=(model.web?.animationTime??0)/220;
+      const pulse1=1+0.5*(1+Math.sin(t));
+      const pulse2=1+0.5*(1+Math.sin(t+Math.PI/2));
+      ctx.save();
+      ctx.beginPath();ctx.arc(cx,py+d/2,d/2+3+pulse1*3.5,0,Math.PI*2);ctx.strokeStyle='#22c55e';ctx.lineWidth=1.5;ctx.globalAlpha=Math.max(0.15,0.45*(1-pulse1/2.5));strokeFrame(ctx);
+      ctx.beginPath();ctx.arc(cx,py+d/2,d/2+1.5+pulse2*1.5,0,Math.PI*2);ctx.strokeStyle='#16a34a';ctx.lineWidth=2.5;ctx.globalAlpha=0.85;strokeFrame(ctx);
+      ctx.restore();
     }
     circle(ctx,cx,py+d/2,d/2+1,theme.background,n.selected?theme.success:theme.border);
     if(n.image)image(n.image,cx-d/2,py,d,d,true);else write('+',cx,py+d/2,d,22,'center',sans,'400',theme.goldInk);

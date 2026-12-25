@@ -173,6 +173,7 @@ let pendingConfirm: { label: string; execute: () => void; cancelExecute?:()=>voi
 let rows: HitRegion[] = [];
 let scroll = 0;
 let countdownTimer: ReturnType<typeof setTimeout> | undefined;
+let pttPressing = false;
 let suspended = false;
 let busy = false;
 let commandBusy = false;
@@ -444,6 +445,7 @@ function model(): ScreenModel {
     }
     if (result.web.document?.kind === 'guanyin-window') result.web.document.guanyinSubmitting = guanyinSubmitting;
   }
+  result.web.pttPressing = pttPressing;
   result.web.freeAccess=freeAccess;
   result.web.waitingMissionsExpanded=waitingMissionsExpanded;
   result = feedback(result);
@@ -494,12 +496,17 @@ function render(scrollOnly=false) {
   if(animated){let lastVisual=frameNow();const frame=()=>{if(suspended||generation!==motionGeneration)return;const now=frameNow();if(Date.now()>=scrollingUntil&&now-lastVisual>=1000/30){lastVisual=now;paintFrame({...current,scroll,web:{...current.web!,animationTime:Date.now()-motionEpoch}},layout);}visualRaf!(frame);};visualRaf!(frame);}
   // Countdown updates remain separate from visual animation.
 
-  if (!suspended && view === 'game' && ['dealing','guanyin_window'].includes(room?.game?.phase??'')) {
-    const endIso = room?.game?.phase === 'dealing' ? room.game.dealEndsAt : room?.game?.guanyinEndsAt;
-    const remSec = endIso ? Math.max(0, Math.ceil((Date.parse(endIso) - serverClock.now()) / 1000)) : -1;
+  const isOrderedDiscussion = view === 'game' && room?.game?.phase === 'discussion' && room?.game?.discussion?.mode === 'ordered';
+  if (!suspended && (['dealing','guanyin_window'].includes(room?.game?.phase??'') || isOrderedDiscussion)) {
+    const endMs = isOrderedDiscussion ? (room?.game?.discussion?.speakerEndsAt ? Date.parse(room.game.discussion.speakerEndsAt) : 0) : Date.parse((room?.game?.phase === 'dealing' ? room?.game.dealEndsAt : room?.game?.guanyinEndsAt) ?? '');
+    const remSec = endMs ? Math.max(0, Math.ceil((endMs - serverClock.now()) / 1000)) : -1;
     if (remSec !== lastCountdownSecond) {
       lastCountdownSecond = remSec;
       if (remSec >= 1 && remSec <= 3) sound.effect('tick');
+      if (isOrderedDiscussion && remSec === 0 && (room?.game?.discussion?.speakerId === user?.id || room?.hostId === user?.id)) {
+        const passCmd = gameAction(room!, user!, 'passSpeakerTurn', gameUi);
+        if (passCmd) connection?.send(passCmd);
+      }
     }
     countdownTimer = setTimeout(render, 100);
   } else lastCountdownSecond = -1;
@@ -903,9 +910,11 @@ async function select(id: string) {
     const friend=playerPanel?.friendsList.find(f=>f.id===targetId);
     const inGame=Boolean(room.game&&view==='game');
     const ended=Boolean(room.game&&['finished','aborted'].includes(room.game.phase));
+    const isMuted=Boolean(room.game?.mutedPlayerIds?.includes(targetId));
+    const canToggleMute=Boolean(inGame&&!ended&&room.hostId===user.id);
     const brawlSkills=ended&&room.game?.brawl?.enabled?brawlReplaySkills(room.game.revealedBrawlRoles?.[targetId],room.game.brawl.playerStates?.[targetId]?.bonusRoleId):[];
     const underlay=inGame?gameUnderlay(room,user):lobbyScreen(room,user);
-    return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
+    return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,isMuted,canToggleMute,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
   };
   const openMemberCard=(targetId:string,labels:string[]=[])=>{
     const card=buildMemberCard(targetId,labels);
@@ -947,6 +956,19 @@ async function select(id: string) {
   if(id.startsWith('memberKick:')&&room&&user&&room.hostId===user.id){
     const targetId=id.slice('memberKick:'.length),member=room.members.find(item=>item.id===targetId);
     if(member&&targetId!==user.id){auxiliary=undefined;publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';pendingConfirm={underlay:lobbyScreen(room,user),label:`移除 ${member.nickname}？`,execute:()=>{if(room?.hostId===user?.id)lobby?.kick(targetId);}};render();}
+    return;
+  }
+  if(id.startsWith('playerMute:toggle:')&&room&&user&&room.hostId===user.id&&room.game){
+    const targetId=id.slice('playerMute:toggle:'.length);
+    const isCurrentlyMuted=room.game.mutedPlayerIds?.includes(targetId);
+    const muteCmd = gameAction(room, user, 'togglePlayerMute:' + targetId, gameUi);
+    if (muteCmd) connection?.send(muteCmd);
+    const member=room.members.find(item=>item.id===targetId);
+    const text=isCurrentlyMuted?`已解除 ${member?.nickname??'仙友'} 的闭麦`:`已将 ${member?.nickname??'仙友'} 临时闭麦`;
+    publicStatusFeedback=text;
+    if(auxiliary==='publicStatus'&&publicStatusTargetId===targetId)publicStatus=buildMemberCard(targetId,publicStatusLabels,text);
+    showNotice(text);
+    render();
     return;
   }
   const activeRoom = view === 'practice' ? practice?.view() : view === 'game' ? room : undefined;
@@ -1148,7 +1170,7 @@ async function select(id: string) {
         syncGameUi(gameUi, room, !suspended, user.id);
         showError(describeMiniGameError(new Error(connection?.sendBlockedReason ?? 'NETWORK')));
       } else if (!draft && targetId && !auxiliary && !gameUi.overlay) {
-        const selectingTeam = Boolean(room.game && ['proposing', 'discussion'].includes(room.game.phase) && room.game.captainId === user.id);
+        const selectingTeam = Boolean(room.game && (room.game.phase === 'proposing' || (room.game.phase === 'discussion' && room.game.discussion?.mode !== 'ordered')) && room.game.captainId === user.id);
         const assassinating = Boolean(room.game?.phase === 'assassination' && room.game.self?.role === 'assassin');
         if (!selectingTeam && !assassinating) {
           const seat = lastPaintLayout?.nodes.find(node => node.id === id && node.skin === 'orbit-seat');
@@ -1157,6 +1179,10 @@ async function select(id: string) {
         }
         render();
       } else render();
+      return;
+    }
+    if (id === 'ptt:talk') {
+      showNotice('请按住按钮发言，松开自动闭麦');
       return;
     }
     const command = gameAction(room, user, id, gameUi);
@@ -1213,6 +1239,21 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   scrollHorizontal(delta){
     if(practiceSeatDrag){const drag=practiceSeatDrag;practiceSeatOffsets[drag.id]=Math.max(0,Math.min(drag.max,(practiceSeatOffsets[drag.id]??0)+delta));scheduleRender(false);return;}
     const max=rows.find(r=>r.scrollMaxX!==undefined)?.scrollMaxX??0;horizontalScroll=Math.max(0,Math.min(max,horizontalScroll+delta));scheduleRender(false);
+  },
+  pressStart(x,y){
+    const hit=hitTest(rows,x,y);
+    if(hit?.id==='ptt:talk'){
+      pttPressing=true;
+      void nativeVoice.setMicrophoneMuted(false);
+      scheduleRender(false);
+    }
+  },
+  pressEnd(){
+    if(pttPressing){
+      pttPressing=false;
+      void nativeVoice.setMicrophoneMuted(true);
+      scheduleRender(false);
+    }
   },
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id);else if(editingText())tapTextInput(''); },
 });

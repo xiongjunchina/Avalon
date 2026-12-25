@@ -207,6 +207,15 @@ export interface GameState {
   abortPoll?: { requestedBy: string; electorate: string[]; approvals: string[] };
   brawl?: BrawlGameState;
   brawlRoles?: Record<string, string>;
+  discussionState?: {
+    speakerId: string;
+    speakerSeat: number;
+    step: 'captain_intro' | 'member_speech' | 'captain_summary';
+    order: string[];
+    orderIndex: number;
+    speakerEndsAt?: string;
+  };
+  mutedPlayerIds?: string[];
 }
 
 export function roleHistoryAfterDeal(
@@ -1032,6 +1041,56 @@ export function transition(
   requireRule(g.phase !== 'dealing', 'DEAL_PENDING');
 
   switch (action.type) {
+    case 'passSpeakerTurn': {
+      requireRule(g.phase === 'discussion', 'WRONG_PHASE');
+      requireRule(Boolean(g.discussionState), 'NOT_ORDERED_DISCUSSION');
+      const ds = g.discussionState!;
+      const isSpeaker = userId === ds.speakerId;
+      const isHost = context.hostId === userId;
+      const isCaptain = userId === captain(g);
+      requireRule(isSpeaker || isHost || isCaptain, 'NOT_AUTHORIZED');
+
+      if (ds.step === 'captain_intro') {
+        ds.orderIndex = 1;
+        const nextId = ds.order[ds.orderIndex]!;
+        ds.step = 'member_speech';
+        ds.speakerId = nextId;
+        ds.speakerSeat = g.players.find(p => p.id === nextId)?.seat ?? 1;
+        ds.speakerEndsAt = new Date(context.now + 60_000).toISOString();
+      } else if (ds.step === 'member_speech') {
+        ds.orderIndex++;
+        if (ds.orderIndex < ds.order.length) {
+          const nextId = ds.order[ds.orderIndex]!;
+          ds.speakerId = nextId;
+          ds.speakerSeat = g.players.find(p => p.id === nextId)?.seat ?? 1;
+          ds.speakerEndsAt = new Date(context.now + 60_000).toISOString();
+        } else {
+          ds.step = 'captain_summary';
+          const capId = captain(g);
+          ds.speakerId = capId;
+          ds.speakerSeat = g.players.find(p => p.id === capId)?.seat ?? 1;
+          ds.speakerEndsAt = new Date(context.now + 60_000).toISOString();
+        }
+      }
+      if (g.mutedPlayerIds?.includes(ds.speakerId)) {
+        g.mutedPlayerIds = g.mutedPlayerIds.filter(id => id !== ds.speakerId);
+      }
+      break;
+    }
+
+    case 'togglePlayerMute': {
+      requireRule(context.hostId === userId, 'FORBIDDEN');
+      const { targetUserId, muted } = action.payload as { targetUserId: string; muted: boolean };
+      requireRule(g.players.some(p => p.id === targetUserId), 'INVALID_PLAYER');
+      if (!g.mutedPlayerIds) g.mutedPlayerIds = [];
+      if (muted) {
+        if (!g.mutedPlayerIds.includes(targetUserId)) g.mutedPlayerIds.push(targetUserId);
+      } else {
+        g.mutedPlayerIds = g.mutedPlayerIds.filter(id => id !== targetUserId);
+      }
+      break;
+    }
+
     case 'confirmRole': {
       requireRule(g.phase === 'role_reveal' || g.phase === 'proposing', 'WRONG_PHASE');
       if (!g.confirmed.includes(userId)) {
@@ -1207,12 +1266,34 @@ export function transition(
       g.phase = 'discussion';
       g.teamVotes = {};
       g.missionVotes = {};
+      if (g.settings.discussionMode === 'ordered') {
+        const capId = captain(g);
+        const sorted = [...g.players].sort((a, b) => a.seat - b.seat);
+        const capIdx = sorted.findIndex(p => p.id === capId);
+        const orderedPlayers = [];
+        for (let step = 0; step < sorted.length; step++) {
+          const idx = (capIdx + (direction === 'counterclockwise' ? -step : step) + sorted.length) % sorted.length;
+          orderedPlayers.push(sorted[idx]!);
+        }
+        g.discussionState = {
+          speakerId: capId,
+          speakerSeat: g.players.find(p => p.id === capId)?.seat ?? 1,
+          step: 'captain_intro',
+          order: orderedPlayers.map(p => p.id),
+          orderIndex: 0,
+          speakerEndsAt: new Date(context.now + 60_000).toISOString(),
+        };
+        if (g.mutedPlayerIds?.includes(capId)) {
+          g.mutedPlayerIds = g.mutedPlayerIds.filter(id => id !== capId);
+        }
+      }
       break;
     }
 
     case 'startTeamVote': {
       requireRule(g.phase === 'discussion', 'WRONG_PHASE');
       requireRule(userId === captain(g), 'NOT_CAPTAIN');
+      delete g.discussionState;
       const round = g.rounds.at(-1);
       requireRule(round && round.mission === g.mission && round.captainId === userId && !round.vote && !round.result && !round.cancellation,
         'NO_PROPOSED_TEAM');
@@ -1959,6 +2040,17 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
     ...(g.treasuresState?.humanBag?.activeBannedMission === g.mission && g.treasuresState.humanBag.targetId
       ? { humanBagBannedPlayerId: g.treasuresState.humanBag.targetId } : {}),
     ...(g.bananaFanNotice ? { bananaFanNotice: g.bananaFanNotice } : {}),
+    discussion: g.phase === 'discussion' ? {
+      mode: g.settings.discussionMode ?? 'free',
+      ...(g.discussionState ? {
+        step: g.discussionState.step,
+        speakerId: g.discussionState.speakerId,
+        speakerSeat: g.discussionState.speakerSeat,
+        speakerEndsAt: g.discussionState.speakerEndsAt,
+        order: g.discussionState.order.map(id => g.players.find(p => p.id === id)?.seat ?? 0),
+      } : {}),
+    } : undefined,
+    mutedPlayerIds: g.mutedPlayerIds ? [...g.mutedPlayerIds] : [],
     ...(g.result ? { result: { ...g.result }, revealedRoles: { ...g.roles } } : {}),
     revealedBrawlRoles: ended
       ? (g.brawlRoles ?? (g.brawl?.playerStates

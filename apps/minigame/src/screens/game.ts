@@ -374,7 +374,7 @@ function gameOverlayScreen(room: RoomView, user: User, ui: GameUiState, base: Sc
 }
 
 export function gameAction(room: RoomView, user: User, action: string, ui: Partial<GameUiState> = {}): Command | undefined {
-  if(action.startsWith('treasure:guanyinPick:'))return room.game?.phase==='guanyin_window'&&room.game.self?.role==='guinevere'?gameAction(room,user,'treasure:guanyinMirror',{...ui,targetId:action.slice('treasure:guanyinPick:'.length)}):undefined;
+  if (action.startsWith('treasure:guanyinPick:'))return room.game?.phase==='guanyin_window'&&room.game.self?.role==='guinevere'?gameAction(room,user,'treasure:guanyinMirror',{...ui,targetId:action.slice('treasure:guanyinPick:'.length)}):undefined;
   if (action === 'submitVote') return ui.voteChoice === undefined ? undefined : gameAction(room, user, ui.voteChoice === 'abstain' ? 'abstain' : ui.voteChoice ? 'approve' : 'reject', ui);
   if (action === 'submitMission') return ui.missionChoice === undefined ? undefined : gameAction(room, user, ui.missionChoice ? 'missionSuccess' : 'missionFail', ui);
   const game = room.game;
@@ -382,6 +382,12 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   const self = game.self;
   const round = game.rounds?.at(-1);
   let command: { type: Command['type']; payload: Command['payload'] } | undefined;
+  if (action === 'passSpeakerTurn' || action === 'discussion:pass') command = { type: 'passSpeakerTurn', payload: {} };
+  if (action.startsWith('togglePlayerMute:')) {
+    const targetUserId = action.slice('togglePlayerMute:'.length);
+    const muted = !room.game?.mutedPlayerIds?.includes(targetUserId);
+    command = { type: 'togglePlayerMute', payload: { targetUserId, muted } };
+  }
   if (action === 'confirmRole' && game.phase === 'role_reveal' && self && !self.confirmed) command = { type: 'confirmRole', payload: {} };
   const selection=filterTeamSelection(game,ui.selectedIds??[]);
   const team=missionTeamRules(game);

@@ -37,6 +37,7 @@ export function toggleSetting(settings: Settings, key: keyof Settings): Settings
     return { ...settings, playerCount, anonymousTeamVote: defaultAnonymousTeamVote(playerCount) };
   }
   if (key === 'captainMode') return { ...settings, captainMode: settings.captainMode === 'seat_order' ? 'random_order' : 'seat_order' };
+  if (key === 'discussionMode') return { ...settings, discussionMode: settings.discussionMode === 'ordered' ? 'free' : 'ordered' };
   if (key === 'rejectionScope') return { ...settings, rejectionScope: settings.rejectionScope === 'game' ? 'mission' : 'game' };
   if (key === 'anonymousTeamVote' || key === 'ladyEnabled' || key === 'earlyAssassinationEnabled' || key === 'voiceChatEnabled' || key === 'autoRevealRoleEnabled' || key === 'treasuresEnabled')
     return { ...settings, [key]: !settings[key] };
@@ -46,6 +47,7 @@ export function toggleSetting(settings: Settings, key: keyof Settings): Settings
 export const settingOptions = {
  preferenceMode:preferenceModeOptions,
  captainMode:[['seat_order','按座位循环'],['random_order','开局打乱一次，整局循环']],
+ discussionMode:[['free','全员自由讨论'],['ordered','麦序论道（按队长方向依次发言）']],
  rejectionScope:[['game','全局累计，5 次判负'],['mission','单次任务累计，5 次判负']],
  voiceChatEnabled:[['false','关闭（不影响微信语音）'],['true','开启（仅网页声网）']],
 } as const;
