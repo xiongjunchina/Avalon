@@ -238,7 +238,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     for (const node of nodes) if (!node.fixed&&node.id!=='home-duel') { node.y -= scroll; node.clipTop = modeY + (nav?28:32) + 2; node.clipBottom = bottom; }
     return { nodes, maxScroll, contentTop: top, contentBottom: bottom };
   }
-  add('button', web.backId ?? (web.page === 'table' ? web.practice ? 'exitPractice' : 'leave' : web.page === 'setup' ? 'cancelSettings' : 'back'), '‹', pad, top, 34, 36, { fixed: true });
+  add('button', web.backId ?? (web.page === 'table' ? web.practice ? 'exitPractice' : 'leave' : web.page === 'setup' ? 'cancelSettings' : 'back'), '‹', pad, top, 34, 36, { fixed: true, skin: 'nav-back' });
   add('label', 'page-title', web.page === 'table' ? '嘻游 · 谁是真悟空' : model.title, 58, top, w - 120, 36, { fixed: true });
   if (web.page === 'table' && web.room) {
     nodes.length = 0;
@@ -255,21 +255,21 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     // Reserve the utility row before spending spare height on the header.
     const tableHeight=game?openingSpace(game,w-24,tableBottom-barY):tableBottom-barY;
     const shortBar=!!game&&w<560&&tableHeight<550;
-    const barH=game?(shortBar?36:44):30;
+    const barH=game&&!shortBar?44:36;
     const barX=w<360?10:12,barRight=w-barX;
     const toolW=game?(w<360?36:w<390?43:w<560?48:68):(w<360?40:48),gap=w<360?3:5;
     const toolFont=w<360?12:13;
     // Keep the rightmost corners inside the curved end of the toolbar.
     const toolsX=barRight-(game||nav?10:9)-tools.length*toolW-(tools.length-1)*gap;
-    const backSize=game?32:w<360?24:26,roomGap=w<360?4:6;
-    const roomX=barX+(game?46:4+backSize+roomGap);
+    const roomGap=w<360?4:6;
+    const roomX=barX+46;
     const infoSpace=toolsX-roomX-roomGap;
     const roomWidth=game?infoSpace:Math.min(124,infoSpace);
     const roomTitle=web.practice?'幻境演练':'房号 '+room.code;
     const compactRoom=!web.practice&&(measureWebText('房号 ',11,'sans','700')+measureWebText(room.code,11,'mono','700'))>roomWidth-16;
     add('panel','table-toolbar-frame','',barX,barY,barRight-barX,barH,{fixed:true,skin:'table-toolbar-frame'});
-    add('button',web.practice?'exitPractice':'leave','↶',barX+(game?6:4),barY+(barH-backSize)/2,backSize,backSize,
-      {fixed:true,badge:'table-toolbar',skin:game?'match-back':undefined});
+    add('button',web.practice?'exitPractice':'leave','↶',barX+6,barY+(barH-32)/2,32,32,
+      {fixed:true,badge:'table-toolbar',skin:'nav-back'});
     const seat=web.practice?room.members.find(m=>m.id===web.user?.id)?.seat:undefined;
     add(web.practice?'label':'button',web.practice?'practice-info':'copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{
       fixed:true,badge:web.practice?undefined:'table-toolbar',skin:game?'match-id':compactRoom?'table-compact-room':undefined,

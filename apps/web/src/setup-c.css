@@ -3,9 +3,8 @@
 .setup-c *, .setup-c *::before, .setup-c *::after { box-sizing:border-box; }
 .app-shell .setup-c button { width:auto; margin:0; min-width:0; letter-spacing:0; white-space:nowrap; text-decoration:none; font-family:var(--sans); }
 .app-shell .setup-c :is(h1,h2,h3,p) { margin:0; letter-spacing:0; }
-.app-shell .setup-c-nav { display:grid; grid-template-columns:38px 1fr auto; align-items:center; gap:8px; min-height:42px; padding:0; background:none; border:0; }
+.app-shell .setup-c-nav { display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:8px; min-height:42px; padding:0; background:none; border:0; }
 .app-shell .setup-c-nav h1 { text-align:center; font:600 21px/1.35 var(--display,var(--sans)); color:#831843; text-shadow:0 1px 2px #fff7df; }
-.app-shell .setup-c-nav .setup-c-back { width:36px; height:36px; min-height:36px; border-radius:50%; padding:0; background:linear-gradient(#fffdf2,#f5e7c3); color:#78350f; border:1px solid #ccb16a; font-size:27px; line-height:1; }
 .app-shell .setup-c-tools { display:flex; align-items:center; gap:5px; min-width:0; }
 .app-shell .setup-c-tools>button { width:36px; height:36px; min-height:36px; border:1px solid #ccb16a; border-radius:50%; padding:0; background:#173d4b; color:#fff9e7; font:700 12px/1 var(--sans); display:grid; place-content:center; }
 .app-shell .setup-c-tools .sound-button { background:#fffaf0; color:#78350f; }

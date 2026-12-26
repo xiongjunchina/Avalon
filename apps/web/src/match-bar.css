@@ -7,15 +7,9 @@
   background:linear-gradient(#fffef8,#f8efd7); box-shadow:0 2px 5px #6d3f132e;
 }
 .match-bar > .room-top-left { display:contents; }
-.match-bar button.match-back, .match-bar button.match-info {
+.match-bar button.match-info {
   display:flex; justify-content:center; padding:0; margin:0; height:44px; min-height:44px;
   background:transparent; border:0; text-shadow:none; box-shadow:none; letter-spacing:0;
-}
-.match-bar button.match-back { align-items:center; flex:0 0 44px; min-width:44px; border-radius:50%; }
-.match-bar .match-back-icon {
-  width:32px; height:32px; padding:3px; box-sizing:border-box; border-radius:50%;
-  color:#fffdf2; background:linear-gradient(#bc691c,#89440d); border:1px solid #e4b04f;
-  box-shadow:0 2px 4px #73390848;
 }
 .match-bar button.match-info {
   flex:1; flex-direction:column; align-items:flex-start; white-space:nowrap; min-width:0;

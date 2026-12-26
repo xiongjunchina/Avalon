@@ -51,7 +51,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   const adminReplay=!!doc.adminReplay;
   const modal=!!doc.modal,roomLocked=Boolean(doc.kind==='settings'&&doc.activeTab==='room'&&doc.settingsLocked),width=adminReplay?Math.min(v.width-24,720):doc.kind==='art'?Math.min(v.width-32,v.width*.92,480):drawer?v.width:adminFriends?Math.min(v.width-40,500):sound?Math.min(v.width-44,420):modal?Math.min(doc.kind==='treasures'?v.width*.92:v.width-20,doc.kind==='guanyin-window'?450:doc.kind==='private-notice'?(doc.noticeKind==='jingu'?380:420):doc.kind==='treasures'?440:doc.kind==='identity'?500:doc.kind==='vote'?520:570):v.width;
   const ox=(v.width-width)/2, pad=modal?(adminReplay?17:doc.profileEditing?17:doc.kind==='abort-confirm'?(v.width<=380?17:23):doc.kind==='guanyin-window'?17:doc.kind==='private-notice'?(doc.noticeKind==='bell'?21:doc.noticeKind==='jingu'?(v.width<=360?17:23):v.width<=360?15:1+clamp(16,v.width*.04,24)):doc.kind==='art'?22:adminFriends?19:doc.kind==='treasures'?17:auth?21:doc.kind==='presets'&&doc.presetEditing?21:sound?23:social?socialPad:doc.kind==='vote'?18:doc.kind==='report'?19:doc.kind==='special-editor'||doc.kind==='code-editor'?19:doc.kind==='history'?17:15):doc.kind==='guide'||doc.kind==='guide-role'?12:doc.kind==='replay'?31:18, x=ox+pad, w=width-pad*2;
-  const top=['privacy','account','presets','history'].includes(doc.kind)&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
+  const playerReplay=doc.kind==='replay'&&!adminReplay;
+  const top=(playerReplay||['privacy','account','presets','history'].includes(doc.kind))&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
   let replayRoundEnd=0;
   let y=modal?(adminFriends?19:doc.kind==='treasures'?17:auth?21:sound?23:social?socialPad:doc.kind==='history'?17:13):18, headerH=39, footerH=0, bodyStart=0, bodyEnd=0;
   const add=(kind:WebNode['kind'],id:string,text:string,px:number,py:number,pw:number,ph:number,props:Partial<WebNode>={})=>{const n:WebNode={kind,id,text,x:px,y:py,width:pw,height:ph,skin:kind==='button'?'button':kind==='label'?'text':'surface',...props};nodes.push(n);return n;};
@@ -406,10 +407,11 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(d.notice){const n=txt('codeEditor-notice',d.notice,y,13,{tone:'green'});y+=n.height+13;}for(const n of nodes)n.fontFace='system';bodyEnd=y;
   }else if(doc.kind==='admin'){
     panel('admin-header',0,80.59375,'admin-header',0,v.width);
-    txt('admin-title','⛩️ 法坛中枢',8,16,{fontFace:'display',tone:'gold'},18,200);
-    add('label','admin-status','● 系统正常',v.width-88,10,72,21,{skin:'admin-status',fontSize:11});
-    const toolW=[94.625,81.765625,69.625],toolText=['🔄 刷新数据','‹ 返回大厅','🚪 登出'],toolIds=['admin:refresh','back','admin:logout'];let tx=(v.width-262.015625)/2;
-    toolIds.forEach((id,i)=>{button(id,toolText[i]!,41.59375,{skin:'admin-tool',fontSize:12.5,tone:i===2?'red':undefined},tx,toolW[i],28);tx+=toolW[i]!+8;});
+    button('back','返回大厅',0,{skin:'nav-back'},8,44,44);
+    txt('admin-title','⛩️ 法坛中枢',10,16,{fontFace:'display',tone:'gold',lineHeight:24},56,v.width-150);
+    add('label','admin-status','● 系统正常',v.width-88,11,72,21,{skin:'admin-status',fontSize:11});
+    button('admin:refresh','🔄 刷新数据',44,{skin:'admin-tool',fontSize:12.5},v.width/2-86,94,28);
+    button('admin:logout','🚪 登出',44,{skin:'admin-tool',fontSize:12.5,tone:'red'},v.width/2+16,70,28);
     // The web admin header stays pinned while the navigation and cards scroll.
     for(const node of nodes)node.fixed=true;
     const tabs=[['page:overview','📊 运营看板'],['page:settings','⚙️ 运营策略'],['page:users','👥 仙友用户 ('+(doc.adminUserTotal??0)+')'],['page:rooms','🏛️ 法坛对局 ('+(doc.adminRooms?.length??0)+')'],['page:codes','🎟️ 兑换码 ('+(doc.adminCodes?.length??0)+')'],['page:reviews','🛡️ 内容审核'],['page:special','专属房与靓号']];
@@ -1127,16 +1129,21 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   } else {
     // Full pages share the original web header, sections and input/card primitives.
     const title=doc.kind==='account'||doc.kind==='presets'?'取经功果':doc.kind==='guide'||doc.kind==='guide-role'?'嘻游识妖谱':model.title;
-    if(!modal&&!['account','presets','guide','guide-role'].includes(doc.kind)&&!(doc.kind==='settings'&&doc.activeTab==='setup')){add('label','page-title',title,x,doc.kind==='replay'?39:y,w,doc.kind==='replay'?71:54,{skin:doc.kind==='replay'?'replay-heading':'page-heading',fontSize:doc.kind==='replay'?30:26,fontFace:'display',align:doc.kind==='replay'?'left':'center'});y+=72;}
+    if(!modal&&!playerReplay&&!['account','presets','guide','guide-role'].includes(doc.kind)&&!(doc.kind==='settings'&&doc.activeTab==='setup')){
+      add('label','page-title',title,x,y,w,54,{skin:'page-heading',fontSize:26,fontFace:'display',align:'center'});y+=72;
+    }
     if(doc.kind==='account'||doc.kind==='presets') {
       y=18;
-      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,150+profileExtra,'account-profile');
-      add('portrait','account-avatar',user.nickname,x+12,y+36,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
-      txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
-      add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'system',weight:'400',lines:nameLines,lineHeight:30,align:'left'});
-      button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
-      txt('account-help','ID 公开，换设备用 ID 和口令登录。',y+74+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
-      button('switch','🚪 更换身份',y+100+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+100+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=160+profileExtra;
+      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);
+      panel('account-profile',y,126+profileExtra,'account-profile');
+      button('back','返回原页面',y+4,{skin:'nav-back'},x+5,44,44);
+      txt('account-kicker','我的取经手记',y+13,16,{tone:'gold',weight:'700',lineHeight:26},x+53,w-155);
+      button('switch','🚪 更换身份',y+9,{skin:'pill',fontSize:12},x+w-98,88,34);
+      add('portrait','account-avatar',user.nickname,x+12,y+54,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
+      add('label','account-name',user.nickname,x+78,y+52,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'system',weight:'400',lines:nameLines,lineHeight:30,align:'left'});
+      button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+55+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
+      txt('account-help','ID 公开，换设备用 ID 和口令登录。',y+87+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
+      y+=136+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
       button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,doc.roomPreset?w:(w-8)/2,40);
       if(!doc.roomPreset)button('privacy:open','隐私与注销',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);
@@ -1272,14 +1279,14 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     } else if(doc.kind==='chat') {
       const noticeLines=wrapText(CHAT_CONTENT_SAFETY_NOTICE,w-16,t=>measure(t,11)),noticeH=noticeLines.length*16.5+8;
       const sheetTop=y,sheetH=Math.min(540,available-2*socialPad-26),headH=60;
-      button('page:friends','‹ 返回',y+8,{skin:'direct-back'},x,58,40);
+      button('page:friends','‹ 返回',y+6,{skin:'nav-back'},x,44,44);
       const f=doc.chatFriend;
       if(f){
-        add('portrait','direct-friend','',x+66,y+9,36,36,{skin:'direct-avatar',image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png'});
-        txt('direct-name',f.nickname,y+6,15,{fontFace:'system',weight:'400',lines:[f.nickname],lineHeight:20},x+110,w-156);
-        txt('direct-status',f.online?'在线':'离线',y+27,11.5,{tone:'muted',lineHeight:17},x+110,w-156);
+        add('portrait','direct-friend','',x+50,y+9,36,36,{skin:'direct-avatar',image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png'});
+        txt('direct-name',f.nickname,y+6,15,{fontFace:'system',weight:'400',lines:[f.nickname],lineHeight:20},x+94,w-140);
+        txt('direct-status',f.online?'在线':'离线',y+27,11.5,{tone:'muted',lineHeight:17},x+94,w-140);
       }
-      button('refresh:direct','↻',y+8,{skin:'direct-back'},x+w-40,40,40);
+      button('refresh:direct','↻',y+8,{skin:'direct-refresh'},x+w-40,40,40);
       add('label','direct-rule','',x,y+headH-1,w,1,{skin:'rule'});y+=headH;
       const streamTop=y,streamBottom=sheetTop+sheetH-102-noticeH;
       let messageY=streamTop+10,previousTime=0;const messageStart=nodes.length;
@@ -1313,7 +1320,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     } else if(doc.kind==='guide'||doc.kind==='guide-role') {
       y=14;
       panel('guide-toolbar',y,50,'card');
-      button('back','返回',y+5,{skin:'pill',fixed:true,fontSize:12},x+4,38,40);
+      button('back','返回',y+5,{skin:'nav-back',fixed:true},x+4,38,40);
       button('guide:rules','规则',y+5,{skin:'pill',fixed:true,fontSize:12,selected:doc.activeTab!=='roles'},x+46,42,40);
       button('guide:roles','角色',y+5,{skin:'pill',fixed:true,fontSize:12,selected:doc.activeTab==='roles'},x+92,42,40);
       button('guide:chapters','章节跳转 ▾',y+5,{skin:'input',fixed:true,fontSize:12},x+138,Math.max(40,w-194),40);
@@ -1411,7 +1418,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(doc.activeTab==='setup'&&doc.settings){
         const settings=doc.settings,roster=buildSetupRoster(settings),isRoster=doc.setupTab==='roster';
         const setupTitle='开启'+(settings.brawlModeEnabled?'乱斗':'')+(settings.voiceChatEnabled?'语音房':'常规房'),toolsW=76,backW=36,titleW=v.width-32-backW-toolsW-16;
-        y=8;button('cancelSettings','‹',y,{skin:'setup-back',fontSize:28},16,backW,36);button('sound','♫',y+2,{skin:'pill'},v.width-16-toolsW,32,32);button('guide','规则',y+2,{skin:'pill',fontSize:12},v.width-54,38,32);
+        y=8;button('cancelSettings','‹',y,{skin:'nav-back'},16,backW,36);button('sound','♫',y+2,{skin:'pill'},v.width-16-toolsW,32,32);button('guide','规则',y+2,{skin:'pill',fontSize:12},v.width-54,38,32);
         add('label','setup-title',setupTitle,16+backW+8,y,titleW,36,{skin:'text',fontSize:18,fontFace:'display',weight:'600',lines:[setupTitle],lineHeight:36,tone:'gold',align:'center'});y+=44;
         const gap=8,half=(w-gap)/2;
         for(const [left,right] of [[['gameMode:classic','经典模式',!settings.brawlModeEnabled],['gameMode:brawl','仙魔大乱斗',settings.brawlModeEnabled]],[['setup:offline','线下常规房',!settings.voiceChatEnabled],['setup:web','远端语音房',settings.voiceChatEnabled]]] as const){
@@ -1466,18 +1473,24 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     }
     else if(doc.kind==='replay'&&doc.replay){
       const g=doc.replay,name=(id:string)=>{const p=g.players.find(p=>p.id===id);return p?p.seat+' 号 '+p.nickname:'未知成员';};
-      y=adminReplay?(v.width>=430?70:77):124;const replayFrame=panel('replay-frame',22,1,'guide-section',13,v.width-26);nodes.splice(nodes.indexOf(replayFrame),1);nodes.unshift(replayFrame);if(adminReplay)nodes.splice(nodes.indexOf(replayFrame),1);
-      if(!adminReplay)button(model.web?.backId??'back','返回记录',47,{skin:'pill',fixed:true,fontSize:14},x+w-102,94,48);
+      const replayFrame=adminReplay?undefined:panel('replay-frame',0,1,'guide-section',13,v.width-26);
       const favRow=model.rows.find(r=>r.id==='favorite');
-      if(favRow){
-        button(favRow.id,favRow.text,y-.5,{skin:'pill'},x,90,45);
-        button('copyReplayId:'+g.id,'复制编号',y-.5,{skin:'pill',fontSize:13},x+98,100,45);
+      if(adminReplay){
+        y=v.width>=430?70:77;
+        if(favRow)button(favRow.id,favRow.text,y-.5,{skin:'pill'},x,90,45);
+        button('copyReplayId:'+g.id,favRow?'复制编号':'复制对局编号',y-.5,{skin:'pill',fontSize:13},favRow?x+98:x,favRow?100:110,45);
         y+=50;
       }else{
-        button('copyReplayId:'+g.id,'复制对局编号',y-.5,{skin:'pill',fontSize:13},x,110,45);
-        y+=50;
+        // A single sticky row below the capsule leaves the result and the roster unobstructed.
+        const actionW=v.width<360?64:78,right=v.width-20;
+        const copyX=right-actionW-(favRow?actionW+6:0);
+        add('panel','replay-toolbar','',13,0,v.width-26,52,{skin:'reading-sheet',fixed:true});
+        button(model.web?.backId??'back','返回记录',4,{skin:'nav-back',fixed:true},16,44,44);
+        txt('replay-title',title,12,v.width<360?17:19,{fontFace:'display',tone:'gold',lineHeight:28,fixed:true},64,copyX-68);
+        button('copyReplayId:'+g.id,'复制编号',8,{skin:'pill',fontSize:12,fixed:true},copyX,actionW,36);
+        if(favRow)button(favRow.id,favRow.text,8,{skin:'pill',fontSize:12,fixed:true},right-actionW,actionW,36);
+        y=62;
       }
-      if(!adminReplay)y+=8;
       const myOutcome=g.result.winner===null?'中断':g.result.winner===g.self.team?'你赢了':'你输了';
       panel('replay-result-panel',y,adminReplay?118:102,adminReplay?'admin-replay-result':'replay-hero');
       txt('replay-result',g.result.winner===null?'本局中断':g.result.winner==='blue'?'蓝方获胜':'红方获胜',y+(adminReplay?15:12),adminReplay?25:22,{fontFace:'display',tone:g.result.winner==='blue'?'blue':g.result.winner==='red'?'red':'gold',align:'center',lineHeight:adminReplay?25:28},x+(adminReplay?15:16),w-(adminReplay?30:32));
@@ -1546,7 +1559,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const privacy=txt('replay-privacy','仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。',y+15,16,{lineHeight:28,tone:'muted',emphasis:[{text:'仅本局参与者可看。',color:theme.goldInk}]},x+31,w-62),notice=panel('replay-privacy-frame',y,privacy.height+30,'replay-notice',x+12,w-24);nodes.splice(nodes.indexOf(notice),1);nodes.splice(nodes.indexOf(privacy),0,notice);y+=notice.height+28;metadata.height=y-metadata.y;
       }y+=8;
 
-      if(doc.user){const hint=txt('replay-favorite-hint','收藏仅自己可见，取消后仍保留记录。',y,12,{lineHeight:18,tone:'muted'});y+=hint.height+10;}replayFrame.height=y-4;
+      if(doc.user){const hint=txt('replay-favorite-hint','收藏仅自己可见，取消后仍保留记录。',y,12,{lineHeight:18,tone:'muted'});y+=hint.height+10;}if(replayFrame)replayFrame.height=y+8;
     }
     else {
       if(model.subtitle)para('subtitle',model.subtitle,13);
@@ -1555,7 +1568,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         else if(/^(user:|room:|game:|code:)/.test(r.id)){button(r.id,r.text,y,{skin:'table-row',fontSize:12});y+=52;}
         else {button(r.id,r.text,y,{skin:/^(search|input|codeDraft:)/.test(r.id)?'input':'button',tone:/^(delete|ban|cleanup)/.test(r.id)?'red':undefined});y+=50;}
       }
-      button(model.web!.backId??'back','返回原页面',y,{skin:'pill'});y+=50;
+      button(model.web!.backId??'back','返回原页面',y,{skin:'nav-back'},x,44,44);y+=50;
     }
     bodyEnd=y;
   }
@@ -1612,11 +1625,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   }
   const maxScroll=Math.max(0,y+(doc.kind==='settings'&&doc.activeTab==='setup'?18:doc.kind==='guide'&&doc.activeTab!=='roles'?6:doc.kind==='guide'||doc.kind==='guide-role'?12:doc.kind==='account'&&['history','favorites'].includes(doc.activeTab??'')?8:doc.kind==='admin'?36:doc.kind==='replay'?39:40)-available),scroll=Math.min(model.scroll??0,maxScroll);
   if(doc.kind==='replay'){
-    const heading=nodes.find(n=>n.id==='page-title'),back=nodes.find(n=>n.id===(model.web?.backId??'back')&&n.kind==='button'),nav=nodes.find(n=>n.id==='round-navigation');
-    if(heading){heading.fixed=true;heading.y=Math.max(0,heading.y-scroll);if(back){back.fixed=true;back.y=heading.y+8;}}
-    if(nav){const originalY=nav.y,stuckY=Math.max(72,originalY-scroll);nav.fixed=true;nav.y=stuckY;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.fixed=true;n.y=stuckY+n.y-originalY;}}
+    const nav=nodes.find(n=>n.id==='round-navigation');
+    if(nav){const originalY=nav.y,stuckY=Math.max(54,originalY-scroll);nav.fixed=true;nav.y=stuckY;for(const n of nodes.filter(n=>n.id.startsWith('round-jump:'))){n.fixed=true;n.y=stuckY+n.y-originalY;}}
   }
-  for(const node of nodes){node.y+=top-(node.fixed?(['guide','guide-role'].includes(doc.kind)?Math.min(scroll,14):0):scroll);node.clipTop=doc.kind==='admin'&&!node.fixed?top+80.59375:doc.kind==='replay'&&!node.fixed&&node.id!=='replay-frame'?top+Math.max(0,39-scroll)+71:top;node.clipBottom=bottom;}
+  for(const node of nodes){node.y+=top-(node.fixed?(['guide','guide-role'].includes(doc.kind)?Math.min(scroll,14):0):scroll);node.clipTop=doc.kind==='admin'&&!node.fixed?top+80.59375:doc.kind==='replay'&&!node.fixed&&node.id!=='replay-frame'?top+52:top;node.clipBottom=bottom;}
   if(doc.kind!=='passphrase')feedback.slice(0,1).forEach(r=>add('button',r.id==='error'?'error':'dismissFeedback',r.text,18,top+58,v.width-36,56,{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12}));
   appendSettingChoices();
   return {nodes,maxScroll,contentTop:top,contentBottom:bottom};

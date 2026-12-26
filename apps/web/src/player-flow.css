@@ -501,7 +501,7 @@ main.app-shell.is-live-table { --table-gap: 8px; }
   box-shadow: 0 2px 6px rgba(153, 27, 27, 0.35) !important;
 }
 .guide-flow .guide-controls { display: flex; align-items: center; gap: 6px; }
-.guide-controls > button {
+.guide-controls > button.secondary {
   flex: 0 0 auto;
   width: auto;
   height: 38px;
@@ -517,20 +517,11 @@ main.app-shell.is-live-table { --table-gap: 8px; }
   border-radius: 10px !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06) !important;
 }
-.guide-controls > button:hover:not(:disabled) {
+.guide-controls > button.secondary:hover:not(:disabled) {
   background: #fef3c7 !important;
   color: #831843 !important;
   border-color: #831843 !important;
 }
-.guide-controls > button.guide-back-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  min-width: 38px;
-  padding: 0;
-}
-.guide-controls > button.guide-back-icon-btn svg { display: block; color: #78350f; }
 .guide-controls .guide-nav { flex: 0 0 auto; display: flex; gap: 4px; margin: 0; }
 .guide-controls .guide-nav > button {
   flex: 0 0 auto;
@@ -567,6 +558,11 @@ main.app-shell.is-live-table { --table-gap: 8px; }
   border-radius: 10px !important;
   font: 700 12.5px/1.4 var(--sans);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05) !important;
+}
+@media (max-width: 390px) {
+  .guide-flow .guide-controls { gap: 4px; }
+  .guide-controls .guide-nav > button, .guide-controls > button.secondary { padding-inline: 5px; }
+  .guide-controls .guide-chapter-select { padding-inline: 3px; }
 }
 .guide-flow .guide-heading {
   padding: 14px 16px !important;

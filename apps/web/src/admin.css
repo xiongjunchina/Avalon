@@ -3,7 +3,7 @@
    ========================================================================== */
 
 /* 1. Isolation Reset: Neutralize global style.css button pollution */
-.admin-viewport button {
+.admin-viewport button:where(:not(.nav-back)) {
   width: auto !important;
   min-height: unset !important;
   margin-top: 0 !important;
@@ -31,6 +31,7 @@
   box-sizing: border-box;
 }
 .admin-login-card {
+  position: relative;
   width: 100%;
   max-width: 420px;
   background: rgba(18, 24, 38, 0.94);
@@ -42,6 +43,7 @@
   backdrop-filter: blur(16px);
   box-sizing: border-box;
 }
+.admin-login-card > .nav-back { position: absolute; top: 10px; left: 10px; }
 .admin-login-emblem {
   font-size: 38px;
   margin-bottom: 10px;

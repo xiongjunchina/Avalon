@@ -63,6 +63,18 @@ test('back controls paint exactly inside their layout boxes without stretching i
  }
 });
 
+test('navigation paints a centred 32px circle with an independent 44px touch target',()=>{
+ const model:ScreenModel={title:'测试',rows:[],web:{page:'sheet'}};
+ for(const [w,h] of [[32,32],[38,40],[44,44]] as const){
+  const node:WebNode={id:'back',kind:'button',text:'返回',skin:'nav-back',x:16,y:100,width:w,height:h,fixed:true};
+  const recorded=recordingCanvas();
+  const hits=renderScreen(model,recorded.canvas,{width:390,height:844,top:44,bottom:34},undefined,{nodes:[node],maxScroll:0,contentTop:44,contentBottom:810});
+  assert.deepEqual(recorded.labels,[]);
+  assert.deepEqual(recorded.fills,[{x:node.x+w/2-15.5,y:node.y+h/2-15.5,width:31,height:31}]);
+  assert.equal(hitTest(hits,node.x+w/2-21,node.y+h/2+21)?.id,'back');
+ }
+});
+
 test('lobby, live game, practice and setup keep back controls within their core header geometry',()=>{
  const {user,room}=parityFixture('game',10);
  const live=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
@@ -72,12 +84,14 @@ test('lobby, live game, practice and setup keep back controls within their core 
   const viewport:SafeViewport={width,height:width===320?568:932,top:88,bottom:34};
   for(const model of [waiting,live,practice]){
    const {nodes}=layoutWebScreen(model,viewport),frame=nodes.find(n=>n.id==='table-toolbar-frame')!,back=nodes.find(n=>n.id===(model.web!.practice?'exitPractice':'leave'))!;
+   assert.equal(back.skin,'nav-back');
    assert.equal(back.width,back.height);
    assert.ok(back.x>=frame.x&&back.x+back.width<=frame.x+frame.width);
    assert.ok(back.y>=frame.y&&back.y+back.height<=frame.y+frame.height);
   }
   const setup=settingsScreen(room.settings);setup.web={page:'setup',document:{kind:'settings',settings:room.settings,activeTab:'setup'}};
   const {nodes}=layoutWebScreen(setup,viewport),back=nodes.find(n=>n.id==='cancelSettings')!,title=nodes.find(n=>n.id==='setup-title')!;
+  assert.equal(back.skin,'nav-back');
   assert.equal(back.width,back.height);assert.ok(back.width>=36);
   assert.ok(back.x+back.width<title.x,'heading wraps without shrinking the back control');
  }
@@ -147,7 +161,7 @@ test('match header keeps the amber back target clear of the room info and four e
    model.web!.practice=practice;
    const viewport={width,height,top:88,bottom:34};
    const layout=layoutWebScreen(model,viewport);
-   const back=layout.nodes.find(n=>n.skin==='match-back')!;
+   const back=layout.nodes.find(n=>n.skin==='nav-back')!;
    const info=layout.nodes.find(n=>n.skin==='match-id')!;
    const tools=layout.nodes.filter(n=>n.skin==='match-tool');
    assert.equal(back.width,32);

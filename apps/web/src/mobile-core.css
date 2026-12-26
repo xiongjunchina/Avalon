@@ -181,11 +181,10 @@ html.game-arena-page::-webkit-scrollbar { width: 0; height: 0; }
   main.app-shell.is-live-table { --table-gap: 3px !important; padding: 4px 8px max(8px,env(safe-area-inset-bottom)) !important; }
   .is-live-table .room-table-screen,
   .is-live-table .table-game-screen.game-play-priority { gap: 3px !important; }
-  .is-live-table .room-top-bar { min-height: 36px !important; height: 36px !important; padding: 2px 5px !important; gap: 4px !important; }
+  .is-live-table .room-top-bar { min-height: 46px !important; height: 46px !important; padding: 0 5px 0 0 !important; gap: 4px !important; }
   .is-live-table .room-top-bar .room-top-left { gap: 3px !important; min-width: 0 !important; }
   .is-live-table .room-top-bar .room-top-right { gap: 3px !important; flex: 0 0 auto !important; }
   .is-live-table .room-top-bar .table-top-title { display: none !important; }
-  .is-live-table .room-top-bar .a2-exit-circle-btn,
   .is-live-table .room-top-bar .sound-button { width: 28px !important; min-width: 28px !important; max-width: 28px !important; height: 28px !important; min-height: 28px !important; flex: 0 0 28px !important; padding: 3px !important; }
   .is-live-table .room-top-bar .tool-pill { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; height: 28px !important; min-height: 28px !important; padding: 3px 5px !important; margin: 0 !important; font-size: 10.5px !important; gap: 0 !important; }
   .is-live-table .room-top-bar .room-code-badge { width: auto !important; min-width: 0 !important; max-width: 100px !important; padding: 1px 4px !important; }

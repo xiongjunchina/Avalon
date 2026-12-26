@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton';
 import { assetUrl } from './deployment';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { usePageSound } from './audio-interactions';
@@ -724,17 +725,7 @@ export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => 
         </div>
 
         <div className="guide-controls">
-          <button
-            type="button"
-            className="secondary guide-back-icon-btn"
-            aria-label="返回原页面"
-            title="返回原页面"
-            onClick={onBack}
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
+          <BackButton label="返回原页面" onClick={onBack} />
           <nav className="guide-nav" aria-label="说明分类">
             <button type="button" className="secondary" aria-label="角色介绍" aria-pressed={section === 'roles'} onClick={() => changeSection('roles')}>角色</button>
             <button type="button" className="secondary" aria-label="游戏规则" aria-pressed={section === 'rules'} onClick={() => changeSection('rules')}>规则</button>

@@ -25,9 +25,8 @@
 }
 .account-flow button.secondary:hover:not(:disabled), .account-flow button.text-button:hover:not(:disabled) { color: #35271f; background: #eee0c7; }
 .account-flow :focus-visible { outline: 3px solid #81540f; outline-offset: 2px; }
-.account-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: linear-gradient(180deg, rgba(255, 252, 243, 0.98) 0%, rgba(248, 239, 222, 0.94) 100%); border-bottom: 1.5px solid #d4af37; color: #831843; }
+.account-topline { display: flex; align-items: center; gap: 5px; padding: 5px 12px 5px 6px; background: linear-gradient(180deg, rgba(255, 252, 243, 0.98) 0%, rgba(248, 239, 222, 0.94) 100%); border-bottom: 1.5px solid #d4af37; color: #831843; }
 .account-topline > span { font: 700 18px/1.5 var(--display); letter-spacing: 1px; color: #831843; }
-.account-flow .account-topline button { min-height: 34px; width: auto; padding: 4px 10px; margin: 0; background: #fdf8eb; color: #451a03; border: 1.2px solid #d4af37; border-radius: 999px; font-size: 13px; font-weight: 700; }
 .account-flow .profile-bar { display: flex; position: relative; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 12px 0; padding: 12px 14px; border: 1.3px solid #d4af37; border-radius: 12px; background: linear-gradient(135deg, rgba(255, 252, 243, 0.98) 0%, rgba(247, 238, 218, 0.96) 100%); color: #241208; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16); }
 .account-flow .profile-heading { flex: 1; margin: 0; gap: 12px; min-width: 0; }
 .account-flow .profile-heading > div { padding: 0; }

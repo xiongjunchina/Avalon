@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parityFixture } from '../scripts/parity-fixture.js';
+import { replayScreen } from '../src/screens/replay.js';
+import { parityFixture, parityPlayerData } from '../scripts/parity-fixture.js';
 import { guideScreen } from '../src/screens/guide.js';
 import { lobbyScreen } from '../src/screens/lobby.js';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
@@ -69,10 +70,21 @@ test('desktop native document headers remain aligned to the centred 720 pixel co
   }
 });
 
-test('native back controls replace their pre-wrapped action text as well as their label',()=>{
-  for(const model of [guideScreen(undefined,'rules',false,false,0,true),fixtures().tools]){
-    const back=layoutWebScreen(model,viewport(393)).nodes.find(n=>n.fixed&&n.kind==='button'&&n.text==='‹')!;
-    assert.ok(back);assert.deepEqual(back.lines,['‹']);
+test('navigation uses the amber icon while modal and artwork dismissals keep their own controls',()=>{
+  for(const width of [320,393,430,1280]){
+    const v=viewport(width);
+    for(const [name,model] of Object.entries(fixtures())){
+      const controls=layoutWebScreen(model,v).nodes.filter(n=>n.fixed&&n.kind==='button');
+      const back=controls.filter(n=>n.skin==='nav-back');
+      if(name==='tools'||name==='brawlArt'){
+        const dismiss=controls.find(n=>n.id===model.web!.backId);
+        assert.ok(dismiss && /关闭|返回法坛/.test(dismiss.text),name);
+        assert.equal(back.length,0,name);
+      } else {
+        assert.equal(back.length,1,name);
+        assert.ok(back[0]!.x+back[0]!.width<=v.menuButton!.left-56,name);
+      }
+    }
   }
 });
 
@@ -84,4 +96,28 @@ test('a changed capsule rectangle invalidates the cached geometry and keeps chap
   assert.equal(calls,2);
   const tabs=direct.nodes.filter(n=>n.fixed&&['guide:rules','guide:roles','guide:config'].includes(n.id));
   assert.ok(tabs.every(n=>n.y>=136),'tabs clear both the shorter capsule and the 32px navigation controls');
+});
+
+test('replay navigation, copy and favorite remain separate above results and sticky round tabs',()=>{
+  const replay=parityPlayerData().replay;
+  for(const [width,height] of [[320,568],[360,786],[390,844],[393,852],[412,915],[430,932],[1280,800]] as const){
+    const v={...viewport(width),height};
+    const model=replayScreen(replay,'page:history',true);
+    for(const scroll of [0,10000]){
+      const {nodes}=layoutWebScreen({...model,scroll},v);
+      const bar=nodes.find(n=>n.id==='replay-toolbar')!;
+      const controls=['page:history','replay-title','copyReplayId:'+replay.id,'favorite'].map(id=>nodes.find(n=>n.id===id)!);
+      const back=controls[0]!;
+      assert.ok(bar.y>=v.menuButton!.bottom+8);
+      assert.ok(back.skin==='nav-back'&&back.width>=44&&back.height>=44);
+      for(const [i,n] of controls.entries()){
+        assert.ok(n.fixed&&n.y>=bar.y&&n.y+n.height<=bar.y+bar.height,n.id);
+        assert.ok(n.x>=bar.x&&n.x+n.width<=bar.x+bar.width,n.id);
+        if(i)assert.ok(controls[i-1]!.x+controls[i-1]!.width<=n.x,n.id);
+      }
+      const result=nodes.find(n=>n.id==='replay-result-panel')!;
+      assert.ok((scroll?result.clipTop!:result.y)>=bar.y+bar.height);
+      for(const tab of nodes.filter(n=>n.id==='round-navigation'||n.id.startsWith('round-jump:')))assert.ok(tab.y>=bar.y+bar.height);
+    }
+  }
 });

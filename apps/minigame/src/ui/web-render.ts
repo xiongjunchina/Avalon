@@ -603,13 +603,6 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='battle-card-counts'){const values=n.text.split('|'),labels=values.map((value,i)=>(i?'失败牌':'成功牌')+' × '+value),widths=labels.map(label=>28+measureWebText(label,14,n.fontFace??'sans')),total=widths[0]!+widths[1]!+16;let px=cx-total/2;values.forEach((_,i)=>{const icon={...n,x:px,y:n.y,width:22,height:26};fill(ctx,icon,i?'#602a3755':'#76654055',5,i?'#da8d84':'#d6c298');image('symbols/'+(i?'red-identity':'blue-identity')+'.png',px+3,n.y+3,16,20);write(labels[i]!,px+28,cy,widths[i]!-28+.1,14,'left',family,'400',theme.text);px+=widths[i]!+16;});return;}
   if(n.skin==='round-jump'){fill(ctx,{...n,selected:false},n.selected?theme.panel:theme.background,24,n.selected?theme.border:theme.border);write(n.text,cx,cy,n.width-20,12,'center',sans,'600',theme.muted);return;}
   if(n.skin==='round-navigation'){fill(ctx,n,theme.background,10,theme.rule);return;}
-  if(n.skin==='replay-heading'){
-    fill(ctx,n,theme.background,12,'transparent');
-    // The native title already excludes the back button and the WeChat capsule.
-    const compact=n.lineHeight===32;
-    write(n.text,n.x+8,compact?cy:cy-8,n.width-(compact?16:110),compact?n.fontSize:30,'left',display);
-    return;
-  }
   if(n.skin==='replay-hero'){fill(ctx,n,theme.background,24,theme.border);return;}
   if(n.skin==='replay-captain'){circle(ctx,n.x+20,cy,21,theme.background,theme.border);image(n.image,n.x+1,cy-19,38,38,true);const title=(n.count??'')+'号 '+n.text;const tw=Math.min(n.width-52,measureWebText(title,14,'system','400')+12.1);fill(ctx,{...n,x:n.x+52,y:cy-11,width:tw,height:22},theme.background,999,theme.rule);write(title,n.x+58,cy,tw-12,14,'left',systemSans,'400',theme.goldInk);return;}
   if(n.skin==='replay-direction'){fill(ctx,{...n,width:68},'#f4d99c2e',999,'#f4d99c73');write('本轮领队',n.x+34,cy,50,12.5,'center',family,'700',theme.goldInk);write(n.text,n.x+76,cy,n.width-76,13.5,'left',family,'500',theme.blue);return;}
@@ -789,7 +782,6 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='vip-card'){fill(ctx,n,'#d4a35914',10,theme.rule);return;}
   if(n.skin==='vip-input'){fill(ctx,{...n,selected:false},theme.background,12,theme.rule);write(n.text,n.x+14,cy,n.width-28,n.selected?14:13,'left',sans,n.selected?'600':'400',n.selected?theme.goldInk:theme.muted);return;}
   if(n.skin==='vip-redeem'){ctx.save();if(n.disabled)ctx.globalAlpha=.4;else shadow(ctx,'#f5a62359',12,4);fill(ctx,n,n.disabled?theme.field:gradient(ctx,n,[theme.gold,'#e6a728','#c47c0b'],135),12,n.disabled?theme.rule:'#fff2b2');write(n.text,cx,cy,n.width-24,13.5,'center',sans,'700',n.disabled?theme.muted:'#2b0e01');ctx.restore();return;}
-  if(n.skin==='setup-back'){for(const [color,blur,dy] of [['#00000099',18,6],['#f5a62373',16,4]] as const){ctx.save();rect(ctx,n.x,n.y,n.width,n.height,24);ctx.rect(n.x-40,n.y-40,n.width+80,n.height+80);ctx.clip('evenodd');shadow(ctx,color,blur,dy);fill(ctx,n,'#000',24,'transparent');ctx.restore();}write(n.text,cx,cy,n.width,34,'center',sans,'700','#b89558');return;}
   if(n.skin==='profile-source'){ctx.font='700 11.5px '+sans;const lines=n.lines??[n.text],width=Math.min(n.width,Math.max(...lines.map(t=>ctx.measureText(t).width))+18);fill(ctx,{...n,width},theme.blueWash,999,'#6ef2ff73');lines.forEach((line,i)=>write(line,n.x+9,n.y+3+17.25*(i+.5),width-18,11.5,'left',sans,'700',theme.blue));return;}
   if(n.skin==='friend-code-card'){fill(ctx,n,gradient(ctx,n,paper,180),14,theme.rule);return;}
   if(n.skin==='friend-code-digits'){text(ctx,n.text,cx,cy,n.width,28,theme.goldInk,'center',monoFont,'700',3);return;}
@@ -927,7 +919,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     if(n.skin!=='invite-copy')fill(ctx,n,primary?'#854012':'#fffcf4',11,primary?'#854012':'#cfaf76');
     write(n.text,cx,cy,n.width-8,13,'center',sans,'600',primary?'#fffaf0':theme.goldInk);return;
   }
-  if(n.skin==='direct-back'){write(n.text,cx,cy,n.width-6,19,'center',sans,'500',theme.goldInk);return;}
+  if(n.skin==='direct-refresh'){write(n.text,cx,cy,n.width-6,19,'center',sans,'500',theme.goldInk);return;}
   if(n.skin==='direct-input'){fill(ctx,n,'#fffef9',12,theme.rule);write(n.text,n.x+12,cy,n.width-24,14,'left',sans,'400',n.selected?theme.text:theme.muted);return;}
   if(n.skin==='direct-send'){fill(ctx,n,n.disabled?'#eee5cf':'#854012',12,'transparent');write(n.text,cx,cy,n.width-12,14,'center',sans,'700',n.disabled?theme.muted:'#fffaf0');return;}
   if(n.skin==='direct-message'){
@@ -1044,7 +1036,10 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   box();write(n.text,cx,cy,n.width-12);
 }
 
-export function isNavigationControl(n:WebNode){return n.kind==='button'&&/^(?:[‹←↶]|[✕×]\s*关闭|返回|关闭|取消$)/.test(n.text)&&!['chat-handle','core-utility'].includes(n.skin??'')&&(n.skin!=='tool-action'||n.text==='‹');}
+export function isNavigationControl(n:WebNode){
+  if(n.skin==='nav-back')return true;
+  return n.kind==='button'&&/^(?:[‹←↶]|[✕×]\s*关闭|返回|关闭|取消$)/.test(n.text)&&!['chat-handle','core-utility'].includes(n.skin??'')&&(n.skin!=='tool-action'||n.text==='‹');
+}
 export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  if(!isNavigationControl(n))return n;const width=Math.max(44,n.width),height=Math.max(44,n.height);
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};
@@ -1068,12 +1063,13 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
   }
   // Scheme C: controls carry their own border; no second frame underneath.
   if(n.id==='action-dock'&&model.web?.room?.game)return;
-  if(n.skin==='match-back'){
+  if(n.skin==='nav-back'){
+    const icon={...n,x:n.x+(n.width-32)/2,y:n.y+(n.height-32)/2,width:32,height:32};
     ctx.save();
     shadow(ctx,'#73390848',4,2);
-    circle(ctx,n.x+16,n.y+16,15.5,gradient(ctx,n,['#bc691c','#89440d'],180),'#e4b04f');
+    circle(ctx,icon.x+16,icon.y+16,15.5,gradient(ctx,icon,['#bc691c','#89440d'],180),'#e4b04f');
     ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-    ctx.translate(n.x+4,n.y+4);
+    ctx.translate(icon.x+4,icon.y+4);
     ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fffdf2';
     ctx.beginPath();ctx.moveTo(11,5);ctx.lineTo(4,12);ctx.lineTo(11,19);ctx.moveTo(4,12);ctx.lineTo(20,12);
     strokeFrame(ctx);ctx.restore();return;

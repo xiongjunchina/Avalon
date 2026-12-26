@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton';
 import { deployment } from './deployment';
 import React, { useEffect, useRef, useState } from 'react';
 import type { DirectMessage, FriendSummary, RoomView, User } from '@avalon/contracts';
@@ -344,14 +345,7 @@ export function FriendsModal({
         {activeChatFriend ? (
           <div className="direct-chat-sheet">
             <div className="direct-chat-topbar">
-              <button
-                type="button"
-                className="direct-back-btn"
-                onClick={() => setActiveChatFriend(null)}
-                aria-label="返回仙友录"
-              >
-                ← 返回
-              </button>
+              <BackButton label="返回仙友录" onClick={() => setActiveChatFriend(null)} />
               <div className="direct-target-info">
                 <PlayerAvatar avatar={activeChatFriend.avatar} avatarUrl={activeChatFriend.avatarUrl} className="friend-avatar" />
                 <span className="direct-target-name" title={activeChatFriend.nickname}>{activeChatFriend.nickname}</span>

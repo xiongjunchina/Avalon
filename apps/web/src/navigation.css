@@ -1,0 +1,14 @@
+/* Keep the hit area independent of the compact icon and of page-specific button presets. */
+button.nav-back, button.nav-back:hover:not(:disabled) {
+  display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+  flex:0 0 44px; width:44px; min-width:44px; max-width:44px; height:44px; min-height:44px;
+  padding:0; margin:0; border:0; border-radius:50%; line-height:0;
+  box-shadow:none; background:transparent;
+}
+button.nav-back > svg {
+  display:block; flex:none; width:32px; height:32px; padding:3px; box-sizing:border-box; border-radius:50%;
+  color:#fffdf2; background:linear-gradient(#bc691c,#89440d); border:1px solid #e4b04f;
+  box-shadow:0 2px 4px #73390848;
+}
+button.nav-back:focus-visible { outline:2px solid #85420e; outline-offset:-2px; }
+button.nav-back:enabled:active > svg { transform:scale(.94); }

@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton';
 import { PreferenceModeField } from './PreferenceModeField';
 import {useState,type CSSProperties,type ReactNode} from 'react';
 import {defaultAnonymousTeamVote,type Settings} from '@avalon/contracts';
@@ -40,7 +41,7 @@ export function SetupPage({settings,busy,access,tab,soundControl,onTabChange,onC
   ];
   function mode(enabled:boolean){onChange(enabled?{brawlModeEnabled:true,brawlOrdealsEnabled:true,treasuresEnabled:false,guardianPerksEnabled:false,rolePreferenceEnabled:false,brawlPhantomVisionEnabled:false}:{brawlModeEnabled:false,brawlOrdealsEnabled:false,brawlPhantomVisionEnabled:false,rolePreferenceEnabled:false,guardianPerksEnabled:false});}
   return <section className="setup-c" aria-label="创建房间">
-    <header className="setup-c-nav"><button type="button" className="setup-c-back" aria-label="返回首页" onClick={onBack}>‹</button><h1>开启{brawl?'乱斗':''}{settings.voiceChatEnabled?'语音房':'常规房'}</h1><div className="setup-c-tools">{soundControl}<button type="button" onClick={onGuide}>规则</button></div></header>
+    <header className="setup-c-nav"><BackButton label="返回首页" onClick={onBack} /><h1>开启{brawl?'乱斗':''}{settings.voiceChatEnabled?'语音房':'常规房'}</h1><div className="setup-c-tools">{soundControl}<button type="button" onClick={onGuide}>规则</button></div></header>
     <div className="setup-c-segments" role="radiogroup" aria-label="玩法模式选择"><button type="button" role="radio" aria-checked={!brawl} onClick={()=>mode(false)}>经典模式</button><button type="button" role="radio" aria-checked={brawl} onClick={()=>mode(true)}>仙魔大乱斗</button></div>
     <div className="setup-c-segments" role="radiogroup" aria-label="房间类型选择"><button type="button" role="radio" aria-checked={!settings.voiceChatEnabled} onClick={()=>onChange({voiceChatEnabled:false})}>线下常规房</button><button type="button" role="radio" aria-checked={settings.voiceChatEnabled} onClick={()=>onChange({voiceChatEnabled:true})}>远端语音房</button></div>
     <section className="setup-c-count"><div><h2>玩家人数</h2><span className="setup-c-team-counts" aria-label={`蓝方 ${roster.blue.total} 人，红方 ${roster.red.total} 人`}><span className="setup-c-team-blue">蓝方 <strong>{roster.blue.total}</strong></span><span className="setup-c-team-separator" aria-hidden="true">·</span><span className="setup-c-team-red">红方 <strong>{roster.red.total}</strong></span></span></div><div role="radiogroup" aria-label="选择游戏人数">{[5,6,7,8,9,10,11,12].map(n=><button key={n} type="button" role="radio" aria-checked={settings.playerCount===n} onClick={()=>onChange({playerCount:n,anonymousTeamVote:defaultAnonymousTeamVote(n)})}>{n}</button>)}</div></section>

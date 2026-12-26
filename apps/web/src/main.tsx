@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton';
 import {finishField,usePrivateDraft} from './field-editing';
 import './array-at-compat';
 import { deployment } from './deployment';
@@ -67,6 +68,7 @@ import {SetupPage,type SetupTab} from './SetupPage';
 import './setup-c.css';
 import './rejudge.css';
 import './match-bar.css';
+import './navigation.css';
 import { LobbyHome } from './LobbyHome';
 import { EntryDialog, type EntryIntent, type KnownAccount } from './EntryDialog';
 import { SoundProvider, SoundButton, useSound, useGameSound, useNavigationSound } from './SoundSettings';
@@ -93,13 +95,6 @@ function shuffleArray<T>(items: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
-}
-
-function MatchBackIcon() {
-  return <svg className="match-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M11 5 4 12 11 19M4 12H20" />
-  </svg>;
 }
 
 function App() {
@@ -1011,9 +1006,7 @@ function App() {
         <div className="room-table-screen">
 
           <header className="match-bar" aria-label="演练工具">
-            <button type="button" className="match-back" aria-label="退出试玩" title="退出试玩" onClick={() => setPracticeGame(null)}>
-              <MatchBackIcon />
-            </button>
+            <BackButton label="退出试玩" onClick={() => setPracticeGame(null)} />
             <button type="button" className="match-info" aria-haspopup="dialog" aria-expanded={practiceToolsOpen}
               title="演练操作与声音设置" onClick={() => setPracticeToolsOpen(true)}>
               <span><i className="conn-inline-dot is-online" />幻境演练 <small aria-hidden="true">▾</small></span>
@@ -1198,12 +1191,9 @@ function App() {
           {/* Compact Top Header Bar */}
           <header className={room.game ? "match-bar" : "room-top-bar is-room-top-bar"}>
             <div className="room-top-left">
-              <button
-                type="button"
-                className={room.game ? "match-back" : "a2-exit-circle-btn"}
+              <BackButton
                 disabled={disabled}
-                aria-label={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
-                title={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
+                label={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
                 onClick={() => {
                   if (room.phase === 'playing') {
                     if (window.confirm(room.hostId === user.id ? '确定要结束本局游戏吗？' : '确定要退出当前房间吗？')) {
@@ -1213,12 +1203,7 @@ function App() {
                     command({ type: 'leaveRoom', payload: {} });
                   }
                 }}
-              >
-                {room.game ? <MatchBackIcon /> : <svg viewBox="0 0 24 24" className="a2-exit-arrow-svg" aria-hidden="true">
-                  <path d="M9 14l-4-4 4-4" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M5 10h11a4 4 0 1 1 0 8h-1" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>}
-              </button>
+              />
               <button
                 type="button"
                 className={room.game ? "match-info" : "room-code-badge"}

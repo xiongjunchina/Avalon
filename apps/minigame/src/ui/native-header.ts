@@ -21,15 +21,17 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
   const nav=nativeNavigation(v),doc=model.web?.document;
   if(!nav||!doc)return layout;
   const nodes=layout.nodes,left=Math.max(12,(v.width-720)/2+12),right=Math.min(nav.right,left+696);
+  const pageRight=Math.min(nav.right-NATIVE_CAPSULE_EXTRA_LEFT,left+696);
   const fullRight=Math.min(v.width-12,left+696);
   const title=(node:WebLayout['nodes'][number],text:string,width:number,size=18)=>{
     // Renderers use pre-wrapped lines when present, so text and lines must agree.
     Object.assign(node,{text,lines:[text],width,fontSize:size,lineHeight:32,height:32,fixed:true});
   };
-  const frame=(id='native-nav-surface',y=nav.top,frameRight=right)=>{
-    let panel=nodes.find(n=>n.id===id);
-    if(!panel){panel={id,kind:'panel',skin:'reading-sheet',text:'',x:left,y,width:frameRight-left,height:34,fixed:true};nodes.unshift(panel);}
-    Object.assign(panel,{x:left,y,width:frameRight-left,height:34,skin:'reading-sheet',fixed:true});
+  const frame=(id='native-nav-surface',y=nav.top,frameRight=pageRight)=>{
+    const panel=nodes.find(n=>n.id===id);
+    const bounds={x:left,y:Math.max(v.top,y-3),width:frameRight-left,height:38,skin:'reading-sheet',fixed:true};
+    if(panel)Object.assign(panel,bounds);
+    else nodes.unshift({id,kind:'panel',text:'',...bounds});
   };
   if(doc.kind==='settings'&&doc.activeTab==='setup'){
     const back=nodes.find(n=>n.id==='cancelSettings'),heading=nodes.find(n=>n.id==='setup-title');
@@ -38,9 +40,9 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
       const barY=nav.bodyTop,bodyStart=barY+40;
       for(const n of nodes)if(!n.fixed)n.y+=oldScroll;
       frame('native-nav-surface',barY,fullRight);
-      Object.assign(back,{x:left,y:barY,width:32,height:32,fixed:true});
-      const titleW=fullRight-left-122,compact=titleW<100?'创建房间':heading.text;
-      Object.assign(heading,{x:left+40,y:barY,width:Math.max(64,titleW),height:32,fontSize:titleW<100?16:18,text:compact,lines:[compact],lineHeight:32,fixed:true});
+      Object.assign(back,{x:left+6,y:barY,width:32,height:32,fixed:true});
+      const titleW=fullRight-left-128,compact=titleW<100?'创建房间':heading.text;
+      Object.assign(heading,{x:left+46,y:barY,width:Math.max(64,titleW),height:32,fontSize:titleW<100?16:18,text:compact,lines:[compact],lineHeight:32,fixed:true});
       for(const [id,x,width] of [['sound',fullRight-72,32],['guide',fullRight-36,36]] as const){const button=nodes.find(n=>n.id===id);if(button)Object.assign(button,{x,y:barY,width,height:32,fixed:true});}
       const headerIds=new Set(['native-nav-surface','cancelSettings','setup-title','sound','guide']);
       const body=nodes.filter(n=>!headerIds.has(n.id)&&!n.fixed);
@@ -60,15 +62,15 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
     const oldScroll=Math.max(0,Math.min(model.scroll??0,layout.maxScroll));
     for(const n of nodes)if(!n.fixed)n.y+=oldScroll;else if(classicGuide)n.y+=Math.min(oldScroll,14);
     let heading=nodes.find(n=>n.id==='page-title'||n.id==='guide-title');
-    if(classicGuide&&!heading){heading={id:'guide-title',kind:'label',skin:'text',text:'嘻游识妖谱',x:left+40,y:nav.top,width:right-left-40,height:32,fontFace:'display',fontSize:18,align:'left',tone:'gold',fixed:true};nodes.push(heading);}
+    if(classicGuide&&!heading){heading={id:'guide-title',kind:'label',skin:'text',text:'嘻游识妖谱',x:left+46,y:nav.top,width:pageRight-left-50,height:32,fontFace:'display',fontSize:18,align:'left',tone:'gold',fixed:true};nodes.push(heading);}
     const back=nodes.find(n=>n.kind==='button'&&(n.id===model.web?.backId||n.id==='back'||n.id==='guideClose'));
     if(heading&&back){
       const oldHeadingY=heading.y,headerId=classicGuide?'guide-toolbar':doc.brawlMode?'brawl-guide-toolbar':'native-nav-surface';
-      frame(headerId);Object.assign(back,{x:left,y:nav.top,width:32,height:32,text:'‹',lines:['‹'],fixed:true});
-      const headingW=right-left-40,size=v.width<360?16:18;
+      frame(headerId);Object.assign(back,{x:left+6,y:nav.top,width:32,height:32,fixed:true});
+      const headingW=pageRight-left-50,size=v.width<360?16:18;
       let copy=heading.text;
-      if(copy.includes('仙魔大乱斗')&&measureWebText(copy,size,heading.fontFace,heading.weight)>headingW)copy='乱斗 · 识妖谱';
-      Object.assign(heading,{x:left+40,y:nav.top});title(heading,copy,headingW,size);
+      if(copy.includes('仙魔大乱斗')&&measureWebText(copy,size,heading.fontFace,heading.weight)>headingW)copy='乱斗识妖谱';
+      Object.assign(heading,{x:left+46,y:nav.top});title(heading,copy,headingW,size);
       if(classicGuide){
         const tabs=['guide:rules','guide:roles','guide:chapters','guide:directory'].map(id=>nodes.find(n=>n.fixed&&n.id===id)!),inner=Math.min(696,v.width-24),unit=(inner-18)/5;
         let at=left;
@@ -84,6 +86,15 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
         const first=content.length?Math.min(...content.map(n=>n.y)):nav.bodyTop;
         const shift=doc.brawlMode?nav.bodyTop-first:-Math.max(0,Math.min(oldHeadingY-nav.top,first-nav.bodyTop));
         for(const n of content)n.y+=shift;
+        // The mode selector can no longer share the title row with the system capsule.
+        if(doc.brawlMode&&doc.kind!=='art'){
+          const width=(fullRight-left-8)/2;
+          const modes=nodes.filter(n=>n.id.startsWith('guide:mode:'));
+          modes.forEach((n,i)=>{
+            const text=n.id==='guide:mode:classic'?'经典模式':'仙魔大乱斗';
+            Object.assign(n,{x:left+i*(width+8),width,text,lines:[text],fontSize:12});
+          });
+        }
         layout.contentTop=Math.max(nav.bodyTop,layout.contentTop+shift);layout.maxScroll=Math.max(0,layout.maxScroll+shift);
         for(const n of nodes)if(!n.fixed)n.clipTop=Math.max(layout.contentTop,n.clipTop===undefined?layout.contentTop:n.clipTop+shift);
       }
@@ -94,7 +105,7 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
     const title=nodes.find(n=>n.id==='dialog-title'),back=nodes.find(n=>n.fixed&&n.kind==='button'&&n.id===(model.web?.backId??'back'));
     if(title&&back&&back.y<nav.bodyTop&&back.x+back.width>nav.right){
       const x=Math.max(left,title.x),copy=title.text;
-      Object.assign(back,{x,y:nav.top,width:32,height:32,text:'‹',lines:['‹']});
+      Object.assign(back,{x,y:nav.top,width:32,height:32});
       Object.assign(title,{x:x+42,y:nav.top,width:Math.max(60,right-x-42),fontSize:18,height:32,lineHeight:32,lines:[copy]});
       const panel=nodes.find(n=>n.id==='dialog-frame');if(panel&&panel.y>nav.top){panel.height+=panel.y-nav.top;panel.y=nav.top;}
     }

@@ -26,6 +26,8 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   const ctx = new Proxy({}, { get: (_target, key) => (key === 'createLinearGradient' || key === 'createRadialGradient') ? () => ({ addColorStop() {} })
     : key === 'measureText' ? (text: string) => ({ width: Array.from(text).reduce((sum, char) => sum + (/[^\u0020-\u007e]/.test(char) ? 1 : .6) * (Number(/([\d.]+)px/.exec(String((_target as any).font))?.[1]) || 12), 0) })
     : key === 'fillRect' ? (x: number, y: number, w: number, h: number) => { if (x === 0 && y === 0 && w === 390 && h === 844) frame = [],screenPaints++; }
+    // Page navigation is drawn as a circle and path, with no text node.
+    : key === 'arc' ? (x: number, y: number, radius: number) => { if (radius === 15.5) frame.push({ text: 'nav-back', x, y }); }
     : key === 'fillText' ? (text: string, x: number, y: number) => (painted.push(text), frame.push({ text, x, y }))
     : () => {} });
   const wx = {
@@ -116,7 +118,7 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   assert.equal(chosenAvatars, 1, 'the visible upload button must invoke the native picker');
   await tap('保存资料');
   assert.equal(requests.find(item => item.path === '/me' && item.data?.avatarUrl)?.data.avatarUrl, 'data:image/jpeg;base64,AAAA');
-  await tap('‹ 返回');
+  await tap('nav-back');
   await tap('加入房间');
   assert.ok(frame.some(item => item.text === '点击输入房号或粘贴邀请链接'));
   await tap('确认加入房间');
@@ -157,7 +159,9 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   assert.equal(requests.filter(item=>item.path==='/rooms').length,1,'tap the room creation action rather than the setup heading');
   assert.equal(requests.find(item => item.path === '/rooms')?.data.settings.playerCount, 9);
   assert.equal(requests.find(item => item.path === '/rooms')?.data.settings.voiceChatEnabled, true);
-  assert.ok(frame.some(item => item.text.includes('房号 123456')));
+  // The label and six digits use different fonts and are painted as adjacent runs.
+  const roomNumber = frame.find(item => item.text === '123456');
+  assert.ok(roomNumber && frame.some(item => item.text.trim() === '房号' && item.y === roomNumber.y && item.x < roomNumber.x));
   const waitingPaints=screenPaints;for(const callback of frameCallbacks.splice(0))callback();assert.equal(screenPaints,waitingPaints,'waiting room must not redraw on idle native frames');
   room = {...parityFixture().room,viewerId:user.id,id:room.id,version:2};
   socketMessage({data:JSON.stringify({type:'snapshot',room})}); await settle();
@@ -173,7 +177,8 @@ for (const legacyBuiltins of [false, true]) test(`voice-enabled client navigates
   await tap('‹ 返回');assert.equal(commands.filter(command=>command.type==='endGame').length,0);
   room.game.abortPoll={requestedBy:room.members[1].id,approvals:0,required:1,voted:false};room.version++;
   socketMessage({data:JSON.stringify({type:'snapshot',room})});await settle();
-  await tap('结束');await tap('继续游戏');
+  // The host sees an incoming abort request immediately, without reopening the menu.
+  await tap('继续游戏');
   assert.equal(commands.at(-1)?.type,'voteAbort');assert.equal(commands.at(-1)?.payload.approve,false);
 });
 

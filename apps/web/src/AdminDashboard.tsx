@@ -1,3 +1,4 @@
+import { BackButton } from './BackButton';
 import { deployment } from './deployment';
 import { useEffect, useRef, useState } from 'react';
 import { cleanupRiskLabel, confirmCleanup, defaultCleanupExclusions } from '@avalon/contracts';
@@ -439,6 +440,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       <div className="admin-viewport">
         <div className="admin-login-screen">
           <div className="admin-login-card">
+            <BackButton label="返回前台游戏大厅" onClick={onBackToGame} />
             <div className="admin-login-emblem">⛩️</div>
             <h2 className="admin-login-title">法坛中枢 · 管理后台</h2>
             <p className="admin-login-sub">运营与用户增长控制台（方案 2）</p>
@@ -488,10 +490,6 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               <button type="submit" disabled={busy} className="admin-primary-btn">
                 {busy ? '验证中…' : '登入法坛中枢 ›'}
               </button>
-
-              <button type="button" onClick={onBackToGame} className="admin-back-btn">
-                ‹ 返回前台游戏大厅
-              </button>
             </form>
           </div>
         </div>
@@ -504,6 +502,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       {/* Top Header */}
       <header className="admin-header">
         <div className="admin-header-left">
+          <BackButton label="返回大厅" onClick={onBackToGame} />
           <h1 className="admin-header-title">
             <span>⛩️ 法坛中枢</span>
             <span className="admin-header-sub">· 运营管理</span>
@@ -526,9 +525,6 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             }}
           >
             🔄 刷新数据
-          </button>
-          <button type="button" className="admin-tool-btn" onClick={onBackToGame}>
-            ‹ 返回大厅
           </button>
           <button type="button" className="admin-tool-btn danger" onClick={handleLogout}>
             🚪 登出

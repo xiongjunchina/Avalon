@@ -21,7 +21,7 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     return add('label',id,text,x,y,width,lines.length*lineHeight,{skin:'text',fontFace:face,fontSize:size,lineHeight,lines,align:'left',...extra});
   };
   add('panel','brawl-guide-toolbar','',pad,top,w,38,{skin:'reading-sheet',fixed:true});
-  button(model.web!.backId??'back',doc.kind==='art'?'关闭':'返回',pad+4,top+2,40,34,{fixed:true});
+  button(model.web!.backId??'back',doc.kind==='art'?'关闭':'返回',pad+4,top+2,40,34,{fixed:true,skin:doc.kind==='art'?'pill':'nav-back'});
   copy('page-title',doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱',pad+50,top+7,w-(doc.kind==='art'?62:142),18,{fontFace:'calligraphy',lineHeight:25,lines:[doc.kind==='art'?'神魔法相':'仙魔大乱斗 · 识妖谱'],tone:'gold',fixed:true});
   if(doc.kind!=='art'){
     button('guide:mode:classic','经典',pad+w-88,top+4,40,30,{skin:'pill',fontSize:11,fixed:true});
@@ -52,7 +52,7 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     for(const row of model.rows.filter(r=>r.id!=='guide:roles'))para(row.id,row.text);
     if(doc.kind==='art'&&doc.game){button(model.web!.backId??'back','返回真身',ix,y,iw);y+=48;}
     else if(doc.kind==='art'){button('guideArtPrev','上一位',ix,y,(iw-8)/2);button('guideArtNext','下一位',ix+(iw+8)/2,y,(iw-8)/2);y+=48;}
-    else{button('guide:roles','返回三十神魔图鉴',ix,y,iw);y+=48;}
+    else{button('guide:roles','返回三十神魔图鉴',ix,y,44,44,{skin:'nav-back'});y+=48;}
   }else if(doc.activeTab==='roles'){
     section('roles','01 / 神魔图鉴','本命法宝与取经心法');
     para('brawl-role-guide-intro','人物介绍是通用规则，不显示本局谁拿到什么身份。点击角色名，可查看完整法相与神通说明。',12.5);

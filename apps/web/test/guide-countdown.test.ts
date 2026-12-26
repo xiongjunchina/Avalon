@@ -109,7 +109,7 @@ test('guide navigation renders dedicated mode tab bar row above controls with cl
   assert.match(classicHtml, /class="guide-mode-tab-bar" role="radiogroup"/);
   assert.match(classicHtml, /class="guide-mode-tab is-active">📜 经典模式<\/button>/);
   assert.match(classicHtml, />⚔️ 仙魔大乱斗<\/button>/);
-  assert.match(classicHtml, /class="guide-controls"><button[^>]*class="secondary guide-back-icon-btn"/);
+  assert.match(classicHtml, /class="guide-controls"><button[^>]*class="nav-back"[^>]*aria-label="返回原页面"/);
   assert.match(classicHtml, /class="guide-nav"/);
 
   const brawlHtml = renderToStaticMarkup(createElement(GuidePanel, { onBack: () => {}, initialMode: 'brawl' }));
