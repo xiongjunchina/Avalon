@@ -866,7 +866,15 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     }
     button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,30);
     add('label','dialog-rule','',x,y+headerH-1,w,1,{skin:'rule',fixed:true});y+=headerH+6;bodyStart=y;
-    if(doc.reportMission){WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.title,y,{skin:'mission-tab',fontSize:12,selected:doc.reportMission===i+1},x+i*(w+4)/5,(w-16)/5,36));y+=42;}
+    if(doc.reportMission){
+      // The outer track extends 6px per side, with 4px insets and four 1px gaps.
+      const tabWidth=w/WUYUE_MISSIONS.length;
+      panel('mission-tabs',y,42,'mission-tabs',x-6,w+12);
+      WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.title,y+4,{
+        skin:'mission-tab',fontSize:Math.min(14,Math.floor((tabWidth-8)/4)),selected:doc.reportMission===i+1
+      },x-2+i*(tabWidth+1),tabWidth,34));
+      y+=48;
+    }
     if(!rounds.length){const empty=txt('empty',doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 尚未产生组队提案记录。':'尚无已完成的组队提案。',y+18,14,{tone:'muted',lineHeight:22});y=empty.y+empty.height+12;}
     else{
       roundNavigation(rounds,true);y+=44;
@@ -1122,21 +1130,20 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(!modal&&!['account','presets','guide','guide-role'].includes(doc.kind)&&!(doc.kind==='settings'&&doc.activeTab==='setup')){add('label','page-title',title,x,doc.kind==='replay'?39:y,w,doc.kind==='replay'?71:54,{skin:doc.kind==='replay'?'replay-heading':'page-heading',fontSize:doc.kind==='replay'?30:26,fontFace:'display',align:doc.kind==='replay'?'left':'center'});y+=72;}
     if(doc.kind==='account'||doc.kind==='presets') {
       y=18;
-      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,174.4375+profileExtra,'account-profile');
+      const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);panel('account-profile',y,150+profileExtra,'account-profile');
       add('portrait','account-avatar',user.nickname,x+12,y+36,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
       txt('account-kicker','嘻游 · 谁是真悟空 / 个人中心',y+12,10,{tone:'gold'},x+78,w-90);
       add('label','account-name',user.nickname,x+78,y+38,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'system',weight:'400',lines:nameLines,lineHeight:30,align:'left'});
       button('copyCode','#'+(user.playerCode??'')+' 📋 复制',y+42+(codeBelow?nameLines.length*30:0),{skin:'code-badge',fontSize:11},codeBelow?x+78:x+84+nameWidth,Math.min(110,nameSpace),24);
-      txt('account-help','ID公开；换设备用「ID + 口令」登录。',y+74+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
-      button('switch','🚪 更换身份',y+124+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+124+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=184.4375+profileExtra;
+      txt('account-help','ID 公开，换设备用 ID 和口令登录。',y+74+profileExtra,11.5,{tone:'red',weight:'600'},x+78,w-90);
+      button('switch','🚪 更换身份',y+100+profileExtra,{skin:'pill',fontSize:12},x+12,88,38);button('back','返回原页面',y+100+profileExtra,{skin:'pill',fontSize:12},x+108.203125,82,38);y+=160+profileExtra;
       button('profileToggle','修改昵称与头像',y,{skin:'pill',fontSize:13},x,(w-8)/2,40);button('sound','声音设置',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);y+=50;
       button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,doc.roomPreset?w:(w-8)/2,40);
       if(!doc.roomPreset)button('privacy:open','隐私与注销',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);
       y+=50;
       const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可用符号。',y,12,{lineHeight:18,weight:'400',tone:'red'});y+=recoveryNote.height+5;
-      const contact=txt('account-contact','忘记口令？联系管理员 QQ '+ADMIN_QQ,y+8,12,{weight:'500',tone:'gold',lineHeight:18},x,w-74);
-      button('copyAdminQQ','复制 QQ',y,{skin:'social-tab',fontSize:12},x+w-66,66,34);
-      y+=Math.max(34,contact.height+8)+12;
+      button('copyAdminQQ','忘记口令？联系管理员',y,{skin:'account-contact',detail:'QQ '+ADMIN_QQ,fontSize:w<320?12:13},x,w,44);
+      y+=50;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {

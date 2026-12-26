@@ -379,11 +379,16 @@ export function AccountPanel({user,onUser,initialReplay,onBack,onLogout,onPrivac
       <button type="button" className="secondary" onClick={()=>setPrivacyOpen(true)}>隐私与注销</button>
     </div>
     <div className="account-help-contact">
-      <span>忘记口令？联系管理员 <b>QQ {ADMIN_QQ}</b></span>
-      <button type="button" className="secondary compact-button" onClick={async()=>{
+      <button type="button" aria-label={`复制管理员 QQ ${ADMIN_QQ}`} title="复制管理员 QQ" onClick={async()=>{
         try{await navigator.clipboard.writeText(ADMIN_QQ);setCopyNotice('管理员 QQ 已复制');}
         catch{setCopyNotice('复制失败，请手动复制管理员 QQ。');}
-      }}>复制 QQ</button>
+      }}>
+        <span>忘记口令？联系管理员</span>
+        <b>QQ {ADMIN_QQ}</b>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+          <rect x="7" y="7" width="10" height="11" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v8a1 1 0 0 0 1 1h1"/>
+        </svg>
+      </button>
     </div>
     <AccountRecovery key={user.id} ref={recoveryRef} user={user} onUser={onUser}/>
     {privacyOpen&&<AccountPrivacy user={user} onClose={()=>setPrivacyOpen(false)} onSuccess={onPrivacySuccess}

@@ -251,22 +251,35 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     // Keep the room toolbar on its own full-width row below the WeChat capsule so
     // native badges drawn to the left of the capsule never obstruct “规则”.
     // Chat lives in the mission heading row so the remaining three buttons stay large and tappable.
-    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top,barH=30;
+    const barY=nav?Math.max(v.top,v.menuButton!.bottom)+4:top;
+    // Reserve the utility row before spending spare height on the header.
+    const tableHeight=game?openingSpace(game,w-24,tableBottom-barY):tableBottom-barY;
+    const shortBar=!!game&&w<560&&tableHeight<550;
+    const barH=game?(shortBar?36:44):30;
     const barX=w<360?10:12,barRight=w-barX;
-    const toolW=web.practice?(w<360?34:42):(w<360?40:48),gap=w<360?3:5;
-    const toolFont=web.practice?(w<360?11:12):(w<360?12:13);
-    // Leave the curved end clear, including both strokes at the corners of 规则.
-    const toolsX=barRight-(nav?10:9)-tools.length*toolW-(tools.length-1)*gap;
-    const backSize=w<360?24:26,roomGap=w<360?4:6;
-    const roomX=barX+4+backSize+roomGap;
-    const roomWidth=Math.min(124,toolsX-roomX-roomGap);
+    const toolW=game?(w<360?36:w<390?43:w<560?48:68):(w<360?40:48),gap=w<360?3:5;
+    const toolFont=w<360?12:13;
+    // Keep the rightmost corners inside the curved end of the toolbar.
+    const toolsX=barRight-(game||nav?10:9)-tools.length*toolW-(tools.length-1)*gap;
+    const backSize=game?32:w<360?24:26,roomGap=w<360?4:6;
+    const roomX=barX+(game?46:4+backSize+roomGap);
+    const infoSpace=toolsX-roomX-roomGap;
+    const roomWidth=game?infoSpace:Math.min(124,infoSpace);
     const roomTitle=web.practice?'幻境演练':'房号 '+room.code;
     const compactRoom=!web.practice&&(measureWebText('房号 ',11,'sans','700')+measureWebText(room.code,11,'mono','700'))>roomWidth-16;
     add('panel','table-toolbar-frame','',barX,barY,barRight-barX,barH,{fixed:true,skin:'table-toolbar-frame'});
-    add('button',web.practice?'exitPractice':'leave','↶',barX+4,barY+(barH-backSize)/2,backSize,backSize,{fixed:true,badge:'table-toolbar'});
-    add('button','copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{fixed:true,badge:'table-toolbar',skin:compactRoom?'table-compact-room':undefined,detail:room.members.length+'/'+count+'人 · 复制'});
-    tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+3,toolW,barH-6,{fixed:true,badge:'table-toolbar',fontSize:toolFont,count:id==='friends'?web.friendRequests:undefined}));
-    y=barY+barH+(game&&w<560?2:6);
+    add('button',web.practice?'exitPractice':'leave','↶',barX+(game?6:4),barY+(barH-backSize)/2,backSize,backSize,
+      {fixed:true,badge:'table-toolbar',skin:game?'match-back':undefined});
+    const seat=web.practice?room.members.find(m=>m.id===web.user?.id)?.seat:undefined;
+    add(web.practice?'label':'button',web.practice?'practice-info':'copyRoom',roomTitle,roomX,barY+3,roomWidth,barH-6,{
+      fixed:true,badge:web.practice?undefined:'table-toolbar',skin:game?'match-id':compactRoom?'table-compact-room':undefined,
+      detail:room.members.length+'/'+count+'人'+(web.practice?(seat?' · '+seat+'号':''):' · 复制')
+    });
+    const toolH=game?(shortBar?26:30):24;
+    tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+(barH-toolH)/2,toolW,toolH,{
+      fixed:true,badge:'table-toolbar',skin:game?'match-tool':undefined,fontSize:toolFont,count:id==='friends'?web.friendRequests:undefined
+    }));
+    y=barY+barH+(shortBar?2:game&&w<560?4:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
       ?[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
@@ -339,7 +352,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       : proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
     // Keep the orbit independent of phase, badges, voice and the keyboard.
     // Spend extra screen height on spacing only after reserving the controls.
-    const arenaW=w-24,opening=openingSpace(game,arenaW,tableBottom-y);
+    const arenaW=w-24,opening=tableHeight-(y-barY);
     const stable=fitStableTableScene(count,{width:arenaW,compact:opening<447});
     if(!stable)throw new Error('Unable to place stable native player cards');
     const orbit=stable.scene,arenaH=orbit.height,nodeW=orbit.cardWidth,positions=orbit.positions;
@@ -353,12 +366,13 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const space=phoneArena?cssClamp(0,spare/84,1):0;
     const snug=phoneArena&&spare<0;
     const extra=(px:number)=>Math.round(px*space);
-    const roundHeight=oneLine?24:ultraCompact?18:phoneArena&&!headerVoice?18+extra(6):24;
+    const denseRound=oneLine&&count>10;
+    const roundHeight=oneLine?(denseRound?20:24):ultraCompact?18:phoneArena&&!headerVoice?Math.min(24,21+extra(3)):24;
     const roundGap=oneLine?0:ultraCompact?2:phoneArena?2+extra(4):4;
     const headerH=oneLine?roundHeight:ultraCompact?40:compact?46:phoneArena?54+extra(14):76;
     y+=extra(4);
-    const modeWidth=headerVoice&&narrowArena?50:65,roundLeft=12+modeWidth+4;
-    add('label','table-mode',game.brawl?'仙魔乱斗':'经典推理',12,y,modeWidth,roundHeight,{skin:'badge',fontSize:10,tone:'gold'});
+    const modeWidth=headerVoice?(narrowArena?50:65):Math.min(110,Math.round(arenaW*.235)),roundLeft=12+modeWidth+4;
+    add('label','table-mode',game.brawl?'仙魔乱斗':'经典推理',12,y,modeWidth,roundHeight,{skin:'badge',fontSize:headerVoice?10:11,tone:'gold'});
     let roundRight=w-12;
     if(headerVoice){
       const widths=voiceActions.length===1?[96]:narrowArena?[28,44,44]:phoneArena?[36,52,52]:[56,72,72];
@@ -398,7 +412,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         add('label','mission-warning',warningText,12,phaseTop+(phoneArena||compact?0:4),phaseW,summaryH,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'700',tone:'red',lines:warningLines,lineHeight});
       }else add('label','phase-summary',phaseLine,12,phaseTop+(phoneArena||compact?0:4),phaseW,summaryH,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'600',lines,lineHeight});
     }
-    y=phaseTop+phaseHeight+(compact?8:14+extra(16));
+    y=phaseTop+phaseHeight+(denseRound?5:compact?8:14+extra(16));
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
     const wager=model.rows.find(r=>r.id==='brawl:wager:toggle');
     const missionStage=stage==='mission',missionControlHeight=w<=600?44:48;

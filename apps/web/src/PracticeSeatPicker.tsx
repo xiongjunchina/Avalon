@@ -40,12 +40,11 @@ export function PracticeSeatOptions({gameId='practice',rulesetVersion,players,ro
 
 /** A compact trigger avoids making the whole practice toolbar a large form field. */
 export function PracticeSeatPicker(props:PracticeSeatPickerProps) {
-  const {players,value,onChange}=props;
+  const {onChange}=props;
   const [open, setOpen] = useState(false);
-  const player = players.find(p => p.id === value);
   return <>
-    <button type="button" className="practice-view-trigger" aria-label="切换试玩视角" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-      <span className="practice-view-seat"><span className="practice-view-label">视角 · </span>{player?.seat}号</span><span className="practice-view-name" title={player?.nickname}>{player?.nickname}</span><span className="practice-view-arrow" aria-hidden="true">⌄</span>
+    <button type="button" className="match-view" aria-label="切换试玩视角" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+      视角
     </button>
     {open && <Modal label="切换试玩视角" scene="sword" onClose={() => setOpen(false)}>
       <section className="table-modal-sheet practice-view-sheet">

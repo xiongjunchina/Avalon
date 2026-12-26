@@ -239,7 +239,7 @@ const skinSurfaces: Record<string, string[]> = {
 
 function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenModel,artwork?:Artwork) {
   if(n.kind==='hitbox'||n.skin==='hitbox')return;
-  if(n.skin==='table-toolbar-frame'){ctx.save();shadow(ctx,theme.shadow,16,4);fill(ctx,n,gradient(ctx,n,paper,160),20,theme.border);ctx.restore();edge(ctx,n,20);return;}
+  if(n.skin==='table-toolbar-frame'){ctx.save();shadow(ctx,theme.shadow,16,4);fill(ctx,n,gradient(ctx,n,paper,160),n.height/2,theme.border);ctx.restore();edge(ctx,n,n.height/2);return;}
   const cx=n.x+n.width/2,cy=n.y+n.height/2;
   const family=familyForFace(n.fontFace);
 
@@ -254,6 +254,21 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(setupSurface&&n.id==='setup-brawl-blind')fill(ctx,n,'#fefcf5ed',8,'transparent');
   if(setupSurface&&n.id==='setup-role-preview'){const width=Math.min(n.width,measureWebText(n.text,n.fontSize??14,n.fontFace??'sans')+16);fill(ctx,{...n,width},'#fefcf5ed',8,'#d6bd7e99');}
   if(n.skin==='reading-sheet'){fill(ctx,n,'#fefcf5f5',14,'#d8bc70');return;}
+  if(n.skin==='match-id'){
+    circle(ctx,n.x+4,cy-7,3.5,'#22b76c','#22b76c');
+    write(n.text,n.x+11,cy-7,n.width-11,n.width<94?12:13,'left',sans,'700','#78350f');
+    write(n.detail??'',n.x,cy+8,n.width,10,'left',sans,'500','#6a4629');
+    return;
+  }
+  if(n.skin==='match-tool'){
+    fill(ctx,n,'#fffaf0',8,'#cf9f34');
+    write(n.text,cx,cy,n.width-4,n.fontSize,'center',sans,'700','#4a2510');
+    if(n.count){
+      circle(ctx,n.x+n.width-3,n.y+3,7,'#b71c36','#fffaf0');
+      write(String(Math.min(99,n.count)),n.x+n.width-3,n.y+3,13,9,'center',sans,'700','#fff');
+    }
+    return;
+  }
   if(n.skin==='table-compact-room'){
     const raw=n.text.replace(/^房号\s*/,''),isPractice=raw==='幻境演练';
     fill(ctx,n,'#fefcf5f5',5,theme.border);write(isPractice?'试玩':raw,cx,n.y+9,n.width,10,'center',isPractice?sans:monoFont,isPractice?'600':'700',theme.text);
@@ -983,9 +998,22 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     n.lines?.forEach((line,i)=>write(line,n.x+12,n.y+41+i*18,n.width-23,12,'left',monoFont,'400',theme.text));
     return;
   }
+  if(n.skin==='account-contact'){
+    const size=n.fontSize??13, labelWidth=measureWebText(n.text,size,'sans','500');
+    const numberWidth=measureWebText(n.detail??'',size+1,'mono','600');
+    const start=cx-(labelWidth+numberWidth+28)/2;
+    fill(ctx,n,'#fffbf0ed',10,theme.rule);
+    write(n.text,start,cy,labelWidth+1,size,'left',sans,'500',theme.text);
+    write(n.detail??'',start+labelWidth+6,cy,numberWidth+1,size+1,'left',monoFont,'600','#814114');
+    ctx.save();ctx.translate(start+labelWidth+numberWidth+12,cy-8);
+    ctx.lineWidth=1.4;ctx.strokeStyle='#814114';ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(9,3);ctx.lineTo(9,1);ctx.lineTo(1,1);ctx.lineTo(1,10);ctx.lineTo(3,10);
+    ctx.rect(5,5,9,10);strokeFrame(ctx);ctx.restore();return;
+  }
+  if(n.skin==='mission-tabs'){fill(ctx,n,'#f4ebd5',11,'#e7d5ac');return;}
   if(n.skin==='mission-tab'){
-    fill(ctx,n,n.selected?'#224778':theme.background,10,n.selected?'#224778':theme.border);
-    write(n.text,cx,cy,n.width-1,12,'center',sans,'500',n.selected?'#ffffff':theme.text);
+    if(n.selected)fill(ctx,n,'#224778',8,'#224778');
+    write(n.text,cx,cy,n.width-6,n.fontSize,'center',sans,n.selected?'700':'500',n.selected?'#fff':'#56301b');
     return;
   }
   if(n.skin==='social-code-number'){
@@ -1040,6 +1068,16 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
   }
   // Scheme C: controls carry their own border; no second frame underneath.
   if(n.id==='action-dock'&&model.web?.room?.game)return;
+  if(n.skin==='match-back'){
+    ctx.save();
+    shadow(ctx,'#73390848',4,2);
+    circle(ctx,n.x+16,n.y+16,15.5,gradient(ctx,n,['#bc691c','#89440d'],180),'#e4b04f');
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    ctx.translate(n.x+4,n.y+4);
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fffdf2';
+    ctx.beginPath();ctx.moveTo(11,5);ctx.lineTo(4,12);ctx.lineTo(11,19);ctx.moveTo(4,12);ctx.lineTo(20,12);
+    strokeFrame(ctx);ctx.restore();return;
+  }
   if(isNavigationControl(n)){ctx.save();shadow(ctx,theme.shadow,4,2);fill(ctx,n,gradient(ctx,n,paper,180),Math.min(12,n.height/2),theme.border);ctx.shadowBlur=0;const close=/关闭/.test(n.text),label=n.width<55?(close?'×':'‹'):(close?'× 关闭':n.text.startsWith('取消')?'取消':n.width<110?'‹ 返回':'‹ '+n.text.replace(/^[‹←]\s*/,''));text(ctx,label,n.x+n.width/2,n.y+n.height/2,n.width-10,n.width<55?Math.min(23,n.height*.75):13,theme.text,'center',sans,'700');ctx.restore();return;}
   if(n.skin){drawDocumentNode(ctx,n,model,artwork);return;}
   const cx = n.x + n.width / 2, cy = n.y + n.height / 2;

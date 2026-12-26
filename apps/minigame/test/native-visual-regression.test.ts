@@ -138,3 +138,51 @@ test('home and setup right-hand actions clear the capsule and its left platform 
   }
  }
 });
+
+test('match header keeps the amber back target clear of the room info and four equal tools',()=>{
+ for(const [width,height] of [[320,568],[393,650],[393,844],[430,932],[1280,800]] as const){
+  for(const practice of [true,false]){
+   const {room,user}=parityFixture('game',12);
+   const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
+   model.web!.practice=practice;
+   const viewport={width,height,top:88,bottom:34};
+   const layout=layoutWebScreen(model,viewport);
+   const back=layout.nodes.find(n=>n.skin==='match-back')!;
+   const info=layout.nodes.find(n=>n.skin==='match-id')!;
+   const tools=layout.nodes.filter(n=>n.skin==='match-tool');
+   assert.equal(back.width,32);
+   assert.equal(back.height,32);
+   const hit=renderScreen(model,recordingCanvas().canvas,viewport,undefined,layout)
+     .find(n=>n.id===back.id && n.y<info.y+info.height)!;
+   assert.ok(hit.width>=44&&hit.height>=44&&hit.x+hit.width<=info.x);
+   assert.equal(tools.length,4);
+   assert.ok(tools.every(n=>n.width===tools[0]!.width&&n.height===tools[0]!.height));
+   assert.ok(info.x+info.width<=tools[0]!.x);
+   assert.equal(info.detail!.includes('复制'),!practice);
+   if(width<500)assert.ok(layout.nodes.filter(n=>n.badge==='utility').every(n=>n.y+n.height<=height-34),width+'px utility row');
+  }
+ }
+});
+
+test('five mission titles have inset space and the active selection follows each mission',()=>{
+ const {room,user}=parityFixture('game',11);
+ for(const width of [320,360,393,430,1280]){
+  for(const mission of [1,2,3,4,5]){
+   const model=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false,overlay:'history',reportMission:mission});
+   const v={width,height:568,top:88,bottom:34};
+   const layout=layoutWebScreen(model,v);
+   const tabs=layout.nodes.filter(n=>n.skin==='mission-tab');
+   assert.equal(tabs.length,5);
+   assert.deepEqual(tabs.filter(n=>n.selected).map(n=>n.id),['historyMission:'+mission]);
+   const hits=renderScreen(model,recordingCanvas().canvas,v,undefined,layout);
+   let right=0;
+   for(const tab of tabs){
+    assert.equal(tab.text.length,4);
+    assert.ok(tab.x>=right&&tab.width>=4*tab.fontSize!+8);
+    assert.equal(hitTest(hits,tab.x+tab.width/2,tab.y+tab.height/2)?.id,tab.id);
+    right=tab.x+tab.width;
+   }
+   assert.ok(right<=width);
+  }
+ }
+});

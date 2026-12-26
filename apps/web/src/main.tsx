@@ -66,6 +66,7 @@ import { RoomPasswordSettings, type CreationAccess } from './RoomAccess';
 import {SetupPage,type SetupTab} from './SetupPage';
 import './setup-c.css';
 import './rejudge.css';
+import './match-bar.css';
 import { LobbyHome } from './LobbyHome';
 import { EntryDialog, type EntryIntent, type KnownAccount } from './EntryDialog';
 import { SoundProvider, SoundButton, useSound, useGameSound, useNavigationSound } from './SoundSettings';
@@ -92,6 +93,13 @@ function shuffleArray<T>(items: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+function MatchBackIcon() {
+  return <svg className="match-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M11 5 4 12 11 19M4 12H20" />
+  </svg>;
 }
 
 function App() {
@@ -345,6 +353,7 @@ function App() {
   };
 
   // Single-player interactive practice game state
+  const [practiceToolsOpen, setPracticeToolsOpen] = useState(false);
   const [practiceGame, setPracticeGame] = useState<GameState | null>(null);
   const practiceGameRef = useRef<GameState | null>(null);
   practiceGameRef.current = practiceGame;
@@ -1001,62 +1010,38 @@ function App() {
         /* Single-Player Interactive Sandbox Game Table */
         <div className="room-table-screen">
 
-          <header className="room-top-bar is-practice-top-bar">
-            <div className="room-top-left">
-              <button
-                type="button"
-                className="a2-exit-circle-btn"
-                aria-label="退出试玩"
-                title="退出试玩"
-                onClick={() => setPracticeGame(null)}
-              >
-                <svg viewBox="0 0 24 24" className="a2-exit-arrow-svg" aria-hidden="true">
-                  <path d="M9 14l-4-4 4-4" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M5 10h11a4 4 0 1 1 0 8h-1" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
+          <header className="match-bar" aria-label="演练工具">
+            <button type="button" className="match-back" aria-label="退出试玩" title="退出试玩" onClick={() => setPracticeGame(null)}>
+              <MatchBackIcon />
+            </button>
+            <button type="button" className="match-info" aria-haspopup="dialog" aria-expanded={practiceToolsOpen}
+              title="演练操作与声音设置" onClick={() => setPracticeToolsOpen(true)}>
+              <span><i className="conn-inline-dot is-online" />幻境演练 <small aria-hidden="true">▾</small></span>
+              <small>{practiceGame.players.length}/{practiceGame.players.length}人 · {practiceGame.players.find(p=>p.id===practiceUserId)?.seat}号</small>
+            </button>
+            <div className="match-tools">
+              <button type="button" aria-label="⚡ 电脑代操下一步" disabled={isEnded(practiceGame)} onClick={stepPracticeBot}>代操</button>
               <PracticeSeatPicker gameId={practiceGame.id} rulesetVersion={practiceGame.rulesetVersion} players={practiceGame.players} roles={practiceGame.roles} brawlRoles={practiceGame.brawlRoles}
                 brawlBonusRoles={practiceGame.brawl?.playerStates ? Object.fromEntries(Object.entries(practiceGame.brawl.playerStates).filter(([, s]) => s.bonusRoleId).map(([id, s]) => [id, s.bonusRoleId!])) : undefined}
                 value={practiceUserId} onChange={setPracticeUserId} />
-            </div>
-            <h1 className="table-top-title">{practiceGame.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
-            <div className="room-top-right">
-              <SoundButton />
-              {!isEnded(practiceGame) && ['proposing', 'discussion'].includes(practiceGame.phase) && getCaptainId(practiceGame) !== practiceUserId && (
-                <button
-                  type="button"
-                  className="secondary tool-pill"
-                  onClick={() => setPracticeUserId(getCaptainId(practiceGame))}
-                >
-                  切到领队
-                </button>
-              )}
-              <button
-                type="button"
-                className="secondary tool-pill"
-                onClick={() => { setSetupSettings(practiceGame.settings); setSetupOpen(true); setPracticeGame(null); }}
-              >
-                配置
-              </button>
-              {!isEnded(practiceGame) && (
-                <button
-                  type="button"
-                  className="secondary tool-pill pulse-action"
-                  aria-label="⚡ 电脑代操下一步"
-                  onClick={stepPracticeBot}
-                >
-                  ⚡ 代操
-                </button>
-              )}
-              <button
-                type="button"
-                className="secondary tool-pill"
-                onClick={() => startPracticeGame(practiceGame.settings)}
-              >
-                重开
-              </button>
+              <button type="button" onClick={() => { setSetupSettings(practiceGame.settings); setSetupOpen(true); setPracticeGame(null); }}>配置</button>
+              <button type="button" aria-label="规则说明" onClick={() => { guideReturn.current = 'table'; setPage('guide'); }}>规则</button>
             </div>
           </header>
+          {practiceToolsOpen && <Modal label="演练操作" scene="sword" onClose={() => setPracticeToolsOpen(false)}>
+            <section className="table-modal-sheet practice-tools-sheet">
+              <div className="table-modal-head"><strong>幻境演练</strong>
+                <button type="button" className="secondary compact-button" onClick={() => setPracticeToolsOpen(false)}>返回</button>
+              </div>
+              <div className="practice-tools-actions">
+                <SoundButton showLabel />
+                {!isEnded(practiceGame) && ['proposing', 'discussion'].includes(practiceGame.phase) && getCaptainId(practiceGame) !== practiceUserId && (
+                  <button type="button" className="secondary" onClick={() => { setPracticeUserId(getCaptainId(practiceGame)); setPracticeToolsOpen(false); }}>切到领队</button>
+                )}
+                <button type="button" className="secondary" onClick={() => { setPracticeToolsOpen(false); startPracticeGame(practiceGame.settings); }}>重开</button>
+              </div>
+            </section>
+          </Modal>}
 
           <GamePanel
             key={`${practiceGame.id}:${practiceUserId}`}
@@ -1211,11 +1196,11 @@ function App() {
         /* Single-Screen Room & Game Table Viewport */
         <div className="room-table-screen">
           {/* Compact Top Header Bar */}
-          <header className="room-top-bar is-room-top-bar">
+          <header className={room.game ? "match-bar" : "room-top-bar is-room-top-bar"}>
             <div className="room-top-left">
               <button
                 type="button"
-                className="a2-exit-circle-btn"
+                className={room.game ? "match-back" : "a2-exit-circle-btn"}
                 disabled={disabled}
                 aria-label={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
                 title={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
@@ -1229,18 +1214,18 @@ function App() {
                   }
                 }}
               >
-                <svg viewBox="0 0 24 24" className="a2-exit-arrow-svg" aria-hidden="true">
+                {room.game ? <MatchBackIcon /> : <svg viewBox="0 0 24 24" className="a2-exit-arrow-svg" aria-hidden="true">
                   <path d="M9 14l-4-4 4-4" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
                   <path d="M5 10h11a4 4 0 1 1 0 8h-1" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                </svg>}
               </button>
               <button
                 type="button"
-                className="room-code-badge"
+                className={room.game ? "match-info" : "room-code-badge"}
                 onClick={copyInviteLink}
                 title="点击复制房间邀请链接"
               >
-                <span className="room-code-line">
+                <span className={room.game ? undefined : "room-code-line"}>
                   <i
                     className={`conn-inline-dot ${connection === '已连接' ? 'is-online' : 'is-offline'}`}
                     aria-hidden="true"
@@ -1252,41 +1237,41 @@ function App() {
                 </small>
               </button>
             </div>
-            <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>
-            <div className="room-top-right">
+            {!room.game && <h1 className="table-top-title">{room.settings.brawlModeEnabled ? '嘻游 · 仙魔大乱斗' : '嘻游 · 谁是真悟空'}</h1>}
+            <div className={room.game ? "match-tools" : "room-top-right"}>
               <SoundButton />
               {connection !== '已连接' && (
                 <button
                   type="button"
-                  className="secondary tool-pill pulse-action"
+                  className={room.game ? "match-reconnect" : "secondary tool-pill pulse-action"}
                   disabled={checkingIdentity}
                   onClick={() => void verifyCurrentAccount(true)}
                 >
                   重连
                 </button>
               )}
-              <button type="button" className="secondary tool-pill room-friends-tool"
+              <button type="button" className={room.game ? "room-friends-tool" : "secondary tool-pill room-friends-tool"}
                 aria-label="仙友录" onClick={() => setFriendsModalOpen(true)}>
-                👥 仙友
+                {room.game ? '仙友' : '👥 仙友'}
               </button>
               <button
                 type="button"
-                className="secondary tool-pill"
+                className={room.game ? undefined : "secondary tool-pill"}
                 aria-label="房间设置"
                 onClick={() => setSettingsModalOpen(true)}
               >
-                ⚙️ 设置
+                {room.game ? '设置' : '⚙️ 设置'}
               </button>
               <button
                 type="button"
-                className="secondary tool-pill"
+                className={room.game ? undefined : "secondary tool-pill"}
                 aria-label="规则说明"
                 onClick={() => {
                   guideReturn.current = 'table';
                   setPage('guide');
                 }}
               >
-                📖 规则
+                {room.game ? '规则' : '📖 规则'}
               </button>
             </div>
           </header>

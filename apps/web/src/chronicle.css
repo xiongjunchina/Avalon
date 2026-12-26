@@ -169,10 +169,6 @@
 }
 .chronicle-sheet .table-modal-head :focus-visible { outline-color: #ffd875; }
 .chronicle-scroll-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 10px; }
-.chronicle-sheet .mission-modal-tabs { flex-shrink: 0; padding: 8px 10px; background: #e9dcc1; }
-.chronicle-sheet .mission-modal-tabs button { min-height: 40px; padding: 4px 2px; font-size: 11px; }
-.chronicle-sheet .mission-modal-tabs .wuyue-bg-svg { display: none; }
-.chronicle-sheet .mission-modal-tabs [aria-pressed="true"] { color: #fffdf0; border-color: #ffd875; background: linear-gradient(180deg, #1b3a5d 0%, #0d2238 100%); font-weight: 800; box-shadow: 0 2px 8px rgba(10, 25, 45, 0.4), inset 0 1px 0 rgba(255, 235, 160, 0.4); }
 .chronicle-sheet .game-history { padding: 8px 0; margin: 10px 0 0; border-color: #d5c4a6; }
 .chronicle-sheet .game-history summary { color: #553b25; font-size: 14px; }
 .mp-setup-screen .mp-setup-footer .setup-practice-entry {
@@ -531,11 +527,20 @@
   .chronicle-sheet .table-modal-head > .chronicle-mission-heading small {margin-top:10px;}
   .chronicle-sheet .table-modal-head:has(.chronicle-mission-heading) > button {grid-column:2;grid-row:1;}
 }
-.battle-sheet.chronicle-sheet .mission-modal-tabs { padding: 8px 6px; gap: 4px; }
-.battle-sheet.chronicle-sheet .mission-modal-tabs button.secondary.tool-pill {
-  min-width: 0; padding: 0 !important; letter-spacing: 0; white-space: nowrap;
-  font: 500 12px/1.4 var(--sans) !important; text-shadow: none !important; box-shadow: none !important;
+.battle-sheet.chronicle-sheet .mission-modal-tabs {
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); flex:none;
+  margin:8px 6px 0; padding:3px; gap:1px; border:1px solid #e7d5ac;
+  border-radius:11px; background:#f4ebd5;
 }
-.battle-sheet.chronicle-sheet .mission-modal-tabs button.secondary.tool-pill[aria-pressed="true"] {
-  background: #224778 !important; color: #fff !important; border-color: #224778 !important;
+.battle-sheet.chronicle-sheet .mission-modal-tabs button.mission-segment {
+  min-width:0; min-height:34px; padding:0; border:none; border-radius:8px;
+  color:#56301b; background:transparent; letter-spacing:0; white-space:nowrap;
+  font:500 clamp(11px,3.4vw,14px)/1.4 var(--sans); text-shadow:none; box-shadow:none;
 }
+.battle-sheet.chronicle-sheet .mission-modal-tabs button.mission-segment[aria-pressed="true"] {
+  background:#224778; color:#fff; font-weight:700;
+}
+.table-modal-sheet.battle-sheet.chronicle-sheet:has(.mission-modal-tabs):has(.chronicle-scroll-body > p:only-child) {
+  min-height:0; height:auto;
+}
+.chronicle-sheet .mission-modal-tabs + .chronicle-scroll-body > p:only-child { text-align:center; margin-bottom:14px; }

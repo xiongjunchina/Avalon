@@ -136,6 +136,16 @@ test('account password rule sits cleanly below buttons in red, and critical setu
   assert.equal(recovery.tone, 'red');
   assert.ok(recovery.y >= passphraseBtn.y + passphraseBtn.height + 8, 'recovery rule must not crowd buttons');
   assert.ok(recovery.y + recovery.height + 8 <= tabFrame.y, 'recovery rule must not overlap tabs');
+  for (const width of [320, 393, 430, 1280]) {
+    const nodes = layoutWebScreen(panel.model(), { ...phone393, width }).nodes;
+    const contact = nodes.find(n => n.id === 'copyAdminQQ')!;
+    assert.equal(contact.kind, 'button');
+    assert.equal(contact.skin, 'account-contact');
+    assert.equal(contact.detail, 'QQ 378266375');
+    assert.equal(contact.height, 44);
+    assert.ok(contact.width >= contact.text.length * contact.fontSize! + 12 * (contact.fontSize! + 1) * .65 + 28);
+    assert.ok(contact.y + contact.height <= nodes.find(n => n.id === 'account-tab-frame')!.y);
+  }
 });
 
 test('game score bar uses score-bar skin and paints blue/red camp ratios separately', () => {

@@ -1,0 +1,68 @@
+/* Live and practice tables share the same two-row toolbar. */
+.match-bar {
+  --tool-width:clamp(36px, 12.4vw, 68px);
+  --tool-gap:5px;
+  display:flex; flex:none; gap:0; align-items:center; width:100%; box-sizing:border-box;
+  height:44px; padding:0 10px 0 0; border-radius:24px; border:1px solid #d3a63c;
+  background:linear-gradient(#fffef8,#f8efd7); box-shadow:0 2px 5px #6d3f132e;
+}
+.match-bar > .room-top-left { display:contents; }
+.match-bar button.match-back, .match-bar button.match-info {
+  display:flex; justify-content:center; padding:0; margin:0; height:44px; min-height:44px;
+  background:transparent; border:0; text-shadow:none; box-shadow:none; letter-spacing:0;
+}
+.match-bar button.match-back { align-items:center; flex:0 0 44px; min-width:44px; border-radius:50%; }
+.match-bar .match-back-icon {
+  width:32px; height:32px; padding:3px; box-sizing:border-box; border-radius:50%;
+  color:#fffdf2; background:linear-gradient(#bc691c,#89440d); border:1px solid #e4b04f;
+  box-shadow:0 2px 4px #73390848;
+}
+.match-bar button.match-info {
+  flex:1; flex-direction:column; align-items:flex-start; white-space:nowrap; min-width:0;
+  color:#78350f; gap:1px; font:700 13px/16px var(--sans);
+}
+.match-bar .match-info > span { display:flex; gap:3px; align-items:center; }
+.match-bar .match-info small { font:500 10px/13px var(--sans); color:#6a4629; }
+.match-bar .conn-inline-dot { width:7px; height:7px; border-radius:50%; background:#cc7a18; }
+.match-bar .conn-inline-dot.is-online { background:#22b76c; }
+.match-tools { display:flex; flex:none; gap:var(--tool-gap); }
+.match-bar .match-tools > button {
+  display:inline-flex; align-items:center; justify-content:center; margin:0;
+  width:var(--tool-width); height:30px; min-height:30px; min-width:0; padding:0;
+  font:700 13px/1.2 var(--sans); letter-spacing:0; white-space:nowrap;
+  background:#fffaf0; border:1px solid #cf9f34; color:#4a2510; border-radius:8px;
+  animation:none; box-shadow:none; text-shadow:none;
+}
+.match-bar .match-tools > button.sound-button { width:var(--tool-width) !important; min-width:0 !important; flex:0 0 var(--tool-width) !important; border-radius:8px !important; }
+.match-bar .match-tools > button:active { background:#f6e4b4; }
+.match-bar .match-tools > button.sound-button svg { width:18px; height:18px; }
+.match-bar .match-tools:has(.match-reconnect) { --tool-width:clamp(32px,10.5vw,60px); }
+@media(max-width:370px) {
+  .match-bar { --tool-width:36px; --tool-gap:3px; }
+  .match-bar .match-tools > button,.match-bar button.match-info { font-size:12px; }
+  .match-bar .match-tools:has(.match-reconnect) { --tool-width:31px; }
+}
+.practice-tools-sheet { max-width:380px; }
+.practice-tools-actions { display:flex; gap:6px; padding:12px; }
+.practice-tools-actions > button { flex:1; padding:0 6px; white-space:nowrap; }
+
+.is-live-table .game-play-priority .game-current-summary:not([data-voice]) {
+  --mode-width:24%;
+  position:relative; isolation:isolate; display:flex !important; align-items:center;
+  justify-content:center !important; padding:0 0 0 calc(var(--mode-width) + 4px) !important;
+  gap:5px !important; background:none !important; box-shadow:none !important; border:0 !important;
+  font:600 12px/1.3 var(--sans) !important; color:#542912; text-shadow:none;
+}
+.game-current-summary:not([data-voice])::before,
+.game-current-summary:not([data-voice]) .game-mode-corner-badge {
+  position:absolute; inset:2px 0 2px calc(var(--mode-width) + 4px);
+  border-radius:14px !important; border:1px solid #d3a63c !important;
+  background:linear-gradient(#fffef8,#f8efd7) !important; box-shadow:none !important;
+}
+.game-current-summary:not([data-voice])::before { content:''; z-index:-1; }
+.is-live-table .game-current-summary:not([data-voice]) .game-mode-corner-badge {
+  display:flex !important; align-items:center; justify-content:center; padding:0 !important;
+  inset:2px auto 2px 0; width:var(--mode-width); color:#542912; font:700 11px/1 var(--sans);
+}
+.game-current-summary:not([data-voice]) .round-score > span { display:none; }
+.game-current-summary:not([data-voice]) .round-score::before { content:'· '; }
