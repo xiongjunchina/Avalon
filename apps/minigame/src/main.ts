@@ -1,3 +1,4 @@
+import {ADMIN_QQ} from '../../web/src/account-support.js';
 import './platform/runtime-compat.js';
 import {brawlReplaySkills} from '../../web/src/brawl-replay-labels.js';
 import {startDrill, chooseDrill, drillView} from '@avalon/game-core';
@@ -74,28 +75,81 @@ function receiveInvite(raw:string|undefined,sender?:string,senderAvatar?:string)
   if(ok){try{timedInviteBanner.show('1',8000);}catch{/* safe redraw guard */}}
   return ok;
 }
-const TERMINAL_INVITE_ERRORS = new Set(['ROOM_NOT_FOUND','ROOM_CLOSED','GAME_FINISHED','GAME_IN_PROGRESS','JOIN_DISABLED','ROOM_FULL','已取消入房']);
-async function tryJoinPendingInvite(){
-  const code=invites.code;
-  if(!code||!lobby)return;
+// Only an explicit WeChat card launch is auto-consumed. A pushed friend invitation
+// remains a banner until tapped. Cold launch and onShow can report the same card.
+let queuedCard:string|undefined, joiningCard:string|undefined;
+function queueCard(raw?:string) {
+  if (!raw || !receiveInvite(raw)) return;
+  queuedCard=invites.code===joiningCard?undefined:invites.code;
+}
+function clearInvite(code:string) {
+  if (queuedCard===code) queuedCard=undefined;
+  if (invites.code===code) { timedInviteBanner.clear(); invites.take(); }
+}
+function processQueuedCard(){
+  if(!queuedCard || busy || suspended || !lobby || !user || user.mustChangePassphrase || newAccountReminder || practice) return;
+  if(queuedCard!==invites.code){queuedCard=undefined;return;}
+  void run(()=>tryJoinPendingInvite(room));
+}
+async function tryJoinPendingInvite(from=room, confirmed=false){
+  const code=invites.code, owner=lobby;
+  if(!code||!owner)return;
+  joiningCard=code;
+  clearInvite(code);
   try{
-    const joined=await joinWithPassword(code);
-    timedInviteBanner.clear();invites.take();connect(joined);
-  }catch(cause){
-    const message=cause instanceof Error?cause.message:'';
-    if(message==='ALREADY_IN_ROOM'){
-      const existing=await lobby.resume();
-      if(existing){timedInviteBanner.clear();invites.take();connect(existing);showNotice('你已在另一个房间中，已为你恢复；如需加入新房间请先退出。');return;}
+    if(from && (from.code===code || from.inviteKey===code)){
+      if(room?.id!==from.id)connect(from);
+      else navigate(from.game?'game':'lobby');
+      showNotice('已在邀请房间 '+from.code);
+      return;
     }
-    if(TERMINAL_INVITE_ERRORS.has(message)){timedInviteBanner.clear();invites.take();}
-    if(message==='ROOM_NOT_FOUND')throw Error('房间不存在或邀请链接已失效，请让房主重新分享。');
+    const joined=await joinWithPassword(code,from?{id:from.id,confirmed}:undefined);
+    if(lobby!==owner || user?.id!==owner.user.id)return;
+    connect(joined);
+    showNotice('已加入房间 '+joined.code);
+  }catch(cause){
+    if(lobby!==owner || user?.id!==owner.user.id)return;
+    const message=cause instanceof Error?cause.message:'';
+    if(message==='ALREADY_IN_ROOM'&&!from){
+      const current=await owner.resume();
+      if(current && !queuedCard && lobby===owner){
+        invites.receive(code);
+        return await tryJoinPendingInvite(current);
+      }
+    }
+    if(from && !room)connect(from);
+    if(queuedCard)return;
+    if(message==='ROOM_SWITCH_CONFIRM' && from && !confirmed){
+      auxiliary=undefined;
+      pendingConfirm={
+        label:'离开房间 '+from.code+'，加入好友邀请的房间？'+(from.hostId===user?.id && from.members.length>1?'房主将转交给其他玩家。':''),
+        confirmText:'换房加入',
+        execute:()=>{
+          if(lobby!==owner || room?.id!==from.id)return;
+          invites.receive(code);
+          void run(()=>tryJoinPendingInvite(from,true));
+        },
+      };
+      return;
+    }
+    if(message==='ROOM_NOT_FOUND'||message==='ROOM_CLOSED')throw Error('邀请已失效，请让房主重新分享。');
     throw cause;
+  }finally{
+    joiningCard=undefined;
+    if(invites.code===code)clearInvite(code);
   }
 }
 const copyText=(text:string)=>new Promise<void>((resolve,reject)=>{
   if(!wx.setClipboardData){reject(Error('当前设备不支持复制'));return;}
   wx.setClipboardData({data:text,success:resolve,fail:reject});
 });
+function copyIdentifier(value:string,label:string){
+  return run(async()=>{
+    notice='';timedNotice.clear();copiedNotice.clear();
+    try {await copyText(value);showNotice(label+'已复制',2500);}
+    catch {timedError.show('复制失败，请重试或手动记录'+label+'。');}
+  },true);
+}
 const adminPanel = new AdminPanel(new AdminApi(platform, baseUrl, () => api.session.get()), text => new Promise<void>((resolve, reject) => {
   if (!wx.setClipboardData) { reject(new Error('当前设备不支持复制')); return; }
   wx.setClipboardData({ data: text, success: resolve, fail: reject });
@@ -169,7 +223,7 @@ function showAnnouncement(text:string){
   if(view==='lobby'||view==='game'||view==='practice')timedAnnouncement.show(text,6000);
   else{timedAnnouncement.clear();announcement=text;render();}
 }
-let pendingConfirm: { label: string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
+let pendingConfirm: { label: string; confirmText?:string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
 let rows: HitRegion[] = [];
 let scroll = 0;
 let countdownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -336,13 +390,8 @@ async function continueAccountLogin(newlyCreated=false){
     if(!user)return;
     lobby=new LobbyController(api,user);playerPanel=new PlayerPanel(extras,user,()=>chooseAvatar(wx),()=>chooseWechatProfile(wx));refreshHomeFriends();
     const existing=await lobby.resume();
-    if(existing){
-      const hadInvite=Boolean(invites.code);
-      if(hadInvite){timedInviteBanner.clear();invites.take();}
-      authIntent=undefined;connect(existing);
-      if(hadInvite)showNotice('你已在另一个房间中，已为你恢复；如需加入新房间请先退出。');
-    }
-    else if(invites.code){authIntent=undefined;await tryJoinPendingInvite();}
+    if(invites.code){authIntent=undefined;await tryJoinPendingInvite(existing);}
+    else if(existing){authIntent=undefined;connect(existing);}
     else if(authIntent==='create'){authIntent=undefined;openRoomSetup();}
     else if(authIntent==='join'){authIntent=undefined;joinKey='';auxiliary='join';render();}
     else render();
@@ -363,7 +412,7 @@ function model(): ScreenModel {
   if(auxiliary==='publicStatus'&&publicStatus)return feedback(publicStatus);
   if(pendingConfirm?.screen)return feedback(pendingConfirm.screen);
   if (pendingConfirm) return feedback({ title: '确认操作',
-    rows: [{ id: 'notice', text: pendingConfirm.label }, { id: 'confirm:yes', text: '确认执行' }, { id: 'confirm:no', text: '取消' }], web: { page: 'sheet', background:'sword',backId:'confirm:no',document:{kind:'confirm',modal:true},underlay:pendingConfirm.underlay } });
+    rows: [{ id: 'notice', text: pendingConfirm.label }, { id: 'confirm:yes', text: pendingConfirm.confirmText??'确认执行' }, { id: 'confirm:no', text: '取消' }], web: { page: 'sheet', background:'sword',backId:'confirm:no',document:{kind:'confirm',modal:true},underlay:pendingConfirm.underlay } });
   let result: ScreenModel;
   const isLastUnready = room && user ? readyReminder(room, user.id) : false;
   if (view === 'lobby' && room && user && !auxiliary && reminderDismissed !== room.id && needsReadyReminder(room, user.id) && (isLastUnready || readyReminderDue)) return feedback({
@@ -691,7 +740,7 @@ function connect(next: RoomView) {
         roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950);
       }
       if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`, 5000, message.fromUser.id); }
-      if (message.type === 'roomInvitation') { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? undefined); render(); }
+      if (message.type === 'roomInvitation' && !queuedCard && !joiningCard) { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? undefined); render(); }
       if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
     ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; syncReadyReminder(); if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
@@ -701,8 +750,8 @@ function connect(next: RoomView) {
   connection.start();
 }
 
-async function joinWithPassword(key:string):Promise<RoomView>{
-  try{return await lobby!.join(key);}catch(cause){if(!(cause instanceof Error)||!['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(cause.message))throw cause;const password=await edit('joinPassword','请输入房间密码');if(password===undefined)throw Error('已取消入房');return lobby!.join(key,password);}
+async function joinWithPassword(key:string,switchFrom?:{id:string;confirmed:boolean}):Promise<RoomView>{
+  try{return await lobby!.join(key,undefined,switchFrom);}catch(cause){if(!(cause instanceof Error)||!['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(cause.message))throw cause;const password=await edit('joinPassword','请输入房间密码');if(password===undefined)throw Error('已取消入房');return lobby!.join(key,password,switchFrom);}
 }
 
 let afterEdit:string|undefined;
@@ -725,7 +774,8 @@ async function run(action: () => Promise<void>, silent = false) {
   finally {
     const next=afterEdit;afterEdit=undefined;
     busy = false; status = ''; render();
-    if(next&&!suspended&&rows.some(row=>row.id===next))void select(next);
+    if(queuedCard)processQueuedCard();
+    else if(next&&!suspended&&rows.some(row=>row.id===next))void select(next);
   }
 }
 
@@ -831,17 +881,12 @@ async function select(id: string) {
   if(id==='passwordMode:set')return run(async()=>{const password=await edit('creationPassword','输入入房密码（4–8位字符）','',8);if(password===undefined)return;if(password.length<4||password.length>8)throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password};});
   if(id.startsWith('forgetAccount:')){const targetId=id.slice('forgetAccount:'.length);try{knownAccounts.forget(targetId);showNotice('已移除本机快捷账号');}catch{showError('移除失败，请重试');}render();return;}
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
+  if (id === 'copyAdminQQ') return copyIdentifier(ADMIN_QQ,'管理员 QQ');
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；换设备登录还需要自己的账号口令。'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
-  if ((id.startsWith('copyReplayId:') || id === 'replay-uid') && wx.setClipboardData) {
-    const replayId = id.startsWith('copyReplayId:') ? id.slice('copyReplayId:'.length) : (model().web?.document?.replay?.id ?? '');
-    if (replayId) {
-      wx.setClipboardData({
-        data: replayId,
-        success: () => { copiedNotice.show('对局编号 ID 已复制'); },
-        fail: () => { error = '复制失败，请重试'; render(); }
-      });
-      return;
-    }
+  if (id.startsWith('copyReplayId:') || id === 'replay-uid') {
+    const replayId = id === 'replay-uid' ? model().web?.document?.replay?.id : id.slice('copyReplayId:'.length);
+    if(!replayId){showError('未找到对局编号，请重新打开复盘。');return;}
+    return copyIdentifier(replayId,'对局编号');
   }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
@@ -881,7 +926,7 @@ async function select(id: string) {
   }
   if (id === 'error') { timedError.clear(); error = ''; render(); return; }
   if (id === 'announcement') { if(announcement){dismissedAnnouncement=announcement;persistReadState();} timedAnnouncement.clear(); announcement = ''; render(); return; }
-  if (id === 'dismiss:invitation') { timedInviteBanner.clear(); invites.take(); render(); return; }
+  if (id === 'dismiss:invitation') { queuedCard=undefined; timedInviteBanner.clear(); invites.take(); render(); return; }
   if (id === 'auxiliaryClose') {
     if(auxiliary==='switchAccount'){loginAccepted=false;nickname='';recoveryCode='';error='';}
     preferenceDraft=[];publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';auxiliary = auxiliary==='dedicated'?dedicatedReturn:undefined;dedicatedReturn=undefined; scroll = 0; render(); return;
@@ -992,7 +1037,6 @@ async function select(id: string) {
     render(); return;
   }
   if (id === 'invitation') {
-    if (room) { showError(room.game && !['finished', 'aborted'].includes(room.game.phase) ? '当前牌局结束后再加入邀请' : '请先离开当前房间'); return; }
     if (!lobby) return openLogin('join');
     return run(tryJoinPendingInvite);
   }
@@ -1261,22 +1305,12 @@ platform.onHide(() => { afterEdit=undefined;if(typeof creationAccess.password===
 platform.onShow(options => {
   try{wx.setPreferredFramesPerSecond?.(60);}catch{}
   suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView();
-  const isNewInvite = receiveInvite(options?.query?.invite);
-  if (isNewInvite && invites.code) {
-    if (lobby && !room && !practice && !user?.mustChangePassphrase && !newAccountReminder && !busy) {
-      void run(tryJoinPendingInvite);
-    } else if (room && invites.code !== room.code && invites.code !== room.inviteKey) {
-      showNotice('已收到新房间邀请，请先离开当前房间后再加入。');
-    } else if (!lobby && !busy) {
-      showNotice('请点击「加入邀请房间」完成微信登录后自动入房。');
-    }
-  }
+  queueCard(options?.query?.invite);
+  if(queuedCard && !lobby && !busy)showNotice('请点击「加入邀请房间」完成微信登录后自动入房。');
+  processQueuedCard();
   connection?.resume(); render();
 });
-const launchInvite = wx.getLaunchOptionsSync?.()?.query?.invite;
-if (launchInvite) {
-  receiveInvite(launchInvite);
-}
+queueCard(wx.getLaunchOptionsSync?.()?.query?.invite);
 render();
 sound.activate();
 if (typeof wx.request === 'function') void extras.announcement().then(result => {

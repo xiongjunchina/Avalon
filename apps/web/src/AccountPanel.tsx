@@ -1,3 +1,4 @@
+import {ADMIN_QQ} from './account-support';
 import { assetUrl } from './deployment';
 import { BattleHistory } from './BattleRound';
 import { BrawlReplayTimeline } from './BrawlReplayTimeline';
@@ -312,6 +313,19 @@ function HistoryPanel({favorites,onReplay}:{favorites:boolean;onReplay:(id:strin
   </>;
 }
 
+function useCopyReplayId(id?:string) {
+  const [feedback,setFeedback]=useState('');
+  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  const copy=async()=>{
+    if(!id)return;
+    try {await navigator.clipboard.writeText(id);setFeedback('已复制');}
+    catch {setFeedback('复制失败，请重试');}
+    clearTimeout(timer.current);
+    timer.current=setTimeout(()=>setFeedback(''),3000);
+  };
+  return [feedback,copy] as const;
+}
 export function ReplayView({replay:g}:{replay:Replay}) {
   const name=(id:string)=>{const p=g.players.find(p=>p.id===id);return p?`${p.seat} 号 ${p.nickname}`:'未知成员';};
   const actions = g.brawlReplayTimeline?.map(action => ({
@@ -319,19 +333,14 @@ export function ReplayView({replay:g}:{replay:Replay}) {
   }));
   const selfId=g.players.find(p=>p.seat===g.self.seat)?.id;
   const roleName = g.self.brawlRoleName || roleNames[g.self.role];
-  const [copiedId, setCopiedId] = useState(false);
-  const handleCopyId = () => {
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(g.id).then(() => {
-        setCopiedId(true);
-        setTimeout(() => setCopiedId(false), 2000);
-      }).catch(() => {});
-    }
-  };
+  const [copiedId,handleCopyId]=useCopyReplayId(g.id);
   return <>
     <div className={`replay-result result-${outcomeKind(g)}`}><div className="replay-result-heading"><h2>{outcome(g)}</h2><span>{g.playerCount} 人局 · {g.result.winner===null?'本局中断':`${g.result.winner==='blue'?'蓝方':'红方'}获胜`}</span><time dateTime={g.endedAt}>{date(g.endedAt)}</time></div><p><strong>{roleName}</strong> · {g.self.team==='blue'?'蓝方':'红方'} · {g.self.seat} 号位</p><p className="replay-result-reason">{reasons[g.result.reason]}{g.result.targetId?` · 刺杀目标：${name(g.result.targetId)}`:''}</p></div>
     <details className="replay-identities chronicle-details" open><summary>全员最终身份 <span>{g.players.length} 人</span></summary><HistoryRoster replay={g}/></details>
-    <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><p className="hint game-uid-line">对局编号 ID：<span>{g.id}</span> <button type="button" className="secondary compact-button" style={{ marginLeft: 8, padding: '2px 8px', fontSize: 12 }} onClick={handleCopyId}>{copiedId ? '已复制' : '复制编号'}</button></p>
+    <details className="replay-metadata chronicle-details"><summary>时间、编号与规则配置</summary><p className="hint">开始 {date(g.startedAt)}<br/>结束 {date(g.endedAt)} · 你的结果：{outcome(g)}</p><button type="button" className="game-uid-line replay-copy" onClick={handleCopyId}>
+      <b>对局编号</b><strong aria-live="polite">{copiedId || '复制编号'}</strong>
+      <span>{g.id}</span>
+    </button>
     <p className="hint">{settingsText(g.settings,g.rulesetVersion)}<br/>规则版本：{g.rulesetVersion}</p>
     <p className="notice">仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。</p>
 </details>
@@ -346,17 +355,9 @@ export function ReplayView({replay:g}:{replay:Replay}) {
 }
 function ReplayPanel({id,onBack}:{id:string;onBack:()=>void}) {
   const [replay,setReplay]=useState<Replay|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0);
-  const [copiedNotice,setCopiedNotice]=useState('');
+  const [copiedNotice,handleCopy]=useCopyReplayId(replay?.id);
   useEffect(()=>{let active=true;setError('');api<Replay>(`/games/${id}/replay`).then(r=>{if(active)setReplay(r);}).catch(e=>{if(active)setError(describe(e));});return()=>{active=false;};},[id,retry]);
-  const handleCopy = () => {
-    if (replay && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(replay.id).then(() => {
-        setCopiedNotice('已复制');
-        setTimeout(() => setCopiedNotice(''), 2000);
-      }).catch(() => {});
-    }
-  };
-  return <section className="panel replay account-replay chronicle-surface"><div className="section-head replay-heading"><h1>对局复盘</h1><div className="replay-heading-actions">{replay&&<button type="button" className="secondary compact-button" onClick={handleCopy} title="复制对局编号 ID 发给好友或 AI">{copiedNotice || '复制对局编号'}</button>}{replay&&<button className="secondary compact-button" disabled={busy} aria-pressed={replay.favorite} onClick={()=>{setBusy(true);setError('');void api<{favorite:boolean}>(`/me/favorites/${id}`,undefined,replay.favorite?'DELETE':'PUT').then(r=>setReplay(g=>g?{...g,favorite:r.favorite}:g)).catch(e=>setError(describe(e))).finally(()=>setBusy(false));}}>{replay.favorite?'取消收藏':'收藏这局'}</button>}<button className="secondary compact-button" onClick={onBack} aria-label="返回对局记录" title="返回对局记录"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div></div>
+  return <section className="panel replay account-replay chronicle-surface"><div className="section-head replay-heading"><h1>对局复盘</h1><div className="replay-heading-actions">{replay&&<button type="button" className="secondary compact-button" aria-live="polite" onClick={handleCopy} title="复制对局编号 ID 发给好友或 AI">{copiedNotice || '复制对局编号'}</button>}{replay&&<button className="secondary compact-button" disabled={busy} aria-pressed={replay.favorite} onClick={()=>{setBusy(true);setError('');void api<{favorite:boolean}>(`/me/favorites/${id}`,undefined,replay.favorite?'DELETE':'PUT').then(r=>setReplay(g=>g?{...g,favorite:r.favorite}:g)).catch(e=>setError(describe(e))).finally(()=>setBusy(false));}}>{replay.favorite?'取消收藏':'收藏这局'}</button>}<button className="secondary compact-button" onClick={onBack} aria-label="返回对局记录" title="返回对局记录"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block' }}><path d="M15 19l-7-7 7-7" /></svg></button></div></div>
     <div className="replay-body">
     {error&&<p className="error" role="alert">{error}<button className="secondary" onClick={()=>setRetry(n=>n+1)}>重新读取复盘</button></p>}
     {!replay&&!error?<div className="history-loading" role="status" aria-label="正在读取复盘"><span/><span/></div>:replay&&<><ReplayView replay={replay}/><p className="hint replay-footnote">收藏仅自己可见，取消收藏仍保留历史对局。</p></>}
@@ -376,6 +377,13 @@ export function AccountPanel({user,onUser,initialReplay,onBack,onLogout,onPrivac
       <button type="button" className="secondary" onClick={()=>setProfileOpen(true)}>修改昵称与头像</button>
       <button type="button" className="secondary" onClick={()=>setSoundOpen(true)}>声音设置</button>
       <button type="button" className="secondary" onClick={()=>setPrivacyOpen(true)}>隐私与注销</button>
+    </div>
+    <div className="account-help-contact">
+      <span>忘记口令？联系管理员 <b>QQ {ADMIN_QQ}</b></span>
+      <button type="button" className="secondary compact-button" onClick={async()=>{
+        try{await navigator.clipboard.writeText(ADMIN_QQ);setCopyNotice('管理员 QQ 已复制');}
+        catch{setCopyNotice('复制失败，请手动复制管理员 QQ。');}
+      }}>复制 QQ</button>
     </div>
     <AccountRecovery key={user.id} ref={recoveryRef} user={user} onUser={onUser}/>
     {privacyOpen&&<AccountPrivacy user={user} onClose={()=>setPrivacyOpen(false)} onSuccess={onPrivacySuccess}

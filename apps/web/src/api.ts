@@ -42,6 +42,8 @@ export const errors: Record<string, string> = {
   ALREADY_SUBMITTED: '你已完成本次提交，不能更改。', ABORT_PENDING: '已有中断请求，请先处理。', NO_ABORT_POLL: '中断请求已取消，请查看最新进度。',
   UNAUTHENTICATED: '登录已失效，请刷新页面重新进入。', ROOM_NOT_FOUND: '没有找到房间，请检查房间码或邀请链接。',
   ROOM_FULL: '房间已满，请联系房主。', ALREADY_IN_ROOM: '你已在另一个房间，请先回到该房间退出。',
+  CURRENT_GAME_ACTIVE: '当前对局尚未结束，已保留原席位。请在结束后再点击邀请。',
+  ROOM_SWITCH_CONFIRM: '原房间状态已变化，请再次确认是否换房。',
   FORBIDDEN: '你没有进行此操作的权限。', VERSION_CONFLICT: '房间刚刚更新，已同步最新状态，请重新操作。',
   COMMAND_PENDING: '上一项操作正在确认，请稍候重试。', CONNECTION_STOPPED: '房间连接已结束，请重新进入。',
   CONNECTION_REPLACED: '其他页面已接管此账号，请在当前页面重连后重试。',

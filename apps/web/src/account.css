@@ -334,3 +334,24 @@
 .privacy-sheet .privacy-actions { display:grid; grid-template-columns:2fr 3fr; gap:8px; }
 .privacy-sheet .privacy-actions .privacy-confirm { color:#fefcf5 !important; background:#92232e !important; box-shadow:none !important; }
 .privacy-sheet .flow-fixed-actions .error { margin:0 0 8px; font:400 12px/18px var(--sans); letter-spacing:0; text-align:left; }
+
+.account-help-contact {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;
+  padding:8px 0; color:#673615; font:500 13px/1.6 var(--sans);
+}
+.account-help-contact b { white-space:nowrap; font:600 13px var(--mono); }
+.account-help-contact button { white-space:nowrap; }
+.account.account-flow .account-help-contact { margin:0 12px; }
+.account-help-contact button.secondary.compact-button { padding: 4px 9px; min-height:36px; }
+@media(max-width:380px){.account-help-contact span { display:grid; }}
+.chronicle-surface .replay-metadata button.replay-copy {
+  display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center;
+  text-align:left; padding:10px 12px; width:100%; min-height:60px; border-radius:10px;
+  background:#f6ebcf; color:#392013; border:1px solid #dfbf82; box-shadow:none;
+  font:500 13px/1.5 var(--sans); text-shadow:none; letter-spacing:0; white-space:normal;
+}
+.chronicle-surface button.replay-copy strong { text-align:right; color:#1e548b; }
+.chronicle-surface button.replay-copy span {
+  grid-column:1/-1; color:#392013; font:400 12px/1.5 var(--mono);
+  user-select:all; overflow-wrap:anywhere; letter-spacing:0;
+}

@@ -1749,7 +1749,7 @@ export function GamePanel({
           <div className="table-modal-sheet battle-sheet chronicle-surface chronicle-sheet" onClick={e => e.stopPropagation()}>
             <div className="table-modal-head">
               <strong className="chronicle-mission-heading">
-                {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>需 {missionSizeLabel(g, inspectMission)} 人
+                {WUYUE_MISSIONS[inspectMission - 1]?.title ?? `任务 ${inspectMission}`}<small>{missionSizeLabel(g, inspectMission)}人出征
                 {failuresRequiredFor(g.players.length, inspectMission, isBrawl, g.rulesetVersion) === 2
                   ? ' · 2 张失败牌才失败'
                   : ' · 1 张失败牌即失败'}</small>
@@ -1766,10 +1766,11 @@ export function GamePanel({
                   key={idx}
                   type="button"
                   className={`secondary tool-pill ${inspectMission === idx + 1 ? 'pulse-action' : ''}`}
+                  aria-label={`第${idx+1}难 ${WUYUE_MISSIONS[idx]?.title ?? ''}`}
                   aria-pressed={inspectMission === idx + 1}
                   onClick={() => setInspectMission(idx + 1)}
                 >
-                  <WuYueBackdrop mission={idx + 1} />{WUYUE_MISSIONS[idx]?.shortLabel ?? `第${idx + 1}难`}
+                  <WuYueBackdrop mission={idx + 1} />{WUYUE_MISSIONS[idx]?.title ?? `第${idx + 1}难`}
                 </button>
               ))}
             </div>

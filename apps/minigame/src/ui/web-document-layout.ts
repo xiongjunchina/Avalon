@@ -1,3 +1,4 @@
+import {ADMIN_QQ} from '../../../web/src/account-support.js';
 import { settlementText, adjustedVoteText, proposalNotice } from '@avalon/contracts';
 import {drillSeatPosition} from '@avalon/game-core';
 import { preferenceModeInfo } from '../../../../packages/contracts/src/preference-mode.js';
@@ -855,12 +856,17 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   } else if(doc.kind==='history'&&game){
     const rounds=doc.reportMission?game.rounds.filter(r=>r.mission===doc.reportMission):game.rounds;
     const failures=failuresRequiredFor(game.players.length,doc.reportMission??game.mission,!!game.brawl,game.rulesetVersion);
-    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+'（需'+missionSizeLabel(game,doc.reportMission)+'人 · '+failures+'张失败牌'+(failures===1?'即':'才')+'失败）':'取经录（'+rounds.length+'次提案）';
+    const heading=doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title:'取经录（'+rounds.length+'次提案）';
     const title=txt('dialog-title',heading,y,17,{fontFace:'sans',weight:'700',lineHeight:24,tone:'gold',fixed:true},x,w-74);
     headerH=Math.max(30,title.height)+8;
+    if(doc.reportMission){
+      const rule=missionSizeLabel(game,doc.reportMission)+'人出征 · '+failures+'张失败牌'+(failures===1?'即':'才')+'失败';
+      const detail=txt('mission-condition',rule,y+30,13,{fontFace:'sans',weight:'500',tone:'muted',fixed:true,lineHeight:20},x,w);
+      headerH=detail.y+detail.height-y+9;
+    }
     button(model.web!.backId??'overlayClose','返回法坛',y,{skin:'pill',fontSize:12,fixed:true},x+w-66,66,30);
     add('label','dialog-rule','',x,y+headerH-1,w,1,{skin:'rule',fixed:true});y+=headerH+6;bodyStart=y;
-    if(doc.reportMission){WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.shortLabel,y,{skin:'pill',fontSize:12,selected:doc.reportMission===i+1},x+i*w/5,w/5-4,36));y+=42;}
+    if(doc.reportMission){WUYUE_MISSIONS.forEach((m,i)=>button('historyMission:'+(i+1),m.title,y,{skin:'mission-tab',fontSize:12,selected:doc.reportMission===i+1},x+i*(w+4)/5,(w-16)/5,36));y+=42;}
     if(!rounds.length){const empty=txt('empty',doc.reportMission?WUYUE_MISSIONS[doc.reportMission-1]!.title+' 尚未产生组队提案记录。':'尚无已完成的组队提案。',y+18,14,{tone:'muted',lineHeight:22});y=empty.y+empty.height+12;}
     else{
       roundNavigation(rounds,true);y+=44;
@@ -1072,7 +1078,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(cleanup){
         button('confirm:no','取消',y,{},x,w/3,44);
         button('confirm:yes',`确认删除 ${cleanup.selectedCount} 个`,y,{skin:'tool-action',tone:'red',disabled:!cleanup.selectedCount},x+w/3+8,w*2/3-8,44);
-      }else rowButtons([{id:'confirm:no',text:'取消'},{id:'confirm:yes',text:'确认执行',primary:true}],y);
+      }else rowButtons([{id:'confirm:no',text:'取消'},{id:'confirm:yes',text:model.rows.find(r=>r.id==='confirm:yes')?.text??'确认执行',primary:true}],y);
       y+=50;
     }else{
       const rows=model.rows.filter(r=>!ignored.has(r.id)&&!feedback.includes(r));
@@ -1127,7 +1133,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('setPassphrase','设置或修改账号口令',y,{skin:'pill',fontSize:13},x,doc.roomPreset?w:(w-8)/2,40);
       if(!doc.roomPreset)button('privacy:open','隐私与注销',y,{skin:'pill',fontSize:13},x+(w+8)/2,(w-8)/2,40);
       y+=50;
-      const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可用符号。忘记可联系管理员。',y,12,{lineHeight:18,weight:'600',tone:'red'});y+=recoveryNote.height+16;
+      const recoveryNote=txt('account-recovery-help','口令≥8位，须含字母和数字，可用符号。',y,12,{lineHeight:18,weight:'400',tone:'red'});y+=recoveryNote.height+5;
+      const contact=txt('account-contact','忘记口令？联系管理员 QQ '+ADMIN_QQ,y+8,12,{weight:'500',tone:'gold',lineHeight:18},x,w-74);
+      button('copyAdminQQ','复制 QQ',y,{skin:'social-tab',fontSize:12},x+w-66,66,34);
+      y+=Math.max(34,contact.height+8)+12;
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {
@@ -1196,17 +1205,35 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
 
 
       const pending=(doc.friends??[]).filter(f=>f.status==='pending'&&!f.isSender).length;
-      const tabs=[['invite','📜 房间召集'],['friends','👥 我的仙友'],['add','✨ 添加仙友']];tabs.forEach(([id,text],i)=>button('friendTab:'+id,text!,y,{skin:'social-tab',count:id==='friends'?pending:undefined,selected:doc.friendTab===id,fontSize:13,weight:'600',fixed:true},x+i*(w+6)/3,(w-12)/3,38));
+      const tabs=[['invite','房间召集'],['friends','我的仙友'],['add','添加仙友']];tabs.forEach(([id,text],i)=>button('friendTab:'+id,text!,y,{skin:'social-tab',count:id==='friends'?pending:undefined,selected:doc.friendTab===id,fontSize:13,weight:'600',fixed:true},x+i*(w+6)/3,(w-12)/3,38));
       add('label','friends-tabs-rule','',x,y+46,w,1,{skin:'rule',fixed:true});y+=62;bodyStart=y;
       if(doc.friendTab==='invite') {
         if(doc.roomCode){
-          panel('invite-code-card',y,214,'social-code');txt('invite-title','当前对局房间号',y+18,13,{align:'center',tone:'muted'});add('label','invite-room',doc.roomCode,x,y+48,w,48,{skin:'social-code-number'});
-          button('copyRoom','🔗 复制邀请链接',y+108,{skin:'social-primary',fontSize:w<340?12:13,weight:'600'},x+19,(w-48)/2,42);button('copyRoomCode','📋 复制房间号',y+108,{skin:'social-tab',fontSize:w<340?12:13,weight:'600'},x+29+(w-48)/2,(w-48)/2,42);
-          txt('invite-hint','复制后可直接发送到微信、QQ 等群聊，朋友点击链接即可一键入席！',y+160,12.5,{align:'center',tone:'muted',lineHeight:17.5},x+19,w-38);y+=226;
-          txt('invite-friends-heading','一键召集在线仙友',y,14,{tone:'gold',fontFace:'display'});button('refresh:friends','↻',y,{skin:'social-tab',fontSize:12},x+w-24,24,24);y+=24;
-          const friends=doc.friends?.filter(f=>f.status==='accepted')??[];
-          if(!friends.length){const empty=txt('invite-empty','暂无好友，前往「添加仙友」结识道友吧！',y,12,{tone:'muted'});y+=empty.height+12;}
-          for(const f of friends){const inRoom=doc.roomMemberIds?.includes(f.id),invited=doc.invitedUserIds?.includes(f.id);add('label','invite-friend:'+f.id,f.nickname,x,y,w-4,84,{skin:'friend-card',textRightInset:148,online:f.online,image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png',badge:f.playerCode,detail:inRoom?'已在当前房间':f.online?'大厅闲逛中':'离线'});button('friend:'+f.id,'✉️ 密札',y+24,{skin:'social-chat',fontSize:12,weight:'700'},x+w-162,92,48);if(inRoom)add('label','invite-in-room:'+f.id,'已在房中',x+w-64,y+20,44,42,{skin:'social-status'});else button('inviteFriend:'+f.id,invited?'已召集':'一键召集',y+22,{skin:'pill',fontSize:10.5,disabled:Boolean(invited)},x+w-66,60,32);y+=84;}if(friends.length)y-=8;
+          panel('invite-code-card',y,144,'social-code');
+          txt('invite-title','房间号',y+15,12,{tone:'gold'},x+14,60);
+          add('label','invite-room',doc.roomCode,x+65,y+6,w-132,38,{skin:'social-code-number'});
+          button('copyRoomCode','复制',y+7,{skin:'invite-copy',fontSize:12},x+w-60,50,36);
+          const inviteW=(w-36)/2;
+          button('share','微信邀请',y+52,{skin:'invite-accept'},x+14,inviteW,40);
+          button('copyRoom','复制邀请链接',y+52,{skin:'invite-chat'},x+22+inviteW,inviteW,40);
+          txt('invite-hint','分享卡片、链接或房间号均可入房。',y+101,12,{align:'center',tone:'muted',lineHeight:17},x+10,w-20);
+          y+=156;
+          const friends=(doc.friends??[]).filter(f=>f.status==='accepted').sort((a,b)=>Number(!!b.online)-Number(!!a.online));
+          txt('invite-friends-heading','仙友  '+friends.filter(f=>f.online).length+'/'+friends.length+' 在线',y+7,14,{tone:'gold',weight:'700'});
+          button('refresh:friends','刷新',y,{skin:'invite-copy'},x+w-52,52,34);y+=40;
+          if(!friends.length){const empty=txt('invite-empty','暂无仙友，前往「添加仙友」结识道友吧！',y,12,{tone:'muted'});y+=empty.height+12;}
+          for(const f of friends){
+            const inRoom=doc.roomMemberIds?.includes(f.id),invited=doc.invitedUserIds?.includes(f.id);
+            const actionW=44, right=x+w, chatX=right-actionW*2-4;
+            add('label','invite-friend:'+f.id,f.nickname,x,y,chatX-x-5,74,{
+              skin:'invite-person',online:f.online,image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png',
+              badge:f.playerCode,detail:inRoom?'房内':f.online?'在线':'离线'
+            });
+            button('friend:'+f.id,'私聊',y+15,{skin:'friend-message-icon'},chatX,actionW,44);
+            if(inRoom)add('label','invite-in-room:'+f.id,'已在房',right-actionW,y+15,actionW,44,{skin:'friend-invite-icon',disabled:true});
+            else button('inviteFriend:'+f.id,invited?'已邀请':'邀请',y+15,{skin:'friend-invite-icon',disabled:Boolean(invited)},right-actionW,actionW,44);
+            add('label','invite-line:'+f.id,'',x,y+73,w,1,{skin:'rule'});y+=74;
+          }
         }else para('no-room','🏯 当前尚未进入对局房间\n先创建或加入房间，再邀请仙友一起取经。',16);
       } else if(doc.friendTab==='add') {
         panel('friend-code-card',y,152,'friend-code-card');txt('friend-code-label','我的专属仙友号',y+18,13,{align:'center',tone:'muted'});
@@ -1236,19 +1263,41 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
 
       y+=doc.friendTab==='friends'?-8:doc.friendTab==='add'?-4:6;
     } else if(doc.kind==='chat') {
-      modalHeader(doc.kind==='chat'?'仙友密札':'仙友录');
-      const noticeLines=wrapText(CHAT_CONTENT_SAFETY_NOTICE,w-24,t=>measure(t,11)),noticeH=noticeLines.length*16.5+12;
-      const sheetTop=y,sheetH=Math.min(380+noticeH,v.height*.6),headH=58,backW=56,avatarD=36;
-      panel('direct-topbar',y,headH,'direct-topbar');button('page:friends','‹ 仙友录',y+11,{skin:'direct-back',fontSize:12},x+10,backW,36);
-      const f=doc.chatFriend;if(f){add('portrait','direct-friend','',x+backW+16,y+11,avatarD,avatarD,{skin:'direct-avatar',image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png'});txt('direct-name',f.nickname,y+19,13.5,{tone:'gold',weight:'700',lines:[f.nickname],lineHeight:20},x+backW+avatarD+24,w-backW-avatarD-78);}
-      button('refresh:direct','↻',y+11,{skin:'direct-back',fontSize:11.5},x+w-46,36,36);y+=headH;
-      const streamTop=y,streamBottom=sheetTop+sheetH-134-noticeH;let messageY=streamTop+12;const messageStart=nodes.length;
-      for(const msg of doc.messages??[]){const tw=Math.min((w-24)*.78,Math.max(60,measure(msg.text,13)+26)),lines=wrapText(msg.text,tw-26,t=>measure(t,13)),h=lines.length*18.2+18,px=msg.self?x+w-tw-12:x+12;add('label','chat:'+msg.id,msg.text,px,messageY,tw,h,{skin:'direct-message',lines,fontSize:13,selected:msg.self});messageY+=h;if(msg.timestamp){txt('chat-time:'+msg.id,new Date(msg.timestamp).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}),messageY+3,10.5,{tone:'muted',lineHeight:15},px+4,tw-8);messageY+=18;}messageY+=10;}
-      if(!doc.messages?.length){const empty=txt('direct-empty','📜 暂无密札往来，发送快捷密语或打字开始交谈吧！',messageY+30,12,{tone:'muted',align:'center'},x+42,w-84);messageY=empty.y+empty.height+30;}
-      const messageEnd=nodes.length,maxScroll=Math.max(0,messageY+2-streamBottom),scroll=Math.min(model.scroll??0,maxScroll);
-      y=streamBottom;const quick=model.rows.filter(r=>r.id.startsWith('quick:')),widths=quick.map(r=>measure(r.text,11.5)+20),maxX=Math.max(0,widths.reduce((a,b)=>a+b+6,0)-6-w+24);let qx=x+12-Math.min(maxX,Math.max(0,model.horizontalScroll??0));panel('direct-quick-strip',y,79,'direct-quick-strip');quick.forEach((r,i)=>{button(r.id,r.text,y+23,{skin:'direct-quick',fontSize:11.5,clipLeft:x+12,clipRight:x+w-12,scrollMaxX:maxX},qx,widths[i]!,48);qx+=widths[i]!+6;});y+=79;
-      txt('chat-content-safety',CHAT_CONTENT_SAFETY_NOTICE,y+6,11,{tone:'muted',lines:noticeLines,lineHeight:16.5},x+12,w-24);y+=noticeH;
-      panel('direct-input-bar',y,55,'direct-input-bar');button('chat:input','⌨️',y+9,{skin:'chat-mic',fontSize:18},x+12,38,38);button('chat:input',doc.chatDraft||'向 '+(f?.nickname??'仙友')+' 发送密札…',y+9,{skin:'direct-input',fontSize:13.5},x+58,w-136,38);button('chat:send','传札',y+9,{skin:'direct-send',fontSize:14,disabled:!doc.chatDraft?.trim()},x+w-70,58,38);y+=55;
+      const noticeLines=wrapText(CHAT_CONTENT_SAFETY_NOTICE,w-16,t=>measure(t,11)),noticeH=noticeLines.length*16.5+8;
+      const sheetTop=y,sheetH=Math.min(540,available-2*socialPad-26),headH=60;
+      button('page:friends','‹ 返回',y+8,{skin:'direct-back'},x,58,40);
+      const f=doc.chatFriend;
+      if(f){
+        add('portrait','direct-friend','',x+66,y+9,36,36,{skin:'direct-avatar',image:f.avatarUrl??'emblems/'+(f.avatar??'cards')+'.png'});
+        txt('direct-name',f.nickname,y+6,15,{fontFace:'system',weight:'400',lines:[f.nickname],lineHeight:20},x+110,w-156);
+        txt('direct-status',f.online?'在线':'离线',y+27,11.5,{tone:'muted',lineHeight:17},x+110,w-156);
+      }
+      button('refresh:direct','↻',y+8,{skin:'direct-back'},x+w-40,40,40);
+      add('label','direct-rule','',x,y+headH-1,w,1,{skin:'rule'});y+=headH;
+      const streamTop=y,streamBottom=sheetTop+sheetH-102-noticeH;
+      let messageY=streamTop+10,previousTime=0;const messageStart=nodes.length;
+      for(const msg of doc.messages??[]){
+        const stamp=Date.parse(msg.timestamp??'');
+        if(Number.isFinite(stamp)&&(!previousTime||stamp-previousTime>=300000)){
+          txt('chat-time:'+msg.id,new Date(stamp).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}),messageY,11,{tone:'muted',align:'center',lineHeight:16});
+          messageY+=22;
+        }
+        if(Number.isFinite(stamp))previousTime=stamp;
+        const tw=Math.min((w-12)*.79,Math.max(48,measure(msg.text,14)+28));
+        const lines=wrapText(msg.text,tw-24,t=>measure(t,14)),h=lines.length*21+18;
+        add('label','chat:'+msg.id,msg.text,msg.self?x+w-tw-5:x+5,messageY,tw,h,{skin:'direct-message',lines,fontSize:14,selected:msg.self});
+        messageY+=h+10;
+      }
+      if(!doc.messages?.length)txt('direct-empty','还没有消息，和仙友打个招呼吧',streamTop+30,13,{tone:'muted',align:'center'});
+      const messageEnd=nodes.length,maxScroll=Math.max(0,messageY-streamBottom),scroll=Math.min(model.scroll??0,maxScroll);
+      y=streamBottom;
+      const quick=model.rows.filter(r=>r.id.startsWith('quick:')),widths=quick.map(r=>measure(r.text,12)+24);
+      const maxX=Math.max(0,widths.reduce((a,b)=>a+b+6,0)-6-w);
+      let qx=x-Math.min(maxX,Math.max(0,model.horizontalScroll??0));
+      quick.forEach((r,i)=>{button(r.id,r.text,y+6,{skin:'direct-quick',fontSize:12,clipLeft:x,clipRight:x+w,scrollMaxX:maxX},qx,widths[i]!,36);qx+=widths[i]!+6;});y+=48;
+      txt('chat-content-safety',CHAT_CONTENT_SAFETY_NOTICE,y+4,11,{tone:'muted',lines:noticeLines,lineHeight:16.5},x+8,w-16);y+=noticeH;
+      button('chat:input',doc.chatDraft||'输入消息…',y+7,{skin:'direct-input',selected:!!doc.chatDraft},x,w-68,40);
+      button('chat:send','发送',y+7,{skin:'direct-send',disabled:!doc.chatDraft?.trim()},x+w-60,60,40);y+=54;
       const h=y+socialPad,fy=top+(available-h)/2;
       nodes.forEach((n,i)=>{n.y+=fy;n.fixed=i<messageStart||i>=messageEnd;if(!n.fixed){n.y-=scroll;n.clipTop=fy+streamTop;n.clipBottom=fy+streamBottom;}});
       const frame=add('panel','dialog-frame','',ox,fy,width,h,{skin:'dialog-frame',fixed:true});nodes.splice(nodes.indexOf(frame),1);nodes.unshift(frame);
@@ -1483,7 +1532,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const metadataOpen=doc.expanded?.includes('metadata');
       const metadata=panel('replay-metadata',y,70,'replay-details');button('details:metadata',(metadataOpen?'▾':'▸')+' 时间、编号与规则配置',y+10,{skin:'plain-summary',fontSize:13},x+12,w-24,30);y+=70;
       if(metadataOpen){const result=g.result.winner===null?'中断':g.result.winner===g.self.team?'胜利':'失败';const date=txt('replay-date','开始 '+formatDate(g.startedAt)+'\n结束 '+formatDate(g.endedAt)+' · 你的结果：'+result,y+2,14,{lineHeight:25.1875},x+12,w-24);y=date.y+date.height+14;
-        const uid=txt('replay-uid','对局编号 ID：'+g.id+'（点击复制）',y,11.5,{lineHeight:20.6875},x+12,w-24);y+=uid.height+14;
+        const idLines=wrapText(g.id,w-48,t=>measure(t,12,'mono','400'));
+        const uid=button('replay-uid','复制编号',y,{skin:'replay-copy',detail:g.id,lines:idLines},x+12,w-24,42+idLines.length*18);
+        y+=uid.height+14;
         const settings=txt('replay-settings',settingsText(g.settings,g.rulesetVersion)+'\n规则版本：'+g.rulesetVersion,y,14,{lineHeight:25.1875},x+12,w-24);y+=settings.height+16;
         const privacy=txt('replay-privacy','仅本局参与者可看。复盘已解密展示真实组队投票与各队员任务出牌。',y+15,16,{lineHeight:28,tone:'muted',emphasis:[{text:'仅本局参与者可看。',color:theme.goldInk}]},x+31,w-62),notice=panel('replay-privacy-frame',y,privacy.height+30,'replay-notice',x+12,w-24);nodes.splice(nodes.indexOf(notice),1);nodes.splice(nodes.indexOf(privacy),0,notice);y+=notice.height+28;metadata.height=y-metadata.y;
       }y+=8;

@@ -3,32 +3,57 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {runInNewContext} from 'node:vm';
+import {hitTest} from '../src/ui/layout.js';
+import {parityPlayerData} from '../scripts/parity-fixture.js';
 import {defaultSettings} from '@avalon/contracts';
 
 const root=new URL('../src/',import.meta.url);
-async function bundleMain(){
+async function bundleMain(realPaint=false){
   const source=await readFile(new URL('main.ts',root),'utf8');
-  const bundle=await build({stdin:{contents:source+'\n;globalThis.__entryTest={model,select};',resolveDir:new URL('.',root).pathname,sourcefile:'main.ts',loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',define:{__MINIGAME_API_BASE_URL__:'"https://fixture.invalid"',__MINIGAME_PERF_HUD__:'false'},plugins:[{name:'paint-only',setup(b){b.onResolve({filter:/ui\/widgets\.js$/},()=>({path:'paint-only',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const hitTest=()=>undefined;export const renderScreen=(model)=>{globalThis.__painted=model;return []};',loader:'js'}));}}]});
+  const testEntry=`
+    globalThis.__entryTest={model,select,get room(){return room},connect,
+      async inspectReplay(id){
+        await playerPanel.openReplay(id);
+        await playerPanel.handle('details:metadata',async()=>undefined);
+        navigate('player');
+        scroll=Number.MAX_SAFE_INTEGER;
+        render();
+        return rows;
+      }
+    };
+  `;
+  const bundle=await build({stdin:{contents:source+'\n;'+testEntry,resolveDir:new URL('.',root).pathname,sourcefile:'main.ts',loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',define:{__MINIGAME_API_BASE_URL__:'"https://fixture.invalid"',__MINIGAME_PERF_HUD__:'false'},plugins:realPaint?[]:[{name:'paint-only',setup(b){b.onResolve({filter:/ui\/widgets\.js$/},()=>({path:'paint-only',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const hitTest=()=>undefined;export const renderScreen=(model)=>{globalThis.__painted=model;return []};',loader:'js'}));}}]});
   return bundle.outputFiles[0].text;
 }
-function fixture(source:string,{automatic=true,newlyCreated=true,invite,hasPassphrase=false,mustChangePassphrase=false}:{automatic?:boolean;newlyCreated?:boolean;invite?:string;hasPassphrase?:boolean;mustChangePassphrase?:boolean}={}){
+function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing=false,hasPassphrase=false,mustChangePassphrase=false}:{automatic?:boolean;newlyCreated?:boolean;invite?:string;existing?:boolean;hasPassphrase?:boolean;mustChangePassphrase?:boolean}={}){
   const user={id:'00000000-0000-4000-8000-000000000001',nickname:'新朋友',playerCode:'123456',avatar:'leaf',hasPassphrase,mustChangePassphrase};
   const stored=new Map<string,unknown>(),calls:{path:string;data:any}[]=[];
   const room={id:'00000000-0000-4000-8000-000000000002',code:'654321',hostId:user.id,viewerId:user.id,version:1,phase:'waiting',settings:{...defaultSettings},acceptingNewMembers:true,members:[{...user,seat:1,ready:false,online:true}],game:null};
+  const old={...room,id:'00000000-0000-4000-8000-000000000003',code:'111111',inviteKey:'old-key'};
+  if(existing)stored.set('avalon_minigame_session','old-session');
   let confirm:((event:{value:string})=>void)|undefined;
-  const ctx=new Proxy({measureText:(text:string)=>({width:text.length*8})} as any,{get:(target,key)=>key in target?target[key]:()=>{}});
+  const gradient=()=>({addColorStop(){}});
+  const ctx=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,measureText:(text:string)=>({width:text.length*8})} as any,{get:(target,key)=>key in target?target[key]:()=>{}});
   const runtime:any={createCanvas:()=>({getContext:()=>ctx}),getSystemInfoSync:()=>({screenWidth:393,screenHeight:844,pixelRatio:1,safeArea:{top:44,bottom:810}}),
     getStorageSync:(k:string)=>stored.get(k),setStorageSync:(k:string,v:unknown)=>stored.set(k,v),removeStorageSync:(k:string)=>stored.delete(k),
-    getLaunchOptionsSync:()=>({query:{invite}}),onShow(){},onHide(){},onShareAppMessage(){},
+    getLaunchOptionsSync:()=>({query:{invite}}),onShow(fn:any){runtime.show=fn;},onHide(fn:any){runtime.hide=fn;},onShareAppMessage(){},
     showKeyboard(){},hideKeyboard(){},onKeyboardConfirm(fn:typeof confirm){confirm=fn;},offKeyboardConfirm(){confirm=undefined;},
     connectSocket:()=>({onOpen(){},onMessage(){},onClose(){},onError(){},close(){},send(){}}),
     request(o:any){const path=new URL(o.url).pathname;calls.push({path,data:o.data});let data:unknown;
       if(path.endsWith('/sessions/minigame'))data={user:{...user},token:'new-session',newlyCreated};
       else if(path.endsWith('/system/announcement'))data={announcement:{enabled:false,text:''},freeAccessMode:true};
       else if(path.endsWith('/me/passphrase')){assert.equal(o.data.expectedUserId,user.id);assert.equal(o.data.passphrase,'Chosen987!');user.hasPassphrase=true;data={user:{...user}};}
-      else if(path.endsWith('/me'))data={user:{...user},roomId:null};
+      else if(path.endsWith('/sessions/refresh'))data={user};
+      else if(path.endsWith('/me'))data={user:{...user},roomId:existing?old.id:null};
+      else if(runtime.created && path.endsWith('/rooms/'+runtime.created.id))data={room:runtime.created};
+      else if(runtime.replay && path.endsWith('/games/'+runtime.replay.id+'/replay'))data=runtime.replay;
+      else if(path.endsWith('/rooms/'+old.id) && runtime.oldClosed){o.success({statusCode:409,data:{error:'ROOM_CLOSED'}});return;}
+      else if(path.endsWith('/rooms/'+old.id))data={room:old};
+      else if(path.endsWith('/rooms/join') && runtime.joinError && !o.data.switchFrom?.confirmed){
+        o.success({statusCode:409,data:{error:runtime.joinError}});return;
+      }
       else if(path.endsWith('/friends'))data={friends:[]};
-      else if(path.endsWith('/rooms/join')||path.endsWith('/rooms/'+room.id))data={room};
+      else if(path.endsWith('/rooms/join')||path.endsWith('/rooms/'+room.id)){if(o.data?.key)Object.assign(room,{inviteKey:o.data.key});data={room};}
       else if(path.endsWith('/minigame/socket-ticket'))data={ticket:'local-fixture-ticket'};
       else throw Error('Unexpected request '+path);
       o.success({statusCode:200,data});
@@ -38,7 +63,7 @@ function fixture(source:string,{automatic=true,newlyCreated=true,invite,hasPassp
   const enableLogin=()=>runtime.login=(o:any)=>{events.push('login');o.success({code:'fixture-wechat'});};
   if(automatic)enableLogin();
   const sandbox:any={wx:runtime,URL,console,setTimeout,clearTimeout,performance};runInNewContext(source,sandbox);
-  return {app:sandbox.__entryTest,stored,calls,enableLogin,runtime,events,input:async(id:string,value:string)=>{const pending=sandbox.__entryTest.select(id);confirm!({value});await pending;},settle:()=>new Promise(resolve=>setTimeout(resolve,30))};
+  return {old,app:sandbox.__entryTest,stored,calls,enableLogin,runtime,events,input:async(id:string,value:string)=>{const pending=sandbox.__entryTest.select(id);confirm!({value});await pending;},settle:()=>new Promise(resolve=>setTimeout(resolve,30))};
 }
 
 test('a truly new ID may skip the reminder or save/cancel setup and continue its original create/join destination once',async()=>{
@@ -139,4 +164,82 @@ test('an in-flight login cannot be sent twice or advance until WeChat approves',
   approve();await pending;
   assert.equal(f.calls.filter(c=>c.path.endsWith('/sessions/minigame')).length,1);
   assert.equal(f.app.model().web.document.kind,'passphrase-reminder');
+});
+
+test('WeChat cold card wins over resume, warm repeat after creating a new room and same-room re-entry',async()=>{
+  const f=fixture(await bundleMain(),{existing:true,invite:'friend-key'});
+  const open=()=>f.runtime.show({query:{invite:'friend-key'}});
+  open();await f.settle();
+  const joins=()=>f.calls.filter(c=>c.path.endsWith('/rooms/join'));
+  assert.equal(f.app.room.code,'654321');
+  assert.equal(joins().length,1);
+  assert.equal(joins()[0]!.data.switchFrom.id,f.old.id);
+  assert.equal(joins()[0]!.data.switchFrom.confirmed,false);
+  f.runtime.hide();open();await f.settle();
+  assert.equal(joins().length,1);
+  const created={...f.old,id:'00000000-0000-4000-8000-000000000004',code:'222222'};
+  f.runtime.created=created;
+  f.app.connect(created);
+  f.runtime.hide();open();open();await f.settle();
+  assert.equal(joins().length,2);
+  assert.equal(joins()[1]!.data.switchFrom.id,created.id);
+  assert.equal(f.app.room.code,'654321');
+  f.runtime.hide();f.runtime.show({query:{}});await f.settle();
+  assert.equal(joins().length,2);
+});
+
+test('another occupied room offers one explicit switch and cancel keeps the original seat',async()=>{
+  const f=fixture(await bundleMain(),{existing:true});
+  await f.settle();
+  const open=()=>f.runtime.show({query:{invite:'another-key'}});
+  f.runtime.joinError='ROOM_SWITCH_CONFIRM';
+  open();await f.settle();
+  assert.equal(f.app.model().web.document.kind,'confirm');
+  await f.app.select('confirm:no');
+  assert.equal(f.app.room.id,f.old.id);
+  open();await f.settle();
+  await f.app.select('confirm:yes');await f.settle();
+  assert.equal(f.app.room.code,'654321');
+  assert.equal(f.calls.filter(c=>c.path.endsWith('/rooms/join')).at(-1)?.data.switchFrom.confirmed,true);
+});
+
+test('failed cold invite keeps the old room and explains the failure',async()=>{
+  const f=fixture(await bundleMain(),{existing:true,invite:'full-key'});
+  f.runtime.joinError='ROOM_FULL';await f.settle();
+  assert.equal(f.app.room.id,f.old.id);
+  assert.ok(f.app.model().rows.some((r:any)=>r.text.includes('已满')));
+});
+
+test('scrolled replay metadata copies the full ID only after a tap and reports clipboard success and failure',async()=>{
+  const f=fixture(await bundleMain(true),{existing:true});
+  await f.settle();
+  const replay=f.runtime.replay=parityPlayerData().replay;
+  const writes:string[]=[];
+  f.runtime.setClipboardData=({data,success}:any)=>{writes.push(data);success();};
+  const hits=await f.app.inspectReplay(replay.id);
+  const uid=hits.find((hit:any)=>hit.id==='replay-uid');
+  assert.ok(uid && uid.height>=44 && uid.width>200);
+  assert.equal(hitTest(hits,uid.x+uid.width-36,uid.y+18)?.id,uid.id);
+  assert.equal(hitTest(hits,uid.x+18,uid.y+40)?.id,uid.id);
+  assert.equal(uid.lines.join(''),replay.id);
+  assert.deepEqual(writes,[]);
+  await f.app.select(uid.id);
+  assert.deepEqual(writes,[replay.id]);
+  const feedback=()=>f.app.model().rows.find((r:any)=>['error','notice'].includes(r.id))?.text;
+  assert.match(feedback(),/对局编号已复制/);
+  f.runtime.setClipboardData=({fail}:any)=>fail();
+  await f.app.select(uid.id);
+  assert.match(feedback(),/复制失败/);
+  delete f.runtime.setClipboardData;
+  await f.app.select('copyReplayId:'+replay.id);
+  assert.match(feedback(),/复制失败/);
+});
+
+test('WeChat card still joins when the old room closes between session lookup and resume',async()=>{
+  const f=fixture(await bundleMain(),{existing:true,invite:'friend-key'});
+  f.runtime.oldClosed=true;
+  await f.settle();
+  assert.equal(f.app.room?.code,'654321');
+  const join=f.calls.find(c=>c.path.endsWith('/rooms/join'))!;
+  assert.equal(join.data.switchFrom,undefined);
 });

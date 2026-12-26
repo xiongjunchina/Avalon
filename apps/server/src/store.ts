@@ -451,25 +451,56 @@ export class PostgresStore {
   private async addMember(c: PoolClient, roomId: string, userId: string, seat: number) {
     await c.query(`INSERT INTO room_members(room_id,user_id,seat,joined_at,last_seen_at,disconnected_at) VALUES($1,$2,$3,$4,$4,$4)`, [roomId,userId,seat,this.date()]);
   }
+  private async removeLeavingMember(c: PoolClient, r: RoomRow, members: MemberRow[], userId: string) {
+    if (r.phase === 'playing') throw new DomainError('GAME_IN_PROGRESS',409);
+    await c.query('DELETE FROM room_members WHERE room_id=$1 AND user_id=$2',[r.id,userId]);
+    const remaining=members.filter(m=>m.user_id!==userId);
+    if (!remaining.length) return this.closeRoom(c,r.id);
+    if (r.host_id===userId) await c.query('UPDATE rooms SET host_id=$2 WHERE id=$1',[r.id,(remaining.find(m=>m.connection_id)??remaining[0]).user_id]);
+    if (!remaining.some(m=>m.connection_id)) await c.query('UPDATE rooms SET offline_since=COALESCE(offline_since,$2) WHERE id=$1',[r.id,this.date()]);
+  }
   async join(user: User, key: string, password?: string) {
+    return (await this.joinOrSwitch(user,key,password)).room;
+  }
+  async joinOrSwitch(user: User, key: string, password?: string, switchFrom?: {id:string; confirmed:boolean}) {
     return this.tx(async c => {
       await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE', [user.id]);
       const found = await c.query("SELECT id FROM rooms WHERE code=$1 OR invite=$2 ORDER BY (phase<>'closed') DESC,created_at DESC LIMIT 1", [key.toUpperCase(),key]);
       if (!found.rows[0]) throw new DomainError('ROOM_NOT_FOUND',404);
-      const r = await this.lock(c,found.rows[0].id); this.open(r);
-      const current = (await c.query('SELECT room_id FROM room_members WHERE user_id=$1', [user.id])).rows[0];
-      if (current && current.room_id !== r.id) throw new DomainError('ALREADY_IN_ROOM',409);
+      const targetId:string = found.rows[0].id;
+      const membership = async () => (await c.query<{room_id:string}>('SELECT room_id FROM room_members WHERE user_id=$1', [user.id])).rows[0]?.room_id;
+      const previousId = switchFrom && await membership();
+      // Lock both rooms in the same order even for simultaneous A -> B and B -> A.
+      const ids = previousId && previousId !== targetId && previousId === switchFrom?.id
+        ? [previousId,targetId].sort() : [targetId];
+      const locked = new Map<string,RoomRow>();
+      for (const id of ids) locked.set(id,await this.lock(c,id));
+      const r = locked.get(targetId)!;
+      this.open(r);
+      if (key!==r.invite && key.toUpperCase()!==r.code) throw new DomainError('ROOM_NOT_FOUND',404);
+      const current = await membership();
+      if (current && current !== r.id && (switchFrom?.id !== current || !locked.has(current))) throw new DomainError('ALREADY_IN_ROOM',409);
       const members = await this.members(c,r.id);
-      if (current) return this.view(c,r,members,user.id);
+      if (current === r.id) return {room:await this.view(c,r,members,user.id)};
       if (key !== r.invite && r.password_hash && !await verifySecret(password ?? '',r.password_hash)) throw new DomainError(password ? 'ROOM_PASSWORD_INVALID' : 'ROOM_PASSWORD_REQUIRED',403);
       if (r.phase === 'finished') throw new DomainError('GAME_FINISHED',409);
       if (r.phase !== 'waiting') throw new DomainError('GAME_IN_PROGRESS',409);
       if (!r.accepting_new_members) throw new DomainError('JOIN_DISABLED',403);
       if (members.length >= r.settings.playerCount) throw new DomainError('ROOM_FULL',409);
+      if (current) {
+        const previous = locked.get(current)!;
+        const sourceMembers = await this.members(c,current);
+        if (previous.phase==='playing') throw new DomainError('CURRENT_GAME_ACTIVE',409);
+        if (!switchFrom?.confirmed && (sourceMembers.length!==1 || previous.phase!=='waiting')) {
+          throw new DomainError('ROOM_SWITCH_CONFIRM',409);
+        }
+        await this.removeLeavingMember(c,previous,sourceMembers,user.id);
+        await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[current]);
+      }
       let seat=1; while (members.some(m => m.seat===seat)) seat++;
       await this.addMember(c,r.id,user.id,seat);
       await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[r.id]);
-      r.version++; return this.view(c,r,await this.members(c,r.id),user.id);
+      r.version++; return {room:await this.view(c,r,await this.members(c,r.id),user.id),leftRoomId:current};
     });
   }
   async roomFor(userId: string, id: string) {
@@ -587,14 +618,7 @@ export class PostgresStore {
         const sanitized = eligiblePreferences(r.settings, command.payload.preferences);
         await c.query('UPDATE room_members SET role_preferences=$3 WHERE room_id=$1 AND user_id=$2',[roomId,userId,JSON.stringify(sanitized)]);
       } else if (command.type==='leaveRoom') {
-        if(r.phase==='playing') throw new DomainError('GAME_IN_PROGRESS',409);
-        await c.query('DELETE FROM room_members WHERE room_id=$1 AND user_id=$2',[roomId,userId]);
-        const remaining=members.filter(m=>m.user_id!==userId);
-        if (!remaining.length) await this.closeRoom(c,roomId);
-        else {
-          if (r.host_id===userId) await c.query('UPDATE rooms SET host_id=$2 WHERE id=$1',[roomId,(remaining.find(m=>m.connection_id)??remaining[0]).user_id]);
-          if (!remaining.some(m=>m.connection_id)) await c.query('UPDATE rooms SET offline_since=COALESCE(offline_since,$2) WHERE id=$1',[roomId,this.date()]);
-        }
+        await this.removeLeavingMember(c,r,members,userId);
       } else if (command.type==='kickMember') {
         if (r.phase==='playing') throw new DomainError('GAME_IN_PROGRESS',409);
         if (r.host_id!==userId) throw new DomainError('FORBIDDEN',403);

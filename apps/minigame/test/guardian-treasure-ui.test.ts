@@ -103,7 +103,12 @@ test('nine-seat classic uses the saved rule version and bars the new demon from 
     assert.match(table.find(n=>n.id==='score')!.text,legacy?/仙6 妖3/:/仙5 妖4/);
     assert.equal(table.find(n=>n.id==='mission:5')?.detail==='需2败',!legacy);
     assert.match(overlay('report').find(n=>n.id==='report-rule')!.text,legacy?/1 张/:/2 张/);
-    assert.match(overlay('history').find(n=>n.id==='dialog-title')!.text,legacy?/1张/:/2张/);
+    const history=overlay('history'),condition=history.find(n=>n.id==='mission-condition')!;
+    assert.match(condition.text,legacy?/1张/:/2张/);
+    assert.equal(condition.lines?.length,1);
+    const tabs=history.filter(n=>n.id.startsWith('historyMission:'));
+    assert.equal(tabs.length,5);
+    assert.ok(tabs.every(n=>n.text.length===4 && n.skin==='mission-tab'));
   }
 });
 

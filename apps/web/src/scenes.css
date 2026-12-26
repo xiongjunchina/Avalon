@@ -9694,3 +9694,54 @@ button.seat-mic-badge:active {
 
 
 
+
+/* The invite roster uses two 24px line icons with independent 44px touch targets. */
+.friends-modal-sheet .summon-person {
+  display:grid; grid-template-columns:40px minmax(0,1fr) 44px 44px; align-items:center;
+  min-height:74px; gap:4px; padding:6px 4px; border-bottom:1px solid #dfca97;
+}
+.summon-info {min-width:0; padding-left:7px; display:grid; gap:3px;}
+.summon-info span {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#241208;
+  font:400 15px/1.4 var(--system-sans);
+}
+.summon-info small {color:#6b5139; font:400 12px/1.4 var(--sans); white-space:nowrap;}
+.summon-info b {margin-left:5px;font:400 12px var(--mono);}
+.friends-modal-sheet .summon-heading {
+  display:flex; align-items:center; justify-content:space-between; font:500 14px var(--sans); color:#733d13;
+}
+.friends-modal-sheet .summon-person > button,
+.friends-modal-sheet .summon-heading > button {
+  display:grid; place-items:center; padding:0 !important; margin:0; width:44px; height:44px;
+  min-width:0; min-height:0; border:0 !important; border-radius:50%; background:transparent !important;
+  color:#215b83 !important; font:600 13px var(--sans); box-shadow:none !important; text-shadow:none;
+}
+.friends-modal-sheet .summon-person > button:last-child,
+.friends-modal-sheet .summon-heading > button {color:#934409 !important;}
+.friends-modal-sheet .summon-person > button:disabled {color:#337453 !important;opacity:1;}
+.friends-modal-sheet .summon-person > button:is(:hover,:focus-visible):enabled {background:#d6b05425 !important;}
+.friends-modal-sheet .summon-person > button svg {width:24px;height:24px;display:block;pointer-events:none;}
+.friends-modal-sheet .room-code-display-card {padding:12px; gap:6px;}
+.friends-modal-sheet .room-code-val {font:500 28px/1.3 var(--mono);color:#78350f;}
+.friends-modal-sheet .room-invite-btn-row {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.friends-modal-sheet .room-invite-tip {margin:4px 0 0; color:#674a2e;}
+.friends-modal-sheet button:is(.friends-tab-btn,.room-copy-btn,.direct-quick-chip,.direct-back-btn,.chat-send-btn) {
+  background:#fffcf4 !important; color:#713914 !important; box-shadow:none !important;
+  border:1px solid #cfaf76 !important; padding:6px 8px !important; white-space:nowrap;
+  font:600 13px/1.4 var(--sans); text-shadow:none; min-height:36px;
+}
+.friends-modal-sheet button:is(.friends-tab-btn.active,.room-copy-btn.primary,.chat-send-btn:enabled) {
+  background:#854012 !important; color:#fffaf0 !important;
+}
+.friends-modal-sheet .table-modal-head strong {font:700 20px var(--sans) !important;}
+.friends-modal-sheet .direct-chat-sheet {height:100%;max-height:none;min-height:0;gap:4px;}
+.friends-modal-sheet .direct-chat-stream {min-height:0;padding:10px 5px;}
+.friends-modal-sheet .direct-bubble-row {flex-shrink:0;}
+.friends-modal-sheet .direct-bubble {border-radius:13px; padding:9px 12px; font:400 14px/1.5 var(--sans); overflow-wrap:anywhere;}
+.friends-modal-sheet .direct-bubble-row.is-self .direct-bubble {background:#dfeeee;color:#174644;border-color:#a6ceca;}
+.friends-modal-sheet .direct-bubble-row.is-friend .direct-bubble {background:#fffef9;color:#241208;border-color:#e4d8bc;}
+.friends-modal-sheet .direct-bubble-time {text-align:center;color:#795938;font:400 11px var(--sans);}
+.friends-modal-sheet .direct-quick-chips {padding:6px 0; background:transparent; border:none;flex-shrink:0;}
+.friends-modal-sheet .direct-quick-chip {font-size:12px; min-height:36px;height:36px;}
+.friends-modal-sheet .chat-drawer-input-bar {padding:6px 0; background:transparent;}
+.friends-modal-sheet .chat-text-input {font-size:14px;min-width:0;}

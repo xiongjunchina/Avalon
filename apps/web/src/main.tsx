@@ -331,6 +331,11 @@ function App() {
   );
 
   const handleJoinByCode = async (code: string) => {
+    if (room) {
+      setJoinNeedsPassword(false);setJoinPassword('');
+      setInviteKey(code);
+      return;
+    }
     try {
       await joinRoom(code);
       setPage('table');
@@ -668,23 +673,41 @@ function App() {
     }
   }
 
-  async function joinRoom(value: string, password?: string) {
+  function clearInviteLink() {
+    setInviteKey('');
+    const url = new URL(location.href);
+    url.searchParams.delete('invite');
+    if (url.href!==location.href) history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+
+  async function joinRoom(value: string, password?: string, source?:RoomView) {
     const expected = currentUserRef.current?.id;
     if (!expected || checkingIdentityRef.current) return;
     let data:{room:RoomView};
-    try { data=await api<{room:RoomView}>('/rooms/join',{key:value,...(password?{password}:{})}); }
-    catch(err){if(err instanceof Error && ['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(err.message)){setKey(value);setJoinNeedsPassword(true);setJoinOpen(true);setError(err.message==='ROOM_PASSWORD_INVALID'?'房间密码不正确，请重新输入。':'请输入房间密码。');return;}throw err;}
+    try { data=await api<{room:RoomView}>('/rooms/join',{key:value,...(password?{password}:{}),switchFrom:source?{id:source.id,confirmed:true}:undefined}); }
+    catch(err){if(err instanceof Error && ['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(err.message)){if(!source){setKey(value);setJoinOpen(true);}setJoinNeedsPassword(true);setError(err.message==='ROOM_PASSWORD_INVALID'?'房间密码不正确，请重新输入。':'请输入房间密码。');return;}throw err;}
     if (currentUserRef.current?.id !== expected) return;
     if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
+    if(source && source.id!==data.room.id) {
+      transportRef.current?.stop();
+      setRoomChatMessages([]);setChatBubbles({});setUnreadChatCount(0);setChatDrawerOpen(false);
+      setFriendsModalOpen(false);setSettingsModalOpen(false);setInvite(data.room.inviteKey??'');
+      setPage('table');
+    }
     setRoom(data.room);
     setRoomId(data.room.id);
     setKey('');
     setJoinPassword('');setJoinNeedsPassword(false);
-    setInviteKey('');
+    clearInviteLink();
     setJoinOpen(false);
-    const url = new URL(location.href);
-    url.searchParams.delete('invite');
-    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+
+  const sameInvitation=room && (inviteKey===room.code || inviteKey===room.inviteKey);
+  useEffect(()=>{
+    if(inviteKey && sameInvitation){clearInviteLink();setNotice('已在邀请房间 '+room?.code);}
+  },[inviteKey,sameInvitation,room?.code]);
+  function dismissSwitch(){
+    clearInviteLink();setJoinNeedsPassword(false);setJoinPassword('');setJoinOpen(false);setKey('');
   }
 
   function command(action: Pick<Command, 'type' | 'payload'>) {
@@ -1782,6 +1805,19 @@ function App() {
         </div>
       )}
       {user && <>
+          {room && inviteKey && !sameInvitation && <Modal label="好友房间邀请" scene="gate" onClose={dismissSwitch}>
+            <div className="table-modal-sheet">
+              <div className="table-modal-head"><strong>好友房间邀请</strong></div>
+              <p>{room.phase==='playing'?'当前对局尚未结束，请在结束后再次点击邀请。':
+                '离开房间 '+room.code+'，加入好友邀请的房间？'+(room.hostId===user.id && room.members.length>1?'房主将转交给其他玩家。':'')}</p>
+              {joinNeedsPassword && <Label.Root>房间密码<input type="password" autoComplete="off" value={joinPassword} maxLength={64} onChange={e=>setJoinPassword(e.target.value)}/></Label.Root>}
+              {error && <p role="alert" className="error">{error}</p>}
+              <div className="actions">
+                <button type="button" className="secondary" disabled={busy} onClick={dismissSwitch}>留在原房</button>
+                {room.phase!=='playing' && <button type="button" disabled={busy} onClick={()=>void run(()=>joinRoom(inviteKey,joinPassword,room))}>换房加入</button>}
+              </div>
+            </div>
+          </Modal>}
           {/* Friends & Invitation Modal */}
           <FriendsModal
             open={friendsModalOpen}
@@ -1823,7 +1859,7 @@ function App() {
           if(authenticatedUser.mustChangePassphrase)return;
           if (existingRoomId) {
             setPage('table');
-            setNotice('已返回当前账号所在的房间。');
+            if(!inviteKey)setNotice('已返回当前账号所在的房间。');
           } else resumeEntry(destination, authenticatedUser);
         }}
       />}

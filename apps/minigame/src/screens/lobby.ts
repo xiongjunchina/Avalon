@@ -24,17 +24,23 @@ export class LobbyController {
     this.room = room;
     return room;
   }
-  async join(key: string, password?:string): Promise<RoomView> {
-    const { room } = await this.api.request<{ room: RoomView }>('/rooms/join', { key: key.trim(), ...(password?{password}:{}) });
+  async join(key: string, password?:string, switchFrom?:{id:string;confirmed:boolean}): Promise<RoomView> {
+    const { room } = await this.api.request<{ room: RoomView }>('/rooms/join', { key: key.trim(), ...(password?{password}:{}), ...(switchFrom?{switchFrom}:{}) });
     this.room = room;
     return room;
   }
   async resume(): Promise<RoomView | undefined> {
     const { roomId } = await this.api.request<{ user: User; roomId: string | null }>('/me');
     if (!roomId) return undefined;
-    const { room } = await this.api.request<{ room: RoomView }>(`/rooms/${roomId}`);
-    this.room = room;
-    return room;
+    try {
+      const { room } = await this.api.request<{ room: RoomView }>(`/rooms/${roomId}`);
+      this.room = room;
+      return room;
+    } catch (cause) {
+      // The room can close or the seat can disappear between /me and the snapshot.
+      if (cause instanceof Error && ['ROOM_NOT_FOUND','ROOM_CLOSED','FORBIDDEN'].includes(cause.message)) return undefined;
+      throw cause;
+    }
   }
 
   private send(type: Command['type'], payload: Command['payload']): boolean {

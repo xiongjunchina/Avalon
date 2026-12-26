@@ -514,3 +514,28 @@
   line-height: 1.45;
   color: #553b25;
 }
+.chronicle-sheet .table-modal-head > .chronicle-mission-heading {
+  font:700 18px/1.45 var(--sans) !important;
+}
+.chronicle-sheet .table-modal-head .chronicle-mission-heading small {
+  font:500 13px/1.65 var(--sans);
+}
+.chronicle-sheet .table-modal-head:has(.chronicle-mission-heading) {
+  height:auto; flex-shrink:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start;
+}
+.chronicle-sheet .table-modal-head:has(.chronicle-mission-heading) > button {
+  white-space:nowrap; min-height:34px;
+}
+@media(max-width:380px) {
+  .chronicle-sheet .table-modal-head > .chronicle-mission-heading {grid-column:1/-1; grid-row:1;}
+  .chronicle-sheet .table-modal-head > .chronicle-mission-heading small {margin-top:10px;}
+  .chronicle-sheet .table-modal-head:has(.chronicle-mission-heading) > button {grid-column:2;grid-row:1;}
+}
+.battle-sheet.chronicle-sheet .mission-modal-tabs { padding: 8px 6px; gap: 4px; }
+.battle-sheet.chronicle-sheet .mission-modal-tabs button.secondary.tool-pill {
+  min-width: 0; padding: 0 !important; letter-spacing: 0; white-space: nowrap;
+  font: 500 12px/1.4 var(--sans) !important; text-shadow: none !important; box-shadow: none !important;
+}
+.battle-sheet.chronicle-sheet .mission-modal-tabs button.secondary.tool-pill[aria-pressed="true"] {
+  background: #224778 !important; color: #fff !important; border-color: #224778 !important;
+}

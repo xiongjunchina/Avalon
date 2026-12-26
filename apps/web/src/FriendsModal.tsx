@@ -15,6 +15,14 @@ const DIRECT_QUICK_PHRASES = [
   '上局打得漂亮！',
 ];
 
+function FriendActionIcon({kind}:{kind:'chat'|'invite'|'sent'}) {
+  return <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinejoin="round" strokeLinecap="round">
+    {kind==='chat'?<path d="M5 17C-1 12 3 3 12 3C25 3 25 20 12 20L9 19.5L4 21ZM8 10H16M8 14H13"/>:
+      kind==='sent'?<><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>:
+      <><circle cx="9" cy="7.5" r="4"/><path d="M2 20C2 12 16 12 16 20M19 8V14M16 11H22"/></>}
+  </svg>;
+}
+
 export interface FriendsModalProps {
   open: boolean;
   onClose: () => void;
@@ -327,7 +335,7 @@ export function FriendsModal({
     <Modal label="仙友录 · 召集与好友" scene="pavilion" onClose={onClose}>
       <div className="table-modal-sheet friends-modal-sheet">
         <div className="table-modal-head">
-          <strong>仙友录 · 召集与好友</strong>
+          <strong>{activeChatFriend?'仙友私聊':'仙友录'}</strong>
           <button type="button" className="secondary tool-pill" onClick={onClose}>
             关闭
           </button>
@@ -356,7 +364,7 @@ export function FriendsModal({
                 title="刷新密信"
                 aria-label="刷新密信"
               >
-                🔄
+                ↻
               </button>
             </div>
 
@@ -367,20 +375,22 @@ export function FriendsModal({
                 </div>
               ) : directMessages.length === 0 ? (
                 <div style={{ textAlign: 'center', color: '#64748b', fontSize: '12px', padding: '30px' }}>
-                  📜 暂无密札往来，发送快捷密语或打字开始交谈吧！
+                  还没有消息，和仙友打个招呼吧
                 </div>
               ) : (
-                directMessages.map(m => {
+                directMessages.map((m,i) => {
                   const isSelf = m.isSelf || m.senderId === currentUser?.id;
-                  const timeStr = m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                  const previous = directMessages[i-1]?.createdAt;
+                  const showTime=m.createdAt&&(!previous||Date.parse(m.createdAt)-Date.parse(previous)>=300000);
+                  const timeStr=showTime?new Date(m.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
                   return (
-                    <div
-                      key={m.id}
-                      className={`direct-bubble-row ${isSelf ? 'is-self' : 'is-friend'}`}
+                    <React.Fragment key={m.id}>
+                    {timeStr && <span className="direct-bubble-time">{timeStr}</span>}
+                    <div className={`direct-bubble-row ${isSelf ? 'is-self' : 'is-friend'}`}
                     >
                       <div className="direct-bubble">{m.message}</div>
-                      {timeStr && <span className="direct-bubble-time">{timeStr}</span>}
                     </div>
+                    </React.Fragment>
                   );
                 })
               )}
@@ -428,7 +438,7 @@ export function FriendsModal({
               <input
                 type="text"
                 className="chat-text-input" enterKeyHint="send"
-                placeholder={`向 ${activeChatFriend.nickname} 发送密札…`}
+                placeholder="输入消息…"
                 value={directText}
                 onChange={e => setDirectText(e.target.value)}
                 maxLength={300}
@@ -438,7 +448,7 @@ export function FriendsModal({
                 disabled={directSending || !directText.trim()}
                 className="chat-send-btn"
               >
-                传札
+                发送
               </button>
             </form>
           </div>
@@ -450,14 +460,14 @@ export function FriendsModal({
             className={`friends-tab-btn ${activeTab === 'invite' ? 'active' : ''}`}
             onClick={() => { setActiveTab('invite'); setActionMessage(null); }}
           >
-            📜 房间召集
+            房间召集
           </button>
           <button
             type="button"
             className={`friends-tab-btn ${activeTab === 'friends' ? 'active' : ''}`}
             onClick={() => { setActiveTab('friends'); setActionMessage(null); }}
           >
-            👥 我的仙友
+            我的仙友
             {incomingRequests.length > 0 && (
               <span className="friends-badge-dot" title={`${incomingRequests.length} 条待处理申请`}>
                 {incomingRequests.length}
@@ -469,7 +479,7 @@ export function FriendsModal({
             className={`friends-tab-btn ${activeTab === 'add' ? 'active' : ''}`}
             onClick={() => { setActiveTab('add'); setActionMessage(null); }}
           >
-            ✨ 添加仙友
+            添加仙友
           </button>
         </div>
 
@@ -485,7 +495,7 @@ export function FriendsModal({
             {currentRoom ? (
               <div className="room-invite-section">
                 <div className="room-code-display-card">
-                  <span className="room-code-label">当前对局房间号</span>
+                  <span className="room-code-label">房间号</span>
                   <span className="room-code-val">{currentRoom.code}</span>
                   <div className="room-invite-btn-row">
                     <button
@@ -493,74 +503,54 @@ export function FriendsModal({
                       className="room-copy-btn primary"
                       onClick={() => handleCopy(roomUrl, 'link')}
                     >
-                      {copiedLink ? '✓ 链接已复制' : '🔗 复制对局邀请链接'}
+                      {copiedLink ? '✓ 链接已复制' : '复制邀请链接'}
                     </button>
                     <button
                       type="button"
                       className="room-copy-btn"
                       onClick={() => handleCopy(currentRoom.code, 'code')}
                     >
-                      {copiedCode ? '✓ 房间号已复制' : '📋 复制房间号'}
+                      {copiedCode ? '✓ 房间号已复制' : '复制房间号'}
                     </button>
                   </div>
                   <p className="room-invite-tip">
-                    复制后可直接发送到微信、QQ 等群聊，朋友点击链接即可一键入席！
+                    把邀请链接或房间号发给好友，一起取经。
                   </p>
                 </div>
 
                 <div className="online-friends-invite-list">
-                  <h4 className="friends-subheading">一键召集在线仙友</h4>
+                  <div className="summon-heading">
+                    <strong>仙友　{acceptedFriends.filter(f=>f.online).length}/{acceptedFriends.length} 在线</strong>
+                    <button type="button" disabled={loading} onClick={()=>void fetchFriends()}>刷新</button>
+                  </div>
                   {acceptedFriends.length === 0 ? (
                     <p className="friends-empty-tip">暂无好友，前往「添加仙友」结识道友吧！</p>
                   ) : (
                     <div className="friends-grid">
-                      {acceptedFriends.map(f => {
+                      {[...acceptedFriends].sort((a,b)=>Number(b.online)-Number(a.online)).map(f => {
                         const isInCurrentRoom = currentRoom.members.some(m => m.id === f.id);
                         const isInvited = invitedUserIds.has(f.id);
 
                         return (
-                          <div key={f.id} className="friend-card">
+                          <div key={f.id} className="summon-person">
                             <div className="friend-avatar-wrap">
                               <PlayerAvatar avatar={f.avatar} avatarUrl={f.avatarUrl} className="friend-avatar" />
                               <span className={`online-status-dot ${f.online ? 'online' : 'offline'}`} />
                             </div>
-                            <div className="friend-info">
-                              <div className="friend-name-row">
-                                <span className="friend-name">{f.nickname}</span>
-                                <span className="friend-code">#{f.playerCode}</span>
-                              </div>
-                              <span className="friend-room-status">
-                                {isInCurrentRoom
-                                  ? '已在当前房间'
-                                  : f.online
-                                  ? f.roomCode
-                                    ? `在房间 ${f.roomCode}`
-                                    : '大厅闲逛中'
-                                  : '离线'}
-                              </span>
+                            <div className="summon-info">
+                              <span title={f.nickname}>{f.nickname}</span>
+                              <small>{isInCurrentRoom?'房内':f.online?'在线':'离线'} <b>#{f.playerCode}</b></small>
+                              {f.online && f.roomCode && !isInCurrentRoom && <small>房间 {f.roomCode}</small>}
                             </div>
-                            <div className="friend-actions">
-                              <button
-                                type="button"
-                                className="invite-action-btn chat"
-                                onClick={() => setActiveChatFriend(f)}
-                                title="密札私聊"
-                              >
-                                ✉️ 密札
-                              </button>
-                              {isInCurrentRoom ? (
-                                <span className="status-tag in-room">已在房中</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="invite-action-btn"
-                                  disabled={isInvited}
-                                  onClick={() => handleInvite(f.id, f.nickname)}
-                                >
-                                  {isInvited ? '已发送召集' : '一键召集'}
-                                </button>
-                              )}
-                            </div>
+                            <button type="button" aria-label={`与${f.nickname}私聊`} title="私聊" onClick={()=>setActiveChatFriend(f)}>
+                              <FriendActionIcon kind="chat"/>
+                            </button>
+                            <button type="button" disabled={isInvited||isInCurrentRoom}
+                              aria-label={isInCurrentRoom?'已在房中':isInvited?'已邀请':`邀请${f.nickname}加入房间`}
+                              title={isInCurrentRoom?'已在房中':isInvited?'已邀请':'邀请入房'}
+                              onClick={()=>void handleInvite(f.id,f.nickname)}>
+                              <FriendActionIcon kind={isInvited||isInCurrentRoom?'sent':'invite'}/>
+                            </button>
                           </div>
                         );
                       })}

@@ -146,3 +146,22 @@ test('narrow replay ballots and seven-member task cards keep horizontal labels w
     assert.equal(unknownCard.detail,'无记录');assert.equal(unknownCard.badge,undefined);
   }
 });
+
+test('invite roster keeps separate icon targets, full room code and in-room status on narrow and wide screens',()=>{
+  const friends=['off','on','here','sent'].map(id=>({id,nickname:'昵称很长的仙友',status:'accepted',online:id!=='off',playerCode:'123456'}));
+  const model:ScreenModel={title:'仙友录',rows:[],web:{page:'sheet',document:{kind:'friends',modal:true,friendTab:'invite',roomCode:'641057',friends:friends as any,roomMemberIds:['here'],invitedUserIds:['sent']}}};
+  for(const width of [320,393,430,1280]){
+    const nodes=layoutDocument(model,{...viewport,width}).nodes;
+    const node=(id:string)=>nodes.find(n=>n.id===id)!;
+    assert.equal(node('invite-room').text,'641057');
+    assert.ok(node('invite-room').width>=120);
+    const chat=node('friend:on'),invite=node('inviteFriend:on');
+    assert.equal(chat.skin,'friend-message-icon');
+    assert.equal(invite.skin,'friend-invite-icon');
+    for(const icon of [chat,invite])assert.deepEqual([icon.width,icon.height],[44,44]);
+    assert.ok(chat.x+chat.width<invite.x && invite.x+invite.width<width);
+    assert.ok(node('invite-friend:on').y<node('invite-friend:off').y);
+    assert.equal(node('inviteFriend:sent').disabled,true);
+    assert.ok(!node('inviteFriend:here') && node('invite-in-room:here').disabled);
+  }
+});

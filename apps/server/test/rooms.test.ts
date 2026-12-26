@@ -230,3 +230,58 @@ test('host can toggle autoRevealRoleEnabled in room settings', async t => {
   assert.equal(updated.settings.autoRevealRoleEnabled, true);
 });
 
+
+test('invitation switches from a solo lobby atomically, with idempotent repeat and no stale takeover', async t => {
+  const {app,guest,create,store}=await fixture(t);
+  const friend=await guest('赴约'), host=await guest('邀请者');
+  const source=await create(friend.cookie), target=await create(host.cookie);
+  const join=async(key:string,from?:string)=> (await app.inject({method:'POST',url:'/api/rooms/join',
+    headers:{...headers,cookie:friend.cookie},payload:{key,...(from?{switchFrom:{id:from,confirmed:false}}:{})}})).json();
+  assert.equal((await join(target.inviteKey!)).error,'ALREADY_IN_ROOM');
+  assert.equal((await join(target.inviteKey!,randomUUID())).error,'ALREADY_IN_ROOM');
+  assert.equal((await join('expired-link',source.id)).error,'ROOM_NOT_FOUND');
+  assert.equal((await store.snapshot(source.id))?.members.length,1);
+  const [one,two]=await Promise.all([join(target.inviteKey!,source.id),join(target.inviteKey!,source.id)]);
+  assert.equal(one.room.code,target.code);
+  assert.equal(two.room.members.length,2);
+  assert.equal(one.room.version,two.room.version);
+  assert.equal(await store.snapshot(source.id),null);
+});
+
+test('invitation preserves other players, requires confirmation and broadcasts host transfer', async t => {
+  const {app,guest,create,store,connect}=await fixture(t);
+  const mover=await guest('原房主'), next=await guest('接任者'), host=await guest('新房主');
+  const old=await create(mover.cookie), target=await create(host.cookie);
+  await store.join(next.user,old.code);
+  const peer=await connect(next.cookie,old.id);
+  await peer.next(m=>m.type==='snapshot');
+  const request=async(confirmed:boolean)=>(await app.inject({method:'POST',url:'/api/rooms/join',
+    headers:{...headers,cookie:mover.cookie},payload:{key:target.inviteKey,switchFrom:{id:old.id,confirmed}}})).json();
+  assert.equal((await request(false)).error,'ROOM_SWITCH_CONFIRM');
+  assert.equal((await store.snapshot(old.id))?.hostId,mover.user.id);
+  assert.equal((await request(true)).room.id,target.id);
+  const update=await peer.next(m=>m.type==='snapshot'&&m.room.hostId===next.user.id);
+  assert.equal(update.room.members.length,1);
+  peer.socket.terminate();
+});
+
+test('switching never ejects a player on password or capacity failure', async t=>{
+  const {store,guest,create}=await fixture(t);
+  const mover=await guest('等待者'), host=await guest('接待者');
+  const old=await create(mover.cookie);
+  const target=await store.createRoom(host.user,undefined,{password:'3456'});
+  const swap=(key:string)=>store.joinOrSwitch(mover.user,key,undefined,{id:old.id,confirmed:true});
+  await assert.rejects(swap(target.code),{code:'ROOM_PASSWORD_REQUIRED'});
+  for(let i=0;i<target.settings.playerCount-1;i++)await store.join((await guest('仙友'+i)).user,target.inviteKey!);
+  await assert.rejects(swap(target.inviteKey!),{code:'ROOM_FULL'});
+  assert.equal((await store.snapshot(old.id))?.members[0]?.id,mover.user.id);
+});
+
+test('invitation protects an active game even with explicit confirmation',async t=>{
+  const {gameFixture}=await import('./game-helpers.js');
+  const f=await gameFixture(t);
+  const other=await f.store.createRoom((await f.store.createGuest('另一房主')).user);
+  await assert.rejects(f.store.joinOrSwitch(f.people[0].user,other.inviteKey!,undefined,{id:f.room.id,confirmed:true}),{code:'CURRENT_GAME_ACTIVE'});
+  assert.equal((await f.state()).members.length,5);
+  assert.equal((await f.store.snapshot(other.id))?.members.length,1);
+});
