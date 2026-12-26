@@ -1,3 +1,4 @@
+import { reconstructDeal } from '../src/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultBrawlSettings, type BrawlSecretState } from '@avalon/contracts';
@@ -7,7 +8,7 @@ import { erlangClue, sendLetter, windClue } from '../src/brawl-intel.js';
 const players = Array.from({length:12}, (_,i)=>({ id:'p'+(i+1), seat:i+1, nickname:'仙友'+(i+1) }));
 const ids = players.slice(0,10).map(p=>p.id);
 function game(n=10, mode:'friends'|'deduction'='friends', wish?:string) {
-  return createGame('fixture', players.slice(0,n), {...defaultBrawlSettings, playerCount:n,
+  return reconstructDeal('fixture', players.slice(0,n), {...defaultBrawlSettings, playerCount:n,
     brawlOrdealsEnabled:false, preferenceMode:mode, rolePreferenceEnabled:true},
     a=>a, {rolePreferences:wish ? {p10:[wish]} : {}}, ()=>0.45);
 }
@@ -26,7 +27,7 @@ for (const scout of ['laoshu_jing', 'baiyan_mojun']) {
     for (let n = 7; n <= 12; n++) {
       for (const preferenceMode of ['friends', 'deduction'] as const) {
         for (const roll of [0, 0.25, 0.5, 0.999]) {
-          const g = createGame('private-peek', players.slice(0, n), {
+          const g = reconstructDeal('private-peek', players.slice(0, n), {
             ...defaultBrawlSettings, playerCount: n, brawlOrdealsEnabled: false,
             rolePreferenceEnabled: true, preferenceMode,
           }, a => a, { rolePreferences: { p1: [scout], ['p' + n]: ['guanyin_pusa'] } }, () => roll);
@@ -53,7 +54,7 @@ for (const scout of ['laoshu_jing', 'baiyan_mojun']) {
 }
 
 test('both opening scouts get a clue when seated together, a borrowed poison skill grants none', () => {
-  const g = createGame('paired-scouts', players, {
+  const g = reconstructDeal('paired-scouts', players, {
     ...defaultBrawlSettings, playerCount: 12, rolePreferenceEnabled: true,
   }, a => a, { rolePreferences: { p1: ['laoshu_jing'], p2: ['baiyan_mojun'] } }, () => 0);
   for (const id of ['p1', 'p2']) {
@@ -68,7 +69,7 @@ test('both opening scouts get a clue when seated together, a borrowed poison ski
 
 test('Huangfeng only names a dealt blue blind-box role, including when cast as a bonus skill', () => {
   for (const n of [5, 8, 9, 12]) {
-    const g = createGame('wind', players.slice(0, n), {
+    const g = reconstructDeal('wind', players.slice(0, n), {
       ...defaultBrawlSettings, playerCount: n, rolePreferenceEnabled: true, brawlOrdealsEnabled: false,
     }, a => a, { rolePreferences: { p1: ['huangfeng_guai'] } }, () => 0);
     g.phase = 'proposing';
@@ -104,7 +105,7 @@ test('ineligible Erlang wishes never affect camps, eligible ranks or protected s
     assert.equal(isBrawlRoleEligible('erlang_shen', n), n >= 7);
     for (const preferenceMode of ['friends', 'deduction'] as const) {
       const last = 'p' + n;
-      const deal = (rolePreferences: Record<string, string[]>) => createGame('wishes', players.slice(0, n), {
+      const deal = (rolePreferences: Record<string, string[]>) => reconstructDeal('wishes', players.slice(0, n), {
         ...defaultBrawlSettings, playerCount: n, rolePreferenceEnabled: true, preferenceMode,
       }, a => a, { rolePreferences, blueGuaranteedUserIds: [last] }, () => 0.45);
       if (n <= 6) {

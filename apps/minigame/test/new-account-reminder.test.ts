@@ -243,3 +243,16 @@ test('WeChat card still joins when the old room closes between session lookup an
   const join=f.calls.find(c=>c.path.endsWith('/rooms/join'))!;
   assert.equal(join.data.switchFrom,undefined);
 });
+
+test('room copy actions report native result, separate the invite URL and copy only QQ digits',async()=>{
+  const f=fixture(await bundleMain(true),{existing:true});await f.settle();
+  const writes:string[]=[];
+  f.runtime.setClipboardData=({data,success}:any)=>{writes.push(data);success();};
+  for(const id of ['copyRoom','copyRoomCode','copyRoomLink','copyAdminQQ'])await f.app.select(id);
+  assert.deepEqual(writes.slice(0,2),['111111','111111']);
+  assert.match(writes[2]!,/^https:.*old-key/);assert.equal(writes[3],'378266375');
+  const feedback=()=>f.app.model().rows.find((r:any)=>['error','notice'].includes(r.id))?.text;
+  assert.match(feedback(),/管理员 QQ已复制/);
+  f.runtime.setClipboardData=({fail}:any)=>fail();await f.app.select('copyRoom');
+  assert.match(feedback(),/复制失败/);
+});

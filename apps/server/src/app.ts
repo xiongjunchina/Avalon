@@ -100,7 +100,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   // Deadlines are durable; timers are only wake-ups and are reconstructed after restart.
   const dealTimers=new Map<string,ReturnType<typeof setTimeout>>();
   function scheduleDeal(roomId:string,deadline:string,retry=false) {
-    if(closing||!storageHealthy||dealTimers.has(roomId))return;
+    if(closing||!storageHealthy||!Number.isFinite(Date.parse(deadline)))return;
+    clearTimeout(dealTimers.get(roomId));
     const delay=retry?1000:Math.max(0,Date.parse(deadline)-store.now());
     const timer=setTimeout(()=>{
       dealTimers.delete(roomId);
@@ -109,7 +110,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
         try {
           const release=await store.releaseDeal(roomId);
           if(release.changed)publish(roomId);
-          else if(release.deadline)scheduleDeal(roomId,release.deadline);
+          if(release.deadline)scheduleDeal(roomId,release.deadline);
         } catch {
           for(const c of connections.values())if(c.roomId===roomId)send(c.socket,{type:'error',error:'SERVICE_UNAVAILABLE'});
           scheduleDeal(roomId,deadline,true);

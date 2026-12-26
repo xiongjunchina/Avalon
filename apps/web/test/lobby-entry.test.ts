@@ -110,8 +110,9 @@ test('waiting room displays mission preview directly without details/summary fol
   assert.match(scenesCss, /\.waiting-mission-summary-bar/);
   const waitingRowCss = scenesCss.slice(
     scenesCss.indexOf('/* Waiting Room Bottom Voice & Social Row */'),
-    scenesCss.indexOf('/* Active Game Floating Voice HUD */'),
+    scenesCss.indexOf('/* 2. Seat Speaking Pulsating Ring'),
   );
+  assert.match(waitingRowCss,/\.waiting-voice-social-row/);
   assert.doesNotMatch(waitingRowCss, /rgba\(32,\s*14,\s*18/);
   assert.doesNotMatch(waitingRowCss, /rgba\(45,\s*20,\s*24/);
   assert.doesNotMatch(waitingRowCss, /rgba\(62,\s*22,\s*20/);

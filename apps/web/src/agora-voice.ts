@@ -1,3 +1,4 @@
+import type { MicMode } from '@avalon/contracts';
 import type {
   IAgoraRTC,
   IAgoraRTCClient,
@@ -170,12 +171,12 @@ export class AgoraVoiceManager {
           replacement=await rtc!.createMicrophoneAudioTrack({AEC:true,ANS:true,AGC:true});
           if(!active()){replacement.stop();replacement.close();return 'ready';}
           this.localAudioTrack=replacement;this.watchMicrophone(replacement);
-          await replacement.setMuted(this.muted||this.deafened);
+          await this.writeMute(replacement);
           if(!active())return 'ready';
           await client.publish([replacement]);
           if(!active())return 'ready';
           // A user can mute while permission acquisition or publication is still pending.
-          await replacement.setMuted(this.muted||this.deafened);
+          await this.writeMute(replacement);
           if(!active())return 'ready';
         }
         if(!active())return 'ready';
@@ -434,7 +435,7 @@ export class AgoraVoiceManager {
         this.localAudioTrack = localTrack;
         this.watchMicrophone(localTrack);
         if (this.muted) {
-          await localTrack.setMuted(true);
+          await this.writeMute(localTrack);
           if (!active()) return;
           this.micOpenUids.delete(config.uid);
         } else {
@@ -491,7 +492,46 @@ export class AgoraVoiceManager {
     }
   }
 
-  async toggleMute(): Promise<boolean> {
+  private micMode:MicMode='open';
+  private writes=new WeakMap<IMicrophoneAudioTrack,Promise<void>>();
+  private writeMute(track:IMicrophoneAudioTrack){
+    // Never allow an older delayed open to win over release, host mute or disconnect.
+    const write=async()=>{
+      if(this.localAudioTrack!==track)return;
+      try{await track.setMuted(this.muted||this.deafened);}
+      catch(error){
+        if(this.localAudioTrack===track){
+          this.muted=true;
+          track.stop();track.close();this.localAudioTrack=null;
+          this.needsRecovery('麦克风操作失败，已停止采集，请恢复语音');
+        }
+        throw error;
+      }
+    };
+    const task=(this.writes.get(track)??Promise.resolve()).then(write,write);
+    this.writes.set(track,task);
+    return task;
+  }
+  async setMicMode(mode:MicMode) {
+    if(mode===this.micMode)return;
+    this.micMode=mode;
+    if(mode!=='open')await this.ensureSilent();
+  }
+  async holdTalk(pressed:boolean){
+    if(!pressed){await this.ensureSilent();return;}
+    if(this.micMode==='hold'&&this.muted&&!this.recovering)await this.changeMute(false);
+  }
+  private async ensureSilent(){
+    this.muted=true;
+    if(this.uid){this.micOpenUids.delete(this.uid);this.speakingUids.delete(this.uid);}
+    if(this.localAudioTrack)await this.writeMute(this.localAudioTrack).catch(()=>{});
+    this.notify();
+  }
+  async toggleMute():Promise<boolean>{
+    if(this.micMode!=='open')return this.muted;
+    return this.changeMute(!this.muted);
+  }
+  private async changeMute(nextMuted:boolean): Promise<boolean> {
     const attempt = this.connectionAbort, client = this.client;
     const active = () => this.connectionAbort === attempt && !attempt?.signal.aborted && this.client === client;
     if (!client || this.status !== 'connected') return this.muted;
@@ -499,14 +539,13 @@ export class AgoraVoiceManager {
       // If deafened, cannot unmute without un-deafening
       return true;
     }
-    const nextMuted = !this.muted;
     this.muted = nextMuted;
 
     if(this.recovering){
       // Avatar mic badges can also toggle mute. Never start a second capture during recovery.
       const track=this.localAudioTrack;
       if(track&&track.getMediaStreamTrack?.().readyState!=='ended'){
-        try{await track.setMuted(nextMuted);}catch{if(active())this.needsRecovery('麦克风尚未恢复，请点击恢复语音');}
+        try{await this.writeMute(track);}catch{if(active())this.needsRecovery('麦克风尚未恢复，请点击恢复语音');}
       }
       if(!active())return this.muted;
       if(this.uid&&this.muted){this.micOpenUids.delete(this.uid);this.speakingUids.delete(this.uid);}
@@ -517,7 +556,7 @@ export class AgoraVoiceManager {
       await this.recover(true);
     }else if (this.localAudioTrack) {
       try {
-        await this.localAudioTrack.setMuted(nextMuted);
+        await this.writeMute(this.localAudioTrack);
       } catch (err) {
         console.warn('Failed to toggle local audio track muted state:', err);
       }
@@ -534,6 +573,8 @@ export class AgoraVoiceManager {
         if (!active()) { localTrack.stop(); localTrack.close(); return this.muted; }
         this.localAudioTrack = localTrack;
         this.watchMicrophone(localTrack);
+        if(this.muted||this.deafened)await this.writeMute(localTrack);
+        if(!active())return this.muted;
         await client.publish([localTrack]);
       } catch (err) {
         if (!active()) return this.muted;
@@ -570,7 +611,7 @@ export class AgoraVoiceManager {
       // Deafen: Mute mic as well, and stop all remote audio
       this.muted = true;
       if (this.localAudioTrack) {
-        await this.localAudioTrack.setMuted(true);
+        await this.writeMute(this.localAudioTrack).catch(()=>{});
         if (this.connectionAbort !== attempt || attempt?.signal.aborted || this.client !== client) return this.deafened;
       }
       if (this.client) {

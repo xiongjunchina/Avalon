@@ -3,6 +3,7 @@ import type { VoiceState } from './agora-voice';
 import type { VoiceWakeLockState } from './voice-wake-lock';
 
 export interface VoiceControlsProps {
+  micMode?:import('@avalon/contracts').MicMode;
   inGame?: boolean;
   voiceState: VoiceState;
   onJoin: () => void;
@@ -14,7 +15,7 @@ export interface VoiceControlsProps {
 }
 
 export function VoiceControls({
-  inGame = false,
+  micMode='open',inGame = false,
   voiceState,
   onJoin,
   onLeave,
@@ -86,15 +87,8 @@ export function VoiceControls({
   if (isError) {
     return withOptions(
       <div className="voice-error-cluster">
-        <span
-          className="voice-status-dot is-error"
-          onClick={() => {
-            if (voiceState.error) {
-              alert(`语音异常提示：${voiceState.error}`);
-            }
-          }}
-          title={`语音连接异常 (${voiceState.error || '点击重新连接'})`}
-        />
+        <span className="voice-status-dot is-error" title={voiceState.error} />
+        <span role="alert" className="voice-recovery-note">{voiceState.error||'语音异常'}</span>
         {!needsRecovery && !recovering && <button
           type="button"
           className={inGame ? 'round-voice-retry' : 'voice-retry-btn'}
@@ -121,8 +115,8 @@ export function VoiceControls({
         type="button"
         className={`${inGame ? 'round-voice-mic' : 'voice-btn mic-btn'} ${voiceState.muted ? 'is-muted' : 'is-live'} ${isSpeaking ? 'is-speaking' : ''}`}
         onClick={onToggleMute}
-        disabled={voiceState.deafened || (recovering && voiceState.muted)}
-        title={
+        disabled={micMode!=='open'||voiceState.deafened || (recovering && voiceState.muted)}
+        title={micMode==='listen'?'当前仅可收听':micMode==='hold'?'请使用下方按住发言按钮':
           voiceState.deafened
             ? '静音全员中，解除静音后可开麦'
             : voiceState.muted
@@ -131,9 +125,9 @@ export function VoiceControls({
             ? '正在说话 · 点击静音'
             : '麦克风开 · 点击静音'
         }
-        aria-label={voiceState.muted ? '开启麦克风' : '静音麦克风'}
+        aria-label={micMode!=='open'?'麦克风受控':voiceState.muted ? '开启麦克风' : '静音麦克风'}
       >
-        {inGame ? (voiceState.muted ? '开麦' : '闭麦') : <span className="voice-icon-inner">{voiceState.muted ? '🔇' : '🎙️'}</span>}
+        {inGame ? micMode!=='open'?(voiceState.muted?'静听':'发言'):(voiceState.muted ? '开麦' : '闭麦') : <span className="voice-icon-inner">{voiceState.muted ? '🔇' : '🎙️'}</span>}
         {!inGame && isSpeaking && !voiceState.muted && (
           <span className="voice-speaking-pulse" aria-hidden="true" />
         )}

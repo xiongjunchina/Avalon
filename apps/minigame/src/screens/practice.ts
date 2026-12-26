@@ -1,3 +1,4 @@
+import { advanceExpiredSpeech } from '@avalon/game-core';
 import {getRoleGalleryItem} from '../../../web/src/roles.js';
 import {PRACTICE_AVATARS} from '../../../web/src/avatar-catalog.js';
 import type { Command, Player, RoomView, Settings, User } from '@avalon/contracts';
@@ -54,6 +55,10 @@ export class PracticeSession {
     this.game = transition(this.game, this.user.id, action, this.game.players.map(player => player.id));
     this.stepBot();
   }
+  expireSpeech(){
+    this.game=advanceExpiredSpeech(this.game,Date.now(),SELF_ID);
+    this.stepBot();
+  }
   switchSeat(id: string) {
     const player = this.game.players.find(item => item.id === id);
     if (!player) throw new Error('INVALID_TARGET');
@@ -78,6 +83,19 @@ export class PracticeSession {
     const online = game.players.map(player => player.id);
     const apply = (userId: string, action: Pick<Command, 'type' | 'payload'>) => { this.game = transition(this.game, userId, action, online); };
     const automated = (id: string) => id !== this.user.id || autoSelf;
+    if(game.phase==='discussion'&&game.discussionState){
+      // Advance simulated speakers only, then yield to the human or a captain decision.
+      while(this.game.phase==='discussion'&&this.game.discussionState){
+        const turn=this.game.discussionState;
+        if(!automated(turn.speakerId))return this.game!==game;
+        if(turn.step==='captain_summary'){
+          for(const command of practiceTeamCommands(this.game))apply(turn.speakerId,command);
+          break;
+        }
+        apply(turn.speakerId,{type:'passSpeakerTurn',payload:{}});
+      }
+      return this.game!==game;
+    }
     const inspector = game.brawl?.wager?.pendingInspectorId;
     if (inspector && automated(inspector)) {
       const target = game.players.find(player => player.id !== inspector)!;
@@ -95,6 +113,7 @@ export class PracticeSession {
       }
       if (captain(this.game) !== id || this.game.phase !== game.phase) return true;
       for (const command of practiceTeamCommands(this.game)) apply(id, command);
+      if(this.game.discussionState)this.stepBot();
     } else if (game.phase === 'team_vote') {
       for (const player of game.players) {
         if (this.game.phase !== 'team_vote') break;

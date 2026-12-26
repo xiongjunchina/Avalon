@@ -9706,3 +9706,14 @@ button.seat-mic-badge:active {
 .friends-modal-sheet .direct-quick-chip {font-size:12px; min-height:36px;height:36px;}
 .friends-modal-sheet .chat-drawer-input-bar {padding:6px 0; background:transparent;}
 .friends-modal-sheet .chat-text-input {font-size:14px;min-width:0;}
+
+.table-modal-backdrop .game-prompt {
+  width:min(360px,92vw); max-height:80dvh; overflow:auto; box-sizing:border-box;
+  padding:18px; border:1px solid #d4af37; border-radius:18px;
+  background:linear-gradient(#fefcf5,#f5ebd2); color:#241208; text-align:left;
+}
+.game-prompt h3 { margin:0; color:#831843; font-size:18px; }
+.game-prompt p { margin:12px 0; font-size:14px; line-height:1.6; white-space:pre-line; overflow-wrap:anywhere; }
+.game-prompt input { width:100%; box-sizing:border-box; font-size:16px; }
+.game-prompt > div { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+.game-prompt button { min-height:44px; min-width:76px; white-space:nowrap; }

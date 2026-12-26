@@ -7,11 +7,12 @@ import { PlayerPanel, playerPanelScroll } from '../src/screens/player-panel.js';
 import { PlayerExtras } from '../src/screens/player-extras.js';
 
 const state=():GameUiState=>({privateRoleVisible:false,ballotVisible:false});
-test('battle history retains the web minimum sheet height even before the first proposal',()=>{
+test('empty battle history is compact and its message stays inside the sheet',()=>{
  const {room,user}=parityFixture();const ui=state();handleGameOverlay(ui,room,'history');
  for(const [width,height] of [[320,568],[390,844],[430,932]]){
   const layout=layoutWebScreen(gameScreen(room,user,ui),{width:width!,height:height!,top:0,bottom:0});
-  assert.equal(layout.nodes.find(n=>n.id==='dialog-frame')!.height,Math.min(height!*.82,760));
+  const frame=layout.nodes.find(n=>n.id==='dialog-frame')!,empty=layout.nodes.find(n=>n.id==='empty')!;
+  assert.ok(frame.height<=260 && empty.y>=frame.y && empty.y+empty.height<=frame.y+frame.height);
   assert.equal(layout.nodes.find(n=>n.id==='empty')!.text,'尚无已完成的组队提案。');
  }
 });

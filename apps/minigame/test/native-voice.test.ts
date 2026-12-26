@@ -312,3 +312,27 @@ test('rebind on WECHAT_VOICE_IDENTITY obeys a 60s cooldown and clears badges on 
   assert.equal(tickets,2);
   await v.leave();
 });
+
+test('delayed native unmute cannot outlive release, interruption or host mute',async()=>{
+ for(const stop of ['release','host','hide']){
+  const writes:boolean[]=[];
+  let ack=()=>{};
+  const v=new NativeVoice({...privacyGranted,authorize:o=>o.success(),joinVoIPChat:o=>o.success({}),
+   updateVoIPChatMuteConfig:o=>{
+    writes.push(o.muteConfig.muteMicrophone);
+    if(o.muteConfig.muteMicrophone)o.success();else ack=()=>o.success();
+   },exitVoIPChat:o=>o.success()},async()=>({groupId:'g',nonceStr:'n',timeStamp:1,signature:'s'}),()=>{});
+  v.syncRoom('r',6);await v.setMicMode('hold');await v.join();
+  await assert.rejects(v.toggleMicrophone(),/按住/);
+  const pressed=v.setMicrophoneMuted(false);
+  const released=stop==='host'?v.setMicMode('listen'):stop==='hide'?v.foreground(false):v.setMicrophoneMuted(true);
+  ack();await Promise.all([pressed,released]);
+  assert.equal(v.microphoneMuted,true,stop);
+  if(stop!=='hide')assert.deepEqual(writes,[true,false,true]);
+  if(stop==='host'){
+   await assert.rejects(v.toggleMicrophone(),/收听/);
+   await v.setMicrophoneMuted(false);assert.equal(v.microphoneMuted,true);
+  }
+  await v.leave();
+ }
+});

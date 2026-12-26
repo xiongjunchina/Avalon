@@ -256,7 +256,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='reading-sheet'){fill(ctx,n,'#fefcf5f5',14,'#d8bc70');return;}
   if(n.skin==='match-id'){
     circle(ctx,n.x+4,cy-7,3.5,'#22b76c','#22b76c');
-    write(n.text,n.x+11,cy-7,n.width-11,n.width<94?12:13,'left',sans,'700','#78350f');
+    write(n.text,n.x+11,cy-7,n.width-11,n.width<94?12:13,'left',/^房号/.test(n.text)?monoFont:sans,'700','#78350f');
     write(n.detail??'',n.x,cy+8,n.width,10,'left',sans,'500','#6a4629');
     return;
   }
@@ -419,8 +419,16 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='home-alert'){
     fill(ctx,n,'#fffaf0fa',12,theme.rule);
-    const lines=n.lines??[n.text],rightPad=n.badge?76:44;
-    lines.forEach((line,i)=>write(line,n.x+11,cy+(i-(lines.length-1)/2)*19,n.width-rightPad,13,'left',sans,'500',n.id==='error'?theme.danger:theme.text));
+    const lines=n.lines??[n.text],rightPad=n.badge?88:44,avatarPad=n.image?36:0;
+    if(n.image){
+      circle(ctx,n.x+23,cy,15,theme.background,theme.border);
+      const avatar=artwork?.get(paperAvatar(n.image));
+      if(avatar?.width){
+        ctx.save();ctx.beginPath();ctx.arc(n.x+23,cy,14,0,Math.PI*2);ctx.clip();
+        ctx.drawImage(avatar as CanvasImageSource,n.x+9,cy-14,28,28);ctx.restore();
+      }else write('友',n.x+23,cy,24,13,'center',sans,'500',theme.goldInk);
+    }
+    lines.forEach((line,i)=>write(line,n.x+11+avatarPad,cy+(i-(lines.length-1)/2)*19,n.width-rightPad-avatarPad,13,'left',systemSans,'400',n.id==='error'?theme.danger:theme.text));
     if(n.badge)write(n.badge+' ×',n.x+n.width-39,cy,70,11.5,'center',sans,'700',theme.goldInk);
     else write('×',n.x+n.width-17,cy,24,20,'center',sans,'700',theme.goldInk);
     return;
@@ -740,7 +748,8 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='waiting-edit-badge'){
     ctx.save();shadow(ctx,theme.shadow,6,2);circle(ctx,cx,cy,10,'#fefcf5','#b45309');ctx.restore();
-    write('✎',cx,cy+.5,18,12,'center',sans,'700','#78350f');return;
+    const remove=n.id.startsWith('memberKick:');
+    write(n.text,cx,cy+.5,18,remove?16:12,'center',systemSans,'700',remove?theme.danger:'#78350f');return;
   }
   if(n.skin==='waiting-offline'){fill(ctx,n,theme.background,16,theme.rule);write(n.text,cx,cy,n.width-8,11,'center',sans,'400',theme.muted);return;}
   if(n.skin==='dealing-title'){write(n.text,cx,cy,n.width,n.fontSize??24,'center',calligraphy,'700',theme.heading);return;}
@@ -1278,7 +1287,13 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     }
     if(home&&n.badge==='home-avatar'&&n.image){circle(ctx,n.x+17,cy,14,theme.background,theme.border);ctx.save();circle(ctx,n.x+17,cy,13,theme.background);ctx.clip();const avatar=artwork?.get(paperAvatar(n.image));if(avatar?.width)ctx.drawImage(avatar as CanvasImageSource,n.x+4,cy-13,26,26);ctx.restore();text(ctx,n.text,n.x+32+(n.width-37)/2,cy,n.width-36,12,theme.text,'center',systemSans,'400');ctx.restore();return;}
     if(isCTA&&!n.disabled){art(ctx,artwork,'cloud-left',n.x+5,cy-8,24,14);art(ctx,artwork,'cloud-right',n.x+n.width-29,cy-8,24,14);}
-    if(home&&n.image){const icon=20,gap=8,available=n.width-28-icon-gap;let size=n.fontSize??16;ctx.font='400 '+size+'px '+homeInterface;while(size>11&&ctx.measureText(n.text).width>available){size-=.5;ctx.font='400 '+size+'px '+homeInterface;}const textWidth=Math.min(available,ctx.measureText(n.text).width),left=cx-(icon+gap+textWidth)/2;art(ctx,artwork,n.image.slice(8,-4),left,cy-icon/2,icon,icon);text(ctx,n.text,left+icon+gap,cy,textWidth+.5,size,['create','join','invitation'].includes(n.id)?theme.field:theme.text,'left',homeInterface,'400');ctx.restore();return;}
+    if(home&&n.image){const icon=20,gap=8,available=n.width-28-icon-gap;let size=n.fontSize??16;ctx.font='400 '+size+'px '+homeInterface;while(size>11&&ctx.measureText(n.text).width>available){size-=.5;ctx.font='400 '+size+'px '+homeInterface;}const textWidth=Math.min(available,ctx.measureText(n.text).width),left=cx-(icon+gap+textWidth)/2;
+      const inviter=n.badge==='inviter'?artwork?.get(paperAvatar(n.image)):undefined;
+      if(inviter?.width){
+        ctx.save();circle(ctx,left+icon/2,cy,icon/2,theme.background);ctx.clip();
+        ctx.drawImage(inviter as CanvasImageSource,left,cy-icon/2,icon,icon);ctx.restore();
+      }else art(ctx,artwork,n.badge==='inviter'?'crown':n.image.slice(8,-4),left,cy-icon/2,icon,icon);
+      text(ctx,n.text,left+icon+gap,cy,textWidth+.5,size,['create','join','invitation'].includes(n.id)?theme.field:theme.text,'left',homeInterface,'400');ctx.restore();return;}
     if (n.id.startsWith('mission-choice:')) {
       const success = n.id.endsWith('success'), icon = artwork?.get('emblems/' + (success ? 'blue' : 'red') + '.png');
       if (icon) ctx.drawImage(icon as CanvasImageSource, cx - 30, n.y + 24, 60, 60);
@@ -1386,7 +1401,7 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.
   // Reverse paint order so a toast or fixed dock owns the tap instead of a covered seat.
   if(model.web!.document)return [...layout.nodes.filter(n=>!n.disabled&&['button','choice','tab'].includes(n.kind)&&n.y+n.height>(n.clipTop??v.top)&&n.y<(n.clipBottom??v.height-v.bottom)).reverse().sort((a,b)=>Number(Boolean(b.fixed))-Number(Boolean(a.fixed))),...layout.nodes.filter(n=>n.kind==='hitbox')].map(n=>navigationHitArea(n,v));
-  const hitPriority=(n:WebNode)=>n.id==='dismiss:invitation'?3:['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:0;
+  const hitPriority=(n:WebNode)=>n.id==='dismiss:invitation'?3:['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:n.skin==='waiting-edit-badge'?0.5:0;
   return [...layout.nodes].sort((a, b) => hitPriority(b) - hitPriority(a) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
     .filter(node => !node.disabled && !['label', 'panel', 'altar', 'metric'].includes(node.kind)
       && node.y + node.height > (node.clipTop ?? v.top) && node.y < (node.clipBottom ?? v.height - v.bottom)).map(n=>navigationHitArea(n,v));

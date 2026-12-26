@@ -1,3 +1,4 @@
+import { gameConfirm, gameInput, gameNotice } from './game-dialog';
 import { BackButton } from './BackButton';
 import { deployment } from './deployment';
 import { useEffect, useRef, useState } from 'react';
@@ -272,22 +273,22 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const toggleFreeAccessMode = async () => {
     if (!settings) return;
     const nextMode = !settings.freeAccessMode;
-    if (!confirm(nextMode ? '确定恢复公测全员免费模式吗？' : '确定切换为商业化运营模式吗？')) return;
+    if (!await gameConfirm(nextMode ? '确定恢复公测全员免费模式吗？' : '确定切换为商业化运营模式吗？')) return;
     try {
       await adminApi('/settings', { key: 'free_access_mode', value: nextMode });
       setSettings(s => s ? { ...s, freeAccessMode: nextMode } : s);
       if (overview) setOverview(o => o ? { ...o, freeAccessMode: nextMode } : o);
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
   const handleBroadcastAnnouncement = async () => {
     try {
       await adminApi('/broadcast', { text: announcementInput.trim(), enabled: announcementEnabled });
-      alert('已向全服在线玩家推送最新广播！');
+      gameNotice('已向全服在线玩家推送最新广播！');
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
@@ -295,39 +296,39 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     const nextBan = !user.isBanned;
     let reason: string | null = null;
     if (nextBan) {
-      reason = prompt(`请输入封禁玩家【${user.nickname}】的原因：`, '违规言论或通牌作弊');
+      reason = await gameInput(`请输入封禁玩家【${user.nickname}】的原因：`, '违规言论或通牌作弊');
       if (reason === null) return;
     }
     try {
       await adminApi(`/users/${user.id}/ban`, { isBanned: nextBan, reason });
       void loadUsers(userSearchQuery);
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
   const handleGrantVip = async (user: AdminUserSummary) => {
-    const daysStr = prompt(`为玩家【${user.nickname}】赠送多少天 VIP 会员？`, '30');
+    const daysStr = await gameInput(`为玩家【${user.nickname}】赠送多少天 VIP 会员？`, '30');
     if (!daysStr) return;
     const days = parseInt(daysStr, 10);
-    if (isNaN(days) || days <= 0) return alert('请输入有效的天数');
+    if (isNaN(days) || days <= 0) return gameNotice('请输入有效的天数');
     try {
       await adminApi(`/users/${user.id}/vip`, { days });
-      alert(`成功为【${user.nickname}】延长 ${days} 天 VIP！`);
+      gameNotice(`成功为【${user.nickname}】延长 ${days} 天 VIP！`);
       void loadUsers(userSearchQuery);
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
   const handleResetProfile = async (user: AdminUserSummary) => {
-    if (!confirm(`确认重置【${user.nickname}】的昵称或头像为系统默认？`)) return;
+    if (!await gameConfirm(`确认重置【${user.nickname}】的昵称或头像为系统默认？`)) return;
     try {
       await adminApi(`/users/${user.id}/reset-profile`, { resetNickname: true, resetAvatar: true });
-      alert('玩家资料已重置为默认值！');
+      gameNotice('玩家资料已重置为默认值！');
       void loadUsers(userSearchQuery);
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
@@ -336,25 +337,25 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       const res = await adminApi<{ friends: any[] }>(`/users/${user.id}/friends`);
       setUserFriendsModal({ userName: user.nickname, friends: res.friends });
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
   const handleDeleteUser = async (user: AdminUserSummary) => {
     if (user.gamesCount > 0) {
-      alert(`仙友【${user.nickname}】已有 ${user.gamesCount} 局历史对局战绩，为保证对局复盘与数据完整性，不可删除！如需限制其访问可使用【封禁】。`);
+      gameNotice(`仙友【${user.nickname}】已有 ${user.gamesCount} 局历史对局战绩，为保证对局复盘与数据完整性，不可删除！如需限制其访问可使用【封禁】。`);
       return;
     }
-    if (!confirm(`⚠️ 彻底删除确认：\n\n确定要永久删除仙友【${user.nickname}】（仙友码 #${user.playerCode}）吗？\n该用户无历史对局战绩，删除后该账号及仙友码将被彻底注销，不可恢复。`)) {
+    if (!await gameConfirm(`⚠️ 彻底删除确认：\n\n确定要永久删除仙友【${user.nickname}】（仙友码 #${user.playerCode}）吗？\n该用户无历史对局战绩，删除后该账号及仙友码将被彻底注销，不可恢复。`)) {
       return;
     }
     try {
       await adminApi(`/users/${user.id}`, undefined, 'DELETE');
-      alert(`仙友【${user.nickname}】已成功删除！`);
+      gameNotice(`仙友【${user.nickname}】已成功删除！`);
       void loadUsers(userSearchQuery);
       void loadOverview();
     } catch (err: any) {
-      alert(err.message || '删除失败，请稍后重试');
+      gameNotice(err.message || '删除失败，请稍后重试');
     }
   };
 
@@ -363,7 +364,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     try {
       setCleanup(await adminApi<AdminCleanupPreview>('/users/batch-delete-empty/preview', {}));
     } catch (err) {
-      alert(err instanceof Error ? err.message : '无法获取清理名单');
+      gameNotice(err instanceof Error ? err.message : '无法获取清理名单');
     } finally {
       setCleanupBusy(false);
     }
@@ -373,11 +374,11 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     setCleanupBusy(true);
     try {
       const res = await adminApi<{ deletedCount: number }>('/users/batch-delete-empty', confirmation);
-      alert(`已清理 ${res.deletedCount} 个无战绩账号。`);
+      gameNotice(`已清理 ${res.deletedCount} 个无战绩账号。`);
       void loadUsers(userSearchQuery);
       void loadOverview();
     } catch (err) {
-      alert(err instanceof Error && err.message === 'CLEANUP_PREVIEW_STALE'
+      gameNotice(err instanceof Error && err.message === 'CLEANUP_PREVIEW_STALE'
         ? '名单已过期或账号状态有变，本次未删除。请重新预览。'
         : '未能确认清理结果，请刷新用户列表后重新核对。');
     } finally {
@@ -387,15 +388,15 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   };
 
   const handleKillRoom = async (room: AdminRoomSummary) => {
-    if (!confirm(`确认强制解散房间【${room.code}】？此操作将立即结束该房并将全员送回大厅。`)) return;
+    if (!await gameConfirm(`确认强制解散房间【${room.code}】？此操作将立即结束该房并将全员送回大厅。`)) return;
     try {
       await adminApi(`/rooms/${room.id}/kill`, {});
-      alert(`房间【${room.code}】已强制解散！`);
+      gameNotice(`房间【${room.code}】已强制解散！`);
       void loadRooms();
       void loadOverview();
       setSpecialRefresh(v=>v+1);
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
@@ -405,7 +406,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       const replay = await adminApi<Replay>(`/games/${gameId}/replay`);
       setInspectingReplay(replay);
     } catch (err: any) {
-      alert('读取对局复盘失败：' + (err.message || '请重试'));
+      gameNotice('读取对局复盘失败：' + (err.message || '请重试'));
     } finally {
       setReplayLoading(false);
     }
@@ -419,18 +420,22 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         days: codeGenDays,
         note: codeGenNote,
       });
-      alert(`已成功生成 ${res.codes.length} 个兑换码！`);
+      gameNotice(`已成功生成 ${res.codes.length} 个兑换码！`);
       void loadCodes();
     } catch (err: any) {
-      alert(err.message);
+      gameNotice(err.message);
     }
   };
 
-  const handleCopyUnusedCodes = () => {
+  const handleCopyUnusedCodes = async () => {
     const unused = codes.filter(c => !c.redeemedAt).map(c => `${c.code} (${c.days}天 - ${c.note || '无备注'})`).join('\n');
-    if (!unused) return alert('当前没有未使用的兑换码');
-    navigator.clipboard.writeText(unused);
-    setCopyFeedback('已复制全部未核销兑换码！');
+    if (!unused) return gameNotice('当前没有未使用的兑换码');
+    try {
+      await navigator.clipboard.writeText(unused);
+      setCopyFeedback('已复制全部未核销兑换码！');
+    } catch {
+      setCopyFeedback('复制失败，请检查剪贴板权限。');
+    }
     setTimeout(() => setCopyFeedback(''), 3000);
   };
 
@@ -702,11 +707,11 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                       onClick={async () => {
                         if (!settings) return;
                         if (!Number.isInteger(settings.adRewardHours) || settings.adRewardHours < 1 || settings.adRewardHours > 720) {
-                          alert('特权时长须为 1–720 之间的整数小时');
+                          gameNotice('特权时长须为 1–720 之间的整数小时');
                           return;
                         }
                         await adminApi('/settings', { key: 'ad_reward_hours', value: settings.adRewardHours });
-                        alert('已保存特权时长设置！');
+                        gameNotice('已保存特权时长设置！');
                       }}
                     >
                       保存配置

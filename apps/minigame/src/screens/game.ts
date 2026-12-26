@@ -1,3 +1,4 @@
+import { reasons as resultReasons } from '../../../web/src/game-presentation.js';
 import { guardianSealReceipt } from '../../../web/src/identity-presentation.js';
 import { missionSizeLabel } from '../../../web/src/game-presentation.js';
 import { brawlCommand, brawlPrivateItems, brawlPublicRows, canStake, filterTeamSelection, privateBrawlOpen, validSkillTarget, validWagerTarget, voteSuppressed } from './brawl.js';
@@ -180,7 +181,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   }
   if (game.phase === 'assassination' && self?.role === 'assassin') rows.push({ id: 'assassinate', text: `刺杀所选玩家${ui.targetId ? ' ✓' : ''}` });
   if (game.phase === 'finished' || game.phase === 'aborted') rows.push(
-    { id: 'result', text: `结果：${game.result?.winner === 'blue' ? '取经阵营获胜' : game.result?.winner === 'red' ? '妖魔阵营获胜' : '对局中止'} · ${game.result?.reason ?? ''}` },
+    { id: 'result', text: `结果：${game.result?.winner === 'blue' ? '取经阵营获胜' : game.result?.winner === 'red' ? '妖魔阵营获胜' : '对局中止'} · ${resultReasons[game.result?.reason??''] ?? '对局已结束'}` },
     ...Object.entries(game.revealedRoles ?? {}).map(([id, role]) => ({ id: `revealed:${id}`, text: `${playerLabel(id)} · ${BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??'']?.name ?? formatRoleName(role)}` })),
     ...(room.hostId === user.id || room.id === 'local-practice' ? [{ id: 'rematch', text: '返回房间再来一局' }] : [{ id: 'result:waiting', text: '等待房主返回房间' }]),
   );
@@ -398,7 +399,7 @@ export function gameAction(room: RoomView, user: User, action: string, ui: Parti
   if(brawlPayload)command={type:'brawlCommand',payload:brawlPayload};
   if (action === 'draft' && validDraft && ['role_reveal', 'proposing', 'discussion'].includes(game.phase) && game.captainId === user.id) command = { type: 'updateTeamDraft', payload: { playerIds: selection, direction: ui.direction ?? 'clockwise' } };
   if (action === 'propose' && validWager && validDraft && ['proposing', 'role_reveal'].includes(game.phase) && game.captainId === user.id && team.valid(selection)) command = { type: 'proposeTeam', payload: { ...(ui.stakeWager ? {militaryWager:true}:{}), playerIds: selection, direction: ui.direction ?? 'clockwise' } };
-  if (action === 'startTeamVote' && game.phase === 'discussion' && game.captainId === user.id && round && team.valid(round.team)) command = { type: 'startTeamVote', payload: {} };
+  if (action === 'startTeamVote' && game.phase === 'discussion' && (game.discussion?.mode!=='ordered'||game.discussion.step==='captain_summary') && game.captainId === user.id && round && team.valid(round.team)) command = { type: 'startTeamVote', payload: {} };
   if (game.phase === 'team_vote' && self && !self.teamVoted && !voteSuppressed(game,user.id) && ['approve', 'reject', 'abstain'].includes(action)) command = { type: 'teamVote', payload: { approve: action === 'abstain' ? 'abstain' : action === 'approve' } };
   if (game.phase === 'mission' && self && !self.missionVoted && round?.team.includes(user.id) && ['missionSuccess', 'missionFail'].includes(action) && (action !== 'missionFail' || self.team === 'red')) command = { type: 'missionVote', payload: { success: action === 'missionSuccess' } };
   if (ui.privateRoleVisible && self?.canDecideEarly && !['dealing', 'role_reveal', 'assassination', 'finished', 'aborted'].includes(game.phase)

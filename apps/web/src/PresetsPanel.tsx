@@ -46,7 +46,7 @@ export function SettingsFields({settings,onChange,prefix='room',setupDetails=fal
     </fieldset>
 
     <fieldset className="player-count-field"><legend>对局人数</legend><div className="count-medallions">{[5,6,7,8,9,10,11,12].map(n=><label key={n}><input type="radio" name={`${prefix}-count`} value={n} checked={settings.playerCount===n} onChange={()=>onChange({playerCount:n,anonymousTeamVote:defaultAnonymousTeamVote(n)})}/><span>{n}<small className="sr-only">人</small></span></label>)}</div></fieldset>
-    <label htmlFor={`${prefix}-voice`}>房间类型</label><select id={`${prefix}-voice`} value={settings.voiceChatEnabled ? 'voice' : 'regular'} onChange={e=>onChange({voiceChatEnabled: e.target.value === 'voice'})}><option value="regular">普通房（线下或自行通话）</option><option value="voice">网页语音房（声网实时语音）</option></select>
+    <label htmlFor={`${prefix}-voice`}>房间类型</label><select id={`${prefix}-voice`} value={settings.voiceChatEnabled ? 'voice' : 'regular'} onChange={e=>onChange({voiceChatEnabled: e.target.value === 'voice',discussionMode:'free'})}><option value="regular">普通房（线下或自行通话）</option><option value="voice">语音房（同端互通）</option></select>
     </>}
     <RoomVoiceHint enabled={settings.voiceChatEnabled} />
     {settings.voiceChatEnabled && (

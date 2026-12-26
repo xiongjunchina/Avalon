@@ -1,3 +1,4 @@
+import { gameConfirm } from './game-dialog';
 import { useEffect, useState } from 'react';
 import { defaultSettings, type AdminUserSummary, type DedicatedRoom, type PlayerCodeAvailability, type PlayerCodeReservation, type PlayerCodeAllocation, type PlayerCodeHistoryPage, type Settings } from '@avalon/contracts';
 import { Modal } from './Modal';
@@ -32,7 +33,7 @@ export function SpecialAdmin({request,refreshToken=0,onRoomsChanged}:{request:Ad
     <section className="admin-panel"><div className="admin-panel-title"><h3 className="admin-panel-title">专属房管理</h3><button type="button" className="admin-primary-btn" onClick={()=>edit(null)}>新建专属房</button></div>
       <p className="hint">专属房长期保留房号与默认配置。只指定房主管理者，朋友无需提前登记。</p>
       <div className="special-list">{rooms.map(r=><DedicatedRoomCard key={r.id} room={r} busy={busy} onEdit={()=>edit(r)} onEnd={()=>void run(async()=>{
-        if(await closeDedicatedRoomSession(r,request,prompt=>window.confirm(prompt))){setNotice(`房间【${r.code}】本次开桌已结束，专属配置已保留。`);await onRoomsChanged?.();}
+        if(await closeDedicatedRoomSession(r,request,gameConfirm)){setNotice(`房间【${r.code}】本次开桌已结束，专属配置已保留。`);await onRoomsChanged?.();}
       })}/>)}{!rooms.length&&<p>尚无专属房，可在此创建。</p>}</div>
     </section>
     <section className="admin-panel"><h3 className="admin-panel-title">仙友靓号管理</h3><p className="hint">预留号不会随机分配；分配后仍在此显示持有玩家和分配记录。分配号码请在“仙友用户”中点击“改仙友码”。</p>
@@ -88,7 +89,7 @@ export function PlayerCodeEditor({user,request,onClose,onSaved}:{user:AdminUserS
   return <Modal label="管理仙友码" scene="gate" onClose={()=>{if(!busy)onClose();}}><section className="admin-panel special-editor">
     <div className="special-editor-head"><strong>{user.nickname} · 仙友码管理</strong><button className="admin-back-btn" disabled={busy} onClick={onClose}>关闭</button></div>
     <p>当前仙友码：<strong>{currentCode}</strong></p><p className="hint">改号保留账号、好友和会员；从未开局则释放旧号，存在任何已开局记录则保留旧号。</p>
-    <form onSubmit={e=>{e.preventDefault();if(!available||!confirm(`将 ${user.nickname} 的仙友码从 ${currentCode} 改为 ${code}？`))return;void(async()=>{setBusy(true);setError('');try{const r=await request<{retained:boolean}>(`/users/${user.id}/player-code`,{playerCode:code,expectedCode:currentCode});setCurrentCode(code);setNotice(`已改为 ${code}，旧号${r.retained?'保留':'已释放'}。`);onSaved();}catch(e){setError(message(e));}finally{setBusy(false);}})();}}>
+    <form onSubmit={async e=>{e.preventDefault();if(!available||!await gameConfirm(`将 ${user.nickname} 的仙友码从 ${currentCode} 改为 ${code}？`))return;void(async()=>{setBusy(true);setError('');try{const r=await request<{retained:boolean}>(`/users/${user.id}/player-code`,{playerCode:code,expectedCode:currentCode});setCurrentCode(code);setNotice(`已改为 ${code}，旧号${r.retained?'保留':'已释放'}。`);onSaved();}catch(e){setError(message(e));}finally{setBusy(false);}})();}}>
       <label className="admin-input-label" htmlFor="new-player-code">新仙友码</label><input id="new-player-code" value={code} inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} className="admin-input" onChange={e=>{setCode(e.target.value.replace(/\D/g,''));setError('');setNotice('');}}/>
       {check&&<p role="status" className={available?'notice':'hint'}>{check.status==='occupied'?`已占用：${check.nickname}，不能分配。`:check.status==='retired'?'该旧号关联历史对局，不能分配。':check.status==='current'?'这是玩家当前号码。':check.status==='reserved'?'后台预留号，可以分配。':'号码可用。'}</p>}
       <button disabled={busy||!available} className="admin-primary-btn">保存仙友码</button>

@@ -1,3 +1,4 @@
+import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
 import {finishField,usePrivateDraft} from './field-editing';
 import './array-at-compat';
@@ -8,7 +9,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as Label from '@radix-ui/react-label';
 import {
-  defaultSettings,
+  micModeFor, defaultSettings,
   defaultBrawlSettings,
   normalizeBrawlSettings,
   defaultAnonymousTeamVote,
@@ -308,7 +309,23 @@ function App() {
     await voiceSessionRef.current!.leave();
   };
 
+  const clockOffset=useRef(0);
+  const speechDeadline=room?.game?.discussion?.speakerEndsAt;
+  const [expiredTurn,setExpiredTurn]=useState('');
+  const micMode=connection!=='已连接'||!user||!room?.settings.voiceChatEnabled?'listen':
+    micModeFor(room.game,user.id,expiredTurn&&expiredTurn===speechDeadline?Infinity:Date.now()+clockOffset.current);
+  useLayoutEffect(()=>{
+    void voiceManager.setMicMode(micMode);
+    if(!speechDeadline||micMode!=='hold')return;
+    const timer=setTimeout(()=>{
+      void voiceManager.setMicMode('listen');
+      setExpiredTurn(speechDeadline);
+    },Math.max(0,Date.parse(speechDeadline)-Date.now()-clockOffset.current));
+    return ()=>clearTimeout(timer);
+  },[speechDeadline,micMode]);
+
   const handleToggleMute = () => {
+    if(micMode!=='open'){setNotice(micMode==='hold'?'请按住发言，松开闭麦':'当前仅可收听');return;}
     void voiceManager.toggleMute();
   };
 
@@ -323,6 +340,7 @@ function App() {
   const voiceControls = room?.settings.voiceChatEnabled && (
     <VoiceControls
       inGame={Boolean(room.game)}
+      micMode={micMode}
       voiceState={voiceState}
       wakeLock={voiceWakeLock}
       onJoin={handleJoinVoice}
@@ -517,6 +535,7 @@ function App() {
       handlers: {
         snapshot: snap => {
           if (currentUserRef.current?.id !== user.id) return;
+          if(snap.serverTime)clockOffset.current=Date.parse(snap.serverTime)-Date.now();
           setRoom(snap);
           if(snap.inviteKey)setInvite(snap.inviteKey);
         },
@@ -806,6 +825,18 @@ function App() {
     }
   }
 
+  useEffect(()=>{
+    const turn=practiceGame?.phase==='discussion'?practiceGame.discussionState:undefined;
+    if(!turn?.speakerEndsAt)return;
+    const simulated=turn.speakerId!==practiceUserId;
+    const timer=setTimeout(()=>{
+      if(practiceGameRef.current!==practiceGame)return;
+      if(simulated)stepPracticeBot();
+      else handlePracticeCommand({type:'passSpeakerTurn',payload:{}});
+    },simulated?600:Math.max(0,Date.parse(turn.speakerEndsAt)-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[practiceGame,practiceUserId]);
+
   function stepPracticeBot() {
     if (!practiceGame || isEnded(practiceGame)) return;
     const onlineIds = practiceGame.players.map(p => p.id);
@@ -821,6 +852,8 @@ function App() {
             next = transition(next, p.id, { type: 'confirmRole', payload: {} }, onlineIds);
           }
         }
+      } else if (next.phase==='discussion' && next.discussionState && next.discussionState.step!=='captain_summary') {
+        next=transition(next,next.discussionState.speakerId,{type:'passSpeakerTurn',payload:{}},onlineIds);
       } else if (next.phase === 'proposing' || next.phase === 'discussion') {
         const cap = getCaptainId(next);
         if (next.phase === 'proposing' && next.brawl?.enabled) {
@@ -1100,7 +1133,7 @@ function App() {
                   brawlOrdealsEnabled: mode === 'brawl',
                 }));
               }}
-              onVoiceChange={enabled => setSetupSettings(s => ({ ...s, voiceChatEnabled: enabled }))}
+              onVoiceChange={enabled => setSetupSettings(s => ({ ...s, voiceChatEnabled: enabled,discussionMode:'free' }))}
               onAccount={() => openEntry({ type: 'account' })}
               onSignIn={() => openEntry({ type: 'home' })}
               onLogout={() => void handleLogout()}
@@ -1194,9 +1227,9 @@ function App() {
               <BackButton
                 disabled={disabled}
                 label={room.phase === 'playing' ? (room.hostId === user.id ? '结束游戏' : '退出房间') : '退出房间'}
-                onClick={() => {
+                onClick={async () => {
                   if (room.phase === 'playing') {
-                    if (window.confirm(room.hostId === user.id ? '确定要结束本局游戏吗？' : '确定要退出当前房间吗？')) {
+                    if (await gameConfirm(room.hostId === user.id ? '确定要结束本局游戏吗？' : '确定要退出当前房间吗？')) {
                       command(room.hostId === user.id ? { type: 'endGame', payload: {} } : { type: 'leaveRoom', payload: {} });
                     }
                   } else {
@@ -1207,8 +1240,11 @@ function App() {
               <button
                 type="button"
                 className={room.game ? "match-info" : "room-code-badge"}
-                onClick={copyInviteLink}
-                title="点击复制房间邀请链接"
+                onClick={async()=>{
+                  try{await navigator.clipboard.writeText(room.code);setNotice('房间号已复制');}
+                  catch{setNotice('复制失败，请手动输入房间号 '+room.code);}
+                }}
+                title="点击复制房间号"
               >
                 <span className={room.game ? undefined : "room-code-line"}>
                   <i
@@ -1281,6 +1317,9 @@ function App() {
               }}
               speakingUids={voiceState.speakingUids}
               voiceState={voiceState}
+              onHoldTalk={pressed=>void voiceManager.holdTalk(pressed)}
+              speechClockOffset={clockOffset.current}
+              micMode={micMode}
               voiceControls={voiceControls}
               onToggleMute={handleToggleMute}
               chatBubbles={chatBubbles}

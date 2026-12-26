@@ -246,3 +246,20 @@ test('a missing remote audio track is subscribed again before clearing the recov
   h.events.emit('autoplay-failed');assert.equal(await h.manager.recover(true),'ready');
   assert.equal(subscribed,1);assert.equal(played,1);await h.manager.leave();
 });
+
+test('ordered voice cannot be opened by toggle, and late track acknowledgment cannot override release or host mute',async()=>{
+ for(const stop of ['release','host']){
+  const h=harness(),v=h.manager;
+  await v.setMicMode('hold');await v.join(config);
+  assert.equal(await v.toggleMute(),true);
+  const audio=h.tracks[0]!,opening=deferred<void>();
+  assert.equal(audio.muted,true);
+  audio.setMuted=async muted=>{if(!muted)await opening.promise;audio.muted=muted;};
+  const press=v.holdTalk(true);await setImmediate();
+  const release=stop==='host'?v.setMicMode('listen'):v.holdTalk(false);
+  opening.resolve();await Promise.all([press,release]);
+  assert.equal(audio.muted,true);
+  if(stop==='host'){await v.holdTalk(true);assert.equal(await v.toggleMute(),true);assert.equal(audio.muted,true);}
+  await v.leave();
+ }
+});

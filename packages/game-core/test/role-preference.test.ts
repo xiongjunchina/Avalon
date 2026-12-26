@@ -1,3 +1,4 @@
+import { reconstructDeal } from '../src/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, roleWeight, ROLE_CONFIG } from '../src/index.js';
@@ -14,7 +15,7 @@ test('preferences provide 8/4/2/1 relative weights rather than a guaranteed firs
   let ticket = 0n;
   for (const role of ROLE_CONFIG[5]) {
     let draw = 0;
-    const g = createGame('preferences', players, settings, a => a, {
+    const g = reconstructDeal('preferences', players, settings, a => a, {
       rolePreferences: { p0: preferences }, randomBelow: () => draw++ === 0 ? ticket : 0n,
     });
     assert.equal(g.roles.p0, role);
@@ -25,10 +26,10 @@ test('preferences provide 8/4/2/1 relative weights rather than a guaranteed firs
 });
 
 test('a repeated second-choice assassin is downweighted and remains possible without displacing role counts', () => {
-  const baseline = createGame('fresh', players, settings, a => a, {
+  const baseline = reconstructDeal('fresh', players, settings, a => a, {
     rolePreferences: { p0: ['merlin', 'assassin', 'percival'] }, randomBelow: () => 0n,
   });
-  const repeated = createGame('repeat', players, settings, a => a, {
+  const repeated = reconstructDeal('repeat', players, settings, a => a, {
     rolePreferences: { p0: ['merlin', 'assassin', 'percival'] },
     recentRoles: { p0: ['assassin', 'assassin'] }, randomBelow: () => 0n,
   });
@@ -44,7 +45,7 @@ test('a repeated second-choice assassin is downweighted and remains possible wit
 });
 
 test('preference weights never override protections and disabling preferences ignores saved wishes', () => {
-  const g = createGame('protected', players, settings, a => a, {
+  const g = reconstructDeal('protected', players, settings, a => a, {
     rolePreferences: { p0: ['merlin', 'percival'], p1: ['loyal', 'assassin'] },
     bossCooldownUserIds: ['p0'], visionGuaranteedUserIds: ['p1'], randomBelow: () => 0n,
   });
@@ -52,7 +53,7 @@ test('preference weights never override protections and disabling preferences ig
   assert.equal(g.roleAssignmentAudit!.players.p1.weights.loyal, 0);
   assert.ok(!['merlin', 'morgana', 'mordred'].includes(g.roles.p0));
   assert.ok(!['loyal', 'oberon'].includes(g.roles.p1));
-  const disabled = createGame('disabled', players, { ...settings, rolePreferenceEnabled: false }, a => a, {
+  const disabled = reconstructDeal('disabled', players, { ...settings, rolePreferenceEnabled: false }, a => a, {
     rolePreferences: { p0: ['assassin'] }, randomBelow: () => 0n,
   });
   assert.deepEqual(disabled.roleAssignmentAudit!.players.p0.preferences, []);

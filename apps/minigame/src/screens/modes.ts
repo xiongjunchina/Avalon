@@ -1,4 +1,4 @@
-import { normalizeBrawlSettings, type Settings } from '@avalon/contracts';
+import { normalizeRoomSettings, normalizeBrawlSettings, type Settings } from '@avalon/contracts';
 
 export const gameModeOptions = [
   { id: 'gameMode:classic', text: '经典推理' },
@@ -6,7 +6,7 @@ export const gameModeOptions = [
 ] as const;
 
 export function normalizedModeSettings(settings: Settings): Settings {
-  return settings.brawlModeEnabled ? normalizeBrawlSettings(settings) : settings;
+  return settings.brawlModeEnabled ? normalizeBrawlSettings(settings) : normalizeRoomSettings(settings);
 }
 
 export function selectGameMode(settings: Settings, brawlModeEnabled: boolean): Settings {

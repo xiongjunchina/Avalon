@@ -16,7 +16,7 @@ test('creation setup renders selectable brawl mode, rules and correct random lin
   assert.ok(b?.selected);
   assert.equal(hitTest([b],b.x+b.width/2,b.y+b.height/2)?.id,'gameMode:brawl');
   assert.ok(nodes.some(n=>n.id==='brawlOrdealsEnabled'));
-  assert.ok(nodes.some(n=>n.id==='brawlPhantomVisionEnabled'));
+  assert.ok(!nodes.some(n=>n.id==='brawlPhantomVisionEnabled'||n.id==='rolePreferenceEnabled'));
   assert.ok(nodes.some(n=>n.id==='setupTab:roster'));
   model.web!.document!.setupTab='roster';
   const roster=layoutDocument(model,v).nodes;

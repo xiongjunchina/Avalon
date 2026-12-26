@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, transition, projectGame } from '../src/index.js';
-import type { Player, Settings } from '@avalon/contracts';
+import { advanceExpiredSpeech, createGame, transition, projectGame } from '../src/index.js';
+import { micModeFor, settingsSchema, type Player, type Settings } from '@avalon/contracts';
 
 const players: Player[] = [
   { id: 'p1', seat: 1, nickname: '玩家1' },
@@ -119,4 +119,47 @@ test('ordered discussion works correctly with counterclockwise direction', () =>
   // Captain finishes intro -> p6
   g = transition(g, 'p1', { type: 'passSpeakerTurn', payload: {} }, online, host);
   assert.equal(g.discussionState?.speakerId, 'p6');
+});
+
+test('server deadlines cover every turn, enforce listen mode and finish captain summary exactly once',()=>{
+  for(const incomplete of [false,true]){
+    let g=createGame('g',players,orderedSettings,a=>a);
+    g.phase='proposing';
+    const ctx={hostId:'p1',now:1000};
+    g=transition(g,'p1',{type:'proposeTeam',payload:{playerIds:['p1','p2'],direction:'clockwise'}},[],ctx);
+    assert.throws(()=>transition(g,'p1',{type:'startTeamVote',payload:{}},[],ctx),/WRONG_PHASE/);
+    for(const id of ['p1','p2','p3','p4','p5','p6','p1']){
+      const end=Date.parse(g.discussionState!.speakerEndsAt!);
+      assert.equal(end,ctx.now+60000);
+      assert.equal(g.discussionState!.speakerId,id);
+      const view=projectGame(g,id);
+      assert.equal(micModeFor(view,id,end-1),'hold');
+      assert.equal(micModeFor({...view,mutedPlayerIds:[id]},id,end-1),'listen');
+      assert.equal(micModeFor(view,id,end),'listen');
+      assert.equal(micModeFor(view,id==='p1'?'p2':'p1',end-1),'listen');
+      assert.equal(advanceExpiredSpeech(g,end-1,'p1'),g);
+      if(incomplete&&g.discussionState!.step==='captain_summary'){
+        g=transition(g,'p1',{type:'updateTeamDraft',payload:{playerIds:['p1'],direction:'clockwise'}},[],ctx);
+      }
+      ctx.now=end;
+      g=advanceExpiredSpeech(g,end,'p1');
+      assert.equal(advanceExpiredSpeech(g,end,'p1'),g);
+    }
+    if(incomplete){
+      assert.equal(g.phase,'discussion');assert.equal(g.discussionState?.speakerEndsAt,undefined);
+      assert.equal(micModeFor(projectGame(g,'p1'),'p1',ctx.now),'listen');
+      g=transition(g,'p1',{type:'updateTeamDraft',payload:{playerIds:['p1','p3'],direction:'clockwise'}},[],ctx);
+      g=transition(g,'p1',{type:'startTeamVote',payload:{}},[],ctx);
+    }
+    assert.equal(g.phase,'team_vote');assert.equal(g.discussionState,undefined);
+  }
+});
+
+test('old presets cannot start offline ordered speech or retired modes in new games',()=>{
+  const legacy={...orderedSettings,voiceChatEnabled:false,rolePreferenceEnabled:true,brawlPhantomVisionEnabled:true};
+  const expected={...orderedSettings,voiceChatEnabled:false,discussionMode:'free'};
+  assert.deepEqual(settingsSchema.parse(legacy),expected);
+  const g=createGame('g',players,legacy,a=>a);
+  assert.deepEqual(g.settings,expected);g.phase='proposing';
+  assert.equal(transition(g,'p1',{type:'proposeTeam',payload:{playerIds:['p1','p2'],direction:'clockwise'}},[]).discussionState,undefined);
 });

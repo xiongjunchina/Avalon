@@ -1,3 +1,4 @@
+import { reconstructDeal } from '../src/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -480,7 +481,7 @@ test('module 4: Military Wager enforces mission 2-4, captain-on-team, 1x redempt
 
 test('module 4: Phantom Vision [画皮惑眼] mixes 1 innocent blue into Sun Wukong evilIds and scrubs phantomEvilId mid-game', () => {
   const players = makePlayers(8);
-  const game = createGame('phantom-vision', players, {
+  const game = reconstructDeal('phantom-vision', players, {
     ...defaultSettings,
     playerCount: 8,
     brawlModeEnabled: true,

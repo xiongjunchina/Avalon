@@ -1,7 +1,8 @@
 import {ADMIN_QQ} from '../../web/src/account-support.js';
 import './platform/runtime-compat.js';
 import {brawlReplaySkills} from '../../web/src/brawl-replay-labels.js';
-import {startDrill, chooseDrill, drillView} from '@avalon/game-core';
+import { reasons } from '../../web/src/game-presentation.js';
+import {BRAWL_ROLE_REGISTRY, startDrill, chooseDrill, drillView} from '@avalon/game-core';
 import {FrameDiagnostics} from './ui/frame-diagnostics.js';
 import {createRenderQueue} from './ui/render-queue.js';
 import {createScrollLayoutCache} from './ui/scroll-layout-cache.js';
@@ -16,7 +17,7 @@ import {clearPlayerRenderCache,configureDocumentMetrics,setBackdropCanvasFactory
 import {invitationUrl} from './net/urls.js';
 import type {Role} from '@avalon/contracts';
 import { attachTouchNavigation } from './ui/touch.js';
-import { defaultSettings, defaultAnonymousTeamVote, type Command, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
+import { micModeFor, normalizeRoomSettings, defaultSettings, defaultAnonymousTeamVote, type Command, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
 import { WechatPlatform, type WxRuntime } from './platform/wechat.js';
 import { MiniGameApi } from './net/api.js';
 import { MiniGameRoomConnection } from './net/socket.js';
@@ -228,6 +229,26 @@ let rows: HitRegion[] = [];
 let scroll = 0;
 let countdownTimer: ReturnType<typeof setTimeout> | undefined;
 let pttPressing = false;
+let heldTurn:string|undefined;
+function voiceError(cause:unknown){
+  showError(cause instanceof Error?cause.message:'语音操作失败，请重新加入');
+}
+function releaseTalk(){
+  if(!pttPressing)return;
+  pttPressing=false;
+  void nativeVoice.setMicrophoneMuted(true).catch(voiceError);
+  scheduleRender(false);
+}
+function syncVoice(roomView:RoomView){
+  nativeVoice.syncRoom(roomView.id,roomView.settings.playerCount);
+  const turn=roomView.game?.discussion;
+  const key=turn?.speakerEndsAt;
+  if(key!==heldTurn)releaseTalk();
+  heldTurn=key;
+  const mode=connectionStatus!=='已连接'||!user||suspended?'listen':micModeFor(roomView.game,user.id,serverClock.now());
+  if(mode!=='hold')releaseTalk();
+  void nativeVoice.setMicMode(mode).catch(voiceError);
+}
 let suspended = false;
 let busy = false;
 let commandBusy = false;
@@ -312,6 +333,7 @@ const gameUi: GameUiState = {
 };
 
 function updateEditableSettings(settings: Settings) {
+  settings=normalizeRoomSettings(settings);
   editableSettings = settings;
   if (setupIntent === 'create' && !selectedDedicated) entrySettings = settings;
 }
@@ -473,7 +495,7 @@ function model(): ScreenModel {
   if(result.web.document)result.web.document.settingChoice=settingsChoice.current;
   result.web.soundPreferences=sound.preferences;
   result.web.friendRequests=playerPanel?.incomingFriendRequests??0;
-  if(view==='game'||view==='lobby'){result.web.unreadChatCount=unreadRoomChatCount;result.web.chatBubbles=roomBubbles.snapshot();if(MINI_GAME_VOICE_ENABLED)result.web.voice={players:nativeVoice.playerStates,message:nativeVoice.message,joined:nativeVoice.joined,connecting:nativeVoice.connecting,muted:nativeVoice.microphoneMuted,deafened:nativeVoice.speakerMuted,members:nativeVoice.members,speakers:nativeVoice.speakers};}
+  if(view==='game'||view==='lobby'){result.web.unreadChatCount=unreadRoomChatCount;result.web.chatBubbles=roomBubbles.snapshot();if(MINI_GAME_VOICE_ENABLED)result.web.voice={mode:nativeVoice.micMode,players:nativeVoice.playerStates,message:nativeVoice.message,joined:nativeVoice.joined,connecting:nativeVoice.connecting,muted:nativeVoice.microphoneMuted,deafened:nativeVoice.speakerMuted,members:nativeVoice.members,speakers:nativeVoice.speakers};}
   const liveGame = view === 'practice' ? practice?.view().game : view === 'game' ? room?.game : undefined;
   if (liveGame && (view === 'game' || view === 'practice')) {
     result.web.discussionCooldown = discussionCooldownActive;
@@ -494,6 +516,8 @@ function model(): ScreenModel {
     }
     if (result.web.document?.kind === 'guanyin-window') result.web.document.guanyinSubmitting = guanyinSubmitting;
   }
+  result.web.inviteAvatar=invites.senderAvatar;
+  result.web.serverNow=view==='practice'?Date.now():serverClock.now();
   result.web.pttPressing = pttPressing;
   result.web.freeAccess=freeAccess;
   result.web.waitingMissionsExpanded=waitingMissionsExpanded;
@@ -545,20 +569,20 @@ function render(scrollOnly=false) {
   if(animated){let lastVisual=frameNow();const frame=()=>{if(suspended||generation!==motionGeneration)return;const now=frameNow();if(Date.now()>=scrollingUntil&&now-lastVisual>=1000/30){lastVisual=now;paintFrame({...current,scroll,web:{...current.web!,animationTime:Date.now()-motionEpoch}},layout);}visualRaf!(frame);};visualRaf!(frame);}
   // Countdown updates remain separate from visual animation.
 
-  const isOrderedDiscussion = view === 'game' && room?.game?.phase === 'discussion' && room?.game?.discussion?.mode === 'ordered';
-  if (!suspended && (['dealing','guanyin_window'].includes(room?.game?.phase??'') || isOrderedDiscussion)) {
-    const endMs = isOrderedDiscussion ? (room?.game?.discussion?.speakerEndsAt ? Date.parse(room.game.discussion.speakerEndsAt) : 0) : Date.parse((room?.game?.phase === 'dealing' ? room?.game.dealEndsAt : room?.game?.guanyinEndsAt) ?? '');
-    const remSec = endMs ? Math.max(0, Math.ceil((endMs - serverClock.now()) / 1000)) : -1;
-    if (remSec !== lastCountdownSecond) {
-      lastCountdownSecond = remSec;
-      if (remSec >= 1 && remSec <= 3) sound.effect('tick');
-      if (isOrderedDiscussion && remSec === 0 && (room?.game?.discussion?.speakerId === user?.id || room?.hostId === user?.id)) {
-        const passCmd = gameAction(room!, user!, 'passSpeakerTurn', gameUi);
-        if (passCmd) connection?.send(passCmd);
-      }
-    }
-    countdownTimer = setTimeout(render, 100);
-  } else lastCountdownSecond = -1;
+  const local=view==='practice'?practice:undefined;
+  const game=local?.view().game??room?.game;
+  const speech=game?.phase==='discussion'?game.discussion?.speakerEndsAt:undefined;
+  const end=speech??(game?.phase==='dealing'?game.dealEndsAt:game?.phase==='guanyin_window'?game.guanyinEndsAt:undefined);
+  if(!suspended && end){
+    const remaining=Date.parse(end)-(local?Date.now():serverClock.now());
+    const seconds=Math.max(0,Math.ceil(remaining/1000));
+    if(seconds!==lastCountdownSecond&&seconds>=1&&seconds<=3)sound.effect('tick');
+    lastCountdownSecond=seconds;
+    if(speech&&remaining<=0){
+      if(local)countdownTimer=setTimeout(()=>applyPracticeAction(p=>p.expireSpeech()),0);
+      else if(room)syncVoice(room); // Only the server advances online turns.
+    }else if(remaining>0)countdownTimer=setTimeout(render,Math.min(remaining,250));
+  }else lastCountdownSecond=-1;
 }
 function refreshHomeFriends(){if(user?.mustChangePassphrase)return;const panel=playerPanel;if(panel)void panel.refreshFriends().then(()=>{if(playerPanel===panel)render();}).catch(()=>{});}
 function navigate(next: typeof view) { publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';practiceSeatDrag=undefined;practiceSeatInfoId=undefined;settingsChoice.close();view = next;if(next==='entry')refreshHomeFriends(); auxiliary = undefined; scroll = 0; error = ''; notice = ''; copiedNotice.clear(); timedNotice.clear(); timedError.clear(); pendingConfirm = undefined; syncReadyReminder(); render(); }
@@ -666,9 +690,9 @@ function connect(next: RoomView) {
   roomBubbles.sync(next.id);
   if (room?.id !== next.id) { unreadRoomChatCount = 0; seenAbortPollKey = ''; }
   connection?.stop();
-  nativeVoice.syncRoom(next.id, next.settings.playerCount);
+  connectionStatus='连接中';
   practice = undefined;
-  room = next;serverClock.accept(next.serverTime);
+  room = next;serverClock.accept(next.serverTime);syncVoice(next);
   playerPanel?.setChatRoom(next.id,next.code);
   resetGamePerspective(next, user?.id, !suspended);
   lobby?.setRoom(next);
@@ -676,10 +700,10 @@ function connect(next: RoomView) {
   connection = new MiniGameRoomConnection({ api, platform, roomId: next.id, userId:user?.id, baseUrl, handlers: {
     snapshot: snapshot => {
       const changedGame = snapshot.game?.id !== room?.game?.id;
-      nativeVoice.syncRoom(snapshot.id, snapshot.settings.playerCount);
+
       if(auxiliary==='rolePreferences' && (!user || !canChooseRoles(snapshot,user.id) || snapshot.id!==room?.id)) hideGameSensitiveView();
       if(auxiliary==='rolePreferences')preferenceDraft=preferenceList(preferenceDraft,snapshot.settings.playerCount);
-      room = snapshot;serverClock.accept(snapshot.serverTime);
+      room = snapshot;serverClock.accept(snapshot.serverTime);syncVoice(snapshot);
       sound.update(snapshot.game, connectionStatus === '已连接');
       lobby?.setRoom(snapshot);
       if (!practice) {
@@ -692,6 +716,11 @@ function connect(next: RoomView) {
       if (view === 'entry' || view === 'lobby' || view === 'game') {
         if (snapshot.game && snapshot.phase !== 'waiting') view = 'game';
         else view = 'lobby';
+      }
+      if(auxiliary==='publicStatus'&&publicStatusTargetId){
+        const current=buildMemberCard(publicStatusTargetId,publicStatusLabels,publicStatusFeedback);
+        if(current)publicStatus=current;
+        else {auxiliary=undefined;publicStatus=undefined;publicStatusTargetId=undefined;}
       }
       const abortPoll = snapshot.game?.abortPoll;
       const nextAbortKey = abortPoll && !['finished', 'aborted'].includes(snapshot.game!.phase)
@@ -729,7 +758,7 @@ function connect(next: RoomView) {
       syncReadyReminder();
       render();
     },
-    status: value => { connectionStatus = value; if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
+    status: value => { connectionStatus = value; if(room)syncVoice(room); if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
     busy: value => { commandBusy = value; render(); },
     error: value => showError(describeMiniGameError(new Error(value))),
     message: message => {
@@ -740,7 +769,7 @@ function connect(next: RoomView) {
         roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950);
       }
       if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`, 5000, message.fromUser.id); }
-      if (message.type === 'roomInvitation' && !queuedCard && !joiningCard) { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? undefined); render(); }
+      if (message.type === 'roomInvitation' && !queuedCard && !joiningCard) { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? 'emblems/'+(message.fromUser.avatar??'cards')+'.png'); render(); }
       if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
     ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; syncReadyReminder(); if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
@@ -778,6 +807,20 @@ async function run(action: () => Promise<void>, silent = false) {
     else if(next&&!suspended&&rows.some(row=>row.id===next))void select(next);
   }
 }
+
+const buildMemberCard=(targetId:string,labels:string[]=[],cardFeedback='')=>{
+  if(!room||!user)return undefined;
+  const member=room.members.find(m=>m.id===targetId);
+  if(!member)return undefined;
+  const friend=playerPanel?.friendsList.find(f=>f.id===targetId);
+  const inGame=Boolean(room.game&&view==='game');
+  const ended=Boolean(room.game&&['finished','aborted'].includes(room.game.phase));
+  const isMuted=Boolean(room.game?.mutedPlayerIds?.includes(targetId));
+  const canToggleMute=Boolean(inGame&&!ended&&room.hostId===user.id&&targetId!==user.id);
+  const brawlSkills=ended&&room.game?.brawl?.enabled?brawlReplaySkills(room.game.revealedBrawlRoles?.[targetId],room.game.brawl.playerStates?.[targetId]?.bonusRoleId):[];
+  const underlay=inGame?gameUnderlay(room,user):lobbyScreen(room,user);
+  return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,isMuted,canToggleMute,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
+};
 
 async function select(id: string) {
   if(editingText()){tapTextInput(id);return;}
@@ -882,6 +925,7 @@ async function select(id: string) {
   if(id.startsWith('forgetAccount:')){const targetId=id.slice('forgetAccount:'.length);try{knownAccounts.forget(targetId);showNotice('已移除本机快捷账号');}catch{showError('移除失败，请重试');}render();return;}
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
   if (id === 'copyAdminQQ') return copyIdentifier(ADMIN_QQ,'管理员 QQ');
+  if ((id==='copyCode'||id.startsWith('memberCode:copy:'))&&!wx.setClipboardData){showError('当前设备不支持复制，请手动记录');return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；换设备登录还需要自己的账号口令。'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
   if (id.startsWith('copyReplayId:') || id === 'replay-uid') {
     const replayId = id === 'replay-uid' ? model().web?.document?.replay?.id : id.slice('copyReplayId:'.length);
@@ -890,16 +934,16 @@ async function select(id: string) {
   }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
   if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
-  if(id==='copyRoomCode'&&room&&wx.setClipboardData){wx.setClipboardData({data:room.code,success:()=>{copiedNotice.show('房间号已复制');},fail:()=>{error='复制失败，请重试';render();}});return;}
-  if (id === 'copyRoom' && room && wx.setClipboardData) { wx.setClipboardData({ data: invitationUrl(baseUrl,room.inviteKey??room.code), success: () => { copiedNotice.show('房间邀请链接已复制'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
-  if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings={...entrySettings,voiceChatEnabled:id==='mode:voice'};render();return;}
+  if((id==='copyRoomCode'||id==='copyRoom')&&room)return copyIdentifier(room.code,'房间号');
+  if(id==='copyRoomLink'&&room)return copyIdentifier(invitationUrl(baseUrl,room.inviteKey??room.code),'房间邀请链接');
+  if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings=normalizeRoomSettings({...entrySettings,voiceChatEnabled:id==='mode:voice'});render();return;}
   if (id === 'gameMode:classic' || id === 'gameMode:brawl') {
     if (view === 'entry' && !auxiliary) entrySettings = selectGameMode(entrySettings, id === 'gameMode:brawl');
     if (view === 'settings') updateEditableSettings(selectGameMode(editableSettings, id === 'gameMode:brawl'));
     render(); return;
   }
   if (id.startsWith('voice:') && MINI_GAME_VOICE_ENABLED) return run(async () => {
-    if(id==='voice:join') await nativeVoice.join();
+    if(id==='voice:join'&&room) await nativeVoice.join();
     else if(id==='voice:leave') await nativeVoice.leave();
     else if(id==='voice:microphone') await nativeVoice.toggleMicrophone();
     else if(id==='voice:speaker') await nativeVoice.toggleSpeaker();
@@ -948,19 +992,6 @@ async function select(id: string) {
   if (id.startsWith('practiceSeat:') && view==='practice'&&practice) { practice.switchSeat(id.slice(13)); resetGamePerspective(practice.view(), practice.user.id, false); auxiliary = undefined; scroll = 0; render(); return; }
   if ((view === 'game' || view === 'practice' || view === 'lobby' || view === 'settings') && id === 'guide') { guideReturn = view; navigate('guide'); return; }
   if(id.startsWith('round-jump:')&&['replay','history'].includes(model().web?.document?.kind??'')){const l=layoutWebScreen({...model(),scroll:0},viewport),n=l.nodes.find(n=>n.id==='round:'+id.slice(11));if(n){activeRound=Number(id.slice(11));scroll=Math.min(l.maxScroll,Math.max(0,n.y-l.contentTop-(model().web?.document?.kind==='replay'&&!model().web?.document?.adminReplay?136:62)));}render();return;}
-  const buildMemberCard=(targetId:string,labels:string[]=[],cardFeedback='')=>{
-    if(!room||!user)return undefined;
-    const member=room.members.find(m=>m.id===targetId);
-    if(!member)return undefined;
-    const friend=playerPanel?.friendsList.find(f=>f.id===targetId);
-    const inGame=Boolean(room.game&&view==='game');
-    const ended=Boolean(room.game&&['finished','aborted'].includes(room.game.phase));
-    const isMuted=Boolean(room.game?.mutedPlayerIds?.includes(targetId));
-    const canToggleMute=Boolean(inGame&&!ended&&room.hostId===user.id);
-    const brawlSkills=ended&&room.game?.brawl?.enabled?brawlReplaySkills(room.game.revealedBrawlRoles?.[targetId],room.game.brawl.playerStates?.[targetId]?.bonusRoleId):[];
-    const underlay=inGame?gameUnderlay(room,user):lobbyScreen(room,user);
-    return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,isMuted,canToggleMute,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
-  };
   const openMemberCard=(targetId:string,labels:string[]=[])=>{
     const card=buildMemberCard(targetId,labels);
     if(!card)return false;
@@ -1007,14 +1038,19 @@ async function select(id: string) {
     const targetId=id.slice('playerMute:toggle:'.length);
     const isCurrentlyMuted=room.game.mutedPlayerIds?.includes(targetId);
     const muteCmd = gameAction(room, user, 'togglePlayerMute:' + targetId, gameUi);
-    if (muteCmd) connection?.send(muteCmd);
-    const member=room.members.find(item=>item.id===targetId);
-    const text=isCurrentlyMuted?`已解除 ${member?.nickname??'仙友'} 的闭麦`:`已将 ${member?.nickname??'仙友'} 临时闭麦`;
-    publicStatusFeedback=text;
-    if(auxiliary==='publicStatus'&&publicStatusTargetId===targetId)publicStatus=buildMemberCard(targetId,publicStatusLabels,text);
-    showNotice(text);
-    render();
-    return;
+    const channel=connection;
+    if(!muteCmd||!channel){showError('连接恢复后请重试');return;}
+    const name=room.members.find(item=>item.id===targetId)?.nickname??'仙友';
+    return run(async()=>{
+      await channel.sendConfirmed(muteCmd);
+      if(channel!==connection)return;
+      const text=isCurrentlyMuted?'已解除 '+name+' 的闭麦限制':'已将 '+name+' 临时闭麦';
+      if(auxiliary==='publicStatus'&&publicStatusTargetId===targetId){
+        publicStatusFeedback=text;
+        publicStatus=buildMemberCard(targetId,publicStatusLabels,text);
+      }
+      showNotice(text);
+    },true);
   }
   const activeRoom = view === 'practice' ? practice?.view() : view === 'game' ? room : undefined;
   if(id.startsWith('metadata:')&&activeRoom&&!auxiliary&&!gameUi.overlay){
@@ -1053,9 +1089,9 @@ async function select(id: string) {
     if (id === 'ended:details' && activeRoom.game?.result) {
       const g = activeRoom.game, res = g.result!;
       const myRole = g.revealedRoles?.[practice.user.id];
-      const selfLabel = g.revealedBrawlRoles?.[practice.user.id] ?? myRole ?? '未知';
+      const selfLabel = practice.perspectives().find(p=>p.id===practice!.user.id)?.roleName ?? (myRole?formatRoleName(myRole):'未知');
       const seat = activeRoom.members.find(m => m.id === practice!.user.id)?.seat ?? 1;
-      publicStatus = publicPlayerStatusScreen({ count: seat, text: practice.user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + res.reason, '我的底牌：' + selfLabel] }, gameUnderlay(activeRoom, practice.user));
+      publicStatus = publicPlayerStatusScreen({ count: seat, text: practice.user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + (reasons[res.reason]??'对局已结束'), '我的底牌：' + selfLabel] }, gameUnderlay(activeRoom, practice.user));
       auxiliary = 'publicStatus'; scroll = 0; render(); return;
     }
     if (id === 'bot') { applyPracticeAction(local => local.stepBot(true)); return; }
@@ -1200,8 +1236,8 @@ async function select(id: string) {
     if (id === 'ended:details' && room.game?.result) {
       const g = room.game, res = g.result!;
       const myRole = g.revealedRoles?.[user.id];
-      const selfLabel = g.revealedBrawlRoles?.[user.id] ?? myRole ?? '未知';
-      publicStatus = publicPlayerStatusScreen({ count: room.members.find(m => m.id === user!.id)?.seat ?? 1, text: user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + res.reason, '我的底牌：' + selfLabel] }, gameUnderlay(room, user));
+      const selfLabel = BRAWL_ROLE_REGISTRY[g.revealedBrawlRoles?.[user.id]??'']?.name ?? (myRole?formatRoleName(myRole):'未知');
+      publicStatus = publicPlayerStatusScreen({ count: room.members.find(m => m.id === user!.id)?.seat ?? 1, text: user.nickname, labels: ['结果：' + (res.winner === null ? '中断不计胜负' : res.winner === 'blue' ? '蓝方获胜' : '红方获胜'), '原因：' + (reasons[res.reason]??'对局已结束'), '我的底牌：' + selfLabel] }, gameUnderlay(room, user));
       auxiliary = 'publicStatus'; scroll = 0; render(); return;
     }
     if (id.startsWith('assassin-pick:')) { gameUi.targetId = id.slice(14); render(); return; }
@@ -1226,7 +1262,7 @@ async function select(id: string) {
       return;
     }
     if (id === 'ptt:talk') {
-      showNotice('请按住按钮发言，松开自动闭麦');
+      if(!nativeVoice.joined)showNotice('请先加入语音');
       return;
     }
     const command = gameAction(room, user, id, gameUi);
@@ -1286,25 +1322,20 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   },
   pressStart(x,y){
     const hit=hitTest(rows,x,y);
-    if(hit?.id==='ptt:talk'){
-      pttPressing=true;
-      void nativeVoice.setMicrophoneMuted(false);
-      scheduleRender(false);
-    }
+    if(hit?.id!=='ptt:talk'||!room||!user||view!=='game')return;
+    syncVoice(room);
+    if(nativeVoice.micMode!=='hold'||!nativeVoice.joined||nativeVoice.connecting)return;
+    pttPressing=true;
+    void nativeVoice.setMicrophoneMuted(false).catch(cause=>{releaseTalk();voiceError(cause);});
+    scheduleRender(false);
   },
-  pressEnd(){
-    if(pttPressing){
-      pttPressing=false;
-      void nativeVoice.setMicrophoneMuted(true);
-      scheduleRender(false);
-    }
-  },
+  pressEnd:releaseTalk,
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id);else if(editingText())tapTextInput(''); },
 });
-platform.onHide(() => { afterEdit=undefined;if(typeof creationAccess.password==='string')delete creationAccess.password;privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
+platform.onHide(() => { afterEdit=undefined;if(typeof creationAccess.password==='string')delete creationAccess.password;privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();releaseTalk();if(room)void nativeVoice.setMicMode('listen').catch(voiceError);roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => {
   try{wx.setPreferredFramesPerSecond?.(60);}catch{}
-  suspended = false;void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView();
+  suspended = false;if(room)syncVoice(room);void nativeVoice.foreground(true).catch(()=>{});retryWebFonts();refreshHomeFriends(); sound.foreground(true); hideGameSensitiveView();
   queueCard(options?.query?.invite);
   if(queuedCard && !lobby && !busy)showNotice('请点击「加入邀请房间」完成微信登录后自动入房。');
   processQueuedCard();

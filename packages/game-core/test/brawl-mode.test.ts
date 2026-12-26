@@ -1,3 +1,4 @@
+import { reconstructDeal } from '../src/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -205,7 +206,7 @@ test('brawl: createGame with brawlModeEnabled assigns full brawl roles, projectG
     nickname: `玩家${i + 1}`,
     seat: i + 1,
   }));
-  const game = createGame('brawl-game-12', players, {
+  const game = reconstructDeal('brawl-game-12', players, {
     ...defaultSettings, playerCount:12, brawlModeEnabled:true, rolePreferenceEnabled:true,
   }, a=>a, {rolePreferences:{p1:['wangmu_niangniang']}}, ()=>0.45);
   assert.ok(game.brawl, 'game has brawl state');
@@ -254,7 +255,7 @@ test('brawl: 5-role preferences prioritize preferred characters in pool draw and
     u2: u2Prefs,
   };
 
-  const game = createGame(
+  const game = reconstructDeal(
     'brawl-game-pref-5',
     players,
     { ...defaultSettings, playerCount: 10, brawlModeEnabled: true, rolePreferenceEnabled: true },
@@ -1311,7 +1312,7 @@ test('brawl: role preferences partition players strictly into blue/red teams res
   // u2 chooses 5 Blue roles:
   const u2Prefs = ['erlang_shen', 'nezha', 'zhenyuan_daxian', 'guanyin_pusa', 'rulai_fozu'];
 
-  const game = createGame(
+  const game = reconstructDeal(
     'brawl-test-camp-prefs',
     players,
     { ...defaultSettings, playerCount: 10, brawlModeEnabled: true, rolePreferenceEnabled: true },
@@ -1582,7 +1583,7 @@ test('brawl: anti-streak and protections rotate camps even when player has stron
   // u1 chooses 5 Red roles, but has been Red for 3 consecutive games
   const u1Prefs = ['niu_mowang', 'dapeng_jinchibird', 'baigu_jing', 'huangfeng_guai', 'qingmao_shizi'];
 
-  const game = createGame(
+  const game = reconstructDeal(
     'brawl-anti-streak-test',
     players,
     { ...defaultSettings, playerCount: 9, brawlModeEnabled: true, rolePreferenceEnabled: true },
@@ -1608,7 +1609,7 @@ test('brawl: Sun Wukong (Merlin) does not stick to the same player under boss co
   const u1Prefs = ['sun_wukong', 'tang_seng'];
   const u2Prefs = ['sun_wukong', 'erlang_shen'];
 
-  const game = createGame(
+  const game = reconstructDeal(
     'brawl-wukong-rotation-test',
     players,
     { ...defaultSettings, playerCount: 9, brawlModeEnabled: true, rolePreferenceEnabled: true },
@@ -1731,7 +1732,7 @@ test('brawl: human-centric wish-direct engine assigns non-core roles directly fr
     u9: ['jinchi_dapeng'], // 红方非核心
   };
 
-  const game = createGame(
+  const game = reconstructDeal(
     'wish-direct-test-1',
     players,
     { ...defaultSettings, playerCount: 9, brawlModeEnabled: true, rolePreferenceEnabled: true },
@@ -1787,7 +1788,7 @@ test('brawl: wish competition resolution and cascade to lower ranks', () => {
     u9: ['jinchi_dapeng'],
   };
 
-  const game = createGame(
+  const game = reconstructDeal(
     'wish-competition-test',
     players,
     { ...defaultSettings, playerCount: 9, brawlModeEnabled: true, rolePreferenceEnabled: true },

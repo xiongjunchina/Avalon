@@ -1,3 +1,4 @@
+import { reconstructDeal } from '../src/index.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultBrawlSettings } from '@avalon/contracts';
@@ -46,7 +47,7 @@ const legacyDeals = {
 function deal(scenario: keyof typeof legacyDeals | 'swap' | 'wager', ordeals = true) {
   const legacy = scenario === 'swap' || scenario === 'wager' ? undefined : legacyDeals[scenario];
   const rolePreferences = legacy && Object.fromEntries(online.map((id, i) => [id, [legacy.roles[i]]]));
-  let state = createGame('team-capacity', players, {
+  let state = reconstructDeal('team-capacity', players, {
     ...defaultBrawlSettings, playerCount: 5, captainMode: 'seat_order', brawlOrdealsEnabled: ordeals,
     earlyAssassinationEnabled: false, rolePreferenceEnabled: !!legacy, preferenceMode: 'friends',
   }, values => values, { rolePreferences }, () => 0.45);

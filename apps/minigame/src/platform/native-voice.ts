@@ -1,3 +1,4 @@
+import type { MicMode } from '@avalon/contracts';
 type Callbacks<T = void> = { success(value: T): void; fail?(error: unknown): void };
 export type VoiceTicket = { groupId: string; nonceStr: string; timeStamp: number; signature: string };
 type ResolveMembers = (roomId:string, input:{nonceStr:string;openIdList:string[];leave?:boolean})=>Promise<(string|null)[]>;
@@ -108,7 +109,21 @@ export class NativeVoice {
       void this.resolveMembers(this.roomId,{nonceStr:call.nonceStr,openIdList:[],leave:true}).catch(()=>{});
     }
   }
+  private mode:MicMode='open';
+  private wantedMuted=true;
+  private wantedSpeaker=false;
+  private applying?:Promise<void>;
   private hidden=false;
+  get micMode(){return this.mode;}
+  async setMicMode(mode:MicMode){
+    if(mode===this.mode)return;
+    this.mode=mode;
+    if(mode!=='open'){
+      this.resumeMuted=true;
+      this.wantedMuted=true;
+      if(this.joined)await this.setMicrophoneMuted(true);
+    }
+  }
   private resumeAfterInterrupt=false;
   private resumeMuted=false;
   private resumeDeafened=false;
@@ -136,7 +151,7 @@ export class NativeVoice {
     if(id!==this.roomId || count>10&&this.count<=10)void this.leave();
     this.roomId=id;this.count=count;
   }
-  private reset(){this.clearMapping();this.memberIds=[];this.speakerIds=[];this.joined=false;this.microphoneMuted=true;this.speakerMuted=false;this.members=0;this.speakers=0;}
+  private reset(){this.applying=undefined;this.wantedMuted=true;this.wantedSpeaker=false;this.clearMapping();this.memberIds=[];this.speakerIds=[];this.joined=false;this.microphoneMuted=true;this.speakerMuted=false;this.members=0;this.speakers=0;}
   async join(microphoneMuted=false,speakerMuted=false){
     if(!this.enabled)throw Error('当前版本不支持实时语音');
     if(this.busy||this.joined)return;
@@ -146,6 +161,8 @@ export class NativeVoice {
     if(this.count>10)throw Error('微信原生语音每房最多10人，11～12人牌局不提供原生语音');
     if(!this.wx.joinVoIPChat||!this.wx.authorize)throw Error('当前环境不支持微信原生语音，请用手机微信测试');
     this.resumeAfterInterrupt=false;
+    this.wantedMuted=microphoneMuted||this.mode!=='open';
+    this.wantedSpeaker=speakerMuted;
     this.busy=true;const epoch=++this.epoch,roomId=this.roomId;
     this.notice='正在加入微信语音';this.changed();
     try{
@@ -159,6 +176,8 @@ export class NativeVoice {
       if(!this.wx.exitVoIPChat)throw Error('当前微信无法安全退出语音，请更新微信后重试。');
       const {groupId,nonceStr,timeStamp,signature}=await this.ticket(roomId);
       if(epoch!==this.epoch)return;
+      microphoneMuted=this.wantedMuted;
+      if(this.mode!=='open'&&!this.wx.updateVoIPChatMuteConfig)throw Error('请更新微信后再使用麦序语音');
       this.nativeJoinStarted=true;
       this.nativeOutstanding=true;
       const result=await invoke<{openIdList?:string[]}>(cb=>this.wx.joinVoIPChat!({groupId,nonceStr,timeStamp,signature,roomType:'voice',muteConfig:{muteMicrophone:microphoneMuted,muteEarphone:speakerMuted},success:value=>{
@@ -172,7 +191,7 @@ export class NativeVoice {
       if(epoch!==this.epoch)return;
       this.joined=true;this.memberIds=[...(result.openIdList??[])];this.members=result.openIdList?.length??1;this.microphoneMuted=microphoneMuted;this.speakerMuted=speakerMuted;
       // Explicitly apply both directions after joining, rather than assuming join defaults took effect.
-      if(this.wx.updateVoIPChatMuteConfig)await this.mute(microphoneMuted,speakerMuted,false);
+      if(this.wx.updateVoIPChatMuteConfig || this.wantedMuted!==microphoneMuted)await this.applyConfig(true);
       if(epoch===this.epoch&&this.resolveMembers){this.mapping={nonceStr,busy:false};void this.refreshIdentities();}
     }catch(error){
       if(epoch===this.epoch){
@@ -188,34 +207,58 @@ export class NativeVoice {
   }
   async foreground(visible:boolean){
     this.hidden=!visible;
+    if(!visible&&this.mode==='hold')await this.setMicrophoneMuted(true);
     if(visible&&this.joined)void this.refreshIdentities();
     if(!visible||!this.resumeAfterInterrupt)return;
     const microphone=this.resumeMuted,speaker=this.resumeDeafened;
     await this.join(microphone,speaker);
   }
-  async toggleMicrophone(){await this.mute(!this.microphoneMuted,this.speakerMuted);}
-  async setMicrophoneMuted(muted:boolean){
-    if(!this.joined||this.microphoneMuted===muted)return;
-    await this.mute(muted,this.speakerMuted,false);
+  async toggleMicrophone(){
+    if(this.mode!=='open')throw Error(this.mode==='hold'?'轮到你时请按住发言':'当前仅可收听');
+    await this.setMicrophoneMuted(!this.wantedMuted);
   }
-  async toggleSpeaker(){await this.mute(this.microphoneMuted,!this.speakerMuted);}
-  private async mute(microphone:boolean,speaker:boolean,cleanup=true){
-    if(!this.joined||!this.wx.updateVoIPChatMuteConfig)throw Error('请先加入微信语音');
-    if(this.nativeOutstanding)throw Error('语音操作进行中，请稍候');
+  async setMicrophoneMuted(muted:boolean){
+    if(!this.joined)return;
+    this.wantedMuted=muted||this.mode==='listen'||(this.hidden&&this.mode==='hold');
+    await this.applyConfig();
+  }
+  async toggleSpeaker(){
+    if(!this.joined)return;
+    this.wantedSpeaker=!this.wantedSpeaker;
+    await this.applyConfig();
+  }
+
+  // Keep exactly one native update in flight. A release changes the desired
+  // state even if the preceding unmute has not yet been acknowledged.
+  private applyConfig(force=false):Promise<void>{
+    if(this.applying)return this.applying;
     const epoch=this.epoch;
-    this.nativeOutstanding=true;
-    try {
-      await invoke<void>(cb=>this.wx.updateVoIPChatMuteConfig!({...cb,muteConfig:{muteMicrophone:microphone,muteEarphone:speaker},
-        success:()=>{
-          if(epoch!==this.epoch)void this.leave().finally(()=>{this.nativeOutstanding=false;});
-          else this.nativeOutstanding=false;
-          cb.success();
-        },
-        fail:error=>{this.nativeOutstanding=false;cb.fail?.(error);},
-      }));
-    }catch(error){if(cleanup)await this.leave();throw error;}
-    if(epoch!==this.epoch)return;
-    this.microphoneMuted=microphone;this.speakerMuted=speaker;this.changed();
+    const drain=async()=>{
+      try{
+        while(epoch===this.epoch&&this.joined&&(force||this.microphoneMuted!==this.wantedMuted||this.speakerMuted!==this.wantedSpeaker)){
+          force=false;
+          const microphone=this.wantedMuted,speaker=this.wantedSpeaker;
+          if(!this.wx.updateVoIPChatMuteConfig)throw Error('当前微信无法安全控麦，已退出语音');
+          this.nativeOutstanding=true;
+          await invoke<void>(cb=>this.wx.updateVoIPChatMuteConfig!({...cb,muteConfig:{muteMicrophone:microphone,muteEarphone:speaker},
+            success:()=>{
+              if(epoch!==this.epoch)void this.leave().finally(()=>{this.nativeOutstanding=false;});
+              else this.nativeOutstanding=false;
+              cb.success();
+            },
+            fail:error=>{this.nativeOutstanding=false;cb.fail?.(error);},
+          }),2000);
+          if(epoch!==this.epoch)return;
+          this.microphoneMuted=microphone;this.speakerMuted=speaker;
+          this.changed();
+        }
+      }catch(error){
+        if(epoch===this.epoch&&!this.busy)await this.leave();
+        throw error;
+      }finally{if(epoch===this.epoch)this.applying=undefined;}
+    };
+    if(!force&&this.microphoneMuted===this.wantedMuted&&this.speakerMuted===this.wantedSpeaker)return Promise.resolve();
+    return this.applying=drain();
   }
   async leave(){
     this.resumeAfterInterrupt=false;
@@ -234,10 +277,10 @@ export class NativeVoice {
     {id:'guide:voice-scope',text:'仅同房小游戏玩家互通，与网页声网语音不互通；语音连接或权限失败不影响对局。'},
     ...(this.cleanupFailed?[{id:'voice:leave',text:'重试退出语音；仍失败请关闭小游戏'}]:this.roomId&&this.count<=10?(this.joined?[
       {id:'guide:voice-members',text:`语音成员 ${this.members} 人 · 正在说话 ${this.speakers} 人`},
-      {id:'voice:microphone',text:this.microphoneMuted?'开启麦克风':'关闭麦克风'},
+      this.mode!=='open'?{id:'guide:microphone',text:this.mode==='hold'?'回到对局按住发言':'当前仅可收听'}:{id:'voice:microphone',text:this.microphoneMuted?'开启麦克风':'关闭麦克风'},
       {id:'voice:speaker',text:this.speakerMuted?'恢复收听':'暂停收听'},
       {id:'voice:leave',text:'退出微信语音'},
-    ]:[{id:'voice:join',text:this.busy?'正在连接…':'开启微信语音（直接开麦）'}]):[]),
+    ]:[{id:'voice:join',text:this.busy?'正在连接…':this.mode==='open'?'开启微信语音（直接开麦）':'加入微信语音（静音）'}]):[]),
   ];}
 }
 

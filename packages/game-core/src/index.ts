@@ -1,3 +1,4 @@
+import { normalizeRoomSettings } from '@avalon/contracts';
 import { assignWeightedRoles, type RoleProtectionOptions } from './role-assignment.js';
 export { roleWeight, ROLE_ASSIGNMENT_VERSION, ROLE_WEIGHT_VERSION } from './role-assignment.js';
 export type { RoleProtectionOptions } from './role-assignment.js';
@@ -470,6 +471,14 @@ export function createGame(
   protection: string[] | RoleProtectionOptions = [],
   rng: () => number = Math.random,
 ): GameState {
+  return reconstructDeal(id,players,normalizeRoomSettings(settings),shuffle,protection,rng);
+}
+
+/** Internal rules for reproducing historical deals in replay fixtures. Never use for new rooms. */
+export function reconstructDeal(
+  id:string, players:Player[], settings:Settings, shuffle:<T>(values:T[])=>T[],
+  protection:string[]|RoleProtectionOptions=[], rng:()=>number=Math.random,
+):GameState {
   const sorted = [...players].sort((a, b) => a.seat - b.seat);
   const protectionOpts: RoleProtectionOptions = Array.isArray(protection)
     ? { visionGuaranteedUserIds: protection }
@@ -1009,6 +1018,24 @@ function resolveTeamVoteIfComplete(g: GameState, context: { hostId: string; now:
   }
 }
 
+// A summary may expire while the captain is still editing the team. Stop the
+// microphone then, but never fabricate a missing choice or bypass vote rules.
+function finishDiscussionSpeech(g: GameState, context: {hostId:string; now:number}, onlineIds:string[], rng:()=>number) {
+  delete g.discussionState!.speakerEndsAt;
+  try {
+    return transition(g,captain(g),{type:'startTeamVote',payload:{}},onlineIds,context,rng);
+  } catch(error) {
+    if (!(error instanceof RuleError)) throw error;
+    return g;
+  }
+}
+
+export function advanceExpiredSpeech(g:GameState, now:number, hostId:string, rng:()=>number = Math.random) {
+  const turn = g.discussionState;
+  if (g.phase !== 'discussion' || !turn?.speakerEndsAt || !(Date.parse(turn.speakerEndsAt) <= now)) return g;
+  return transition(g,turn.speakerId,{type:'passSpeakerTurn',payload:{}},[],{now,hostId},rng);
+}
+
 export function transition(
   state: GameState,
   userId: string,
@@ -1050,6 +1077,10 @@ export function transition(
       const isCaptain = userId === captain(g);
       requireRule(isSpeaker || isHost || isCaptain, 'NOT_AUTHORIZED');
 
+      if (ds.step === 'captain_summary') {
+        requireRule(Boolean(ds.speakerEndsAt), 'WRONG_PHASE');
+        return finishDiscussionSpeech(g, context, onlineIds, rng);
+      }
       if (ds.step === 'captain_intro') {
         ds.orderIndex = 1;
         const nextId = ds.order[ds.orderIndex]!;
@@ -1081,7 +1112,7 @@ export function transition(
     case 'togglePlayerMute': {
       requireRule(context.hostId === userId, 'FORBIDDEN');
       const { targetUserId, muted } = action.payload as { targetUserId: string; muted: boolean };
-      requireRule(g.players.some(p => p.id === targetUserId), 'INVALID_PLAYER');
+      requireRule(userId !== targetUserId && g.players.some(p => p.id === targetUserId), 'INVALID_PLAYER');
       if (!g.mutedPlayerIds) g.mutedPlayerIds = [];
       if (muted) {
         if (!g.mutedPlayerIds.includes(targetUserId)) g.mutedPlayerIds.push(targetUserId);
@@ -1124,6 +1155,10 @@ export function transition(
         if (wageringCaptain) requireWagerCaptainOnTeam(g, wageringCaptain, playerIds);
       } else if (g.treasuresState?.humanBag?.activeBannedMission === g.mission && g.treasuresState.humanBag.targetId) {
         requireRule(!playerIds.includes(g.treasuresState.humanBag.targetId), 'PLAYER_BANNED_BY_HUMAN_BAG');
+      }
+      // The speech order is fixed once the proposal has been announced.
+      if (g.phase === 'discussion' && g.discussionState) {
+        requireRule(direction === g.rounds.at(-1)?.direction, 'WRONG_PHASE');
       }
       g.draftTeam = { playerIds: [...playerIds], direction };
       if (g.phase === 'discussion' && g.rounds.length > 0) {
@@ -1266,7 +1301,7 @@ export function transition(
       g.phase = 'discussion';
       g.teamVotes = {};
       g.missionVotes = {};
-      if (g.settings.discussionMode === 'ordered') {
+      if (g.settings.voiceChatEnabled && g.settings.discussionMode === 'ordered') {
         const capId = captain(g);
         const sorted = [...g.players].sort((a, b) => a.seat - b.seat);
         const capIdx = sorted.findIndex(p => p.id === capId);
@@ -1293,6 +1328,7 @@ export function transition(
     case 'startTeamVote': {
       requireRule(g.phase === 'discussion', 'WRONG_PHASE');
       requireRule(userId === captain(g), 'NOT_CAPTAIN');
+      requireRule(!g.discussionState || g.discussionState.step === 'captain_summary', 'WRONG_PHASE');
       delete g.discussionState;
       const round = g.rounds.at(-1);
       requireRule(round && round.mission === g.mission && round.captainId === userId && !round.vote && !round.result && !round.cancellation,
@@ -2041,7 +2077,7 @@ export function projectGame(g: GameState, viewerId?: string): GameView {
       ? { humanBagBannedPlayerId: g.treasuresState.humanBag.targetId } : {}),
     ...(g.bananaFanNotice ? { bananaFanNotice: g.bananaFanNotice } : {}),
     discussion: g.phase === 'discussion' ? {
-      mode: g.settings.discussionMode ?? 'free',
+      mode: g.discussionState ? 'ordered' : 'free',
       ...(g.discussionState ? {
         step: g.discussionState.step,
         speakerId: g.discussionState.speakerId,

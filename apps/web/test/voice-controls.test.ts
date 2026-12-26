@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type RoomView } from '@avalon/contracts';
-import { createGame, projectGame } from '@avalon/game-core';
+import { createGame, projectGame, transition } from '@avalon/game-core';
 import { GamePanel } from '../src/GamePanel';
 import { VoiceControls } from '../src/VoiceControls';
 import type { VoiceState } from '../src/agora-voice';
@@ -96,4 +96,23 @@ test('recovering players can still mute themselves or silence the room while ope
   assert.match(button(silent, 'mic-btn'), /disabled/);
   assert.match(button(silent, 'deafen-btn'), /disabled/);
   assert.doesNotMatch(button(silent, 'leave-voice-btn'), /disabled/);
+});
+
+test('speaker sees push-to-talk until the deadline and listeners cannot open the mic or start a vote',()=>{
+  const members=Array.from({length:6},(_,i)=>({id:'p'+i,seat:i+1,nickname:'仙友'+i,online:true,ready:true}));
+  const settings={...defaultSettings,playerCount:6,captainMode:'seat_order' as const,voiceChatEnabled:true,discussionMode:'ordered' as const};
+  const fresh=createGame('ordered',members,settings,a=>a);fresh.phase='proposing';
+  const game=transition(fresh,'p0',{type:'proposeTeam',payload:{playerIds:['p0','p1'],direction:'clockwise'}},[]);
+  function panel(userId:string){
+    const room:RoomView={id:'r',code:'123456',hostId:'p0',phase:'playing',version:1,settings,members,
+      acceptingNewMembers:false,game:projectGame(game,userId)};
+    return renderToStaticMarkup(createElement(GamePanel,{room,userId,disabled:false,connected:true,send:noop,
+      voiceState:{...voice,muted:true},micMode:userId==='p0'?'hold':'listen',onHoldTalk:noop}));
+  }
+  assert.match(panel('p0'),/按住发言/);
+  assert.doesNotMatch(panel('p0'),/锁定并开启投票/);
+  assert.doesNotMatch(panel('p1'),/按住发言|锁定并开启投票/);
+  game.discussionState!.speakerEndsAt=new Date(1000).toISOString();
+  const expired=panel('p0');
+  assert.doesNotMatch(expired,/<button(?![^>]*disabled)[^>]*>按住发言/);
 });

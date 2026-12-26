@@ -18,7 +18,7 @@ export function settingsScreen(input: Settings): ScreenModel {
     { id: 'anonymousTeamVote', text: `匿名投票：${settings.anonymousTeamVote ? '开' : '关'}` },
     ...(!brawl ? [{ id: 'ladyEnabled', text: `照妖宝镜：${settings.ladyEnabled ? '开' : '关'}` }] : []),
     { id: 'earlyAssassinationEnabled', text: `提前刺杀：${settings.earlyAssassinationEnabled ? '开' : '关'}` },
-    { id: 'voiceChatEnabled', text: `网页端声网兼容：${settings.voiceChatEnabled ? '开启' : '关闭'}（不影响微信语音）` },
+    { id: 'voiceChatEnabled', text: `房间类型：${settings.voiceChatEnabled ? '语音房' : '线下房'}` },
     { id: 'autoRevealRoleEnabled', text: `自动亮身份：${settings.autoRevealRoleEnabled ? '开' : '关'}` },
     ...(!brawl ? [{ id: 'treasuresEnabled', text: `8–12人法宝：${settings.treasuresEnabled ? '开' : '关'}（仅8人以上生效）` }] : []),
     ...(!brawl && settings.treasuresEnabled && settings.playerCount >= 8 ? [{ id: 'treasureRule', text: '新局法宝：8–12人双方按角色保留专属法宝。'+(settings.playerCount===9?classicNineMinionNote:'') }] : []),
@@ -38,9 +38,10 @@ export function toggleSetting(settings: Settings, key: keyof Settings): Settings
     return { ...settings, playerCount, anonymousTeamVote: defaultAnonymousTeamVote(playerCount) };
   }
   if (key === 'captainMode') return { ...settings, captainMode: settings.captainMode === 'seat_order' ? 'random_order' : 'seat_order' };
-  if (key === 'discussionMode') return { ...settings, discussionMode: settings.discussionMode === 'ordered' ? 'free' : 'ordered' };
+  if (key === 'voiceChatEnabled') return {...settings,voiceChatEnabled:!settings.voiceChatEnabled,discussionMode:'free'};
+  if (key === 'discussionMode' && settings.voiceChatEnabled) return { ...settings, discussionMode: settings.discussionMode === 'ordered' ? 'free' : 'ordered' };
   if (key === 'rejectionScope') return { ...settings, rejectionScope: settings.rejectionScope === 'game' ? 'mission' : 'game' };
-  if (key === 'anonymousTeamVote' || key === 'ladyEnabled' || key === 'earlyAssassinationEnabled' || key === 'voiceChatEnabled' || key === 'autoRevealRoleEnabled' || key === 'treasuresEnabled')
+  if (key === 'anonymousTeamVote' || key === 'ladyEnabled' || key === 'earlyAssassinationEnabled' || key === 'autoRevealRoleEnabled' || key === 'treasuresEnabled')
     return { ...settings, [key]: !settings[key] };
   return settings;
 }
@@ -50,7 +51,7 @@ export const settingOptions = {
  captainMode:[['seat_order','按座位循环'],['random_order','开局打乱一次，整局循环']],
  discussionMode:[['free','全员自由讨论'],['ordered','麦序论道（按队长方向依次发言）']],
  rejectionScope:[['game','全局累计，5 次判负'],['mission','单次任务累计，5 次判负']],
- voiceChatEnabled:[['false','关闭（不影响微信语音）'],['true','开启（仅网页声网）']],
+ voiceChatEnabled:[['false','线下房'],['true','语音房（同端互通）']],
 } as const;
 export type SettingChoiceKey=keyof typeof settingOptions;
 export class SettingsChoice {

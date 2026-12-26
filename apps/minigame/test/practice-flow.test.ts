@@ -51,3 +51,16 @@ test('practice rematches retain the last deal as weight input without exposing a
   for (const player of previousRoles) assert.deepEqual(evidence.players[player.id].recentRoles, [player.role]);
   assert.equal('roleAssignmentAudit' in second.view().game!, false);
 });
+
+test('ordered practice passes all bot turns and yields at the human summary',()=>{
+  const session=new PracticeSession({...defaultSettings,playerCount:6,voiceChatEnabled:true,discussionMode:'ordered',captainMode:'seat_order'},'行者');
+  session.act({type:'confirmRole',payload:{}});
+  const players=session.view().game!.players;
+  session.act({type:'proposeTeam',payload:{playerIds:players.slice(0,2).map(p=>p.id),direction:'counterclockwise'}});
+  assert.equal(session.view().game!.discussion?.step,'captain_intro');
+  session.act({type:'passSpeakerTurn',payload:{}});
+  assert.equal(session.view().game!.discussion?.step,'captain_summary');
+  assert.equal(session.view().game!.discussion?.speakerId,session.user.id);
+  session.act({type:'passSpeakerTurn',payload:{}});
+  assert.equal(session.view().game!.phase,'team_vote');
+});

@@ -211,8 +211,12 @@ test('replay title and round navigation stay visible when the document reaches i
  const {user}=parityFixture(),data=parityPlayerData();const panel=new PlayerPanel({replay:async()=>data.replay} as any,user);await panel.openReplay(data.replay.id,'page:history');
  for(const width of [320,390,430]){
   const view={...viewport,width,height:width===320?568:width===430?932:844},initial=layoutWebScreen(panel.model(),view),nodes=layoutWebScreen({...panel.model(),scroll:100000},view).nodes;
-  const title=nodes.find(n=>n.id==='page-title')!,nav=nodes.find(n=>n.id==='round-navigation')!,back=nodes.find(n=>n.id==='page:history')!;
-  assert.equal(title.y,Math.max(0,39-initial.maxScroll));assert.ok(title.fixed&&nav.fixed&&back.fixed);assert.equal(nav.y,Math.max(72,initial.nodes.find(n=>n.id==='round-navigation')!.y-initial.maxScroll));assert.equal(back.y,title.y+8);
+  const title=nodes.find(n=>n.id==='replay-title')!,nav=nodes.find(n=>n.id==='round-navigation')!,back=nodes.find(n=>n.id==='page:history')!;
+  const bar=nodes.find(n=>n.id==='replay-toolbar')!;
+  assert.ok(title.fixed&&nav.fixed&&back.fixed);
+  assert.equal(title.y,initial.nodes.find(n=>n.id==='replay-title')!.y);
+  assert.ok(back.x+back.width<=title.x && nav.y>=bar.y+bar.height);
+  assert.equal(nav.y,Math.max(bar.y+54,initial.nodes.find(n=>n.id==='round-navigation')!.y-initial.maxScroll));
   for(const n of nodes.filter(n=>n.id.startsWith('round-jump:')))assert.ok(n.fixed&&n.y>=nav.y&&n.y+n.height<=nav.y+nav.height);
  }
 });
@@ -386,7 +390,7 @@ test('compact replay keeps captain, direction and team cleanly inside the round 
 test('direct chat scrolls messages independently and matches web input limit',async()=>{
  const {user}=parityFixture('game'),d=parityPlayerData(),messages=Array.from({length:20},(_,i)=>({id:'message'+i,senderId:d.friends[0]!.id,receiverId:user.id,message:'很长的仙友消息，用于检查独立滚动。'.repeat(4),isSelf:false,createdAt:'2026-10-22T00:00:00Z'})),panel=new PlayerPanel({friends:async()=>({friends:d.friends}),directChat:async()=>({messages})} as any,user);
  await panel.open('friends');await panel.handle('friend:'+d.friends[0]!.id,async()=>undefined);
- const model=panel.model(),first=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}),last=layoutWebScreen({...model,scroll:first.maxScroll},{width:320,height:568,top:0,bottom:0});assert.ok(first.maxScroll>0);assert.equal(first.nodes.find(n=>n.id==='chat:send')!.y,last.nodes.find(n=>n.id==='chat:send')!.y);assert.ok(last.nodes.some(n=>n.id==='chat:input'&&n.text==='⌨️'));assert.ok(last.nodes.find(n=>n.id==='chat:message19')!.y<last.contentBottom);
+ const model=panel.model(),first=layoutWebScreen(model,{width:320,height:568,top:0,bottom:0}),last=layoutWebScreen({...model,scroll:first.maxScroll},{width:320,height:568,top:0,bottom:0});assert.ok(first.maxScroll>0);assert.equal(first.nodes.find(n=>n.id==='chat:send')!.y,last.nodes.find(n=>n.id==='chat:send')!.y);assert.ok(last.nodes.some(n=>n.id==='chat:input'&&n.skin==='direct-input'&&n.text.includes('输入')&&n.fixed));assert.ok(last.nodes.find(n=>n.id==='chat:message19')!.y<last.contentBottom);
  let limit=0;await panel.handle('chat:input',async(_label,max)=>{limit=max??0;return '测试';});assert.equal(limit,300);
 });
 

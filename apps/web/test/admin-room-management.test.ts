@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type DedicatedRoom } from '@avalon/contracts';
 import { adminRoomPhaseLabel, closeDedicatedRoomSession } from '../src/admin-room-state';
 import { DedicatedRoomCard } from '../src/SpecialAdmin';
+import { GameDialog } from '../src/game-dialog';
 import { describe } from '../src/api';
 
 const dedicated: DedicatedRoom = {
@@ -67,4 +68,12 @@ test('failed close stays a failure and completed-game entry explains the two rec
   assert.match(message, /房主返回等待区/);
   assert.match(message, /管理员结束本次房间后重新开桌/);
   assert.doesNotMatch(message, /本局已开始/);
+});
+
+test('game prompts escape untrusted names and a pending cancel cannot close a room',async()=>{
+  const html=renderToStaticMarkup(createElement(GameDialog,{request:{kind:'input',message:'<玩家>',initial:'30'},finish:()=>{}}));
+  assert.match(html,/&lt;玩家&gt;/);assert.match(html,/value="30"/);assert.match(html,/取消/);
+  let writes=0;
+  const closed=await closeDedicatedRoomSession(dedicated,async()=>writes++,async()=>false);
+  assert.equal(closed,false);assert.equal(writes,0);
 });

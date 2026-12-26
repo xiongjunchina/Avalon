@@ -40,15 +40,16 @@ test('P0: room settings locked state disables toggles and shows red lock notice'
   assert.equal(layout.nodes.find(n => n.id === 'anonymousTeamVote')?.disabled, true);
 });
 
-test('P1: RolePreference renders 5-slot summary strip and role skill descriptions', () => {
+test('Retired role preferences cannot be opened even from an old saved room', () => {
   const players = Array.from({ length: 7 }, (_, i) => ({ id: `u${i}`, seat: i + 1, nickname: `仙友${i + 1}`, ready: false, online: true }));
   const settings = { ...defaultBrawlSettings, playerCount: 7, rolePreferenceEnabled: true };
   const room: RoomView = { id: 'r2', code: '654321', hostId: 'u0', version: 1, settings, members: players, phase: 'waiting', acceptingNewMembers: true };
   const screen = rolePreferenceScreen(room, { id: 'u0', nickname: '仙友1' }, ['sun_wukong', 'tang_seng']);
   const layout = layoutWebScreen(screen, vp);
   const slots = layout.nodes.filter(n => n.skin === 'preference-slot');
-  assert.equal(slots.length, 5);
-  assert.ok(layout.nodes.some(n => n.id.startsWith('wish:desc:') && n.text.includes('【')));
+  assert.equal(slots.length, 0);
+  assert.ok(!layout.nodes.some(n => n.id.startsWith('wish:')||n.id==='rolePreferences'));
+  assert.ok(layout.nodes.some(n=>n.id==='ready'));
 });
 
 test('P1: setup-access shows password mode radios for dedicated rooms', () => {

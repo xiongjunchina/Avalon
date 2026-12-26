@@ -30,7 +30,9 @@ export function resultHeroGeometry(width:number,self:string,reason:string){
 export interface WebSurface {
   animationTime?:number;
   soundPreferences?:{music:boolean;effects:boolean};
-  voice?:{players?:Record<string,'live'|'speaking'>;message?:string;joined:boolean;connecting:boolean;muted:boolean;deafened:boolean;members:number;speakers:number};
+  serverNow?:number;
+  inviteAvatar?:string;
+  voice?:{mode?:'open'|'hold'|'listen';players?:Record<string,'live'|'speaking'>;message?:string;joined:boolean;connecting:boolean;muted:boolean;deafened:boolean;members:number;speakers:number};
   chatBubbles?:Record<string,string>;
   unreadChatCount?:number;
   brawlActionPending?:boolean;
@@ -224,7 +226,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     if(hasInvitation)add('label','home-invite-hint','已收到朋友邀请，点击加入即可继续入座。',homePad,footer+52+fg,homeW,16.8,{skin:'home-copy',fontSize:12});
     const actionsY=footer+52+fg+inviteH,actionH=compact?46:52,actionSize=cssClamp(16,w*.045,19),practiceH=compact?34:40;
     add('button','create',web.settings?.voiceChatEnabled?'开语音房':'开常规房',homePad,actionsY,(homeW-10)/2,actionH,{primary:true,fontSize:actionSize,image:'emblems/mountain.png'});
-    add('button',hasInvitation?'invitation':'join',hasInvitation?'加入邀请房间':'加入房间',homePad+(homeW+10)/2,actionsY,(homeW-10)/2,actionH,{fontSize:actionSize,image:'emblems/crown.png'});
+    add('button',hasInvitation?'invitation':'join',hasInvitation?'加入邀请房间':'加入房间',homePad+(homeW+10)/2,actionsY,(homeW-10)/2,actionH,{fontSize:actionSize,image:hasInvitation&&web.inviteAvatar?web.inviteAvatar:'emblems/crown.png',badge:hasInvitation&&web.inviteAvatar?'inviter':undefined});
     add('button','practice','🐒 幻境单人试玩 ›',w/2-72,actionsY+actionH+fg,144,practiceH,{fontSize:14});
     const linksY=actionsY+actionH+fg+practiceH+fg+1,linkSize=cssClamp(11,w*.0325,14),linkH=compact?34:38;
     const links=[['guide','玩法与角色'],[web.user?'account':'loginOpen','📜 功果簿'],[web.user?'logout':'loginOpen',web.user?'🚪 退出登录':'登录 / 注册']];
@@ -281,9 +283,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     }));
     y=barY+barH+(shortBar?2:game&&w<560?4:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
+    const limited=voice?.mode==='hold'||voice?.mode==='listen';
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
-      ?[['voice:microphone',voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
-      :[voice.connecting?['voice:leave','连接中 · 取消']:['voice:join','加入语音并开麦']];
+      ?[['voice:microphone',limited?(voice.mode==='hold'?'按住说':'静听'):voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
+      :[voice.connecting?['voice:leave','连接中 · 取消']:['voice:join',limited?'加入语音（静音）':'加入语音并开麦']];
     const headerVoice=game&&!game.result&&voiceActions.length>0;
     const voiceStyle=(id:string):Partial<WebNode>=>id==='voice:join'?{primary:true,tone:'green'}:id==='voice:microphone'?{tone:voice?.muted?'green':'gold'}:id==='voice:speaker'?{tone:voice?.deafened?'blue':'gold'}:id==='voice:leave'?{tone:'red'}:{};
     const drawVoiceFooter=()=>{
@@ -315,7 +318,11 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const cols=count>=7?4:3,rows=Math.ceil(count/cols),gap=6,cellW=(w-24-(cols-1)*gap)/cols;
       const cellH=Math.min(96,Math.max(84,(availableH-176)/rows));
       const seatLeft=(i:number)=>12+i%cols*(cellW+gap)+(Math.floor(i/cols)===rows-1?(cols-(count%cols||cols))*(cellW+gap)/2:0);
-      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);const sx=seatLeft(i),sy=y+Math.floor(i/cols)*cellH;add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',sx,sy,cellW,cellH,{skin:'waiting-seat',fontFace:'system',weight:'400',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'复制链接',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});if(m&&m.id===web.user?.id){const d=Math.min(42,Math.max(30,cellH-48));add('button','editMyProfile','✎',sx+cellW/2+d/2-9,sy+6,24,24,{skin:'waiting-edit-badge',fontSize:12});}}
+      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);const sx=seatLeft(i),sy=y+Math.floor(i/cols)*cellH;add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',sx,sy,cellW,cellH,{skin:'waiting-seat',fontFace:'system',weight:'400',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'分享邀请',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});if(m&&(m.id===web.user?.id||host)){
+          const self=m.id===web.user?.id;
+          add('button',self?'editMyProfile':'memberKick:'+m.id,self?'✎':'−',sx+cellW-28,sy,28,28,{skin:'waiting-edit-badge',fontSize:12});
+        }
+      }
       y+=rows*cellH+4;
       const canStart=host&&room.members.length===count&&room.members.every(m=>m.ready),dockY=y;
       add('panel','action-dock','',10,y,w-20,60,{skin:'setup-note'});
@@ -344,11 +351,11 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const orderedDiscussion = stage === 'discussion' && game.discussion?.mode === 'ordered';
     const currentSpeaker = orderedDiscussion ? game.players.find(p => p.id === game.discussion?.speakerId) : undefined;
     const speakerEndMs = game.discussion?.speakerEndsAt ? Date.parse(game.discussion.speakerEndsAt) : 0;
-    const remSec = orderedDiscussion ? Math.max(0, Math.ceil((speakerEndMs - Date.now()) / 1000)) : 0;
+    const remSec = orderedDiscussion ? Math.max(0, Math.ceil((speakerEndMs - (web.serverNow??Date.now())) / 1000)) : 0;
     const stepLabel = game.discussion?.step === 'captain_intro' ? '领队初案陈述' : game.discussion?.step === 'member_speech' ? '仙友依次论道' : '领队总结陈述';
     const speakerLabel = currentSpeaker ? currentSpeaker.seat + '号 ' + currentSpeaker.nickname : '';
     const phaseText = orderedDiscussion
-      ? '麦序论道 · ' + stepLabel + ' · ' + speakerLabel + ' · ' + remSec + 's'
+      ? (!speakerEndMs?'发言已结束 · 请领队补选阵容':'麦序论道 · ' + stepLabel + ' · ' + speakerLabel + ' · ' + remSec + 's')
       : proposing?(stage==='proposing'?'队长点将':'论道发言')+' · '+(captain?captain.seat+'号 '+captain.nickname:'')+' · '+selected.length+'/'+sizeLabel+'人':stage==='assassination'?(assassin?'红孩儿 · '+assassin.seat+'号 '+assassin.nickname+' 正在决定刺杀目标':'等待红孩儿决定刺杀目标'):stage==='mission'?'取经出征 · 已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0)+'人':model.rows.find(r=>r.id==='status')?.text??'等待仙友完成操作';
     // Keep the orbit independent of phase, badges, voice and the keyboard.
     // Spend extra screen height on spacing only after reserving the controls.
@@ -385,7 +392,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       });
     }
     const shortPhase=orderedDiscussion
-      ? '麦序 · ' + (currentSpeaker ? currentSpeaker.seat + '号' : '') + ' ' + remSec + 's'
+      ? (!speakerEndMs?'等待领队补选阵容':'麦序 · ' + (currentSpeaker ? currentSpeaker.seat + '号' : '') + ' ' + remSec + 's')
       : proposing?(captain?.seat??'?')+'号'+(stage==='proposing'?'点将':'论道')+' '+selected.length+'/'+sizeLabel:stage==='assassination'?(assassin?'红孩儿 '+assassin.seat+'号 '+assassin.nickname+' 刺杀中':'等待红孩儿刺杀'):stage==='mission'?'已出牌 '+game.progress.missionVotes+'/'+(game.rounds.at(-1)?.team.length??0):(model.rows.find(r=>r.id==='status')?.text.split(' · ').at(-1)??'等待操作');
     const myRole=game.revealedRoles?.[web.user?.id??''];
     const ownTeam=myRole?teamOf(myRole):web.ownTeam;
@@ -446,6 +453,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     for(const seat of nodes.filter(n=>n.skin==='orbit-seat')){
       const labels=orbitMetadataLabels(seat),key=game.id+'|'+JSON.stringify(labels.map(label=>label.text));
       seat.metadataKey=key;seat.metadataPage=0;seat.metadataWidth=seat.width;seat.metadataOffset=0;
+      // A captain's avatar taps edit the roster. Keep the name separately tappable for moderation.
+      if(!web.practice && room.hostId===web.user?.id && seat.id!=='player:'+room.hostId && room.phase==='playing'){
+        add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize,seat.width,22,{skin:'orbit-metadata-hitbox'});
+      }
       if(labels.length)add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,metadataKey:key,metadataPage:0,metadataWidth:seat.width});
     }
     const dockY=arenaTop+arenaH+(compact?2:4+extra(6));
@@ -470,17 +481,14 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const contextW=(pw-actionStyle.gap)/2;
       const core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
       if(isCurrentSpeaker){
-        if(game.discussion?.step==='captain_summary'){
-          const pttLabel=web.pttPressing?'🎙️ 正在发言...':'🎙️ 按住发言 · '+remSec+'s';
-          add('button','ptt:talk',pttLabel,px,py,contextW,buttonH,{...core,tone:'green',primary:true});
-          add('button','startTeamVote','锁定并开启投票',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:true,disabled:!validTeamSize});
-        }else{
-          const pttLabel=web.pttPressing?'🎙️ 正在发言...':'🎙️ 按住发言';
-          add('button','ptt:talk',pttLabel,px,py,contextW,buttonH,{...core,tone:'green',primary:true});
-          add('button','discussion:pass','提前过麦 · '+remSec+'s',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:false});
-        }
+        const summary=game.discussion?.step==='captain_summary';
+        const canTalk=voice?.joined&&voice.mode==='hold'&&remSec>0;
+        const canJoin=voice&&!voice.joined&&!voice.connecting&&count<=10&&remSec>0&&voice.mode!=='listen';
+        const label=web.practice?'模拟发言':!remSec?'发言已结束':canJoin?'加入语音':canTalk?(web.pttPressing?'松开闭麦':'按住发言'):voice?.mode==='listen'?'已限制发言':'语音不可用';
+        add('button',canJoin?'voice:join':canTalk?'ptt:talk':'speech:status',label,px,py,contextW,buttonH,{...core,tone:'green',primary:!!canTalk,disabled:!canTalk&&!canJoin});
+        add('button',summary?'startTeamVote':'discussion:pass',summary?'锁定并开启投票':'提前过麦 · '+remSec+'s',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:summary,disabled:summary&&!validTeamSize});
       }else{
-        const listenText=currentSpeaker?(currentSpeaker.seat+'号 '+currentSpeaker.nickname+' 正在发言 · 静听中 ('+remSec+'s)'):'静候仙友发言...';
+        const listenText=!speakerEndMs?'发言结束 · 等待领队补选阵容':currentSpeaker?(currentSpeaker.seat+'号 '+currentSpeaker.nickname+' 正在发言 · 静听中 ('+remSec+'s)'):'静候仙友发言...';
         add('label','dock-waiting',listenText,px,py,pw,buttonH,{skin:'text',fontSize:13,align:'center',weight:'700'});
       }
     }else if(proposing&&captain?.id===web.user?.id){
@@ -625,12 +633,15 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const toolbar=nodes.find(n=>n.id==='table-toolbar-frame');
     const minTop=toolbar?toolbar.y+toolbar.height+4:v.top+48;
     const alertTop=Math.max(minTop,(nodes.find(n=>n.id==='current-round')?.y??0)+26);
-    alerts.slice(0, 2).forEach((row, index) => {
-      const lines=wrapText(row.text, full - 44, t => measureWebText(t, 13, 'sans', '500')).slice(0, 2);
+    let ay=alertTop;
+    alerts.slice(0, 2).forEach(row => {
+      const image=row.id==='invitation'?web.inviteAvatar:undefined;
+      const lines=wrapText(row.text, full - (row.id==='invitation'?88:44) - (image?36:0), t => measureWebText(t, 13, 'sans', '500')).slice(0, 2);
       const height=Math.max(40,lines.length*19+14);
-      const ay=alertTop + index * (height + 6);
-      add('button', row.id, row.text, pad, ay, full, height, { fixed: true, skin: 'home-alert', fontSize: 13, lines, badge: row.id === 'invitation' ? '暂不加入' : undefined });
+
+      add('button', row.id, row.text, pad, ay, full, height, { fixed: true, skin: 'home-alert', fontSize: 13, lines, image, badge: row.id === 'invitation' ? '暂不加入' : undefined });
       if(row.id==='invitation')add('button','dismiss:invitation','×',pad+full-76,ay,76,height,{fixed:true,skin:'hitbox'});
+      ay+=height+6;
     });
   }
 }

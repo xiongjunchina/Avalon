@@ -58,7 +58,7 @@ test('friends modal keeps a fixed height and pinned tabs across invite, friends,
     title: '仙友录', rows: [],
     web: { page: 'sheet', document: { kind: 'friends', modal: true, friendTab: 'invite', roomCode: '441993', roomMemberIds: [], canInvite: true, user: { id: 'u1', nickname: '老X', playerCode: '276727', avatar: 'leaf' }, friends: [] } as never },
   }, phone393);
-  assert.equal(inviteLayout.nodes.find(n => n.id === 'copyRoom')?.text, '🔗 复制邀请链接');
+  assert.equal(inviteLayout.nodes.find(n => n.id === 'copyRoomLink')?.text, '复制邀请链接');
   const friendsLayout = layoutWebScreen({
     title: '仙友录', rows: [],
     web: { page: 'sheet', document: { kind: 'friends', modal: true, friendTab: 'friends', roomCode: '441993', roomMemberIds: [], canInvite: true, user: { id: 'u1', nickname: '老X', playerCode: '276727', avatar: 'leaf' }, friends: [] } as never },

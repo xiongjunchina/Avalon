@@ -20,7 +20,16 @@ export const settingsSchema = z.object({
   brawlModeEnabled: z.boolean().default(false),
   brawlOrdealsEnabled: z.boolean().default(false),
   brawlPhantomVisionEnabled: z.boolean().default(false),
-}).strict();
+}).strict().transform(normalizeRoomSettings);
+
+// Old clients and saved presets may still send the two retired switches.
+export function normalizeRoomSettings<T extends {
+  voiceChatEnabled: boolean; discussionMode: 'ordered'|'free';
+  rolePreferenceEnabled: boolean; brawlPhantomVisionEnabled: boolean;
+}>(settings: T): T {
+  return {...settings, rolePreferenceEnabled:false, brawlPhantomVisionEnabled:false,
+    discussionMode: settings.voiceChatEnabled ? settings.discussionMode : 'free'};
+}
 export type Settings = z.infer<typeof settingsSchema>;
 export const specialCodeSchema = z.string().regex(/^[1-9]\d{5}$/);
 export const roomPasswordSchema = z.string().min(4).max(8).nullable();
@@ -76,7 +85,7 @@ export const defaultBrawlSettings: Settings = {
 };
 export function normalizeBrawlSettings(settings: Settings): Settings {
   return {
-    ...settings,
+    ...normalizeRoomSettings(settings),
     rejectionScope: 'mission',
     brawlModeEnabled: true,
     guardianPerksEnabled: false,
@@ -469,6 +478,16 @@ export interface DiscussionState {
   speakerEndsAt?: string;
   secondsRemaining?: number;
   order?: number[];
+}
+
+export type MicMode = 'open' | 'hold' | 'listen';
+/** Both voice providers use the same room authority. No automatic unmute on a turn change. */
+export function micModeFor(game: Pick<GameView,'phase'|'discussion'|'mutedPlayerIds'> | undefined, userId: string, now: number): MicMode {
+  if (!game || game.phase === 'finished' || game.phase === 'aborted') return 'open';
+  if (game.mutedPlayerIds?.includes(userId)) return 'listen';
+  const turn = game.discussion;
+  if (game.phase !== 'discussion' || turn?.mode !== 'ordered') return 'open';
+  return turn.speakerId === userId && Date.parse(turn.speakerEndsAt ?? '') > now ? 'hold' : 'listen';
 }
 
 export interface GameView {

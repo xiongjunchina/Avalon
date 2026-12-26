@@ -3,10 +3,10 @@ import { hashSecret, verifySecret, newRecoveryCode } from './access-secrets.js';
 import { validatePassphrase } from './passphrases.js';
 import { allocatePlayerCode } from './player-codes.js';
 import { secureRandomBelow } from './secure-random.js';
-import { createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, isBrawlRoleEligible, type GameState } from '@avalon/game-core';
+import { advanceExpiredSpeech, createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, isBrawlRoleEligible, type GameState } from '@avalon/game-core';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
-import { defaultSettings, looksLikeRoomNumber, type Command, type RoomView, type Settings, type User, type ServerMessage, type Role } from '@avalon/contracts';
+import { normalizeRoomSettings, defaultSettings, looksLikeRoomNumber, type Command, type RoomView, type Settings, type User, type ServerMessage, type Role } from '@avalon/contracts';
 
 export class DomainError extends Error {
   constructor(public code: string, public status = 400) { super(code); }
@@ -429,7 +429,7 @@ export class PostgresStore {
       if (!dedicated) while ((await c.query('SELECT 1 FROM rooms WHERE code=$1 UNION ALL SELECT 1 FROM dedicated_rooms WHERE code=$1', [code])).rowCount) code = String(randomInt(100000, 1000000));
       const passwordHash = access.password === undefined ? dedicated?.password_hash ?? null : customHash;
       if (dedicated && access.password !== undefined) await c.query('UPDATE dedicated_rooms SET password_hash=$2, updated_at=$3 WHERE id=$1', [dedicated.id,passwordHash,this.date()]);
-      await c.query(`INSERT INTO rooms(id,code,invite,host_id,settings,offline_since,created_at,dedicated_room_id,password_hash) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8)`, [id,code,invite,user.id,initialSettings??dedicated?.settings??defaultSettings,this.date(),dedicated?.id ?? null,passwordHash]);
+      await c.query(`INSERT INTO rooms(id,code,invite,host_id,settings,offline_since,created_at,dedicated_room_id,password_hash) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8)`, [id,code,invite,user.id,normalizeRoomSettings(initialSettings??dedicated?.settings??defaultSettings),this.date(),dedicated?.id ?? null,passwordHash]);
       await this.addMember(c,id,user.id,1);
       return this.view(c,await this.lock(c,id),await this.members(c,id),user.id);
     });
@@ -546,13 +546,22 @@ export class PostgresStore {
     await c.query('UPDATE rooms SET phase=$2 WHERE id=$1',[roomId,isEnded(game)?'finished':'playing']);
   }
   async pendingDeals(): Promise<{roomId:string;deadline:string}[]> {
-    return this.tx(async c => (await c.query(`SELECT r.id AS "roomId", COALESCE(g.state->>'dealEndsAt', g.state->>'guanyinEndsAt') AS deadline
-      FROM rooms r JOIN games g ON g.id=r.current_game_id WHERE r.phase='playing' AND (g.state->>'phase'='dealing' OR g.state->>'phase'='guanyin_window')`)).rows);
+    return this.tx(async c => (await c.query(`SELECT r.id AS "roomId", CASE g.state->>'phase' WHEN 'discussion' THEN g.state->'discussionState'->>'speakerEndsAt'
+        WHEN 'dealing' THEN g.state->>'dealEndsAt' ELSE g.state->>'guanyinEndsAt' END AS deadline
+      FROM rooms r JOIN games g ON g.id=r.current_game_id WHERE r.phase='playing' AND (g.state->>'phase'='dealing' OR g.state->>'phase'='guanyin_window'
+        OR (g.state->>'phase'='discussion' AND g.state->'discussionState'->>'speakerEndsAt' IS NOT NULL))`)).rows);
   }
   async releaseDeal(roomId:string):Promise<{changed:boolean;deadline?:string}> {
     return this.tx(async c=>{
       const r=await this.lock(c,roomId),g=await this.game(c,r);
       if(r.phase!=='playing')return {changed:false};
+      if(g?.phase==='discussion' && g.discussionState?.speakerEndsAt) {
+        const next=advanceExpiredSpeech(g,this.now(),r.host_id,secureFraction);
+        if(next===g)return {changed:false,deadline:g.discussionState.speakerEndsAt};
+        await this.saveGame(c,roomId,next);
+        await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[roomId]);
+        return {changed:true,deadline:next.discussionState?.speakerEndsAt};
+      }
       if(g?.phase==='dealing') {
         if(!g.dealEndsAt||!Number.isFinite(Date.parse(g.dealEndsAt)))throw new DomainError('SERVICE_UNAVAILABLE',503);
         if(this.now()<Date.parse(g.dealEndsAt))return {changed:false,deadline:g.dealEndsAt};
@@ -575,6 +584,7 @@ export class PostgresStore {
   async execute(userId: string, roomId: string, command: Command, connectionId?: string) {
     return this.tx(async c => {
       const r=await this.lock(c,roomId);
+      if (r.phase==='waiting') r.settings=normalizeRoomSettings(r.settings);
       const prior=(await c.query('SELECT command_body,command_fingerprint,result FROM command_receipts WHERE room_id=$1 AND user_id=$2 AND command_id=$3',[roomId,userId,command.commandId])).rows[0];
       if (prior) {
         if (prior.command_fingerprint ? prior.command_fingerprint !== fingerprint(command) : !isDeepStrictEqual(prior.command_body,command)) throw new DomainError('COMMAND_ID_REUSED',409);
@@ -607,7 +617,7 @@ export class PostgresStore {
             await c.query('UPDATE room_members SET seat=$3 WHERE room_id=$1 AND user_id=$2', [roomId, overflow[i].user_id, vacant[i]]);
           }
         }
-        await c.query('UPDATE rooms SET settings=$2 WHERE id=$1',[roomId,command.payload]);
+        await c.query('UPDATE rooms SET settings=$2 WHERE id=$1',[roomId,normalizeRoomSettings(command.payload)]);
         await c.query('UPDATE room_members SET ready=false WHERE room_id=$1',[roomId]);
       } else if (command.type==='setAdmission') {
         if (r.host_id!==userId) throw new DomainError('FORBIDDEN',403);
@@ -701,7 +711,8 @@ export class PostgresStore {
           delete next.ballotWindow;
         }
         await this.saveGame(c,roomId,next);
-        if (next.guanyinEndsAt) dealEndsAt = next.guanyinEndsAt;
+        if (next.phase==='discussion') dealEndsAt=next.discussionState?.speakerEndsAt;
+        else if (next.guanyinEndsAt) dealEndsAt = next.guanyinEndsAt;
         if (next.result?.reason === 'host_ended') await this.closeRoom(c,roomId);
       }
       await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[roomId]);

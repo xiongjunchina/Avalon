@@ -4,7 +4,8 @@ import { ROOM_CHAT_PHRASES } from '@avalon/contracts';
 import { parityFixture } from '../scripts/parity-fixture.js';
 import { entryScreen } from '../src/screens/entry.js';
 import { lobbyScreen } from '../src/screens/lobby.js';
-import { gameScreen } from '../src/screens/game.js';
+import { publicPlayerCardScreen } from '../src/ui/orbit-metadata.js';
+import { gameScreen, gameAction } from '../src/screens/game.js';
 import { TimedNotice } from '../src/screens/timed-notice.js';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
 import { renderWebScreen, setWebFonts } from '../src/ui/web-render.js';
@@ -101,4 +102,51 @@ test('compact chronicle modal keeps ten decrypted 12-player rounds concise and h
   const avgHeight = frames.reduce((s, n) => s + n.height, 0) / frames.length;
   assert.ok(avgHeight < 260, `expected compact round height < 260px, got ${avgHeight.toFixed(1)}px`);
   assert.equal(layout.nodes.find(n => n.id === 'round-navigation')?.fixed, true);
+});
+
+test('host mute and waiting-seat shortcuts hit the action, not the underlying card or table',()=>{
+  const {room,user}=parityFixture('game',6);
+  const member=room.members[1]!;
+  const table=gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false});
+  const waiting=lobbyScreen({...room,phase:'waiting',game:undefined},user);
+  const ctx=new Proxy({} as any,{get:(_,key)=>key==='measureText'?(s:string)=>({width:s.length*7}):
+    key==='createLinearGradient'||key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{}});
+  for(const width of [360,393,412]){
+    const viewport={...phone393,width};
+    const seats=renderWebScreen(table,{getContext:()=>ctx} as unknown as HTMLCanvasElement,viewport);
+    const other=seats.find(node=>node.id==='player:'+member.id)!;
+    const avatar=layoutWebScreen(table,viewport).nodes.find(node=>node.id===other.id)!.avatarSize!;
+    assert.equal(hitTest(seats,other.x+other.width/2,other.y+avatar/2)?.id,other.id);
+    assert.equal(hitTest(seats,other.x+other.width/2,other.y+avatar+10)?.id,'metadata:'+other.id);
+    for(const muted of [false,true]){
+      const card=publicPlayerCardScreen({member,selfId:user.id,isHost:false,canKick:false,inGame:true,canToggleMute:true,isMuted:muted},table);
+      for(const [model,id] of [[card,'playerMute:toggle:'+member.id],[waiting,'memberKick:'+member.id],[waiting,'editMyProfile']] as const){
+        const hits=renderWebScreen(model,{getContext:()=>ctx} as unknown as HTMLCanvasElement,viewport);
+        const button=hits.find(h=>h.id===id);
+        assert.ok(button,width+' '+id);
+        assert.equal(hitTest(hits,button.x+button.width/2,button.y+button.height/2)?.id,id);
+      }
+      room.game.mutedPlayerIds=muted?[member.id]:[];
+      const command=gameAction(room,user,'togglePlayerMute:'+member.id,{privateRoleVisible:false,ballotVisible:false});
+      assert.equal(command?.type,'togglePlayerMute');
+      assert.deepEqual(command?.payload,{targetUserId:member.id,muted:!muted});
+    }
+  }
+  setDocumentTextMeasurer(undefined);
+});
+
+test('invite avatar reaches the Canvas draw call on the home screen and in a room',()=>{
+  const {room,user}=parityFixture('game');
+  const img={width:80,height:80},art={get:(k:string)=>k==='my-guest.png'?img:undefined};
+  for(const model of [entryScreen(user),gameScreen(room,user,{privateRoleVisible:false,ballotVisible:false})]){
+    let drawn=0;
+    const ctx=new Proxy({} as any,{get:(_,k)=>k==='measureText'?(s:string)=>({width:s.length*7}):
+      k==='createLinearGradient'||k==='createRadialGradient'?()=>({addColorStop(){}}):k==='drawImage'?(image:unknown)=>{if(image===img)drawn++;}:()=>{}});
+    model.web??={page:'home',user};
+    model.web.inviteAvatar='my-guest.png';
+    model.rows.unshift({id:'invitation',text:'仙友邀请你入房'});
+    renderWebScreen(model,{getContext:()=>ctx} as unknown as HTMLCanvasElement,phone393,art as never);
+    assert.ok(drawn>0,model.web.page);
+  }
+  setDocumentTextMeasurer(undefined);
 });

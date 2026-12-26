@@ -1,3 +1,4 @@
+import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
 import { deployment } from './deployment';
 import React, { useEffect, useRef, useState } from 'react';
@@ -132,7 +133,7 @@ export function FriendsModal({
 
   const handleToggleDirectVoice = () => {
     if (!directRecognitionRef.current) {
-      alert('当前浏览器未开放原生语音识别，请直接使用手机键盘自带的语音输入键');
+      setDirectVoiceNotice('当前浏览器未开放原生语音识别，请直接使用手机键盘自带的语音输入键');
       return;
     }
     if (isDirectRecording) {
@@ -237,7 +238,7 @@ export function FriendsModal({
         setDirectText('');
       }
     } catch (err) {
-      alert(describe(err));
+      setDirectVoiceNotice(describe(err));
     } finally {
       setDirectSending(false);
     }
@@ -247,6 +248,7 @@ export function FriendsModal({
   const handleCopy = async (text: string, type: 'link' | 'code' | 'myCode') => {
     try {
       await navigator.clipboard.writeText(text);
+      setActionMessage(null);
       if (type === 'link') {
         setCopiedLink(true);
         setTimeout(() => setCopiedLink(false), 2000);
@@ -258,7 +260,7 @@ export function FriendsModal({
         setTimeout(() => setCopiedMyCode(false), 2000);
       }
     } catch {
-      // Fallback
+      setActionMessage('复制失败，请检查剪贴板权限或手动复制。');
     }
   };
 
@@ -296,7 +298,7 @@ export function FriendsModal({
   };
 
   const handleRemove = async (friendId: string, nickname: string) => {
-    if (!window.confirm(`确定要解除与「${nickname}」的仙友关系吗？`)) return;
+    if (!await gameConfirm(`确定要解除与「${nickname}」的仙友关系吗？`)) return;
     setActionMessage(null);
     try {
       await api(`/friends/${friendId}`, undefined, 'DELETE');

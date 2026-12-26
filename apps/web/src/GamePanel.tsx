@@ -85,7 +85,7 @@ export function GamePanel({
   onSound,
   speakingUids,
   voiceState,
-  voiceControls,
+  voiceControls, onHoldTalk, micMode, speechClockOffset=0,
   onToggleMute,
   chatBubbles,
   onOpenChat,
@@ -102,6 +102,9 @@ export function GamePanel({
   speakingUids?: Set<number>;
   voiceState?: VoiceState;
   voiceControls?: ReactNode;
+  onHoldTalk?:(pressed:boolean)=>void;
+  micMode?:import('@avalon/contracts').MicMode;
+  speechClockOffset?:number;
   onToggleMute?: () => void;
   chatBubbles?: Record<string, { text: string; expiresAt: number }>;
   onOpenChat?: () => void;
@@ -109,6 +112,27 @@ export function GamePanel({
 }) {
   const g = room.game!;
   const self = g.self;
+  const speechEnd=Date.parse(g.discussion?.speakerEndsAt??'');
+  const [tick,setTick]=useState(Date.now);
+  const seconds=speechEnd?Math.max(0,Math.ceil((speechEnd-Math.max(tick,Date.now())-speechClockOffset)/1000)):0;
+  const held=useRef(false);
+  const release=()=>{if(held.current){held.current=false;onHoldTalk?.(false);}};
+  const canTalk=micMode==='hold'&&voiceState?.status==='connected'&&!voiceState.deafened&&!voiceState.recovering&&seconds>0;
+  useLayoutEffect(()=>{
+    if(!canTalk){release();return;}
+    window.addEventListener('blur',release);
+    document.addEventListener('visibilitychange',release);
+    return ()=>{
+      window.removeEventListener('blur',release);
+      document.removeEventListener('visibilitychange',release);
+      release();
+    };
+  },[canTalk,speechEnd,userId]);
+  useEffect(()=>{
+    if(!speechEnd)return;
+    const timer=setInterval(()=>setTick(Date.now()),500);
+    return ()=>clearInterval(timer);
+  },[speechEnd]);
   const round = g.rounds.at(-1);
   const ended = !!g.result;
   const arenaRef = useRef<HTMLDivElement>(null);
@@ -920,7 +944,13 @@ export function GamePanel({
               </div>
 
               {/* 2. Horizontal Capsule Nameplate */}
-              <div className="flank-nameplate">
+              <div className="flank-nameplate" {...(room.hostId===userId && room.id!=='practice-room' && p.id!==userId && !ended ? {
+                title:'查看仙友名片与控麦',role:'button',tabIndex:0,style:{pointerEvents:'auto' as const,cursor:'pointer'},
+                onClick:(event:React.MouseEvent)=>{event.stopPropagation();setSeatDetailsId(p.id);},
+                onKeyDown:(event:React.KeyboardEvent)=>{
+                  if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();setSeatDetailsId(p.id);}
+                },
+              }:{})}>
                 <span className="flank-seat-num">{p.seat}号</span>
                 <span className="flank-name-sep">·</span>
                 <span className="flank-nickname" title={name(p.id)}>
@@ -1120,17 +1150,30 @@ export function GamePanel({
               (() => {
                 const isSpeaker = g.discussion.speakerId === userId;
                 const speakerPlayer = g.players.find(p => p.id === g.discussion?.speakerId);
-                const stepLabel = g.discussion.step === 'captain_intro' ? 'Step 1 领队初案陈述' : g.discussion.step === 'member_speech' ? 'Step 2 仙友依次论道' : 'Step 3 领队总结并锁定开启投票';
+                const stepLabel = g.discussion.step === 'captain_intro' ? '领队陈述' : g.discussion.step === 'member_speech' ? '仙友依次论道' : '领队总结';
                 return (
                   <>
                     <p className="dock-rule-hint">
                       —◇ 麦序论道 · {stepLabel} ◇—
                     </p>
                     <p className="dock-compact-text">
-                      当前发言：{speakerPlayer?.seat}号 {speakerPlayer?.nickname} · 麦序上限 60s
+                      {speechEnd?<>{speakerPlayer?.seat}号 {speakerPlayer?.nickname} · 剩余 {seconds} 秒</>:'发言已结束，等待领队补选阵容'}
                     </p>
-                    {isSpeaker ? (
-                      g.discussion.step === 'captain_summary' ? (
+                    {isSpeaker ? <div style={{display:'flex',gap:8,justifyContent:'center'}}>
+                      {onHoldTalk && speechEnd>0 && <button type="button" disabled={!canTalk}
+                        className="core-action core-action-primary" style={{touchAction:'none',userSelect:'none',flex:1}}
+                        onContextMenu={e=>e.preventDefault()}
+                        onPointerDown={e=>{
+                          if(!canTalk||!e.isPrimary||e.button!==0)return;
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          held.current=true;onHoldTalk(true);
+                        }}
+                        onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={release}
+                        onKeyDown={e=>{if(canTalk&&!e.repeat&&(e.key===' '||e.key==='Enter')){e.preventDefault();held.current=true;onHoldTalk(true);}}}
+                        onKeyUp={e=>{if(e.key===' '||e.key==='Enter')release();}}>
+                        {micMode==='listen'?'已限制发言':voiceState?.status!=='connected'?'请先加入语音':voiceState.deafened?'请恢复收听':voiceState.muted?'按住发言':'松开闭麦'}
+                      </button>}
+                      {g.discussion.step === 'captain_summary' ? (
                         <button
                           disabled={disabled || !isTeamCountValid}
                           className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
@@ -1150,12 +1193,12 @@ export function GamePanel({
                         >
                           提前过麦
                         </button>
-                      )
-                    ) : (
+                      )}
+                    </div> : (
                       <div className="dock-waiting-hero">
                         <span className="dock-waiting-icon" aria-hidden="true">🎙️</span>
                         <div className="dock-waiting-body">
-                          <strong className="dock-waiting-title">{speakerPlayer?.seat}号 {speakerPlayer?.nickname} 正在发言</strong>
+                          <strong className="dock-waiting-title">{speechEnd?speakerPlayer?.seat+'号 '+speakerPlayer?.nickname+' 正在发言':'等待锁定阵容'}</strong>
                           <p className="dock-waiting-desc">当前为麦序独占发言，其他仙友请静听。发言完毕或提前交接后自动流转。</p>
                         </div>
                       </div>
@@ -1443,7 +1486,7 @@ export function GamePanel({
           inGame={true}
           canKick={false}
           isMuted={Boolean(g.mutedPlayerIds?.includes(player.id))}
-          canToggleMute={!ended && room.hostId === userId && player.id !== userId}
+          canToggleMute={isOnlineRoom && room.settings.voiceChatEnabled && !ended && room.hostId === userId && player.id !== userId}
           onToggleMute={() => {
             const muted = !g.mutedPlayerIds?.includes(player.id);
             send({ type: 'togglePlayerMute', payload: { targetUserId: player.id, muted } });

@@ -39,3 +39,13 @@ test('inertia uses global RAF on WeChat and paints inside that frame without ano
  start({touches:[{clientX:20,clientY:200}]});move({touches:[{clientX:20,clientY:100}]});end({changedTouches:[{clientX:20,clientY:100}]});
  assert.equal(frames.length,1);frames.shift()!();assert.equal(inFrames.at(-1),true);cancel();
 });
+
+test('hold releases on slide, second finger, cancel and background before a finger lifts',()=>{
+  let start:any,move:any,cancel:any,held=false;
+  const wx={onTouchStart:(f:any)=>start=f,onTouchMove:(f:any)=>move=f,onTouchCancel:(f:any)=>cancel=f} as WxRuntime;
+  const hide=attachTouchNavigation(wx,{scrollBy:()=>{},tap:()=>assert.fail('no click'),pressStart:()=>{held=true;},pressEnd:()=>{held=false;}});
+  const p={clientX:10,clientY:40};
+  for(const stop of [()=>move({touches:[{...p,clientX:30}]}),()=>start({touches:[p,p]}),()=>cancel(),hide]){
+    start({touches:[p]});assert.equal(held,true);stop();assert.equal(held,false);
+  }
+});
