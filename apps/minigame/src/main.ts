@@ -49,7 +49,7 @@ import { describeMiniGameError } from './ui/messages.js';
 import { MiniGameSound } from './platform/sound.js';
 import { installWebFonts } from './platform/fonts.js';
 import { NativeVoice, type VoiceTicket } from './platform/native-voice.js';
-import { MINI_GAME_VOICE_ENABLED } from './features.js';
+import { MINI_GAME_VOICE_ENABLED, miniGameVersion } from './features.js';
 import { KnownAccounts } from './net/known-accounts.js';
 import { copyWebEntry, webHandoffScreen } from './screens/web-handoff.js';
 
@@ -60,6 +60,7 @@ declare const __MINIGAME_PERF_HUD__: boolean;
 try{wx.setPreferredFramesPerSecond?.(60);}catch{/* Older runtimes retain their default frame rate. */}
 installPrivacyAuthorization(wx);
 const baseUrl = __MINIGAME_API_BASE_URL__;
+const clientVersion = miniGameVersion(wx);
 const retryWebFonts=installWebFonts(wx,()=>{setTimeout(render,0);});
 const platform = new WechatPlatform(wx);
 const canvas = drawShell(platform);
@@ -92,7 +93,7 @@ function processQueuedCard(){
   if(queuedCard!==invites.code){queuedCard=undefined;return;}
   void run(()=>tryJoinPendingInvite(room));
 }
-async function tryJoinPendingInvite(from=room, confirmed=false){
+async function tryJoinPendingInvite(from=room, confirmed=false, reconciled=false):Promise<void>{
   const code=invites.code, owner=lobby;
   if(!code||!owner)return;
   joiningCard=code;
@@ -111,11 +112,21 @@ async function tryJoinPendingInvite(from=room, confirmed=false){
   }catch(cause){
     if(lobby!==owner || user?.id!==owner.user.id)return;
     const message=cause instanceof Error?cause.message:'';
-    if(message==='ALREADY_IN_ROOM'&&!from){
-      const current=await owner.resume();
-      if(current && !queuedCard && lobby===owner){
+    // A foreground reconnect may still refer to the previous seat. A lost
+    // response may also hide a committed switch. Read authoritative membership
+    // once and never transfer an earlier confirmation to another room.
+    if(!reconciled && !queuedCard && ['ALREADY_IN_ROOM','NETWORK_TIMEOUT','NETWORK'].includes(message)){
+      const current=await owner.resume().catch(()=>undefined);
+      if(lobby!==owner || user?.id!==owner.user.id || queuedCard)return;
+      if(current && (current.code===code || current.inviteKey===code)){
+        connect(current);
+        showNotice('已加入房间 '+current.code);
+        return;
+      }
+      if(message==='ALREADY_IN_ROOM' && current && current.id!==from?.id){
+        connect(current);
         invites.receive(code);
-        return await tryJoinPendingInvite(current);
+        return await tryJoinPendingInvite(current,false,true);
       }
     }
     if(from && !room)connect(from);
@@ -137,6 +148,7 @@ async function tryJoinPendingInvite(from=room, confirmed=false){
     throw cause;
   }finally{
     joiningCard=undefined;
+    if(!suspended && !queuedCard && room?.id===from?.id)connection?.resume();
     if(invites.code===code)clearInvite(code);
   }
 }
@@ -516,6 +528,7 @@ function model(): ScreenModel {
     }
     if (result.web.document?.kind === 'guanyin-window') result.web.document.guanyinSubmitting = guanyinSubmitting;
   }
+  result.web.clientVersion=clientVersion;
   result.web.inviteAvatar=invites.senderAvatar;
   result.web.serverNow=view==='practice'?Date.now():serverClock.now();
   result.web.pttPressing = pttPressing;
@@ -924,6 +937,7 @@ async function select(id: string) {
   if(id==='passwordMode:set')return run(async()=>{const password=await edit('creationPassword','输入入房密码（4–8位字符）','',8);if(password===undefined)return;if(password.length<4||password.length>8)throw Error('密码需为4–8位字符');creationAccess={...creationAccess,password};});
   if(id.startsWith('forgetAccount:')){const targetId=id.slice('forgetAccount:'.length);try{knownAccounts.forget(targetId);showNotice('已移除本机快捷账号');}catch{showError('移除失败，请重试');}render();return;}
   if(id==='setPassphrase'&&user){passphraseForm=new PassphraseForm(user);auxiliary='passphrase';scroll=0;render();return;}
+  if (id === 'copyVersion') return copyIdentifier('嘻游 · 谁是真悟空 微信小游戏 '+clientVersion,'版本信息');
   if (id === 'copyAdminQQ') return copyIdentifier(ADMIN_QQ,'管理员 QQ');
   if ((id==='copyCode'||id.startsWith('memberCode:copy:'))&&!wx.setClipboardData){showError('当前设备不支持复制，请手动记录');return;}
   if (id === 'copyCode' && user?.playerCode && wx.setClipboardData) { wx.setClipboardData({ data: user.playerCode, success: () => { copiedNotice.show('玩家 ID 已复制；换设备登录还需要自己的账号口令。'); }, fail: () => { error = '复制失败，请重试'; render(); } }); return; }
@@ -1216,7 +1230,6 @@ async function select(id: string) {
     if (id==='waiting:lady'||id==='waiting:early') { if(room.hostId===user?.id) lobby.updateSettings(normalizedModeSettings(toggleSetting(room.settings, id==='waiting:lady'?'ladyEnabled':'earlyAssassinationEnabled'))); return; }
     if (id === 'ready') lobby.ready(!room.members.find(member => member.id === user?.id)?.ready);
     else if (id === 'start') lobby.start();
-    else if (id === 'admission') lobby.admission(!room.acceptingNewMembers);
     else if (id === 'settings') { setupIntent = 'room'; editableSettings = { ...room.settings }; navigate('settings'); }
     else if (id === 'leave') lobby.leave();
     else if (id === 'share') { if (wx.shareAppMessage) wx.shareAppMessage({ title: `来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`, query: `invite=${encodeURIComponent(room.inviteKey??room.code)}` }); else { error = `请告知好友房间号 ${room.code}`; render(); } }
@@ -1339,7 +1352,8 @@ platform.onShow(options => {
   queueCard(options?.query?.invite);
   if(queuedCard && !lobby && !busy)showNotice('请点击「加入邀请房间」完成微信登录后自动入房。');
   processQueuedCard();
-  connection?.resume(); render();
+  if(!joiningCard)connection?.resume();
+  render();
 });
 queueCard(wx.getLaunchOptionsSync?.()?.query?.invite);
 render();

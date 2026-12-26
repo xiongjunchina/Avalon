@@ -1,3 +1,4 @@
+import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { treasureAccess } from '../../../web/src/treasure-access.js';
 import {
@@ -32,6 +33,7 @@ export interface WebSurface {
   soundPreferences?:{music:boolean;effects:boolean};
   serverNow?:number;
   inviteAvatar?:string;
+  clientVersion?:string;
   voice?:{mode?:'open'|'hold'|'listen';players?:Record<string,'live'|'speaking'>;message?:string;joined:boolean;connecting:boolean;muted:boolean;deafened:boolean;members:number;speakers:number};
   chatBubbles?:Record<string,string>;
   unreadChatCount?:number;
@@ -233,7 +235,15 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const widths=links.map(([,t])=>measureWebText(t!,linkSize,'sans','400')+18),linkW=widths.reduce((a,b)=>a+b,0)+32;
     let linkX=(w-linkW)/2;add('label','footer-rule','',homePad,linksY-1,homeW,1);
     links.forEach(([id,t],i)=>{add('button',id!,t!,linkX,linksY,widths[i]!,linkH,{muted:true,fontSize:linkSize});linkX+=widths[i]!;if(i<2){add('label','footer-dot:'+i,'·',linkX+2,linksY,12,linkH);linkX+=16;}});
-    if(promotion)add('label','home-promotion','公测盛典 · 全特权限时免费畅玩中',homePad,linksY+linkH+4,homeW,13,{skin:'home-copy',fontSize:10});
+    // Share the promotion baseline, or the empty right margin of the practice
+    // row when the promotion is off. Neither case adds height or a tap target.
+    const stamp=web.clientVersion??buildLabel;
+    const stampY=promotion?linksY+linkH+4:actionsY+actionH+fg+(practiceH-13)/2;
+    const availableStamp=promotion?(homeW-158)/2:(homeW-152)/2;
+    const stampText=measureWebText(stamp,10,'sans','400')+3<=availableStamp?stamp:stamp.split(' · ')[0]!;
+    const stampW=Math.min(availableStamp,Math.max(44,measureWebText(stampText,10,'sans','400')+4));
+    if(promotion)add('label','home-promotion','公测盛典 · 全特权限时免费畅玩中',homePad+stampW,stampY,homeW-2*stampW,13,{skin:'home-copy',fontSize:10});
+    add('label','home-version',stampText,w-homePad-stampW,stampY,stampW,13,{skin:'home-version',fontSize:10});
     const last = nodes.filter(n=>n.id!=='home-duel').reduce((max, node) => Math.max(max, node.y + node.height), 0);
     const maxScroll = Math.max(0, last - bottom);
     const scroll = Math.min(model.scroll ?? 0, maxScroll);
@@ -314,13 +324,28 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     if(!game){
       const host=room.hostId===web.user?.id,me=room.members.find(m=>m.id===web.user?.id);
       add('button','settings',(room.settings.brawlModeEnabled?'仙魔乱斗':'经典模式')+' · '+count+'人 · '+(room.settings.anonymousTeamVote?'匿名表决':'公开表决')+' · '+(room.settings.voiceChatEnabled?'语音房':'线下房'),10,y,w-20,28,{skin:'waiting-summary',fontSize:11,fontFace:'sans',detail:'房间设置'});y+=32;
-      add('label','ribbon','等待仙友入座 '+room.members.length+'/'+count,10,y,w-20,30,{fontSize:17,fontFace:'calligraphy'});y+=34;
+      add('label','ribbon',(room.acceptingNewMembers===false?'已暂停入房 ':'等待仙友入座 ')+room.members.length+'/'+count,10,y,w-20,30,{fontSize:17,fontFace:'calligraphy'});y+=34;
       const cols=count>=7?4:3,rows=Math.ceil(count/cols),gap=6,cellW=(w-24-(cols-1)*gap)/cols;
       const cellH=Math.min(96,Math.max(84,(availableH-176)/rows));
       const seatLeft=(i:number)=>12+i%cols*(cellW+gap)+(Math.floor(i/cols)===rows-1?(cols-(count%cols||cols))*(cellW+gap)/2:0);
-      for(let i=0;i<count;i++){const m=room.members.find(p=>p.seat===i+1);const sx=seatLeft(i),sy=y+Math.floor(i/cols)*cellH;add('seat',m?'member:'+m.id:'share',m?m.nickname+(m.id===web.user?.id?'（你）':''):'邀请仙友',sx,sy,cellW,cellH,{skin:'waiting-seat',fontFace:'system',weight:'400',fontSize:12,micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:m?.id===web.user?.id,online:m?.online,badge:m?.id===room.hostId?'房主':undefined,detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'分享邀请',image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false});if(m&&(m.id===web.user?.id||host)){
-          const self=m.id===web.user?.id;
-          add('button',self?'editMyProfile':'memberKick:'+m.id,self?'✎':'−',sx+cellW-28,sy,28,28,{skin:'waiting-edit-badge',fontSize:12});
+      const avatarSize=Math.min(42,Math.max(30,cellH-48));
+      for(let i=0;i<count;i++){
+        const m=room.members.find(p=>p.seat===i+1);
+        const sx=seatLeft(i),sy=y+Math.floor(i/cols)*cellH;
+        const self=!!m && m.id===web.user?.id;
+        add('seat',m?'member:'+m.id:'share',m?m.nickname:'邀请仙友',sx,sy,cellW,cellH,{
+          skin:'waiting-seat',fontFace:'system',weight:'400',fontSize:12,avatarSize,
+          micState:m?playerMicState(web,m.id):undefined,count:i+1,selected:!!m?.ready,selfPlayer:self,
+          online:m?.online,badge:m?.id===room.hostId?'房主':undefined,
+          detail:m?(m.online?m.ready?'✓ 已准备':'未准备':'暂时离线'):'分享邀请',
+          image:m?(m.avatarUrl??m.wechatAvatarUrl??'emblems/'+(m.avatar??'cards')+'.png'):undefined,disabled:false,
+        });
+        if(m && self){
+          // Name strip starts two pixels below the portrait. Extend its hit
+          // area downward only, keeping the portrait and mic independently usable.
+          add('hitbox','editMyProfile','修改我的昵称与头像',sx,sy+8+avatarSize,cellW,cellH-8-avatarSize,{skin:'waiting-name-edit'});
+        }else if(m && host){
+          add('button','memberKick:'+m.id,'−',sx+cellW-28,sy,28,28,{skin:'waiting-kick',fontSize:12});
         }
       }
       y+=rows*cellH+4;

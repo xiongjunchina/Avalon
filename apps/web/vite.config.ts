@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,7 @@ import { normalizeBasePath } from '../../packages/contracts/src/deployment-path.
 const base = normalizeBasePath(process.env.APP_BASE_PATH);
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)), base,
-  define: { __APP_BASE_PATH__: JSON.stringify(base) },
+  define: { __AVALON_VERSION__: JSON.stringify(version), __APP_BASE_PATH__: JSON.stringify(base) },
   plugins: [react(), {name: 'deployment-path', generateBundle() {
     this.emitFile({type: 'asset', fileName: 'base-path.txt', source: base});
   }}],

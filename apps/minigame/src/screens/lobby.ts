@@ -1,3 +1,4 @@
+import { joinInvitedRoom, type SwitchFrom } from '../../../../packages/contracts/src/room-join.js';
 import { defaultSettings, type Command, type RoomView, type Settings, type User } from '@avalon/contracts';
 import type { MiniGameApi } from '../net/api.js';
 import type { MiniGameRoomConnection } from '../net/socket.js';
@@ -24,8 +25,8 @@ export class LobbyController {
     this.room = room;
     return room;
   }
-  async join(key: string, password?:string, switchFrom?:{id:string;confirmed:boolean}): Promise<RoomView> {
-    const { room } = await this.api.request<{ room: RoomView }>('/rooms/join', { key: key.trim(), ...(password?{password}:{}), ...(switchFrom?{switchFrom}:{}) });
+  async join(key: string, password?:string, switchFrom?:SwitchFrom): Promise<RoomView> {
+    const { room } = await joinInvitedRoom(body => this.api.request('/rooms/join', body), key, password, switchFrom);
     this.room = room;
     return room;
   }
@@ -49,7 +50,6 @@ export class LobbyController {
   }
   ready(value: boolean) { return this.send('setReady', { ready: value }); }
   start() { return this.room?.hostId === this.user.id && this.send('startGame', {}); }
-  admission(value: boolean) { return this.room?.hostId === this.user.id && this.send('setAdmission', { acceptingNewMembers: value }); }
   updateSettings(settings: Settings) { return this.room?.hostId === this.user.id && this.send('updateSettings', settings); }
   kick(userId: string) { return this.room?.hostId === this.user.id && this.send('kickMember', { userId }); }
   leave() { return this.send('leaveRoom', {}); }
@@ -83,7 +83,6 @@ export function lobbyScreen(room: RoomView, user: User, status = ''): ScreenMode
       { id: 'settings', text: '房间玩法设置' },
       ...(room.phase==='waiting'?[{id:'roomPassword',text:room.hasPassword?'修改或关闭房间密码':'设置房间密码'}]:[]),
       { id: 'presets', text: '保存或应用玩法预设' },
-      { id: 'admission', text: room.acceptingNewMembers ? '关闭新玩家加入' : '允许新玩家加入' },
     ] : []),
     { id: 'share', text: '邀请微信好友' }, { id: 'friends', text: '邀请仙友入房' }, { id: 'chat', text: '房间聊天' },
     { id: 'web:open', text: '转到网页版' },

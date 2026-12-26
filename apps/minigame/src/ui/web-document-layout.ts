@@ -1,3 +1,4 @@
+import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import {ADMIN_QQ} from '../../../web/src/account-support.js';
 import { settlementText, adjustedVoteText, proposalNotice } from '@avalon/contracts';
 import {drillSeatPosition} from '@avalon/game-core';
@@ -1108,13 +1109,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         const first=members.find(row=>row.id==='member:'+selfId)??members[0];
         if(first){const status=txt(first.id,first.text,y+4,12.5,{tone:'muted',lineHeight:20},x+4,w-8);y+=status.height+16;}
         groupTitle('play','准备与开局');drawActions(rows.filter(row=>['ready','start'].includes(row.id)),2,true);
-        const management=rows.filter(row=>['settings','roomPassword','presets','admission'].includes(row.id));
+        const management=rows.filter(row=>['settings','roomPassword','presets'].includes(row.id));
         if(management.length){groupTitle('settings','房间管理');drawActions(management);}
         const social=rows.filter(row=>['share','friends','chat','web:open','practice'].includes(row.id));
         if(social.length){groupTitle('social','邀请与沟通');drawActions(social);}
         const others=members.filter(row=>row!==first);
         if(others.length){groupTitle('members',source?.room?.hostId===selfId?'房内仙友 · 点选管理':'房内仙友');drawActions(others,1);}
-        const known=new Set([...members.map(row=>row.id),'ready','start','settings','roomPassword','presets','admission','share','friends','chat','web:open','practice','leave']);
+        const known=new Set([...members.map(row=>row.id),'ready','start','settings','roomPassword','presets','share','friends','chat','web:open','practice','leave']);
         const extra=rows.filter(row=>!known.has(row.id));if(extra.length){groupTitle('other','其他操作');drawActions(extra,1);}
         const leave=rows.filter(row=>row.id==='leave');if(leave.length){groupTitle('leave','离开当前房间');drawActions(leave,1,false,'red');}
       }else for(const row of rows){
@@ -1137,7 +1138,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const user=doc.user!,nameSpace=w-90,nameWidth=Math.min(nameSpace,Math.max(48,measure(user.nickname,22,'system','400')+4)),nameLines=wrapText(user.nickname,nameSpace,t=>measure(t,22,'system','400')),codeBelow=nameWidth+120>nameSpace,profileExtra=(nameLines.length-1)*30+(codeBelow?30:0);
       panel('account-profile',y,126+profileExtra,'account-profile');
       button('back','返回原页面',y+4,{skin:'nav-back'},x+5,44,44);
-      txt('account-kicker','我的取经手记',y+13,16,{tone:'gold',weight:'700',lineHeight:26},x+53,w-155);
+      const titleSpace=w-155, titleSize=Math.min(16,Math.floor((titleSpace-48)/6));
+      const titleW=Math.min(titleSpace-48,Math.ceil(measure('我的取经手记',titleSize,'sans','700'))+2);
+      txt('account-kicker','我的取经手记',y+13,titleSize,{tone:'gold',weight:'700',lineHeight:26,lines:['我的取经手记']},x+53,titleW);
+      const version=model.web!.clientVersion??buildLabel;
+      const versionW=Math.min(106,titleSpace-titleW-4);
+      const lines=measure(version,11,'sans','400')+4>versionW?version.split(' · '):[version];
+      button('copyVersion',version,y+4,{skin:'account-version',fontSize:11,tone:'muted',lines},x+57+titleW,versionW,44);
       button('switch','🚪 更换身份',y+9,{skin:'pill',fontSize:12},x+w-98,88,34);
       add('portrait','account-avatar',user.nickname,x+12,y+54,56,56,{skin:'avatar',image:user.avatarUrl??user.wechatAvatarUrl??'emblems/'+(user.avatar??'leaf')+'.png'});
       add('label','account-name',user.nickname,x+78,y+52,nameWidth,nameLines.length*30,{skin:'text',fontSize:22,fontFace:'system',weight:'400',lines:nameLines,lineHeight:30,align:'left'});
@@ -1154,7 +1161,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const tabs=[['stats','我的战绩'],['history','历史对局'],['favorites','我的收藏'],['presets','常用设置']];
       panel('account-tab-frame',y,56,'tabs');tabs.forEach(([id,text],i)=>button('page:'+id,text!,y+4,{skin:'account-tab',selected:id===doc.activeTab,fontSize:14},x+4+i*(w-8)/4,(w-8)/4,48));y+=70;
       if(doc.kind==='presets') {
-        const hint=txt('preset-hint','最多 10 个；同名保存会更新原预设。只保存玩法，不包含房间、成员或接纳开关。',y,14,{lineHeight:25.2});y+=hint.height+20;
+        const hint=txt('preset-hint','最多 10 个；同名保存会更新原预设。只保存玩法，不包含房间和成员。',y,14,{lineHeight:25.2});y+=hint.height+20;
         button('preset:new',doc.roomPreset?'保存当前房间为预设':'新建常用设置',y,{skin:'pill',fontSize:14},x,w,46);y+=74;
         for(const preset of doc.presets??[]){
           const card=panel('preset:'+preset.id,y,1,'preset-card');const title=txt('preset-name:'+preset.id,preset.name,y+19,22,{fontFace:'display'},x+21,w-42);

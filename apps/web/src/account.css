@@ -365,3 +365,10 @@
   grid-column:1/-1; color:#392013; font:400 12px/1.5 var(--mono);
   user-select:all; overflow-wrap:anywhere; letter-spacing:0;
 }
+
+.account-flow .account-topline button.account-version {
+  font: 500 11px/1.3 var(--sans); color: #78552d; white-space: nowrap;
+  min-width: 44px; min-height: 44px; width: auto; padding: 0 4px;
+  border: 0; box-shadow: none; background: none; text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

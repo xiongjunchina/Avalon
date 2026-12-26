@@ -98,7 +98,7 @@ export function PresetsPanel({currentSettings,disabled=false,canApply=false,onAp
   async function run(action:()=>Promise<void>) {setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(describe(e));}finally{setBusy(false);}}
   return <div className="presets">
     {inAccount&&<div className="account-section-heading"><h2>常用设置</h2><p>把喜欢的玩法存好，下次开房直接应用。</p></div>}
-    <p className="hint">最多 10 个；同名保存会更新原预设。只保存玩法，不包含房间、成员或接纳开关。</p>
+    <p className="hint">最多 10 个；同名保存会更新原预设。只保存玩法，不包含房间和成员。</p>
     {error&&!editorOpen&&<p role="alert" className="error">{error}<button className="secondary" onClick={()=>setRetry(n=>n+1)}>重新读取预设</button></p>}
     {notice&&<p className="notice" role="status">{notice}</p>}
     <button type="button" className="secondary preset-new-button" disabled={locked} onClick={()=>{setName('');setSettings(defaultSettings);setError('');setEditorOpen(true);}}>{currentSettings?'保存当前房间为预设':'新建常用设置'}</button>

@@ -248,6 +248,11 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     : n.tone === 'blue' ? theme.blue : n.tone === 'muted' ? theme.muted
     : heading ? theme.heading : n.tone === 'gold' ? theme.goldInk : theme.text;
   const write=(value:string,x:number,y:number,w:number,size=n.fontSize??13,align:CanvasTextAlign=n.align??'center',font=family,weight=n.weight??'400',c=color)=>text(ctx,value,x,y,w,size,c,align,font,weight,n.letterSpacing??0);
+  if(n.skin==='account-version'){
+    const lines=n.lines??[n.text];
+    lines.forEach((line,i)=>write(line,cx,cy+14*(i-(lines.length-1)/2),n.width-2,11,'center',sans));
+    return;
+  }
   const setupSurface=model.web?.page==='setup';
   if(setupSurface&&n.id==='setup-title')fill(ctx,n,'#fefcf5f5',8,'transparent');
   if(setupSurface&&['setup-roster-note','setup-roster-bonus'].includes(n.id))fill(ctx,n,'#fefcf5ed',8,'transparent');
@@ -728,7 +733,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     fill(ctx,{...n,x:tx,y:n.y+83,width:109,height:20},'#e5b96426',6,theme.rule);write('🔍 点击赏析高清大图',tx+6,n.y+93,97,10,'left',sans,'400',theme.goldInk);return;
   }
   if(n.skin==='waiting-seat') {
-    const d=Math.min(42,Math.max(30,n.height-48)),py=n.y+8;
+    const d=n.avatarSize!,py=n.y+8;
     if(n.micState==='speaking'){
       const t=(model.web?.animationTime??0)/220;
       const pulse1=1+0.5*(1+Math.sin(t));
@@ -743,13 +748,20 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     if(n.badge){const bw=Math.min(n.width-4,44);fill(ctx,{...n,x:cx-bw/2,y:n.y,width:bw,height:14},n.badge==='房主'?theme.gold:theme.redWash,7,theme.border);write(n.badge,cx,n.y+7,bw-4,9,'center',sans,'700',theme.text);}
     if(n.micState)drawSeatMicBadge(ctx,cx+d/2-11,py+d-12,n.micState);
     if(n.image)fill(ctx,{...n,x:n.x+2,y:py+d+2,width:n.width-4,height:18},'#fefcf5ed',8,'transparent');
-    write(n.text,cx,py+d+11,n.width-4,12,'center',systemSans,'400',n.selfPlayer?theme.blue:theme.text);
+    if(n.selfPlayer){
+      const labelY=py+d+11;
+      const nameW=Math.min(n.width-24,measureWebText(n.text,12,'system','400')+1);
+      write(n.text,cx-8,labelY,nameW,12,'center',systemSans,'400',theme.blue);
+      const px=cx+nameW/2+1;
+      ctx.save();ctx.translate(px,labelY-5);ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.strokeStyle=theme.blue;
+      ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(1,7);ctx.lineTo(7.5,.5);ctx.lineTo(10,3);
+      ctx.lineTo(3,9.5);ctx.closePath();ctx.moveTo(6,2);ctx.lineTo(8.5,4.5);ctx.stroke();ctx.restore();
+    }else write(n.text,cx,py+d+11,n.width-4,12,'center',systemSans,'400',theme.text);
     write(n.detail??'',cx,py+d+28,n.width-4,11,'center',sans,'400',n.selected?theme.success:theme.muted);return;
   }
-  if(n.skin==='waiting-edit-badge'){
+  if(n.skin==='waiting-kick'){
     ctx.save();shadow(ctx,theme.shadow,6,2);circle(ctx,cx,cy,10,'#fefcf5','#b45309');ctx.restore();
-    const remove=n.id.startsWith('memberKick:');
-    write(n.text,cx,cy+.5,18,remove?16:12,'center',systemSans,'700',remove?theme.danger:'#78350f');return;
+    write(n.text,cx,cy+.5,18,16,'center',systemSans,'700',theme.danger);return;
   }
   if(n.skin==='waiting-offline'){fill(ctx,n,theme.background,16,theme.rule);write(n.text,cx,cy,n.width-8,11,'center',sans,'400',theme.muted);return;}
   if(n.skin==='dealing-title'){write(n.text,cx,cy,n.width,n.fontSize??24,'center',calligraphy,'700',theme.heading);return;}
@@ -937,6 +949,10 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   }
   if(n.skin==='direct-quick'){fill(ctx,n,'#fffcf5',18,'#d6c19a');write(n.text,cx,cy,n.width-16,12,'center',sans,'400',theme.goldInk);return;}
   if(n.skin==='home-duel'){const img=artwork?.get(n.image!);if(img?.width&&img.height)drawHomeArtwork(ctx,img as CanvasImageSource & {width:number;height:number},n.x,n.y,n.width,n.height);return;}
+  if(n.skin==='home-version'){
+    ctx.save();shadow(ctx,'#291703',3,1);
+    text(ctx,n.text,n.x+n.width,cy,n.width,10,'#ffedc7','right',sans,'400');ctx.restore();return;
+  }
   if(n.skin==='home-copy'){ctx.save();const heading=n.id==='home-headline',promotion=n.id==='home-promotion';shadow(ctx,promotion?'#3b2a12':'#fff1c7',heading?6:4,1);const lines=n.text.split('\n'),lh=n.height/lines.length;lines.forEach((line,i)=>{if(!promotion)outlinedText(ctx,line,cx,n.y+lh*(i+.5),n.width,n.fontSize??13,heading?'#40190e':'#241208',heading?calligraphy:homeInterface);else text(ctx,line,cx,n.y+lh*(i+.5),n.width,n.fontSize??13,'#ffe7b2','center',homeInterface,'400',0,true);});ctx.restore();return;}
   if(n.skin==='art-image') {image(n.image,n.x,n.y,n.width,n.height);return;}
   if(n.skin==='expedition'){fill(ctx,{...n,selected:true},gradient(ctx,n,paper,180),18,theme.border);return;}
@@ -1054,6 +1070,7 @@ export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};
 }
 function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel, viewportWidth:number, artwork?: Artwork) {
+  if(n.skin==='waiting-name-edit')return;
   if(n.skin==='clear-input'){
     text(ctx,'×',n.x+n.width/2,n.y+n.height/2,n.width,22,'#885011');return;
   }
@@ -1401,7 +1418,7 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.
   // Reverse paint order so a toast or fixed dock owns the tap instead of a covered seat.
   if(model.web!.document)return [...layout.nodes.filter(n=>!n.disabled&&['button','choice','tab'].includes(n.kind)&&n.y+n.height>(n.clipTop??v.top)&&n.y<(n.clipBottom??v.height-v.bottom)).reverse().sort((a,b)=>Number(Boolean(b.fixed))-Number(Boolean(a.fixed))),...layout.nodes.filter(n=>n.kind==='hitbox')].map(n=>navigationHitArea(n,v));
-  const hitPriority=(n:WebNode)=>n.id==='dismiss:invitation'?3:['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:n.skin==='waiting-edit-badge'?0.5:0;
+  const hitPriority=(n:WebNode)=>n.id==='dismiss:invitation'?3:['notice','error','announcement','invitation'].includes(n.id)?2:n.fixed?1:n.skin==='waiting-kick'||n.skin==='waiting-name-edit'?0.5:0;
   return [...layout.nodes].sort((a, b) => hitPriority(b) - hitPriority(a) || Number(b.skin==='orbit-metadata-hitbox')-Number(a.skin==='orbit-metadata-hitbox'))
     .filter(node => !node.disabled && !['label', 'panel', 'altar', 'metric'].includes(node.kind)
       && node.y + node.height > (node.clipTop ?? v.top) && node.y < (node.clipBottom ?? v.height - v.bottom)).map(n=>navigationHitArea(n,v));

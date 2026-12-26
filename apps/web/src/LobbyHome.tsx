@@ -1,3 +1,4 @@
+import {webVersion} from '../../../packages/contracts/src/build-version';
 import type { ReactNode } from 'react';
 import type { User } from '@avalon/contracts';
 import { Emblem, PlayerAvatar } from './Heraldry';
@@ -137,6 +138,7 @@ export function LobbyHome({
           onClick={user ? onLogout : onSignIn}>{user ? '🚪 退出登录' : '登录 / 注册'}</button>
       </nav>
       {freeAccess && <p className="lobby-free-access-note">公测盛典 · 全特权限时免费畅玩中</p>}
+      <small className="home-version">{webVersion}</small>
     </footer>
   </div>;
 }

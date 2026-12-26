@@ -25,11 +25,11 @@ test('host and member actions create versioned commands', () => {
   lobby.setConnection({ send: (command: unknown) => { sent.push(command); return true; } } as any);
   assert.equal(lobby.ready(true), true);
   assert.equal(lobby.start(), true);
-  assert.equal(lobby.admission(false), true);
+  assert.ok(!lobbyScreen(room, lobby.user).rows.some(row=>row.id==='admission'));
   assert.equal(lobby.updateSettings({ ...defaultSettings, playerCount: 7 }), true);
   assert.equal(lobby.kick('33333333-3333-4333-8333-333333333333'), true);
   assert.equal(lobby.leave(), true);
-  assert.deepEqual(sent.map((command: any) => command.type), ['setReady', 'startGame', 'setAdmission', 'updateSettings', 'kickMember', 'leaveRoom']);
+  assert.deepEqual(sent.map((command: any) => command.type), ['setReady', 'startGame', 'updateSettings', 'kickMember', 'leaveRoom']);
   assert.ok(sent.every((command: any) => command.expectedVersion === 3 && /^[0-9a-f-]{36}$/.test(command.commandId)));
 });
 

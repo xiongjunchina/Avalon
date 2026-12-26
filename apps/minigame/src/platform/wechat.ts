@@ -73,6 +73,7 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   onHide(callback: () => void): void;
   onShareAppMessage?(callback: () => { title: string; query?: string }): void;
   shareAppMessage?(options: { title: string; query: string }): void;
+  getAccountInfoSync?(): { miniProgram?: { envVersion?: string } };
   getLaunchOptionsSync?(): { query?: { invite?: string } };
   vibrateShort?(options?: { type?: 'light' | 'medium' | 'heavy'; success?(): void; fail?(): void }): void;
   setPreferredFramesPerSecond?(fps:number):void;

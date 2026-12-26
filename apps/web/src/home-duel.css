@@ -49,7 +49,7 @@ main.app-shell.is-home-viewport::before { background: none; }
   text-shadow: 0 1px 2px #fff5d9, 0 0 4px #fff5d9;
 }
 .home-duel-screen .mp-home-footer {
-  grid-row: 5; width: 100%; max-width: 550px; margin: 12px auto 0;
+  position: relative; grid-row: 5; width: 100%; max-width: 550px; margin: 12px auto 0;
   padding: 0 !important; gap: 10px !important;
 }
 .home-duel-screen .lobby-game-mode-switch,
@@ -189,6 +189,15 @@ main.app-shell.is-home-viewport::before { background: none; }
   font: 650 10px/1.3 var(--display); text-align: center; letter-spacing: 0;
   color: #ffe7b2; background: transparent; border: 0; box-shadow: none;
   text-shadow: 0 1px 2px #3b2a12;
+}
+.home-duel-screen .home-version {
+  position: absolute; right: 0; bottom: 0; pointer-events: none;
+  color: #ffedc7; text-shadow: 0 1px 3px #291703, 0 0 2px #291703;
+  font: 500 10px/13px var(--sans); white-space: nowrap;
+}
+.home-duel-screen .mp-home-footer:not(.has-promotion) .home-version { bottom: -7px; }
+@media (max-width: 355px) {
+  .home-duel-screen .home-version { font-size: 9px; }
 }
 .home-duel-screen .lobby-invite-hint {
   margin: 0; padding: 0 6px; background: transparent;

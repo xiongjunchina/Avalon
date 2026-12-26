@@ -402,7 +402,7 @@ export const webGuideRules = [
   },
   {
     "heading": false,
-    "text": "等待时房主可锁房；开局后锁定席位。"
+    "text": "等待时房主可移出成员，开局后锁定席位。"
   },
   {
     "heading": false,

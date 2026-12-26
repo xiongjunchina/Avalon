@@ -84,12 +84,12 @@ test('score-card paints win-rate percentage without truncating bold digits', () 
   assert.ok(!painted.some(t => t.includes('…')));
 });
 
-test('waiting room exposes self profile edit badge and self card button; ready reminder covers non-full rooms at 3s', () => {
+test('waiting room exposes self nickname edit strip and self card button; ready reminder covers non-full rooms at 3s', () => {
   const { room, user } = parityFixture('waiting', 9);
   const waitingRoom = { ...room, game: undefined, phase: 'waiting' as const, members: room.members.map((m, i) => ({ ...m, ready: i !== 0 })) };
   const layout = layoutWebScreen(lobbyScreen(waitingRoom, user, '已连接'), phone393);
-  const editBadge = layout.nodes.find(n => n.id === 'editMyProfile');
-  assert.ok(editBadge && editBadge.skin === 'waiting-edit-badge');
+  const editStrip = layout.nodes.find(n => n.id === 'editMyProfile');
+  assert.ok(editStrip && editStrip.skin === 'waiting-name-edit');
   const selfCard = publicPlayerCardScreen({ member: waitingRoom.members[0]!, selfId: user.id, isHost: true, canKick: false, inGame: false }, lobbyScreen(waitingRoom, user));
   const otherCard = publicPlayerCardScreen({ member: waitingRoom.members[1]!, selfId: user.id, isHost: false, canKick: true, inGame: false }, lobbyScreen(waitingRoom, user));
   assert.ok(selfCard.rows.some(r => r.id === 'editMyProfile'));

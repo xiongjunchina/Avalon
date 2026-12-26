@@ -23,7 +23,7 @@ async function bundleMain(realPaint=false){
       }
     };
   `;
-  const bundle=await build({stdin:{contents:source+'\n;'+testEntry,resolveDir:new URL('.',root).pathname,sourcefile:'main.ts',loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',define:{__MINIGAME_API_BASE_URL__:'"https://fixture.invalid"',__MINIGAME_PERF_HUD__:'false'},plugins:realPaint?[]:[{name:'paint-only',setup(b){b.onResolve({filter:/ui\/widgets\.js$/},()=>({path:'paint-only',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const hitTest=()=>undefined;export const renderScreen=(model)=>{globalThis.__painted=model;return []};',loader:'js'}));}}]});
+  const bundle=await build({stdin:{contents:source+'\n;'+testEntry,resolveDir:new URL('.',root).pathname,sourcefile:'main.ts',loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',logLevel:'silent',define:{__AVALON_VERSION__:'"9.8.7"',__MINIGAME_API_BASE_URL__:'"https://fixture.invalid"',__MINIGAME_PERF_HUD__:'false'},plugins:realPaint?[]:[{name:'paint-only',setup(b){b.onResolve({filter:/ui\/widgets\.js$/},()=>({path:'paint-only',namespace:'fixture'}));b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const hitTest=()=>undefined;export const renderScreen=(model)=>{globalThis.__painted=model;return []};',loader:'js'}));}}]});
   return bundle.outputFiles[0].text;
 }
 function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing=false,hasPassphrase=false,mustChangePassphrase=false}:{automatic?:boolean;newlyCreated?:boolean;invite?:string;existing?:boolean;hasPassphrase?:boolean;mustChangePassphrase?:boolean}={}){
@@ -37,7 +37,7 @@ function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing
   const ctx=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,measureText:(text:string)=>({width:text.length*8})} as any,{get:(target,key)=>key in target?target[key]:()=>{}});
   const runtime:any={createCanvas:()=>({getContext:()=>ctx}),getSystemInfoSync:()=>({screenWidth:393,screenHeight:844,pixelRatio:1,safeArea:{top:44,bottom:810}}),
     getStorageSync:(k:string)=>stored.get(k),setStorageSync:(k:string,v:unknown)=>stored.set(k,v),removeStorageSync:(k:string)=>stored.delete(k),
-    getLaunchOptionsSync:()=>({query:{invite}}),onShow(fn:any){runtime.show=fn;},onHide(fn:any){runtime.hide=fn;},onShareAppMessage(){},
+    getAccountInfoSync:()=>({miniProgram:{envVersion:'trial'}}),getLaunchOptionsSync:()=>({query:{invite}}),onShow(fn:any){runtime.show=fn;},onHide(fn:any){runtime.hide=fn;},onShareAppMessage(){},
     showKeyboard(){},hideKeyboard(){},onKeyboardConfirm(fn:typeof confirm){confirm=fn;},offKeyboardConfirm(){confirm=undefined;},
     connectSocket:()=>({onOpen(){},onMessage(){},onClose(){},onError(){},close(){},send(){}}),
     request(o:any){const path=new URL(o.url).pathname;calls.push({path,data:o.data});let data:unknown;
@@ -189,6 +189,34 @@ test('WeChat cold card wins over resume, warm repeat after creating a new room a
   assert.equal(joins().length,2);
 });
 
+test('a stale seat is refreshed once, and a lost success response recovers without leaving again',async()=>{
+  const source=await bundleMain();
+  for (const lost of [false,true]) {
+    const f=fixture(source,{existing:true});
+    await f.settle();
+    const real=f.runtime.request.bind(f.runtime);
+    const actual={...f.old,id:'00000000-0000-4000-8000-000000000005',code:'555555',inviteKey:lost?'new-key':'stale'};
+    let attempts=0;
+    f.runtime.request=(o:any)=>{
+      const path=new URL(o.url).pathname;
+      if(path.endsWith('/me'))return o.success({statusCode:200,data:{user:{id:f.old.viewerId},roomId:actual.id}});
+      if(path.endsWith('/rooms/'+actual.id))return o.success({statusCode:200,data:{room:actual}});
+      if(path.endsWith('/rooms/join')){
+        if(++attempts===1){
+          if(lost)return o.fail({errMsg:'request:fail timeout'});
+          return o.success({statusCode:409,data:{error:'ALREADY_IN_ROOM'}});
+        }
+        assert.equal(o.data.switchFrom.id,actual.id);
+        assert.equal(o.data.switchFrom.confirmed,false);
+      }
+      return real(o);
+    };
+    f.runtime.hide();f.runtime.show({query:{invite:'new-key'}});await f.settle();
+    assert.equal(f.app.room.inviteKey,'new-key');
+    assert.equal(attempts,lost?1:2);
+  }
+});
+
 test('another occupied room offers one explicit switch and cancel keeps the original seat',async()=>{
   const f=fixture(await bundleMain(),{existing:true});
   await f.settle();
@@ -254,6 +282,9 @@ test('room copy actions report native result, separate the invite URL and copy o
   assert.match(writes[2]!,/^https:.*old-key/);assert.equal(writes[3],'378266375');
   const feedback=()=>f.app.model().rows.find((r:any)=>['error','notice'].includes(r.id))?.text;
   assert.match(feedback(),/管理员 QQ已复制/);
+  await f.app.select('copyVersion');
+  assert.equal(writes[4],'嘻游 · 谁是真悟空 微信小游戏 v9.8.7 · 体验版');
+  assert.match(feedback(),/版本信息已复制/);
   f.runtime.setClipboardData=({fail}:any)=>fail();await f.app.select('copyRoom');
   assert.match(feedback(),/复制失败/);
 });

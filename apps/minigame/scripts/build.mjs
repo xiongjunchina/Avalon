@@ -16,7 +16,14 @@ async function bytesIn(dir) {
   return total;
 }
 
+export const defaultVersion = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')).version;
+export function checkedVersion(value) {
+  if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) throw new Error('VERSION_MUST_BE_X_Y_Z');
+  return value;
+}
+
 export async function buildMiniGame({
+  version = defaultVersion,
   outDir = join(repoRoot, 'dist', 'minigame'),
   appId = process.env.WECHAT_MINIGAME_APP_ID,
   apiBaseUrl = process.env.WECHAT_MINIGAME_API_BASE_URL || DEFAULT_API_BASE_URL,
@@ -24,6 +31,7 @@ export async function buildMiniGame({
   perfHud = process.env.WECHAT_MINIGAME_PERF_HUD === 'true',
   maxBytes = 4 * 1024 * 1024,
 } = {}) {
+  checkedVersion(version);
   const serviceUrl = normalizeServiceUrl(apiBaseUrl);
   const project = JSON.parse(await readFile(join(minigameRoot, 'project.config.json'), 'utf8'));
   const selectedAppId = appId || project.appid;
@@ -35,7 +43,7 @@ export async function buildMiniGame({
     platform: 'neutral',
     format: 'cjs',
     target: 'es2020',
-    define: { __MINIGAME_PERF_HUD__: JSON.stringify(perfHud), __MINIGAME_API_BASE_URL__: JSON.stringify(serviceUrl), __APP_BASE_PATH__: JSON.stringify(new URL(serviceUrl).pathname.replace(/\/?$/, '/')), __MINIGAME_VOICE_ENABLED__: JSON.stringify(voiceEnabled) },
+    define: { __AVALON_VERSION__: JSON.stringify(version), __MINIGAME_PERF_HUD__: JSON.stringify(perfHud), __MINIGAME_API_BASE_URL__: JSON.stringify(serviceUrl), __APP_BASE_PATH__: JSON.stringify(new URL(serviceUrl).pathname.replace(/\/?$/, '/')), __MINIGAME_VOICE_ENABLED__: JSON.stringify(voiceEnabled) },
     minify: true,
     outfile: join(outDir, 'bundle.js'),
   });
@@ -86,7 +94,7 @@ export async function buildMiniGame({
   for(const name of ['sans500.ttf','sans500-OFL.txt','sans600.ttf','sans600-OFL.txt','homeInterface.ttf','display.ttf','display-OFL.txt'])await rm(join(fontRoot,name),{force:true});
   for(const name of await readdir(join(minigameRoot,'assets/web-fonts')))if(/^sans700/.test(name))await copyFile(join(minigameRoot,'assets/web-fonts',name),join(fontRoot,name));
   const fontSize=await bytesIn(fontRoot);if(fontSize>4*1024*1024)throw Error('FONT_PACKAGE_TOO_LARGE');
-  return { outDir, size:size+hdSize+fontSize, appId: selectedAppId, apiBaseUrl:serviceUrl, voiceEnabled, perfHud };
+  return { outDir, version, size:size+hdSize+fontSize, appId: selectedAppId, apiBaseUrl:serviceUrl, voiceEnabled, perfHud };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

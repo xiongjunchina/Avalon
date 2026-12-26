@@ -210,7 +210,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     if(!bearer)reply.clearCookie('avalon_session',{path:'/'});
     return {ok:true};
   });
-  app.get('/api/health',async()=>{await store.health();return {status:'ok',storage:'postgresql',stage:6,contentSafetyEnabled:safety.enabled};});
+  app.get('/api/health',async()=>{await store.health();return {status:'ok',storage:'postgresql',stage:6,roomSwitch:'atomic-v1',contentSafetyEnabled:safety.enabled};});
   app.get<{Params:{token:string}}>('/api/content-safety/media/:token',async(req,reply)=>{
     const media=await safety.media(req.params.token);if(!media)return reply.code(404).send({error:'NOT_FOUND'});
     return reply.type(media.mime).send(media.data);

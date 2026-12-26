@@ -13,7 +13,9 @@ import { forLegacyWechatEngine } from './legacy-engine.js';
 test('builds an importable project without server or admin secrets', async t => {
   const outDir = await mkdtemp(join(tmpdir(), 'avalon-minigame-'));
   t.after(() => rm(outDir, { recursive: true, force: true }));
-  await buildMiniGame({ outDir, appId: 'wx1111111111111111' });
+  const result=await buildMiniGame({ outDir, appId: 'wx1111111111111111', version:'7.8.91' });
+  assert.equal(result.version,'7.8.91');
+  await assert.rejects(buildMiniGame({outDir,version:'7bad'}),/VERSION_MUST_BE_X_Y_Z/);
   for(const dir of ['scenes','avatars','roles'])for(const name of await readdir('apps/minigame/assets/compatible/'+dir)){if(!name.endsWith('.jpg')&&name!=='pantao-table-perspective.png')continue;const expected=dir==='scenes'&&['dawn.jpg','pavilion.jpg','sword.jpg'].includes(name)?'gate.jpg':name;if(expected!==name){assert.deepEqual(await readFile('apps/minigame/assets/compatible/scenes/'+name),await readFile('apps/minigame/assets/compatible/scenes/gate.jpg'),'deduplicated scene '+name+' must match gate.jpg');continue;}assert.deepEqual(await readFile(join(outDir,'art',dir,name)),await readFile('apps/minigame/assets/compatible/'+dir+'/'+name),'packaged compatible asset '+name);}
   assert.ok(!(await readdir(join(outDir,'art/scenes'))).some(name=>name.startsWith('pantao-table-portrait.')),'retired portrait artwork must not remain in the native package');
   const entries = await readdir(outDir);
@@ -21,6 +23,7 @@ test('builds an importable project without server or admin secrets', async t => 
   const config = JSON.parse(await readFile(join(outDir, 'project.config.json'), 'utf8'));
   assert.equal(config.appid, 'wx1111111111111111');
   const bundle = await readFile(join(outDir, 'bundle.js'), 'utf8');
+  assert.ok(bundle.includes('7.8.91') && !bundle.includes('__AVALON_VERSION__'));
   assert.doesNotMatch(bundle, /WECHAT_MINIGAME_APP_SECRET|ADMIN_KEY|server-only-secret/);
   const art = await readdir(join(outDir, 'art'));
   assert.ok(art.includes('fonts'));
@@ -42,6 +45,7 @@ test('default build uses the registered Mini Game AppID rather than tourist mode
   const outDir = await mkdtemp(join(tmpdir(), 'avalon-minigame-appid-'));
   t.after(() => rm(outDir, { recursive: true, force: true }));
   const result = await buildMiniGame({ outDir });
+  assert.equal(result.version,JSON.parse(await readFile('package.json','utf8')).version);
   assert.equal(result.apiBaseUrl, 'https://game.ccnepower.com/avalon');
   assert.equal(result.voiceEnabled, true);
   assert.ok(JSON.parse(await readFile(join(outDir,'game.json'),'utf8')).permission?.['scope.record']);

@@ -1,3 +1,4 @@
+import {joinInvitedRoom} from '../../../packages/contracts/src/room-join';
 import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
 import {finishField,usePrivateDraft} from './field-editing';
@@ -707,7 +708,9 @@ function App() {
     const expected = currentUserRef.current?.id;
     if (!expected || checkingIdentityRef.current) return;
     let data:{room:RoomView};
-    try { data=await api<{room:RoomView}>('/rooms/join',{key:value,...(password?{password}:{}),switchFrom:source?{id:source.id,confirmed:true}:undefined}); }
+    try {
+      data=await joinInvitedRoom(body=>api('/rooms/join',body),value,password,source?{id:source.id,confirmed:true}:undefined);
+    }
     catch(err){if(err instanceof Error && ['ROOM_PASSWORD_REQUIRED','ROOM_PASSWORD_INVALID'].includes(err.message)){if(!source){setKey(value);setJoinOpen(true);}setJoinNeedsPassword(true);setError(err.message==='ROOM_PASSWORD_INVALID'?'房间密码不正确，请重新输入。':'请输入房间密码。');return;}throw err;}
     if (currentUserRef.current?.id !== expected) return;
     if (data.room.viewerId !== expected) { pauseForAccountConflict(); return; }
@@ -1343,7 +1346,7 @@ function App() {
                 <div className="scheme3-ink-ribbon">
                   <span className="ink-ribbon-ornament" aria-hidden="true">〰</span>
                   <p className="ink-ribbon-text">
-                    等待仙友入座 <strong>{room.members.length}/{room.settings.playerCount}</strong>
+                    {room.acceptingNewMembers === false ? '已暂停入房' : '等待仙友入座'} <strong>{room.members.length}/{room.settings.playerCount}</strong>
                   </p>
                   <span className="ink-ribbon-ornament" aria-hidden="true">〰</span>
                 </div>
@@ -1372,6 +1375,7 @@ function App() {
                       tabIndex={0}
                       aria-label={m ? `${i + 1}号 ${m.nickname}，查看仙友名片` : `${i + 1}号空位，复制邀请链接`}
                       onKeyDown={e => {
+                        if (e.target !== e.currentTarget) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           if (m) setSelectedMemberId(m.id);
@@ -1434,18 +1438,6 @@ function App() {
                             fallbackKind="cards"
                           />
                         </div>
-                        {m?.id === user.id && (
-                          <button type="button" className="seat-avatar-edit-badge"
-                            aria-label="修改我的昵称与头像" title="修改昵称与头像"
-                            onClick={e => {
-                              e.stopPropagation();
-                              setProfileEditorOpen(true);
-                            }}>
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="m15 4 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
-                            </svg>
-                          </button>
-                        )}
                         {m && (
                           <SeatMicBadge
                             playerId={m.id}
@@ -1457,15 +1449,21 @@ function App() {
                         )}
                         <span className="seat-num-badge">{i + 1}</span>
                       </div>
-                      <strong className="seat-card-name" title={m ? `${i + 1}号 ${m.nickname}${m.id === user.id ? '（你）' : ''}` : '邀请好友'}>
-                        {m
-                          ? `${m.nickname}${
-                              room.members.filter(x => x.nickname === m.nickname).length > 1
-                                ? ` #${m.playerCode ? m.playerCode.slice(-4) : m.id.slice(0, 4)}`
-                                : ''
-                            }${m.id === user.id ? '（你）' : ''}`
-                          : '邀请好友'}
-                      </strong>
+                      {m?.id === user.id ? (
+                        <button type="button" className="seat-card-name seat-name-edit"
+                          aria-label="修改我的昵称与头像" title={m.nickname+'（你） · 修改昵称与头像'}
+                          onClick={e => { e.stopPropagation(); setProfileEditorOpen(true); }}>
+                          <span>{m.nickname}</span>
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="m15 4 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z" />
+                          </svg>
+                        </button>
+                      ) : (
+                        <strong className="seat-card-name" title={m ? `${i + 1}号 ${m.nickname}` : '邀请好友'}>
+                          {m ? m.nickname + (room.members.filter(x => x.nickname === m.nickname).length > 1
+                            ? ' #'+(m.playerCode?.slice(-4) ?? m.id.slice(0, 4)) : '') : '邀请好友'}
+                        </strong>
+                      )}
                       <div className="seat-card-bottom">
                         {m ? (
                           <>
@@ -1709,24 +1707,9 @@ function App() {
                     {room.phase !== 'waiting'
                       ? '对局进行中设置已锁定，结束后返回等待区可调整。'
                       : host
-                        ? '修改玩法设置会清除准备状态，接纳开关不会。'
+                        ? '修改玩法设置会清除准备状态。'
                         : '由房主调整，所有玩家实时同步。'}
                   </p>
-                  <div className="check">
-                    <Label.Root htmlFor="admission">允许新成员加入</Label.Root>
-                    <input
-                      id="admission"
-                      type="checkbox"
-                      disabled={!host || disabled || room.phase !== 'waiting'}
-                      checked={room.acceptingNewMembers}
-                      onChange={e =>
-                        command({
-                          type: 'setAdmission',
-                          payload: { acceptingNewMembers: e.target.checked },
-                        })
-                      }
-                    />
-                  </div>
                   <fieldset disabled={!host || disabled || room.phase !== 'waiting'}>
                     <legend className="sr-only">房间规则设置</legend>
                     <SettingsFields settings={settings!} onChange={updateSettings} gameStarted={room.phase !== 'waiting'} />

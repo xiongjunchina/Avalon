@@ -1,3 +1,4 @@
+import {webVersion} from '../../../packages/contracts/src/build-version';
 import { BackButton } from './BackButton';
 import {ADMIN_QQ} from './account-support';
 import { assetUrl } from './deployment';
@@ -371,9 +372,22 @@ export function AccountPanel({user,onUser,initialReplay,onBack,onLogout,onPrivac
   const [privacyOpen,setPrivacyOpen]=useState(false);
   const recoveryRef=useRef<HTMLDetailsElement>(null);
   const [copyNotice,setCopyNotice]=useState('');
+  useEffect(()=>{
+    if(!copyNotice)return;
+    const timer=setTimeout(()=>setCopyNotice(''),2500);
+    return ()=>clearTimeout(timer);
+  },[copyNotice]);
+  async function copyVersion() {
+    try {
+      await navigator.clipboard.writeText('嘻游 · 谁是真悟空 '+webVersion);
+      setCopyNotice('版本信息已复制');
+    } catch { setCopyNotice('复制失败，请手动记录 '+webVersion); }
+  }
   usePageSound(`${tab}:${replay ?? ''}`);
   if(replay)return <ReplayPanel key={replay} id={replay} onBack={()=>{setReplay(null);if(initialReplay)setTab('history');}}/>;
-  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><BackButton label="返回原页面" onClick={onBack} /><span>我的取经手记</span></div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">嘻游 · 谁是真悟空 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('玩家 ID 已复制；换设备登录还需要自己的账号口令。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>玩家 ID {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
+  return <section className="panel account account-flow" aria-label="个人中心"><div className="account-topline"><BackButton label="返回原页面" onClick={onBack} /><span>我的取经手记</span>
+    <button type="button" className="account-version" onClick={copyVersion} aria-label={'复制版本信息 '+webVersion}>{webVersion}</button>
+  </div><div className="profile-bar"><div className="profile-heading"><span className="avatar" aria-label={`${user.nickname}的头像`}><PlayerAvatar avatar={user.avatar??'leaf'} avatarUrl={user.avatarUrl} wechatAvatarUrl={user.wechatAvatarUrl} fallbackKind="leaf"/></span><div><p className="eyebrow">嘻游 · 谁是真悟空 / 个人中心</p><h1>{user.nickname}</h1>{user.playerCode&&<button type="button" className="account-player-code" onClick={async()=>{try{await navigator.clipboard.writeText(user.playerCode!);setCopyNotice('玩家 ID 已复制；换设备登录还需要自己的账号口令。');}catch{setCopyNotice('复制失败，请长按仙友码复制。');}}}>玩家 ID {user.playerCode} · 复制</button>}</div></div>{onLogout&&<button type="button" className="secondary compact-button account-switch" onClick={onLogout}>更换身份</button>}{copyNotice&&<p className="account-copy-notice" role="status">{copyNotice}</p>}</div>
     <div className="account-quick-tools">
       <button type="button" className="secondary" onClick={()=>setProfileOpen(true)}>修改昵称与头像</button>
       <button type="button" className="secondary" onClick={()=>setSoundOpen(true)}>声音设置</button>

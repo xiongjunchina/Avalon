@@ -27,5 +27,6 @@ test('empty statistics and interrupted-only role render an em dash rather than 0
   const stats:Statistics={...empty(),aborted:1,byRole:Object.fromEntries(Object.keys(roleNames).map(r=>[r,empty()])) as Statistics['byRole'],byTeam:{blue:empty(),red:empty()}};
   stats.byRole.merlin.aborted=1;stats.byTeam.blue.aborted=1;
   const html=renderToStaticMarkup(createElement(StatisticsView,{stats}));
-  assert.ok(html.includes('—'));assert.ok(!html.includes('NaN'));assert.ok(!html.includes('0%'));assert.ok(html.includes('不计入胜负与胜率'));
+  assert.ok(html.includes('—'));assert.ok(!html.includes('NaN'));assert.ok(!html.includes('0%'));assert.match(html,/另 1 局中断不计胜负/);
+  assert.match(html,/class="role-rate"><strong>—<\/strong><span>胜率<\/span>/);
 });

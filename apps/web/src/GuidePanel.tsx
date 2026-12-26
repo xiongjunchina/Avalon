@@ -476,7 +476,7 @@ export function GuideRules({ mode = 'classic' }: { mode?: GuideMode }) {
           <dt>实时语音</dt>
           <dd>头像角标显示开麦（绿波）、就绪（浅绿）与静音（灰）。</dd>
           <dt>新成员加入</dt>
-          <dd>等待时房主可锁房；开局后锁定席位。</dd>
+          <dd>等待时房主可移出成员，开局后锁定席位。</dd>
         </dl>
       </section>
 

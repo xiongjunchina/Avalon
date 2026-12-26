@@ -9040,56 +9040,16 @@ button.seat-mic-badge:active {
   cursor: pointer !important;
 }
 
-/* 等待室本人头像悬浮【改资料】金色小微标（方案 A） */
-.seat-avatar-edit-badge {
-  position: absolute !important;
-  top: -2px !important;
-  right: -2px !important;
-  z-index: 5 !important;
-  width: 20px !important;
-  min-width: 20px !important;
-  max-width: 20px !important;
-  height: 20px !important;
-  min-height: 20px !important;
-  max-height: 20px !important;
-  flex: 0 0 20px !important;
-  aspect-ratio: 1 / 1 !important;
-  box-sizing: border-box !important;
-  border-radius: 50% !important;
-  background: radial-gradient(circle at 35% 35%, #2c3e50 0%, #0f172a 100%) !important;
-  border: 1.5px solid #ffd875 !important;
-  box-shadow: 0 0 6px rgba(255, 216, 117, 0.6), 0 2px 4px rgba(0, 0, 0, 0.8) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  margin-top: 0 !important;
-  cursor: pointer !important;
-  outline: none !important;
-  line-height: 1 !important;
-  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+/* Keep the pencil inside the nickname strip at every seat count. */
+.waiting-play-priority .table-seat-card.is-me button.seat-name-edit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; width: 100%; max-width: 132px; min-height: 0;
+  height: auto; padding: 2px 5px; margin: 0; cursor: pointer;
+  font: inherit; line-height: 16px; border-radius: 10px;
 }
-
-.seat-avatar-edit-badge:hover {
-  transform: scale(1.18) !important;
-  box-shadow: 0 0 10px rgba(255, 216, 117, 0.9), 0 2px 6px rgba(0, 0, 0, 0.9) !important;
-}
-
-.seat-avatar-edit-badge:active {
-  transform: scale(0.92) !important;
-}
-
-.seat-avatar-edit-badge .edit-badge-icon {
-  font-size: 10px !important;
-  line-height: 1 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 100% !important;
-  height: 100% !important;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
-}
+.seat-name-edit span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-name-edit svg { flex: none; }
+.seat-name-edit:focus-visible { outline: 2px solid #92400e; }
 
 .seat-card-avatar-wrap.is-editable-self {
   cursor: pointer;
