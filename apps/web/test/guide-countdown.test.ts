@@ -13,13 +13,13 @@ test('guide covers all retained roles, asymmetric vision and standard/extension 
   const roles=renderToStaticMarkup(createElement(GuideRoles)),rules=renderToStaticMarkup(createElement(GuideRules));
   assert.equal(Object.keys(roleDescriptions).length,9);assert.equal((roles.match(/角色图案/g)??[]).length,9);
   assert.doesNotMatch(roles+rules,/兰斯洛特|兰斯特洛|Lancelot|连续两局|保底/i);
-  assert.match(roleDescriptions.merlin.ability,/除黄眉老怪/);assert.match(roleDescriptions.oberon.ability,/红方队友也看不见你/);
-  assert.match(roleDescriptions.percival.ability,/不知道谁对应哪个身份/);
+  assert.match(roleDescriptions.merlin.ability,/除黄眉老怪/);assert.match(roleDescriptions.oberon.ability,/能看到所有红方队友.*他们看不到你/);
+  assert.match(roleDescriptions.percival.ability,/孙悟空和六耳猕猴.*分不清真假/);
   assert.match(roleDescriptions.guinevere.ability,/黄眉老怪/);
-  for(const text of ['倒计时5秒','赞成多于反对','平票或全员弃权不通过','两张失败牌','提前刺杀','匿名','全局累计'])assert.ok(rules.includes(text),text);
+  for(const text of ['倒计时 5 秒','赞成多于反对','平票或全员弃权计 1 次流局','需 2 张失败牌才失败','提前刺杀','匿名','全局累计'])assert.ok(rules.includes(text),text);
   for(let n=5;n<=12;n++)assert.ok(rules.includes(`${n}人局各任务人数`));
   assert.doesNotMatch(rules,/<details|<summary|展开 5–12 人配置表/);
-  assert.match(rules,/领队点击“预选阵容”/);
+  assert.match(rules,/投票前可修改阵容.*队长按本难人数选人/);
 });
 
 test('guide shows guaranteed appearances only on role card headers and explains small brawl rooms',()=>{
@@ -41,7 +41,7 @@ test('guide shows guaranteed appearances only on role card headers and explains 
       assert.match(rules,/5–6 人局不抽二郎神.*7–8 人局可抽到二郎神和黄眉老怪/);
       assert.match(rules,/5–6 人局不抽「狮驼死战」.*第五难无奇劫.*「弱水流沙」不会出现在第一难/);
     }else{
-      for(const text of [roles,rules])assert.match(text,/9人局的女妖精没有专属法宝。.*同心铃.*仅限开启专属法宝的11–12人局/);
+      for(const text of [roles,rules])assert.match(text,/9人局女妖精没有专属法宝。.*同心铃.*11–12人法宝局，限1次/);
     }
   }
 });

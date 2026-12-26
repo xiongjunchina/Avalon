@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultBrawlSettings, type GameResult, type Player, type RoomView, type RoundView } from '@avalon/contracts';
-import { createGame, projectGame } from '@avalon/game-core';
+import { reconstructDeal, projectGame } from '@avalon/game-core';
 import { BattleRound } from '../src/BattleRound.js';
 import { GamePanel } from '../src/GamePanel.js';
 import { PartyBanner } from '../src/PlayerToken.js';
@@ -15,7 +15,8 @@ const render = (r: RoundView, anonymous: boolean) => renderToStaticMarkup(create
 test('assassination names the revealed seats and marks only the settled target without changing camp styles', () => {
   const members = players.slice(0, 11).map(p => ({...p, ready:true, online:true}));
   const settings = {...defaultBrawlSettings, playerCount:11, rolePreferenceEnabled:true};
-  const game = createGame('result-colors', members, settings, a => a, {
+  // Replay a fixed historical seating so the verdict can be checked by seat.
+  const game = reconstructDeal('result-colors', members, settings, a => a, {
     rolePreferences: {p1:['tang_seng'], p2:['nezha'], p3:['hong_haier'], p5:['sun_wukong'], p7:['huangmei_laoguai']},
   }, () => 0.45);
   game.phase = 'finished';

@@ -15,7 +15,8 @@ export function behaviorScope(paths) {
   const mini = clients || any(dualClient) || any(/^apps\/minigame\/(?:src\/|test\/|scripts\/|package\.json$)/);
   const core = shared || any(/^packages\/game-core\/test\//);
   const server = shared || any(/^apps\/server\/(?:src\/|test\/|migrations\/|package\.json$)/);
-  const postgres = protocol || any(/^apps\/server\/(?:migrations\/|src\/(?:app|store|db|index|accounts|admin)\.ts$|test\/(?:helpers|game-helpers|admin-cleanup\.test|ci-fixture|test-database-guard|game\.test|persistence\.test)\.ts$)/);
+  const inviteProtocol = any(/^(?:packages\/contracts\/src\/room-join|apps\/minigame\/src\/screens\/lobby|apps\/server\/test\/room-invite-client\.test)\.ts$/);
+  const postgres = protocol || inviteProtocol || any(/^apps\/server\/(?:migrations\/|src\/(?:app|store|db|index|accounts|admin)\.ts$|test\/(?:helpers|game-helpers|admin-cleanup\.test|ci-fixture|test-database-guard|game\.test|persistence\.test)\.ts$)/);
   const deploy = all || any(/^(?:scripts\/(?:update-ecs\.sh|configure-ecs-source\.py|deploy\/(?:update-ecs|ecs-source)\.test\.mjs)|deploy\/runtime-source-paths\.json)$/);
   return { typecheck: web || mini || core || server, core, web, mini, server, postgres, deploy };
 }

@@ -47,3 +47,10 @@ test('cleanup and replay code require isolated database coverage', () => {
   for(const path of ['src/admin.ts','src/accounts.ts','test/admin-cleanup.test.ts'])
     assert.equal(behaviorScope(['apps/server/'+path]).postgres,true);
 });
+
+test('the WeChat invite request and its server contract run the isolated transfer test', () => {
+  for (const path of ['packages/contracts/src/room-join.ts', 'apps/minigame/src/screens/lobby.ts', 'apps/server/test/room-invite-client.test.ts']) {
+    assert.equal(behaviorScope([path]).postgres, true, path);
+  }
+  assert.equal(behaviorScope(['apps/minigame/src/ui/web-render.ts']).postgres, false);
+});

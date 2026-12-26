@@ -42,7 +42,7 @@ jobs:
       - name: WeChat table, private reports and game flow
         if: steps.scope.outputs.mini == 'true'
         run: |
-          node --import tsx --test apps/minigame/test/{practice-arena-regression,arena-viewport,brawl-game,brawl-flow,document-restoration,role-preference,setup-c-main,brawl-private-layout,admin}.test.ts
+          node --import tsx --test apps/minigame/test/{practice-arena-regression,arena-viewport,brawl-game,brawl-flow,document-restoration,role-preference,setup-c-main,brawl-private-layout,admin,lobby,new-account-reminder,version-waiting}.test.ts
       - name: Server projections and database guard (in-memory fixtures only)
         if: steps.scope.outputs.server == 'true'
         run: node --import tsx --test apps/server/test/{brawl-account-summary,test-database-guard}.test.ts
@@ -81,6 +81,8 @@ jobs:
       - name: Verify empty job database
         id: preflight
         run: node --import tsx apps/server/test/ci-fixture.ts
+      - name: Verify WeChat invite payloads and atomic room transfers
+        run: node --import tsx --test apps/server/test/room-invite-client.test.ts
       - name: Check concurrent commands, durable receipts, broadcasts and reconnect
         run: >-
           node --import tsx --test --test-concurrency=1

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSettings, type Player, type Role } from '@avalon/contracts';
-import { createGame, projectGame, ROLE_CONFIG, roleWeight, roleHistoryAfterDeal, randomBigIntBelow, type RoleProtectionOptions } from '../src/index.js';
+import { createGame, reconstructDeal, projectGame, ROLE_CONFIG, roleWeight, roleHistoryAfterDeal, randomBigIntBelow, type RoleProtectionOptions } from '../src/index.js';
 
 const people = (count: number): Player[] => Array.from({ length: count }, (_, i) => ({ id: `p${i}`, nickname: `玩家${i}`, seat: i + 1 }));
 const permutations = <T>(items: T[]): T[][] => items.length === 0 ? [[]] :
@@ -28,20 +28,28 @@ test('equal-weight five-player sampling covers all 120 complete assignments with
   for (const byRole of counts) for (const role of ROLE_CONFIG[5]) assert.equal(byRole.get(role), 24);
 });
 
-test('partition masses and ticket boundaries match independent exhaustive weighted assignments', () => {
+function checkWeightedAssignments(historical: boolean) {
   const players = people(5), roles = ROLE_CONFIG[5];
   const options: RoleProtectionOptions = {
     rolePreferences: { p0: ['merlin', 'percival'], p1: ['assassin', 'merlin'] },
     recentRoles: { p0: ['merlin', 'merlin'], p1: ['assassin'] },
   };
-  const oracleWeights: Record<string, Partial<Record<Role, number>>> = {
+  // New rooms ignore saved preferences, but keep repeat penalties. Replays
+  // must still reproduce deals from when preference multipliers were enabled.
+  const deal = (randomBelow: NonNullable<RoleProtectionOptions['randomBelow']>) =>
+    (historical ? reconstructDeal : createGame)('weighted-test', players,
+      { ...defaultSettings, playerCount: 5, rolePreferenceEnabled: true }, a => a, { ...options, randomBelow });
+  const oracleWeights: Record<string, Partial<Record<Role, number>>> = historical ? {
     p0: { merlin: 72, percival: 324, loyal: 81, morgana: 81, assassin: 81 },
     p1: { merlin: 324, percival: 81, loyal: 81, morgana: 81, assassin: 216 },
+  } : {
+    p0: { merlin: 9 },
+    p1: { assassin: 27 },
   };
   const weight = (index: number, role: Role) => BigInt(oracleWeights[players[index].id]?.[role] ?? 81);
   const all = permutations(roles).map(assignment => ({ assignment, mass: assignment.reduce((n, role, i) => n * weight(i, role), 1n) }));
   const expectedTotal = all.reduce((sum, a) => sum + a.mass, 0n);
-  const g = fresh(players, { ...options, randomBelow: total => total / 2n });
+  const g = deal(total => total / 2n);
   assert.equal(BigInt(g.roleAssignmentAudit!.draws[0].totalWeight), expectedTotal);
   for (let i = 0; i < players.length; i++) {
     const compatible = all.filter(({ assignment }) => players.slice(0, i).every((p, j) => g.roles[p.id] === assignment[j]));
@@ -53,11 +61,14 @@ test('partition masses and ticket boundaries match independent exhaustive weight
     const branch = all.filter(a => a.assignment[0] === role).reduce((sum, a) => sum + a.mass, 0n);
     for (const ticket of [start, start + branch - 1n]) {
       let draw = 0;
-      assert.equal(fresh(players, { ...options, randomBelow: () => draw++ === 0 ? ticket : 0n }).roles.p0, role);
+      assert.equal(deal(() => draw++ === 0 ? ticket : 0n).roles.p0, role);
     }
     start += branch;
   }
-});
+}
+
+test('new room partition masses and ticket boundaries match independent exhaustive weighted assignments', () => checkWeightedAssignments(false));
+test('historical partition masses and ticket boundaries match independent exhaustive weighted assignments', () => checkWeightedAssignments(true));
 
 test('protected matching removes former seat bias and permuting seats preserves weighted partition mass', () => {
   const players = people(5), protectedIds = ['p0', 'p1'];
