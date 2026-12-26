@@ -257,7 +257,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     // Reserve the utility row before spending spare height on the header.
     const tableHeight=game?openingSpace(game,w-24,tableBottom-barY):tableBottom-barY;
     const shortBar=!!game&&w<560&&tableHeight<550;
-    const barH=game&&!shortBar?44:36;
+    const barH=game&&!shortBar?44:shortBar&&tableHeight<528?34:36;
     const barX=w<360?10:12,barRight=w-barX;
     const toolW=game?(w<360?36:w<390?43:w<560?48:68):(w<360?40:48),gap=w<360?3:5;
     const toolFont=w<360?12:13;
@@ -281,7 +281,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     tools.forEach(([id,title],i)=>add('button',id!,title!,toolsX+i*(toolW+gap),barY+(barH-toolH)/2,toolW,toolH,{
       fixed:true,badge:'table-toolbar',skin:game?'match-tool':undefined,fontSize:toolFont,count:id==='friends'?web.friendRequests:undefined
     }));
-    y=barY+barH+(shortBar?2:game&&w<560?4:6);
+    y=barY+barH+(shortBar?(tableHeight<=528?0:2):game&&w<560?4:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
     const limited=voice?.mode==='hold'||voice?.mode==='listen';
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
@@ -365,15 +365,17 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const orbit=stable.scene,arenaH=orbit.height,nodeW=orbit.cardWidth,positions=orbit.positions;
     const narrowArena=w<360,phoneArena=w<560;
     const roomForControls=opening-arenaH;
+    // In short rooms preserve the avatar footprint and allow a 44px tap target.
+    const buttonH=roomForControls<112?44:actionStyle.height;
     const compact=roomForControls<(phoneArena?176:206);
     // Reserve exact space for header(40)+gap(8)+dockGap(2)+action(48)+utilGap(4)+utility(30)=132.
-    const oneLine=roomForControls<132;
+    const oneLine=roomForControls<(ended?94:132);
     const ultraCompact=compact&&roomForControls<142;
     const spare=roomForControls-(67.3+44)-244;
     const space=phoneArena?cssClamp(0,spare/84,1):0;
     const snug=phoneArena&&spare<0;
     const extra=(px:number)=>Math.round(px*space);
-    const denseRound=oneLine&&count>10;
+    const denseRound=oneLine&&(count>10||roomForControls<116);
     const roundHeight=oneLine?(denseRound?20:24):ultraCompact?18:phoneArena&&!headerVoice?Math.min(24,21+extra(3)):24;
     const roundGap=oneLine?0:ultraCompact?2:phoneArena?2+extra(4):4;
     const headerH=oneLine?roundHeight:ultraCompact?40:compact?46:phoneArena?54+extra(14):76;
@@ -406,7 +408,9 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     const revealedName=(id:string)=>{const b=BRAWL_ROLE_REGISTRY[game.revealedBrawlRoles?.[id]??''],r=game.revealedRoles?.[id];return b?.name??(r?formatRoleName(r,guardian[id],demons[id]):'未知身份');};
     add('label','current-round',compactRound?compactText:roundText,roundLeft,y,roundWidth,roundHeight,{skin:compactRound?'waiting-summary':'current-summary',fontSize:narrowArena&&sizeLabel.length>1?10:11,...(ended&&oneLine?{assassination,team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})}:{})});y+=roundHeight+roundGap;
     const phaseTop=y,phaseHeight=headerH-roundHeight-roundGap;
-    if(ended&&!oneLine){const headline=outcome;
+    if(ended&&oneLine){
+      add('button','ended:details','',roundLeft,y-roundHeight,roundWidth,roundHeight,{skin:'hitbox'});
+    }else if(ended){const headline=outcome;
       const heroH=Math.min(phaseHeight,phoneArena?34:44);
       add('label','result-hero',headline,12,y,w-24,heroH,{skin:'compact-result',assassination,team:game.result!.winner??undefined,detail:JSON.stringify({won:game.result!.winner===ownTeam,self:revealedName(web.user?.id??''),reason:reasons[game.result!.reason]??game.result!.reason,teams:game.players.map(p=>revealedName(p.id))})});
       add('button','ended:details','',12,y,w-24,heroH,{skin:'hitbox'});y+=heroH+4;
@@ -419,13 +423,13 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
         add('label','mission-warning',warningText,12,phaseTop+(phoneArena||compact?0:4),phaseW,summaryH,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'700',tone:'red',lines:warningLines,lineHeight});
       }else add('label','phase-summary',phaseLine,12,phaseTop+(phoneArena||compact?0:4),phaseW,summaryH,{skin:'phase-summary',fontSize:12,fontFace:'sans',weight:'600',lines,lineHeight});
     }
-    y=phaseTop+phaseHeight+(denseRound?5:compact?8:14+extra(16));
+    y=phaseTop+phaseHeight+(compact?8:14+extra(16));
     const missionEligible=stage==='mission'&&model.rows.some(r=>r.id==='mission-choice:success');
     const wager=model.rows.find(r=>r.id==='brawl:wager:toggle');
     const missionStage=stage==='mission',missionControlHeight=w<=600?44:48;
-    const actionInset=compact||snug?0:actionStyle.inset,buttonH=actionStyle.height;
+    const actionInset=compact||snug?0:actionStyle.inset;
     const actionH=ended?44:missionStage?missionControlHeight:buttonH+actionInset*2+(proposing&&wager?34:0);
-    const utilityH=ended?0:oneLine||ultraCompact?30:compact?34:phoneArena?38+extra(6):44,arenaTop=y;
+    const utilityH=ended?0:oneLine?Math.max(26,Math.min(30,roomForControls-headerH-8-2-actionH-4)):ultraCompact?30:compact?34:phoneArena?38+extra(6):44,arenaTop=y;
     const voteDetail=(id:string)=>{
       if(stage==='mission'&&web.missionSubmittedId===id)return '已出牌';
       if(stage!=='team_vote'&&stage!=='mission')return;
@@ -455,7 +459,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       seat.metadataKey=key;seat.metadataPage=0;seat.metadataWidth=seat.width;seat.metadataOffset=0;
       // A captain's avatar taps edit the roster. Keep the name separately tappable for moderation.
       if(!web.practice && room.hostId===web.user?.id && seat.id!=='player:'+room.hostId && room.phase==='playing'){
-        add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize,seat.width,22,{skin:'orbit-metadata-hitbox'});
+        add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize,seat.width,22,{skin:'orbit-metadata-hitbox',metadataKey:key,metadataPage:0,metadataWidth:seat.width});
       }
       if(labels.length)add('hitbox','metadata:'+seat.id,'',seat.x,seat.y+stable.avatarSize+22,seat.width,stable.wellHeight,{skin:'orbit-metadata-hitbox',clipLeft:seat.x,clipRight:seat.x+seat.width,metadataKey:key,metadataPage:0,metadataWidth:seat.width});
     }

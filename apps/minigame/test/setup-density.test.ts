@@ -18,7 +18,7 @@ test('C setup keeps frequent rules directly visible below compact primary action
     assert.ok(captain.y>=tab.y+tab.height);assert.ok(captain.y-tab.y-tab.height<=60);
     assert.ok(l.nodes.find(n=>n.id==='setupAccessToggle'));assert.ok(!l.nodes.find(n=>n.id==='setupDetailsToggle'));
     assert.ok(!l.nodes.some(n=>n.text.includes('更多设置与角色配置')));
-    for(const id of ['anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['rolePreferenceEnabled','brawlOrdealsEnabled','brawlPhantomVisionEnabled']:['rejectionScope','treasuresEnabled'])]){
+    for(const id of ['anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['brawlOrdealsEnabled']:['rejectionScope','treasuresEnabled'])]){
       const n=l.nodes.find(n=>n.id===id)!;assert.ok(n,id+' directly editable');assert.ok(n.y>practice.y+practice.height);
       if(n.skin==='setup-c-toggle')assert.ok(measureWebText(n.text,13,'sans','500')<=n.width-42,id+' label reserves switch space');
     }

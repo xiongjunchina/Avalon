@@ -19,7 +19,7 @@ test('C rule and roster tabs replace lower content while primary setup controls 
     const create=rules.nodes.find(n=>n.id==='createRoom')!,practice=rules.nodes.find(n=>n.id==='startPractice')!;
     assert.equal(create.y,practice.y);assert.equal(create.height,48);assert.equal(practice.height,48);assert.ok(create.x+create.width+7<=practice.x);
     assert.equal(rules.nodes.find(n=>n.id==='setupTab:rules')!.selected,true);assert.equal(roster.nodes.find(n=>n.id==='setupTab:roster')!.selected,true);
-    for(const id of ['captainMode','anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['rolePreferenceEnabled','brawlOrdealsEnabled','brawlPhantomVisionEnabled']:['rejectionScope','treasuresEnabled'])]){
+    for(const id of ['captainMode','anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['brawlOrdealsEnabled']:['rejectionScope','treasuresEnabled'])]){
       assert.ok(rules.nodes.find(n=>n.id===id),id+' visible on rules');assert.ok(!roster.nodes.find(n=>n.id===id),id+' not appended to roster');
     }
     assert.ok(!rules.nodes.some(n=>n.id.startsWith('setupRole:')));assert.ok(roster.nodes.some(n=>n.id.startsWith('setupRole:')));

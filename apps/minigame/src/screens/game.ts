@@ -148,7 +148,10 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
     if (treasure.bananaFan) rows.push({ id: 'treasure:bananaFan', text: treasure.bananaFan.used ? '芭蕉扇：已使用'
       : `芭蕉扇：${treasure.bananaFan.armed ? '已蓄力，点击取消' : '点击蓄力'}` });
   }
-  rows.push(...brawlPublicRows(game,user.id,ui).filter(row=>row.id!=='brawl-public:treasure-status'));
+  const localPractice=room.id==='local-practice';
+  rows.push(...brawlPublicRows(game,user.id,ui).filter(row=>
+    row.id!=='brawl-public:treasure-status' &&
+    !(localPractice && (row.id==='brawl-private-prompt'||row.id.startsWith('brawl-public:event:')))));
   if (game.abortPoll) rows.push({ id: 'abortPoll', text: `终止投票 ${game.abortPoll.approvals}/${game.abortPoll.required}` });
   if (game.phase === 'role_reveal' && self?.confirmed) rows.push({ id: 'submitted', text: `身份已确认，等待其余仙友（${game.progress.confirmed}/${game.players.length}）` });
   if (game.phase === 'team_vote' && self?.teamVoted) rows.push({ id: 'submitted', text: '已提交组队投票，等待其余仙友' });

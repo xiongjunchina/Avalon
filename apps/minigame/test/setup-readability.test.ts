@@ -64,7 +64,7 @@ test('creation text is covered by its real local paper surface, including shared
   model.rows.push({id:'createRoom',text:'创建房间'},{id:'startPractice',text:'单人试玩'});
   const v:SafeViewport={width,height:844,top:native?44:88,bottom:34,...(native?{menuButton:{left:width-94,right:width-7,top:48,bottom:80,width:87,height:32}}:{})};
   const base=layoutWebScreen(model,v);
-  const ids=['setup-title','setup-count-label','setup-voice-constraint','captainMode','anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['rolePreferenceEnabled','brawlOrdealsEnabled','brawlPhantomVisionEnabled']:['rejectionScope','treasuresEnabled'])];
+  const ids=['setup-title','setup-count-label','setup-voice-constraint','captainMode','anonymousTeamVote','earlyAssassinationEnabled','autoRevealRoleEnabled',...(brawl?['brawlOrdealsEnabled']:['rejectionScope','treasuresEnabled'])];
   for(const id of ids){
    const initial=base.nodes.find(n=>n.id===id)!;assert.ok(initial,id);
    const scroll=initial.fixed?0:Math.max(0,Math.min(base.maxScroll,initial.y-base.contentTop-32));

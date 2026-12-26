@@ -27,7 +27,8 @@ test('setup separates gameplay and room choices as clear single-line selectors',
 test('brawl switches reserve distinct title and explanation without oversized text',()=>{
   const model=setup(true);
   const nodes=layoutWebScreen(model,viewport).nodes;
-  for(const id of ['brawlOrdealsEnabled','brawlPhantomVisionEnabled']){
+  assert.ok(!nodes.some(n=>n.id==='rolePreferenceEnabled'||n.id==='brawlPhantomVisionEnabled'));
+  for(const id of ['brawlOrdealsEnabled']){
     const n=nodes.find(n=>n.id===id)!;assert.equal(n.skin,'setup-c-toggle');
     assert.equal(n.fontSize,13);assert.equal(n.height,46);assert.ok(n.width>=120);assert.ok(n.width<200);
   }
@@ -39,7 +40,7 @@ test('waiting roster stays compact with horizontal names and separate primary ac
     const v={...viewport,width,height:width===320?568:844},nodes=layoutWebScreen(model,v).nodes;
     const seats=nodes.filter(n=>n.kind==='seat');assert.equal(seats.length,12);
     assert.equal(new Set(seats.map(n=>n.y)).size,3);
-    assert.ok(seats.every(n=>n.height>=84&&n.height<=96&&n.fontFace==='sans'&&n.fontSize===12));
+    assert.ok(seats.every(n=>n.height>=84&&n.height<=96&&n.fontFace==='system'&&n.weight==='400'&&n.fontSize===12));
     const ready=nodes.find(n=>n.id==='ready')!,practice=nodes.find(n=>n.id==='practice')!;
     assert.equal(ready.skin,'setup-submit');assert.equal(practice.skin,'waiting-secondary');
     assert.ok(ready.y>=Math.max(...seats.map(n=>n.y+n.height)));

@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {build} from 'esbuild';
 import {runInNewContext} from 'node:vm';
 import {hitTest} from '../src/ui/layout.js';
-import {parityPlayerData} from '../scripts/parity-fixture.js';
+import {parityFixture,parityPlayerData} from '../scripts/parity-fixture.js';
 import {defaultSettings} from '@avalon/contracts';
 
 const root=new URL('../src/',import.meta.url);
@@ -12,6 +12,7 @@ async function bundleMain(realPaint=false){
   const source=await readFile(new URL('main.ts',root),'utf8');
   const testEntry=`
     globalThis.__entryTest={model,select,get room(){return room},connect,
+      showResult(played){connection?.stop();room=played;navigate('game');},
       async inspectReplay(id){
         await playerPanel.openReplay(id);
         await playerPanel.handle('details:metadata',async()=>undefined);
@@ -255,4 +256,17 @@ test('room copy actions report native result, separate the invite URL and copy o
   assert.match(feedback(),/管理员 QQ已复制/);
   f.runtime.setClipboardData=({fail}:any)=>fail();await f.app.select('copyRoom');
   assert.match(feedback(),/复制失败/);
+});
+
+test('tapping the result reads the player role and verdict in Chinese',async t=>{
+  const f=fixture(await bundleMain(true),{existing:true});await f.settle();
+  const {room}=parityFixture('result');
+  const id=f.app.room.hostId;
+  room.game.revealedRoles={...room.game.revealedRoles,[id]:'merlin'};
+  t.after(()=>f.runtime.hide());
+  f.app.showResult(room);
+  await f.app.select('ended:details');
+  const copy=f.app.model().rows.map((r:any)=>r.text).join(' ');
+  assert.match(copy,/蓝方获胜/);assert.match(copy,/我的底牌：孙悟空/);
+  assert.doesNotMatch(copy,/merlin|survived/);
 });
