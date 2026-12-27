@@ -11,7 +11,7 @@ const root=new URL('../src/',import.meta.url);
 async function bundleMain(realPaint=false){
   const source=await readFile(new URL('main.ts',root),'utf8');
   const testEntry=`
-    globalThis.__entryTest={model,select,get room(){return room},connect,
+    globalThis.__entryTest={model,select,get room(){return room},get layout(){return lastPaintLayout},connect,
       showResult(played){connection?.stop();room=played;navigate('game');},
       async inspectReplay(id){
         await playerPanel.openReplay(id);
@@ -43,7 +43,15 @@ function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing
     showKeyboard(){},hideKeyboard(){},onKeyboardConfirm(fn:typeof confirm){confirm=fn;},offKeyboardConfirm(){confirm=undefined;},
     connectSocket:()=>({onOpen(fn:any){runtime.openSocket=fn;},onMessage(fn:any){runtime.message=fn;},onClose(){},onError(){},close(){},send(){}}),
     request(o:any){const path=new URL(o.url).pathname;calls.push({path,data:o.data});let data:unknown;
-      if(path.endsWith('/sessions/minigame'))data={user:{...user},token:'new-session',newlyCreated};
+      if(path.endsWith('/sessions/minigame')){
+        if(newlyCreated&&o.data.nickname)user.nickname=o.data.nickname;
+        data={user:{...user},token:'new-session',newlyCreated};
+      }else if(path.endsWith('/me')&&o.method==='PATCH'){
+        assert.equal(o.header['X-Avalon-User'],user.id);
+        assert.equal(o.header.Authorization,'Bearer new-session');
+        if(runtime.rejectAvatar){o.success({statusCode:400,data:{error:'INVALID_AVATAR'}});return;}
+        Object.assign(user,o.data);data={user:{...user}};
+      }
       else if(path.endsWith('/system/announcement'))data={announcement:{enabled:false,text:''},freeAccessMode:true};
       else if(path.endsWith('/me/passphrase')){assert.equal(o.data.expectedUserId,user.id);assert.equal(o.data.passphrase,'Chosen987!');user.hasPassphrase=true;data={user:{...user}};}
       else if(path.endsWith('/sessions/refresh'))data={user};
@@ -73,7 +81,8 @@ test('a truly new ID may skip the reminder or save/cancel setup and continue its
   const source=await bundleMain();
   for(const [intent,action] of [['create','later'],['create','cancel'],['join','save']] as const){
     const f=fixture(source,{automatic:false});await f.settle();f.enableLogin();
-    await f.app.select(intent);await f.input('input:nickname','新朋友');
+    await f.app.select(intent);await f.app.select('registration:custom');
+    await f.input('input:nickname','新朋友');await f.app.select('registration:confirm');
     await f.app.select('consent:toggle');await f.app.select('login');
     assert.deepEqual(f.events,['privacy','login']);
     assert.equal(f.calls.find(c=>c.path.endsWith('/sessions/minigame'))!.data.intent,'register');
@@ -349,4 +358,191 @@ test('live socket settlements reach the WeChat table once and hide on background
     f.runtime.hide();f.runtime.show();await f.settle();
     assert.equal(f.painted.web.voteFrame,undefined);
   }
+});
+
+function profileRuntime(f:ReturnType<typeof fixture>,needsPrivacy=false) {
+  const buttons:{style:any;tap:(res:any)=>void;removed:boolean}[]=[];
+  f.runtime.getPrivacySetting=(o:any)=>o.success({needAuthorization:needsPrivacy});
+  f.runtime.createUserInfoButton=(o:any)=>{
+    assert.equal(o.withCredentials,false);
+    const native={style:o.style,tap:(_res:any)=>{},removed:false};
+    buttons.push(native);
+    return {onTap(cb:any){native.tap=cb;},destroy(){native.removed=true;}};
+  };
+  return buttons;
+}
+const avatar='https://thirdwx.qlogo.cn/fixture';
+const wechatInfo={userInfo:{nickName:'云中客',avatarUrl:avatar}};
+const avatarRequests=(f:ReturnType<typeof fixture>)=>f.calls.filter(c=>c.path.endsWith('/me')&&c.data?.avatar);
+
+test('registration uses a real native button over the WeChat row, previews one profile and saves only after new login',async()=>{
+  const f=fixture(await bundleMain(true),{invite:'profile-invite'});
+  await f.settle();
+  const buttons=profileRuntime(f,true);
+  await f.app.select('invitation');
+  const row=(id:string)=>f.app.layout.nodes.find((n:any)=>n.id==='registration:'+id);
+  assert.equal(row('skip').selected,true);
+  assert.equal(row('wechat').badge,'推荐');
+  assert.equal(buttons.length,0);
+  assert.deepEqual(f.events,[]);
+  await f.app.select('registration:wechat');
+  assert.deepEqual(f.events,['privacy']);
+  const button=buttons.at(-1)!;
+  assert.equal(button.style.top,row('wechat').y);
+  assert.equal(button.style.left,row('wechat').x);
+  assert.equal(button.style.width,row('wechat').width);
+  assert.equal(button.style.height,row('wechat').height);
+  button.tap(wechatInfo);
+  assert.equal(row('wechat').image,avatar);
+  assert.equal(row('wechat').detail,'云中客');
+  assert.equal(row('wechat').selected,true);
+  assert.equal(row('skip').selected,false);
+  assert.equal(f.app.model().web.loginAccepted,false);
+  assert.equal(f.calls.some(c=>c.path.includes('/sessions/')),false);
+  assert.ok(!JSON.stringify([...f.stored]).includes('云中客'));
+  await f.app.select('consent:toggle');await f.app.select('login');
+  assert.equal(buttons.every(b=>b.removed),true);
+  const logins=f.calls.filter(c=>c.path.endsWith('/sessions/minigame'));
+  assert.equal(logins.length,1);
+  assert.deepEqual(Object.keys(logins[0]!.data).sort(),['code','intent','nickname']);
+  assert.equal(logins[0]!.data.nickname,'云中客');
+  assert.equal(avatarRequests(f).length,1);
+  assert.equal(avatarRequests(f)[0]!.data.wechatAvatarUrl,avatar);
+  assert.equal(avatarRequests(f)[0]!.data.avatarUrl,null);
+  assert.equal(f.app.model().web.document.user.wechatAvatarUrl,avatar);
+  await f.app.select('newAccount:later');
+  assert.equal(f.calls.filter(c=>c.path.endsWith('/rooms/join')).length,1);
+});
+
+test('native refusal, stale callbacks, manual edits, cancel, skip and closing do not leak a draft to another login',async()=>{
+  const f=fixture(await bundleMain());await f.settle();
+  const buttons=profileRuntime(f);
+  await f.app.select('loginOpen');
+  assert.deepEqual(f.events,[]);
+  buttons.at(-1)!.tap({});
+  assert.equal(f.app.model().web.document.loginSelection,undefined);
+  assert.ok(f.app.model().rows.some((r:any)=>r.id==='error'));
+  buttons.at(-1)!.tap(wechatInfo);
+  const stale=buttons.at(-1)!;
+  await f.app.select('registration:custom');
+  assert.equal(stale.removed,true);
+  assert.equal(f.app.model().web.document.profileDraft.nickname,'云中客');
+  await f.input('input:nickname','改过的名字');
+  await f.app.select('registration:cancel');
+  assert.equal(f.app.model().web.document.profileDraft.nickname,'云中客');
+  await f.app.select('registration:skip');
+  assert.equal(f.app.model().web.document.profileDraft,undefined);
+  stale.tap(wechatInfo);
+  assert.equal(f.app.model().web.document.profileDraft,undefined);
+  for(const close of ['auth:switch','authClose']){
+    const button=buttons.at(-1)!;button.tap(wechatInfo);
+    await f.app.select(close);
+    assert.ok(buttons.every(b=>b.removed));
+    await f.app.select(close==='auth:switch'?'auth:create':'loginOpen');
+    button.tap(wechatInfo);
+    assert.equal(f.app.model().web.document.profileDraft,undefined);
+  }
+  await f.app.select('consent:toggle');await f.app.select('login');
+  assert.equal(avatarRequests(f).length,0);
+  assert.equal(f.calls.find(c=>c.path.endsWith('/sessions/minigame'))!.data.nickname,undefined);
+});
+
+test('custom nickname and preset avatar are staged locally and never overwrite a returning player',async()=>{
+  const source=await bundleMain();
+  for(const newlyCreated of [false,true]){
+    const f=fixture(source,{newlyCreated});await f.settle();
+    await f.app.select('create');await f.app.select('registration:custom');
+    await f.input('input:nickname','  小白龙  ');
+    for(const group of ['chibi','treasures','beasts']){
+      await f.app.select('profile:category:'+group);
+      assert.equal(f.app.layout.nodes.filter((n:any)=>n.id.startsWith('profile:builtin:')).length,10);
+    }
+    const choice=f.app.layout.nodes.find((n:any)=>n.id.startsWith('profile:builtin:'));
+    await f.app.select(choice.id);await f.app.select('registration:confirm');
+    const selected=f.app.layout.nodes.find((n:any)=>n.id==='registration:custom');
+    assert.equal(selected.selected,true);
+    assert.equal(selected.image,choice.image);
+    assert.equal(selected.detail,'小白龙');
+    assert.deepEqual(f.events,[]);
+    assert.equal(avatarRequests(f).length,0);
+    await f.app.select('consent:toggle');await f.app.select('login');
+    assert.equal(avatarRequests(f).length,newlyCreated?1:0);
+    if(newlyCreated){
+      assert.equal(avatarRequests(f)[0]!.data.avatarUrl,choice.image);
+      assert.equal(avatarRequests(f)[0]!.data.wechatAvatarUrl,null);
+    }else{
+      assert.ok(!JSON.stringify([...f.stored]).includes('小白龙'));
+      assert.equal(f.app.model().web.document.kind,'settings');
+    }
+  }
+});
+
+test('avatar failure after registration cannot repeat login or interrupt the original join destination',async()=>{
+  const f=fixture(await bundleMain());await f.settle();
+  const buttons=profileRuntime(f);f.runtime.rejectAvatar=true;
+  await f.app.select('join');buttons.at(-1)!.tap(wechatInfo);
+  await f.app.select('consent:toggle');await f.app.select('login');
+  assert.equal(f.app.model().web.document.kind,'passphrase-reminder');
+  assert.ok(f.app.layout.nodes.find((n:any)=>n.id==='newAccount:avatarWarning')?.text.includes('个人中心'));
+  await f.app.select('newAccount:later');
+  assert.equal(f.app.model().web.document.kind,'join');
+  assert.equal(f.calls.filter(c=>c.path.endsWith('/sessions/minigame')).length,1);
+  assert.equal(avatarRequests(f).length,1);
+});
+
+test('missing native support and rejected optional privacy leave a usable guest form without side effects',async()=>{
+  const f=fixture(await bundleMain());await f.settle();
+  await f.app.select('loginOpen');await f.app.select('registration:wechat');
+  assert.ok(f.app.model().rows.some((r:any)=>r.text.includes('不支持')));
+  const buttons=profileRuntime(f,true);
+  f.runtime.requirePrivacyAuthorize=(o:any)=>o.fail({});
+  await f.app.select('registration:wechat');
+  assert.equal(buttons.length,0);
+  assert.ok(f.app.model().rows.some((r:any)=>r.text.includes('取消资料授权')));
+  assert.equal(f.calls.some(c=>c.path.includes('/sessions/')),false);
+  await f.app.select('registration:custom');
+  assert.ok(f.app.layout.nodes.some((n:any)=>n.id==='input:nickname'));
+});
+
+test('photo replaces WeChat avatar, uses returned automatic nickname and sends no image on the login route',async()=>{
+  const f=fixture(await bundleMain());await f.settle();
+  const buttons=profileRuntime(f);
+  await f.app.select('loginOpen');buttons.at(-1)!.tap(wechatInfo);
+  await f.app.select('registration:custom');
+  f.runtime.createImage=()=>({width:320,height:240,onload:()=>{},set src(_path:string){this.onload();}});
+  f.runtime.createCanvas=()=>({getContext:()=>({drawImage(){}}),toTempFilePathSync:()=>'fixture.jpg'});
+  f.runtime.getFileSystemManager=()=>({readFileSync:()=> 'AAAA'});
+  f.runtime.chooseImage=(o:any)=>o.fail({errMsg:'chooseImage:fail cancel'});
+  await f.app.select('registration:upload');
+  assert.equal(f.app.model().web.document.profileDraft.wechatAvatarUrl,avatar);
+  f.runtime.chooseImage=(o:any)=>o.success({tempFilePaths:['fixture.png']});
+  await f.app.select('registration:upload');
+  await f.input('input:nickname','');
+  await f.app.select('registration:confirm');
+  await f.app.select('consent:toggle');await f.app.select('login');
+  const login=f.calls.find(c=>c.path.endsWith('/sessions/minigame'))!;
+  assert.deepEqual(Object.keys(login.data).sort(),['code','intent']);
+  const saved=avatarRequests(f)[0]!.data;
+  assert.equal(saved.avatarUrl,'data:image/jpeg;base64,AAAA');
+  assert.equal(saved.wechatAvatarUrl,null);
+  assert.equal(saved.nickname,'新朋友');
+  assert.ok(!JSON.stringify([...f.stored]).includes('base64'));
+});
+
+test('an oversized WeChat nickname must be edited before login and a closed dialog ignores a late privacy callback',async()=>{
+  const f=fixture(await bundleMain());await f.settle();
+  const buttons=profileRuntime(f);
+  let late!:()=>void;
+  f.runtime.getPrivacySetting=(o:any)=>{late=()=>o.success({needAuthorization:false});};
+  await f.app.select('loginOpen');await f.app.select('authClose');
+  late();assert.equal(buttons.length,0);
+  await f.app.select('loginOpen');late();
+  buttons.at(-1)!.tap({userInfo:{nickName:'云'.repeat(21),avatarUrl:avatar}});
+  await f.app.select('consent:toggle');await f.app.select('login');
+  assert.ok(!f.calls.some(c=>c.path.includes('/sessions/')));
+  assert.ok(f.app.model().rows.some((r:any)=>r.text.includes('20')));
+  await f.app.select('registration:custom');await f.input('input:nickname','白云');
+  await f.app.select('registration:confirm');await f.app.select('login');
+  assert.equal(avatarRequests(f)[0]!.data.nickname,'白云');
+  assert.equal(avatarRequests(f)[0]!.data.wechatAvatarUrl,avatar);
 });

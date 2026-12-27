@@ -238,6 +238,37 @@ const skinSurfaces: Record<string, string[]> = {
   'setting': paper, 'dialog-frame': paper, 'card': paper, 'sound-frame': paper,
 };
 
+function registrationIcon(ctx:CanvasRenderingContext2D,id:string,x:number,y:number) {
+  ctx.save();ctx.translate(x,y);
+  ctx.lineWidth=1.9;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=theme.goldInk;
+  if(id==='registration:wechat'){
+    for(const [dx,dy,scale] of [[-3,-2,1],[5,3,.82]] as const){
+      ctx.save();ctx.translate(dx,dy);ctx.scale(scale,scale);
+      ctx.fillStyle='#09ad16';ctx.beginPath();
+      ctx.moveTo(-9,0);ctx.bezierCurveTo(-9,-10,9,-10,9,0);
+      ctx.bezierCurveTo(9,5,4,8,-2,7);ctx.lineTo(-6,9);ctx.lineTo(-5,6);
+      ctx.quadraticCurveTo(-9,4,-9,0);ctx.closePath();
+      ctx.strokeStyle='#fffdf8';ctx.stroke();ctx.fill();
+      for(const eye of [-3,3]){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(eye,-1.5,1.1,0,Math.PI*2);ctx.fill();}
+      ctx.restore();
+    }
+  }else if(id==='registration:custom'){
+    ctx.beginPath();ctx.moveTo(-9,9);ctx.lineTo(-8,4);ctx.lineTo(4,-8);
+    ctx.quadraticCurveTo(6,-10,8,-8);ctx.quadraticCurveTo(10,-6,8,-4);
+    ctx.lineTo(-4,8);ctx.closePath();ctx.stroke();
+    ctx.strokeStyle=theme.rule;ctx.beginPath();ctx.moveTo(-2,9);ctx.lineTo(9,9);ctx.stroke();
+  }else{
+    ctx.strokeStyle='#b45309';ctx.lineWidth=2.2;
+    for(const flip of [1,-1]){
+      ctx.save();ctx.scale(1,flip);ctx.beginPath();
+      ctx.moveTo(-9,5);ctx.lineTo(-6,5);ctx.bezierCurveTo(-3,5,2,-5,5,-5);
+      ctx.lineTo(10,-5);ctx.moveTo(7,-8);ctx.lineTo(10,-5);ctx.lineTo(7,-2);
+      ctx.stroke();ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
 function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenModel,artwork?:Artwork) {
   if(n.kind==='hitbox'||n.skin==='hitbox')return;
   if(n.skin==='table-toolbar-frame'){ctx.save();shadow(ctx,theme.shadow,16,4);fill(ctx,n,gradient(ctx,n,paper,160),n.height/2,theme.border);ctx.restore();edge(ctx,n,n.height/2);return;}
@@ -476,6 +507,35 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     if(img?.width&&img.height){const scale=Math.max(w/img.width,h/img.height);ctx.drawImage(img as CanvasImageSource,x+(w-img.width*scale)/2,y+(h-img.height*scale)/2,img.width*scale,img.height*scale);}else {ctx.fillStyle=theme.background;ctx.fillRect(x,y,w,h);art(ctx,artwork,'cards-ink',x+w*.2,y+h*.2,w*.6,h*.6);}
     ctx.restore();
   };
+  if(n.skin==='registration-options'){fill(ctx,n,'#fffdf8',14,theme.border);return;}
+  if(n.skin==='registration-option'){
+    const tx=n.x+51,end=n.x+n.width-22,space=end-tx-16;
+    if(n.id!=='registration:wechat'){
+      ctx.fillStyle='#efdbb4';ctx.fillRect(n.x+1,n.y,n.width-2,.8);
+    }
+    if(n.image){
+      image(n.image,n.x+10,cy-16,32,32,true);
+      write(n.text,tx,cy-9,space,11,'left',sans,'500',theme.goldInk);
+      write(n.detail??'',tx,cy+8,space,14,'left',systemSans,'400',theme.text);
+    }else{
+      registrationIcon(ctx,n.id,n.x+26,cy);
+      const labelWidth=measureWebText(n.text,14,'sans','700');
+      const next=tx+labelWidth+9;
+      write(n.text,tx,cy,space,14,'left',sans,'700','#432508');
+      if(n.badge){
+        fill(ctx,{...n,x:next,y:cy-9,width:38,height:18},'#ffe09b',9,'transparent');
+        write(n.badge,next+19,cy,35,11,'center',sans,'700',theme.goldInk);
+      }else if(n.detail)write(n.detail,next,cy,space-labelWidth-9,12,'left',sans,'400',theme.muted);
+    }
+    ctx.save();ctx.lineWidth=1.7;ctx.lineCap='round';ctx.lineJoin='round';
+    if(n.selected){
+      circle(ctx,end,cy,9,'#00664f','transparent');
+      ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(end-4,cy);ctx.lineTo(end-1,cy+3);ctx.lineTo(end+4,cy-3);
+    }else{
+      ctx.strokeStyle=theme.goldInk;ctx.beginPath();ctx.moveTo(end-2,cy-5);ctx.lineTo(end+2,cy);ctx.lineTo(end-2,cy+5);
+    }
+    ctx.stroke();ctx.restore();return;
+  }
   if(n.skin==='orbit-canvas')return;
   if(n.skin==='pantao-table'){
     const img=artwork?.get(n.image!);
@@ -1391,7 +1451,16 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   const modal = model.web!.document?.modal;
   if (modal) {
     const underlay=model.web!.underlay??{title:'',rows:[],web:{page:'home' as const,user:model.web!.document?.user,guestHome:!model.web!.document?.user}};
-    if(model.web!.document?.kind==='admin-friends')renderWebScreen(underlay,canvas,v,artwork);
+    if(model.web!.document?.kind==='auth'&&!model.web!.document.switchingAccount&&model.web!.authMode!=='switch'){
+      const path=model.web!.settings?.brawlModeEnabled?'home/brawl-duel-mobile.jpg':'home/duel-mobile.jpg';
+      const backdrop={title:path,rows:[]};
+      if(!drawBlurredBackdrop(canvas,ctx,v,backdrop,artwork,true)){
+        const img=artwork?.get(path);
+        ctx.fillStyle=theme.panel;ctx.fillRect(0,0,v.width,v.height);
+        if(img?.width&&img.height)drawHomeArtwork(ctx,img as CanvasImageSource & {width:number;height:number},0,0,v.width,v.height);
+        drawBlurredBackdrop(canvas,ctx,v,backdrop,artwork);
+      }
+    }else if(model.web!.document?.kind==='admin-friends')renderWebScreen(underlay,canvas,v,artwork);
     else if(!drawBlurredBackdrop(canvas,ctx,v,underlay,artwork,true)){renderWebScreen(underlay,canvas,v,artwork);drawBlurredBackdrop(canvas,ctx,v,underlay,artwork);}
     ctx.fillStyle = model.web!.document?.adminReplay?'rgba(0,0,0,.82)':model.web!.document?.kind==='chat'&&model.web!.document?.activeTab!=='direct'?theme.shadow:model.web!.document?.kind==='art'?'rgba(4,9,16,.88)':model.web!.document?.kind==='admin-friends'?'rgba(0,0,0,.7)':'rgba(43,33,24,0.48)';
     ctx.fillRect(0, 0, v.width, v.height);

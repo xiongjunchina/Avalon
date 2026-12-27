@@ -1,5 +1,6 @@
 export type WechatProfile={nickname:string;avatarUrl:string};
 export interface ProfileRuntime {
+ getPrivacySetting?(options:{success(result:{needAuthorization:boolean}):void;fail():void}):void;
  getSystemInfoSync():{screenWidth:number;screenHeight:number};
  requirePrivacyAuthorize?(o:{success(value:void):void;fail?(error:unknown):void}):void;
  createUserInfoButton?(options:{type:'text';text:string;style:Record<string,string|number>;withCredentials:false;lang:'zh_CN'}):{onTap(cb:(r:{userInfo?:{nickName?:string;avatarUrl?:string}})=>void):void;destroy():void};
@@ -25,9 +26,12 @@ export class WechatProfileButton {
  private key='';
  constructor(private wx:ProfileRuntime,private accept:(profile:WechatProfile)=>void,private fail:(message:string)=>void){}
  sync(region?:{x:number;y:number;width:number;height:number}){
-  const key=JSON.stringify(region);if(key===this.key)return;this.button?.destroy();this.button=undefined;this.key=key;
+  const key=JSON.stringify(region);if(key===this.key)return;
+  const old=this.button;this.button=undefined;this.key=key;old?.destroy();
   if(!region||!this.wx.createUserInfoButton)return;
-  const button=this.wx.createUserInfoButton({type:'text',text:'',withCredentials:false,lang:'zh_CN',style:{left:region.x,top:region.y,width:region.width,height:region.height,lineHeight:region.height,backgroundColor:'#00000000',color:'#00000000',fontSize:13,borderRadius:20}});this.button=button;
+  const button=this.wx.createUserInfoButton({type:'text',text:'',withCredentials:false,lang:'zh_CN',style:{left:region.x,top:region.y,width:region.width,height:region.height,lineHeight:region.height,backgroundColor:'#00000000',color:'#00000000',fontSize:13,borderRadius:20}});
+  if(!button){this.fail('当前微信版本不支持资料授权，请手动设置');return;}
+  this.button=button;
   button.onTap(r=>{if(this.button!==button)return;const nickname=r.userInfo?.nickName?.trim(),avatarUrl=r.userInfo?.avatarUrl;
    if(!nickname||!avatarUrl||nickname==='微信用户'||!/^https:\/\//.test(avatarUrl)){this.fail('微信未提供个人头像昵称，可重试授权或自行上传头像');return;}
    this.accept({nickname,avatarUrl});

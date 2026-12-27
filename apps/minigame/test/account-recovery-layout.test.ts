@@ -24,7 +24,7 @@ for (const [width,height] of [[320,568],[393,650],[393,844],[430,932]]) {
         const model=entryScreen(undefined,undefined,true);
         Object.assign(model.web!,{authMode:mode});
         const layout=layoutWebScreen(model,viewport);
-        const ids=mode==='create'?['input:nickname','consent:toggle','consent:terms','consent:privacy','login']:['input:switch','input:recovery','login'];
+        const ids=mode==='create'?['registration:wechat','registration:custom','registration:skip','consent:toggle','consent:terms','consent:privacy','login']:['input:switch','input:recovery','login'];
         const controls=ids.map(id=>layout.nodes.find(n=>n.id===id)!);
         for(const n of controls){
           assert.ok(n.y>=layout.contentTop-.5&&n.y+n.height<=layout.contentBottom+.5,n.id+' must be visible on first paint');

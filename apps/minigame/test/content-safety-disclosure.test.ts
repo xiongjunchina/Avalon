@@ -1,10 +1,11 @@
+import { LOGIN_PROFILE_NOTICE } from '../src/screens/login-profile.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PlayerPanel } from '../src/screens/player-panel.js';
 import { PlayerExtras } from '../src/screens/player-extras.js';
 import { entryScreen } from '../src/screens/entry.js';
 import { layoutWebScreen } from '../src/ui/web-layout.js';
-import { PROFILE_CONTENT_SAFETY_NOTICE, CHAT_CONTENT_SAFETY_NOTICE, NICKNAME_CONTENT_SAFETY_NOTICE } from '../../web/src/content-safety-copy.js';
+import { PROFILE_CONTENT_SAFETY_NOTICE, CHAT_CONTENT_SAFETY_NOTICE } from '../../web/src/content-safety-copy.js';
 
 const user = { id: 'u', nickname: '仙友', avatar: 'leaf' as const };
 const panel = () => new PlayerPanel(new PlayerExtras({ request: async (path: string) => path === '/friends'
@@ -22,7 +23,7 @@ test('new nickname and profile forms disclose content data, purpose and provider
     const nickname = nodes.find(n => n.id === 'nickname-label')!;
     assert.ok(disclosure.y + disclosure.height <= nickname.y);
     const auth = layoutWebScreen(entryScreen(undefined, undefined, true), viewport).nodes;
-    assert.equal(auth.find(n => n.id === 'auth-content-safety')!.text, NICKNAME_CONTENT_SAFETY_NOTICE);
+    assert.equal(auth.find(n => n.id === 'auth-content-safety')!.text, LOGIN_PROFILE_NOTICE);
   }
 });
 

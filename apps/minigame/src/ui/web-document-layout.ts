@@ -1,3 +1,4 @@
+import {LOGIN_PROFILE_NOTICE} from '../screens/login-profile.js';
 import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import {ADMIN_QQ} from '../../../web/src/account-support.js';
 import { settlementText, adjustedVoteText, proposalNotice } from '@avalon/contracts';
@@ -48,12 +49,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(doc.brawlMode && ['guide','guide-role','art'].includes(doc.kind))return layoutBrawlGuide(model,v,measureWebText);
   const drawer=doc.kind==='chat'&&doc.activeTab!=='direct';
   const adminFriends=doc.kind==='admin-friends',auth=doc.kind==='auth',sound=doc.kind==='sound';
+  const registration=auth&&!doc.switchingAccount&&model.web!.authMode!=='switch';
   const social=doc.kind==='friends'||doc.kind==='chat'&&doc.activeTab==='direct', socialPad=v.width<=380?17:23;
   const adminReplay=!!doc.adminReplay;
-  const modal=!!doc.modal,roomLocked=Boolean(doc.kind==='settings'&&doc.activeTab==='room'&&doc.settingsLocked),width=adminReplay?Math.min(v.width-24,720):doc.kind==='art'?Math.min(v.width-32,v.width*.92,480):drawer?v.width:adminFriends?Math.min(v.width-40,500):sound?Math.min(v.width-44,420):modal?Math.min(doc.kind==='treasures'?v.width*.92:v.width-20,doc.kind==='guanyin-window'?450:doc.kind==='private-notice'?(doc.noticeKind==='jingu'?380:420):doc.kind==='treasures'?440:doc.kind==='identity'?500:doc.kind==='vote'?520:570):v.width;
+  const modal=!!doc.modal,roomLocked=Boolean(doc.kind==='settings'&&doc.activeTab==='room'&&doc.settingsLocked),width=adminReplay?Math.min(v.width-24,720):doc.kind==='art'?Math.min(v.width-32,v.width*.92,480):drawer?v.width:adminFriends?Math.min(v.width-40,500):sound?Math.min(v.width-44,420):modal?Math.min(doc.kind==='treasures'?v.width*.92:v.width-(registration?12:20),doc.kind==='guanyin-window'?450:doc.kind==='private-notice'?(doc.noticeKind==='jingu'?380:420):doc.kind==='treasures'?440:doc.kind==='identity'?500:doc.kind==='vote'?520:570):v.width;
   const ox=(v.width-width)/2, pad=modal?(adminReplay?17:doc.profileEditing?17:doc.kind==='abort-confirm'?(v.width<=380?17:23):doc.kind==='guanyin-window'?17:doc.kind==='private-notice'?(doc.noticeKind==='bell'?21:doc.noticeKind==='jingu'?(v.width<=360?17:23):v.width<=360?15:1+clamp(16,v.width*.04,24)):doc.kind==='art'?22:adminFriends?19:doc.kind==='treasures'?17:auth?21:doc.kind==='presets'&&doc.presetEditing?21:sound?23:social?socialPad:doc.kind==='vote'?18:doc.kind==='report'?19:doc.kind==='special-editor'||doc.kind==='code-editor'?19:doc.kind==='history'?17:15):doc.kind==='guide'||doc.kind==='guide-role'?12:doc.kind==='replay'?31:18, x=ox+pad, w=width-pad*2;
   const playerReplay=doc.kind==='replay'&&!adminReplay;
-  const top=(playerReplay||['privacy','account','presets','history'].includes(doc.kind))&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
+  const top=(registration||playerReplay||['privacy','account','presets','history'].includes(doc.kind))&&v.menuButton?Math.max(v.top,v.menuButton.bottom+8):v.top, bottom=v.height-v.bottom, available=bottom-top;
   let replayRoundEnd=0;
   let y=modal?(adminFriends?19:doc.kind==='treasures'?17:auth?21:sound?23:social?socialPad:doc.kind==='history'?17:13):18, headerH=39, footerH=0, bodyStart=0, bodyEnd=0;
   const add=(kind:WebNode['kind'],id:string,text:string,px:number,py:number,pw:number,ph:number,props:Partial<WebNode>={})=>{const n:WebNode={kind,id,text,x:px,y:py,width:pw,height:ph,skin:kind==='button'?'button':kind==='label'?'text':'surface',...props};nodes.push(n);return n;};
@@ -108,6 +110,15 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     if(doc.profileEditing){for(const n of nodes.filter(n=>n.fixed)){if(n.id==='dialog-title'||n.id==='dialog-rule'){n.x-=2;n.width+=4;}else if(n.kind==='button')n.x+=2;}}
     if(doc.kind==='presets'&&doc.presetEditing){for(const n of nodes.filter(n=>n.fixed)){n.y+=n.id==='dialog-rule'?12:4;if(n.id==='dialog-title'||n.id==='dialog-rule'){n.x-=4;n.width+=8;}else if(n.kind==='button')n.x+=4;}}
     y+=headerH+(sound?10:social?16:6);bodyStart=y;
+  };
+  const avatarGrid=()=>{
+    const draft=doc.profileDraft;
+    txt('avatar-heading','预置头像',y,14);y+=24;
+    const category=doc.profileAvatarCategory??'chibi',categoryGap=6,categoryW=(w-categoryGap*2)/3;
+    AVATAR_CATEGORIES.forEach((item,i)=>button('profile:category:'+item.id,item.label,y,{skin:'pill',fontSize:12,selected:category===item.id},x+i*(categoryW+categoryGap),categoryW,36));y+=44;
+    const avatarHint=txt('avatar-hint',AVATAR_CATEGORIES.find(c=>c.id===category)!.hint+'；点击预览，保存后生效。',y+2,13,{lineHeight:20});y+=avatarHint.height+10;
+    const cols=v.width<=360?3:4,gap=8,aw=(w-gap*(cols-1))/cols,group=BUILTIN_AVATARS.map((a,index)=>({...a,index})).filter(a=>a.category===category);
+    group.forEach((a,i)=>add('button','profile:builtin:'+a.index,a.name,x+(i%cols)*(aw+gap),y+Math.floor(i/cols)*95.796875,aw,87.796875,{skin:'avatar-choice',image:a.src,selected:a.src===draft?.avatarUrl}));y+=Math.ceil(group.length/cols)*95.796875;
   };
   const roundNavigation=(rounds:RoundView[],compactNav=false)=>{
     const navH=adminReplay?42.796875:compactNav?38:50,btnH=adminReplay?28.796875:compactNav?26:36,py=compactNav?6:7;
@@ -321,6 +332,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   }else if(doc.kind==='passphrase-reminder'&&doc.user){
     const title=txt('newAccount:title',model.title,y+8,22,{weight:'700',tone:'gold',lineHeight:31});y=title.y+title.height+16;
     const target=txt('newAccount:identity',doc.user.nickname+' · 玩家 ID '+doc.user.playerCode,y,16,{weight:'700',lineHeight:24});y+=target.height+12;
+    const warning=model.rows.find(r=>r.id==='newAccount:avatarWarning');
+    if(warning)y+=txt(warning.id,warning.text,y,13,{tone:'red',lineHeight:19}).height+10;
     const detail=txt('newAccount:help',model.rows.find(r=>r.id==='newAccount:help')!.text,y,14,{lineHeight:23});y+=detail.height+20;
     button('newAccount:now','现在设置',y,{skin:'waiting-primary',fontSize:16,weight:'700'},x,w,48);y+=58;
     button('newAccount:later','稍后设置',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
@@ -342,11 +355,22 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     const note=txt('passphrase-note',policyHint+(p.mode==='admin'?'临时口令请线下单独告诉本人。':'请避免使用容易猜到的内容。'),y,12,{tone:'muted',lineHeight:18,weight:'400'});y+=note.height+16;
     button('passphrase:submit',p.mode==='admin'?'确认重置口令':'保存私密口令',y,{skin:'waiting-primary',fontSize:16,weight:'700',disabled:!p.hasInput||!p.hasConfirmation||p.mismatch},x,w,48);y+=58;
     button(p.forced?'passphrase:logout':'passphrase:cancel',p.forced?'退出登录':'取消',y,{skin:'pill',fontSize:16},x,w,44);y+=58;bodyEnd=y;
+  }else if(registration&&doc.profileEditing&&doc.profileDraft){
+    const draft=doc.profileDraft;
+    y=11;modalHeader('自定义头像和昵称');y+=6;
+    const message=feedback.find(r=>r.id==='error'||r.id==='status');
+    if(message)y+=txt(message.id,message.text,y,13,{tone:'red'}).height+10;
+    add('portrait','registration:avatar','',x,y,56,56,{skin:'avatar',image:draft.avatarUrl??draft.wechatAvatarUrl??'emblems/leaf.png'});
+    button('registration:upload','上传自定义头像',y+6,{skin:'pill',fontSize:14},x+68,w-68,44);y+=68;
+    txt('nickname-label','昵称（选填）',y,14,{tone:'gold',weight:'700'});y+=26;
+    button('input:nickname',draft.nickname||'留空将自动生成昵称',y,{skin:'input',fontSize:15,fontFace:'system',muted:!draft.nickname},x,w,44);y+=54;
+    y+=txt('auth-content-safety',LOGIN_PROFILE_NOTICE,y,12,{tone:'muted',lineHeight:17}).height+12;
+    avatarGrid();bodyEnd=y;
   }else if(auth){
     const switching=model.web!.authMode==='switch', compact=available<550;
-    const gap=compact?7:12, fieldH=compact?42:48;
+    const gap=registration&&compact?(available<475?3:7):compact?7:12, fieldH=compact?42:48;
     const copy=(id:string,text:string,size=13,tone:WebNode['tone']='muted')=>{
-      const node=txt(id,text,y,size,{tone,lineHeight:size+5});
+      const node=txt(id,text,y,size,{tone,lineHeight:size+5,weight:registration&&id==='auth-label'?'700':'400'});
       y+=node.height+gap;
     };
     y=compact?12:18;
@@ -368,11 +392,31 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       copy('auth-note','忘记口令或尚未设置？请联系管理员核实身份后重置。',12);
     } else {
       copy('auth-intro','首次登录将用当前微信创建玩家账号，保存对局战绩。下次进入自动登录。');
-      copy('auth-label','新玩家昵称（选填）',15,'gold');
-      button('input:nickname',model.web!.nickname||'留空将自动生成昵称',y,{skin:'input',fontSize:15,muted:!model.web!.nickname},x,w,fieldH);
-      y+=fieldH+gap;
-      copy('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
-      const termsWidth=Math.min(100,w*.30),privacyWidth=Math.min(126,w*.38);
+      if(registration){
+        copy('auth-label','新玩家资料（选填）',15,'gold');
+        const rowH=compact?44:45;
+        panel('registration:options',y,rowH*3,'registration-options');
+        for(const [option,label] of [['wechat','使用微信头像和昵称'],['custom','自定义头像和昵称'],['skip','暂不设置']] as const){
+          const selected=option===(doc.loginSelection??'skip');
+          const preview=selected&&option!=='skip'?doc.profileDraft:undefined;
+          const awaiting=option==='wechat'&&doc.loginAwaitTap;
+          button('registration:'+option,awaiting?'点击选择微信头像和昵称':label,y,{
+            skin:'registration-option',selected,fontSize:14,
+            image:preview?.avatarUrl??preview?.wechatAvatarUrl??(preview?'emblems/leaf.png':undefined),
+            detail:preview?preview.nickname||'自动生成昵称':option==='skip'?'自动生成昵称':undefined,
+            badge:option==='wechat'&&!selected&&!awaiting?'推荐':undefined,
+          },x,w,rowH);
+          y+=rowH;
+        }
+        y+=gap;
+        copy('auth-content-safety',LOGIN_PROFILE_NOTICE,12);
+      }else{
+        copy('auth-label','新玩家昵称（选填）',15,'gold');
+        button('input:nickname',model.web!.nickname||'留空将自动生成昵称',y,{skin:'input',fontSize:15,muted:!model.web!.nickname},x,w,fieldH);
+        y+=fieldH+gap;
+        copy('auth-content-safety',NICKNAME_CONTENT_SAFETY_NOTICE,12);
+      }
+      const termsWidth=registration?Math.min(100,Math.max(76,w*.30)):Math.min(100,w*.30),privacyWidth=registration?Math.min(126,Math.max(102,w*.38)):Math.min(126,w*.38);
       button('consent:toggle','我同意',y,{skin:'consent-check',selected:!!model.web!.loginAccepted},x,w-termsWidth-privacyWidth,38);
       button('consent:terms','用户协议',y,{skin:'consent-link'},x+w-termsWidth-privacyWidth,termsWidth,38);
       button('consent:privacy','隐私保护指引',y,{skin:'consent-link'},x+w-privacyWidth,privacyWidth,38);
@@ -588,12 +632,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     para('profile-content-safety',PROFILE_CONTENT_SAFETY_NOTICE,12);
     txt('nickname-label','昵称',y,14);y+=28;
     button('profile:nickname',draft?.nickname??user.nickname,y,{skin:'input'},x,w,44);y+=60;
-    txt('avatar-heading','预置头像',y,14);y+=24;
-    const category=doc.profileAvatarCategory??'chibi',categoryGap=6,categoryW=(w-categoryGap*2)/3;
-    AVATAR_CATEGORIES.forEach((item,i)=>button('profile:category:'+item.id,item.label,y,{skin:'pill',fontSize:12,selected:category===item.id},x+i*(categoryW+categoryGap),categoryW,36));y+=44;
-    const avatarHint=txt('avatar-hint',AVATAR_CATEGORIES.find(c=>c.id===category)!.hint+'；点击预览，保存后生效。',y+2,13,{lineHeight:20});y+=avatarHint.height+10;
-    const cols=v.width<=360?3:4,gap=8,aw=(w-gap*(cols-1))/cols,group=BUILTIN_AVATARS.map((a,index)=>({...a,index})).filter(a=>a.category===category);
-    group.forEach((a,i)=>add('button','profile:builtin:'+a.index,a.name,x+(i%cols)*(aw+gap),y+Math.floor(i/cols)*95.796875,aw,87.796875,{skin:'avatar-choice',image:a.src,selected:a.src===draft?.avatarUrl}));y+=Math.ceil(group.length/cols)*95.796875;
+    avatarGrid();
     txt('profile-history-help','旧对局保留当时昵称。更换设备后，可用当前微信身份重新登录找回账号。',y+4,13);y+=70;
     const vipFrame=panel('profile-vip-frame',y,70,'replay-details');button('details:profile-vip',(doc.expanded?.includes('profile-vip')?'▾':'▸')+' VIP 兑换与权益',y+14,{skin:'plain-summary',fontSize:14},x+13,w-26,36);y+=70;
     if(doc.expanded?.includes('profile-vip')){const vipCard=panel('profile-vip-card',y,1,'vip-card',x+13,w-26);y+=13;txt('vip-title',user.isVip?'⭐ 尊享 VIP 仙友':'🎉 公测全员畅玩阶段',y,14,{weight:'700',tone:'gold'},x+28,w-56);y+=24;
@@ -1600,9 +1639,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   };
   if(!bodyEnd)bodyEnd=y;
   if(modal) {
-    const identity=doc.kind==='identity',brawlPrivate=(identity||doc.kind==='treasures')&&!!doc.brawlIdentity&&!!doc.brawlItems,profile=doc.kind==='account'&&doc.profileEditing,preset=doc.kind==='presets'&&doc.presetEditing,report=doc.kind==='report';
+    const identity=doc.kind==='identity',brawlPrivate=(identity||doc.kind==='treasures')&&!!doc.brawlIdentity&&!!doc.brawlItems,profile=(doc.kind==='account'||registration)&&doc.profileEditing,preset=doc.kind==='presets'&&doc.presetEditing,report=doc.kind==='report';
     const intrinsic=doc.kind==='art'?bodyEnd:profile?bodyEnd+94:identity||brawlPrivate?bodyEnd+footerH+17:preset||report||doc.kind==='preferences'?bodyEnd+footerH+23:y+(doc.kind==='code-editor'||adminFriends?19:sound?13:social?socialPad:13);
-    const h=doc.kind==='friends'?Math.min(available-28,620):brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(220,intrinsic)):Math.min(drawer?available*.6:available-(identity?24:28),intrinsic),fy=drawer?bottom-h:top+(available-h)/2-(adminFriends?10:0);
+    const h=doc.kind==='friends'?Math.min(available-28,620):brawlPrivate?Math.min(available-24,intrinsic):doc.kind==='treasures'?Math.min(intrinsic,bodyStart+available*.65+17):doc.kind==='art'?Math.min(available*.94,760,intrinsic):adminFriends?Math.min(available*.8,intrinsic):doc.kind==='history'?Math.min(available-20,Math.max(220,intrinsic)):Math.min(drawer?available*.6:available-(registration?12:identity?24:28),intrinsic),fy=drawer?bottom-h:registration?Math.max(top+6,(v.height-h)/2):top+(available-h)/2-(adminFriends?10:0);
     const frame=add('panel','dialog-frame','',ox,fy,width,h,{team:doc.roleItem?.team,skin:doc.kind==='guanyin-window'?'mirror-frame':doc.kind==='private-notice'?(doc.noticeKind==='jingu'?'jingu-frame':'notice-frame'):profile?'profile-frame':doc.kind==='art'?'art-frame':adminFriends?'admin-card':auth?'auth-frame':sound?'sound-frame':doc.kind==='treasures'?'treasure-frame':doc.kind==='special-editor'||doc.kind==='code-editor'?'admin-card':doc.kind==='vote'?'vote-frame':'dialog-frame',fixed:true});
     nodes.splice(nodes.indexOf(frame),1);nodes.unshift(frame);
     const maxScroll=Math.max(0,intrinsic-h),scroll=Math.min(model.scroll??0,maxScroll);
@@ -1616,7 +1655,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('wish:save','保存志愿 ('+(doc.preferences?.length??0)+'/5)',fy+h-57,{skin:'setup-c-submit',fontSize:14,fixed:true,primary:true},x+80,w-80,44);
     }
     if(preset)button('preset:save',doc.roomPreset?'保存当前房间设置':'保存预设',fy+h-82,{skin:'gold-button',fixed:true,primary:true,disabled:!doc.presetName?.trim()},x-4,w+8,47);
-    if(profile){add('label','profile-footer-rule','',x,fy+h-84,w,1,{skin:'rule',fixed:true});button('profile:save','保存资料',fy+h-76,{skin:'gold-button',fontSize:15,weight:'700',fixed:true,primary:true},x-2,w+4,47);}
+    if(profile){add('label','profile-footer-rule','',x,fy+h-84,w,1,{skin:'rule',fixed:true});button(registration?'registration:confirm':'profile:save',registration?'确认使用':'保存资料',fy+h-76,{skin:'gold-button',fontSize:15,weight:'700',fixed:true,primary:true},x-2,w+4,47);}
     if(brawlPrivate){
       const footerY=fy+h-footerH,cast=doc.brawlItems!.find(item=>item.id==='brawl:useSkill'),actionW=cast?(w-8)/2:w;
       add('label','brawl-footer-rule','',x,footerY,w,1,{skin:'rule',fixed:true});
