@@ -286,6 +286,13 @@ export function confirmCleanup(preview: AdminCleanupPreview, excluded: Set<strin
   };
 }
 
+export type AdminRoomFilter = 'active' | 'pending' | 'playing';
+export interface AdminRoomPage {
+  rooms: AdminRoomSummary[];
+  hasMore: boolean;
+  serverTime: string;
+}
+
 export interface AdminRoomSummary {
   id: string;
   code: string;
@@ -296,7 +303,9 @@ export interface AdminRoomSummary {
   playerCount: number;
   voiceChatEnabled: boolean;
   createdAt: string;
-  offlineSince?: string | null;
+  onlineCount: number;
+  offlineSince: string | null;
+  recycleAt: string | null;
 }
 
 export interface AdminGameSummary {

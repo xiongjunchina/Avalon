@@ -722,9 +722,15 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return { friends: await adminService.getUserFriends(userId) };
   });
 
+  const roomPageQuery = z.object({
+    limit:z.coerce.number().int().min(1).max(100).default(20),
+    offset:z.coerce.number().int().min(0).max(2147483647).default(0),
+  });
+  const roomListQuery = roomPageQuery.extend({filter:z.enum(['active','pending','playing']).default('active')});
   app.get('/api/admin/rooms', async (req, reply) => {
     requireAdmin(req, reply);
-    return { rooms: await adminService.getActiveRooms() };
+    const {filter,limit,offset}=roomListQuery.parse(req.query);
+    return adminService.getRooms(filter,limit,offset);
   });
 
   app.post<{ Params: { id: string } }>('/api/admin/rooms/:id/kill', async (req, reply) => {
@@ -744,8 +750,9 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
 
   app.get('/api/admin/games', async (req, reply) => {
     requireAdmin(req, reply);
-    const { limit, offset } = req.query as any;
-    return { games: await adminService.getGameHistory(limit ? Number(limit) : 20, offset ? Number(offset) : 0) };
+    const {limit,offset}=roomPageQuery.parse(req.query);
+    const games=await adminService.getGameHistory(limit+1,offset);
+    return {games:games.slice(0,limit),hasMore:games.length>limit};
   });
 
   app.get<{ Params: { id: string } }>('/api/admin/games/:id/replay', async (req, reply) => {

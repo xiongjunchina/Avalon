@@ -1,3 +1,4 @@
+import { friendRoomKey, shareRoomKey } from '../../../packages/contracts/src/room-join.js';
 import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
 import { deployment } from './deployment';
@@ -330,7 +331,7 @@ export function FriendsModal({
   const incomingRequests = friends.filter(f => f.status === 'pending' && !f.isSender);
   const outgoingRequests = friends.filter(f => f.status === 'pending' && f.isSender);
 
-  const roomUrl = typeof window !== 'undefined' && currentRoom ? deployment.invite(window.location.origin, currentRoom.inviteKey ?? currentRoom.code) : '';
+  const roomUrl = typeof window !== 'undefined' && currentRoom ? deployment.invite(window.location.origin, shareRoomKey(currentRoom)) : '';
 
   if (!open) return null;
 
@@ -659,12 +660,12 @@ export function FriendsModal({
                             {invitedUserIds.has(f.id) ? '已召集' : '召集'}
                           </button>
                         )}
-                        {!currentRoom && f.online && f.roomCode && onJoinRoom && (
+                        {!currentRoom && f.online && f.roomCode && f.roomId && onJoinRoom && (
                           <button
                             type="button"
                             className="invite-action-btn join"
                             onClick={() => {
-                              onJoinRoom(f.roomCode!);
+                              onJoinRoom(friendRoomKey(f.roomCode!,f.roomId!));
                               onClose();
                             }}
                           >
@@ -865,7 +866,7 @@ export function RoomInvitationToast({
             type="button"
             className="toast-join-btn"
             onClick={() => {
-              onAccept(invitation.roomCode);
+              onAccept(friendRoomKey(invitation.roomCode,invitation.roomId));
               onDismiss();
             }}
           >

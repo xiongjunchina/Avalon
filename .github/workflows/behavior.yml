@@ -83,6 +83,8 @@ jobs:
         run: node --import tsx apps/server/test/ci-fixture.ts
       - name: Verify WeChat invite payloads and atomic room transfers
         run: node --import tsx --test apps/server/test/room-invite-client.test.ts
+      - name: Verify room lifecycle, archived results and code reuse
+        run: node --import tsx --test apps/server/test/room-lifecycle.test.ts
       - name: Check concurrent commands, durable receipts, broadcasts and reconnect
         run: >-
           node --import tsx --test --test-concurrency=1

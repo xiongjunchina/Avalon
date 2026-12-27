@@ -1,3 +1,5 @@
+import { roomFilters, roomTiming } from '../../../packages/contracts/src/room-monitor';
+import type { AdminRoomFilter, AdminRoomPage } from '@avalon/contracts';
 import { gameConfirm, gameInput, gameNotice } from './game-dialog';
 import { BackButton } from './BackButton';
 import { deployment } from './deployment';
@@ -109,7 +111,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [userFriendsModal, setUserFriendsModal] = useState<{ userName: string; friends: any[] } | null>(null);
 
   // Rooms & Games Data
-  const [roomSubTab, setRoomSubTab] = useState<'active' | 'history'>('active');
+  const [roomSubTab, setRoomSubTab] = useState<AdminRoomFilter | 'history'>('active');
+  const [roomOffset, setRoomOffset] = useState(0);
+  const [moreRooms, setMoreRooms] = useState(false);
+  const [roomError, setRoomError] = useState('');
+  const [roomNow, setRoomNow] = useState(Date.now);
+  const roomClockOffset = useRef(0);
+  const roomRequest = useRef(0);
   const [activeRooms, setActiveRooms] = useState<AdminRoomSummary[]>([]);
   const [gameHistory, setGameHistory] = useState<AdminGameSummary[]>([]);
   const [moreGames, setMoreGames] = useState(false);
@@ -227,20 +235,44 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     }
   };
 
-  // Load Rooms
-  const loadRooms = async (gamesOffset = 0) => {
+  const loadRooms = async (offset = roomSubTab === 'history' ? 0 : roomOffset) => {
+    const request=++roomRequest.current;
     try {
-      const [rData, gData] = await Promise.all([
-        adminApi<{ rooms: AdminRoomSummary[] }>('/rooms'),
-        adminApi<{ games: AdminGameSummary[] }>(`/games?offset=${gamesOffset}`),
-      ]);
-      setActiveRooms(rData.rooms);
-      setGameHistory(prev => gamesOffset > 0 ? [...prev, ...gData.games.filter(g => !prev.some(p => p.id === g.id))] : gData.games);
-      setMoreGames(gData.games.length === 20);
+      if (roomSubTab === 'history') {
+        const data=await adminApi<{games:AdminGameSummary[];hasMore:boolean}>(`/games?offset=${offset}`);
+        if(request!==roomRequest.current)return;
+        setGameHistory(prev=>offset ? [...prev,...data.games.filter(g=>!prev.some(p=>p.id===g.id))] : data.games);
+        setMoreGames(data.hasMore);
+      } else {
+        const data=await adminApi<AdminRoomPage>(`/rooms?filter=${roomSubTab}&offset=${offset}`);
+        if(request!==roomRequest.current)return;
+        if(offset && !data.rooms.length) { setRoomOffset(0); return; }
+        roomClockOffset.current=Date.parse(data.serverTime)-Date.now();
+        setRoomNow(Date.parse(data.serverTime));
+        setActiveRooms(data.rooms);
+        setMoreRooms(data.hasMore);
+      }
+      setRoomError('');
     } catch {
-      // ignore
+      if(request===roomRequest.current)setRoomError('刷新失败，请重新获取房间数据。');
     }
   };
+
+  useEffect(()=>{
+    if (!isAuthenticated || activeTab!=='rooms') return;
+    setActiveRooms([]); setMoreRooms(false); setGameHistory([]); setMoreGames(false);
+    void loadRooms();
+    const refresh=roomSubTab==='history' ? undefined : window.setInterval(()=>{
+      if(!document.hidden)void loadRooms();
+    },15000);
+    return ()=>{roomRequest.current++;window.clearInterval(refresh);};
+  },[isAuthenticated,activeTab,roomSubTab,roomOffset]);
+
+  useEffect(()=>{
+    if(activeTab!=='rooms' || roomSubTab==='history' || !activeRooms.some(r=>r.recycleAt))return;
+    const timer=window.setInterval(()=>setRoomNow(Date.now()+roomClockOffset.current),1000);
+    return ()=>window.clearInterval(timer);
+  },[activeTab,roomSubTab,activeRooms]);
 
   // Load Codes
   const loadCodes = async () => {
@@ -262,8 +294,6 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       void loadSettings();
     } else if (activeTab === 'users') {
       void loadUsers(userSearchQuery);
-    } else if (activeTab === 'rooms') {
-      void loadRooms();
     } else if (activeTab === 'codes') {
       void loadCodes();
     }
@@ -563,9 +593,9 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         <button
           type="button"
           className={`admin-nav-item ${activeTab === 'rooms' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('rooms')}
+          onClick={() => {setRoomSubTab('active');setRoomOffset(0);setActiveTab('rooms');}}
         >
-          🏛️ 法坛对局 ({activeRooms.length})
+          🏛️ 法坛对局
         </button>
         <button
           type="button"
@@ -580,7 +610,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
 
       {/* Main Container */}
       <main className="admin-main-container">
-        {activeTab==='special'&&<SpecialAdmin request={adminApi} refreshToken={specialRefresh} onRoomsChanged={async()=>{await Promise.all([loadRooms(),loadOverview()]);}}/>}
+        {activeTab==='special'&&<SpecialAdmin request={adminApi} refreshToken={specialRefresh} onRoomsChanged={loadOverview}/>}
         {activeTab==='content'&&<AdminContentSafety request={adminApi} refreshToken={contentRefresh}/>}
         {codeUser&&<PlayerCodeEditor user={codeUser} request={adminApi} onClose={()=>setCodeUser(null)} onSaved={()=>void loadUsers(userSearchQuery)}/>}
         {passphraseUser&&<AdminPassphraseReset key={passphraseUser.id} user={passphraseUser} request={adminApi} onClose={()=>setPassphraseUser(null)}/>}
@@ -620,7 +650,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 <span className="admin-metric-value">{overview?.todayNewUsers ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">⚡ 未关闭房间</span>
+                <span className="admin-metric-label">⚡ 活跃房间</span>
                 <span className="admin-metric-value">{overview?.activeRoomsCount ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
@@ -647,8 +677,8 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 <button type="button" className="admin-action-btn" onClick={() => setActiveTab('users')}>
                   🔍 查询与管理仙友
                 </button>
-                <button type="button" className="admin-action-btn" onClick={() => setActiveTab('rooms')}>
-                  🏛️ 巡查未关闭法坛房间
+                <button type="button" className="admin-action-btn" onClick={() => {setRoomSubTab('active');setRoomOffset(0);setActiveTab('rooms');}}>
+                  🏛️ 巡查法坛房间
                 </button>
                 <button type="button" className="admin-action-btn" onClick={() => setActiveTab('codes')}>
                   🎟️ 批量生成 VIP 兑换码
@@ -1019,13 +1049,6 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     </ul>
                   )}
                 </div>
-                {moreGames && (
-                  <div style={{ textAlign: 'center', marginTop: '12px' }}>
-                    <button type="button" className="admin-tool-btn" onClick={() => void loadRooms(gameHistory.length)}>
-                      加载更多历史对局
-                    </button>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -1034,30 +1057,25 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         {/* ================= Tab 4: Rooms & Matches ================= */}
         {activeTab === 'rooms' && (
           <div className="admin-panel">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <h3 className="admin-panel-title" style={{ margin: 0 }}>🏛️ 法坛对局监控</h3>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className={`admin-tool-btn ${roomSubTab === 'active' ? 'admin-primary-btn' : ''}`}
-                  onClick={() => setRoomSubTab('active')}
-                >
-                  ⚡ 未关闭房间 ({activeRooms.length})
-                </button>
-                <button
-                  type="button"
-                  className={`admin-tool-btn ${roomSubTab === 'history' ? 'admin-primary-btn' : ''}`}
-                  onClick={() => setRoomSubTab('history')}
-                >
-                  📜 历史对局归档 ({gameHistory.length})
-                </button>
-              </div>
+            <h3 className="admin-panel-title">🏛️ 法坛对局监控</h3>
+            <div className="admin-room-filters">
+              {([...Object.keys(roomFilters),'history'] as (AdminRoomFilter|'history')[]).map(filter=>
+                <button type="button" key={filter} aria-pressed={roomSubTab===filter} className="admin-tool-btn"
+                  onClick={()=>{setRoomOffset(0);setRoomSubTab(filter);}}>
+                  {filter==='history'?'历史对局':roomFilters[filter]}
+                </button>)}
+              <button type="button" className="admin-tool-btn" onClick={()=>setActiveTab('special')}>专属房间</button>
             </div>
-
-            {roomSubTab === 'active' ? (
+            {roomError && <p role="alert">{roomError}</p>}
+            {roomSubTab !== 'history' && (roomOffset>0 || moreRooms) && <div className="admin-room-pages">
+              <button className="admin-tool-btn" disabled={!roomOffset} onClick={()=>setRoomOffset(roomOffset-20)}>上一页</button>
+              第 {roomOffset/20+1} 页
+              <button className="admin-tool-btn" disabled={!moreRooms} onClick={()=>setRoomOffset(roomOffset+20)}>下一页</button>
+            </div>}
+            {roomSubTab !== 'history' ? (
               activeRooms.length === 0 ? (
                 <div style={{ textAlign: 'center', color: '#94a3b8', padding: '36px' }}>
-                  当前没有未关闭的法坛房间
+                  当前没有符合条件的房间
                 </div>
               ) : (
                 <div className="admin-room-grid">
@@ -1070,8 +1088,9 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         </span>
                       </div>
                       <div style={{ fontSize: '13px', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div>房主：<strong>{r.hostNickname}</strong></div>
-                        <div>在席：{r.memberCount} / {r.playerCount} 人</div>
+                        <div>房主：<span className="admin-room-host">{r.hostNickname}</span></div>
+                        <div>在线 {r.onlineCount} 人 · 在席 {r.memberCount} / {r.playerCount} 人</div>
+                        {roomTiming(r,roomNow).map((line,i)=><div className="admin-room-time" key={i}>{line}</div>)}
                         <div>语音：{r.voiceChatEnabled ? '🎙️ 开启' : '无语音'}</div>
                         <div style={{ fontSize: '12px', color: '#94a3b8' }}>
                           创建于：{new Date(r.createdAt).toLocaleTimeString()}

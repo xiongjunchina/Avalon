@@ -575,7 +575,7 @@
 /* 14. Room Cards & Match History */
 .admin-room-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 14px;
 }
 .admin-room-card {
@@ -588,6 +588,8 @@
   gap: 8px;
 }
 .admin-room-head {
+  flex-wrap: wrap;
+  gap: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -894,3 +896,27 @@
 .admin-viewport .admin-cleanup footer button { min-height: 44px !important; padding: 6px 8px; font-size: 14px; background: #fff; color: #653611; border: 1px solid #ab8745; border-radius: 12px; }
 .admin-viewport .admin-cleanup footer button:last-child { background: #a41633; border-color: #82102a; color: white; }
 .admin-viewport .admin-cleanup footer button:disabled { opacity: .55; }
+
+.admin-room-filters, .admin-room-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.admin-room-filters .admin-tool-btn, .admin-room-pages .admin-tool-btn {
+  white-space: nowrap;
+  min-height: 44px !important;
+}
+.admin-room-filters .admin-tool-btn[aria-pressed="true"] {
+  color: #fff9ed;
+  border-color: #e3af55;
+  background: #88410e;
+}
+.admin-room-pages { justify-content: center; font-size: 13px; }
+.admin-room-pages button:disabled { opacity: .5; cursor: default; }
+.admin-room-host {
+  font: 400 14px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  overflow-wrap: anywhere;
+}
+.admin-room-time { color: #ffdb93; font-variant-numeric: tabular-nums; }

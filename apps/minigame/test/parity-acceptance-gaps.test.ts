@@ -121,15 +121,40 @@ test('dedicated-room password choices preserve explicit none and block malformed
 });
 
 
-test('admin room monitor loads live and archived counts and displays full archived identifiers',async()=>{
- const data=parityAdminData();const panel=new AdminPanel({rooms:async()=>({rooms:data.rooms}),games:async()=>({games:data.games})} as any);
- await panel.load('games');const model=panel.model(),nodes=layoutWebScreen(model,viewport).nodes;
- assert.equal(model.web!.document!.adminRooms!.length,1);
+test('room tabs load only the selected page, with countdown, pagination and full archived identifiers',async()=>{
+ const data=parityAdminData(),requests:string[]=[];
+ const panel=new AdminPanel({
+   rooms:async(filter:string,offset:number)=>{
+     requests.push(filter+':'+offset);
+     const pending=filter==='pending';
+     return {rooms:data.rooms.map(r=>pending?{...r,onlineCount:0,offlineSince:'2026-12-01T00:00:00Z',recycleAt:'2026-12-01T00:05:00Z'}:r),
+       hasMore:offset===0,serverTime:'2026-12-01T00:02:30Z'};
+   },
+   games:async()=>{requests.push('history');return {games:data.games,hasMore:false};}
+ } as any);
+ const click=(id:string)=>panel.handle(id,async()=>undefined);
+ await click('page:rooms');
+ assert.equal(panel.model().web!.document!.adminRooms!.length,1);
+ assert.deepEqual(requests,['active:0']);
+ await click('roomFilter:pending');
+ for(const width of [320,393,430,1280]){
+   const model=panel.model();
+   model.web!.document!.roomMonitor!.now=Date.parse('2026-12-01T00:02:30Z');
+   const nodes=layoutWebScreen(model,{...viewport,width}).nodes;
+   for(const id of ['roomFilter:active','roomFilter:pending','roomFilter:playing','page:games','roomFilter:special','roomsNext']){
+     const n=nodes.find(n=>n.id===id)!;
+     assert.ok(n.x>=0&&n.x+n.width<=width&&n.height>=44,id);
+   }
+   assert.ok(nodes.some(n=>n.text.includes('在线 0 人 · 在席 6 / 6 人')));
+   assert.ok(nodes.some(n=>n.text==='已离线 2分30秒'));
+   assert.ok(nodes.some(n=>n.text==='剩余 2分30秒'));
+ }
+ await click('roomsNext');await click('roomsPrev');await click('roomFilter:playing');await click('page:games');
+ assert.deepEqual(requests,['active:0','pending:0','pending:20','pending:0','playing:0','history']);
+ const nodes=layoutWebScreen(panel.model(),viewport).nodes;
  assert.ok(nodes.some(n=>n.id==='admin-game-id:'+data.games[0]!.id&&n.text.includes(data.games[0]!.id)));
  assert.ok(nodes.some(n=>n.id==='admin-game-ended:'+data.games[0]!.id));
- await panel.load('rooms');assert.equal(panel.model().web!.document!.adminGames!.length,1);
 });
-
 
 test('settings selects require an explicit option and closing or reselecting never toggles',()=>{
  const {room}=parityFixture(),choice=new SettingsChoice(),initial=room.settings.captainMode;

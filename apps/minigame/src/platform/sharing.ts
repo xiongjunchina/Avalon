@@ -1,3 +1,4 @@
+import { shareRoomKey } from '../../../../packages/contracts/src/room-join.js';
 import type { RoomView } from '@avalon/contracts';
 import type { WxRuntime } from './wechat.js';
 
@@ -17,7 +18,7 @@ export function inviteCard(room: RoomView) {
   return {
     ...gameCard(room.settings.brawlModeEnabled),
     title: `嘻游 · 谁是真悟空｜${mode} ${room.settings.playerCount}人局，邀你加入房间 ${room.code}`,
-    query: 'invite=' + encodeURIComponent(room.inviteKey || room.code),
+    query: 'invite=' + encodeURIComponent(shareRoomKey(room)),
   };
 }
 

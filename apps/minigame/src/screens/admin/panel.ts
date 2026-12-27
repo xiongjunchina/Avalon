@@ -1,6 +1,6 @@
 import {SpecialPanel} from './special.js';
 import { cleanupRiskLabel, confirmCleanup, defaultCleanupExclusions } from '@avalon/contracts';
-import type { AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay, SystemAnnouncement } from '@avalon/contracts';
+import type { AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomFilter, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay, SystemAnnouncement } from '@avalon/contracts';
 import type { ScreenModel } from '../../ui/widgets.js';
 import { AdminApi } from './auth.js';
 import {PassphraseForm,type PrivateInput} from '../passphrase.js';
@@ -15,6 +15,11 @@ export class AdminPanel {
   private overviewData?: AdminOverview;
   private usersData: AdminUserSummary[] = [];
   private userTotal = 0;
+  private roomFilter:AdminRoomFilter='active';
+  private roomOffset=0;
+  private moreRooms=false;
+  private roomClockOffset=0;
+  private roomRefreshAt=0;
   private roomsData: AdminRoomSummary[] = [];
   private gamesData: AdminGameSummary[] = [];
   private reviewsData: { id: string; kind: string; content: string; userId: string; createdAt: string }[] = [];
@@ -47,6 +52,7 @@ export class AdminPanel {
     this.cleanup = undefined;
     this.loadEpoch++;
     this.api.onHide(); this.pending = undefined; this.page = 'overview'; this.overviewData = undefined;
+    this.roomFilter='active';this.roomOffset=0;this.moreRooms=false;this.roomRefreshAt=0;
     this.usersData = []; this.userTotal = 0; this.roomsData = []; this.gamesData = []; this.reviewsData = []; this.moreGames = false;
     this.codesData = []; this.settingsData = undefined;this.rewardDraft=24;this.announcementDraft={enabled:false,text:''}; this.user = undefined; this.replayData = undefined;this.replayExpanded.clear();
     this.friendNames = [];this.friendDetails=[]; this.query = ''; this.feedback = '';this.codeDraft={count:'5',days:'30',note:''};
@@ -63,6 +69,9 @@ export class AdminPanel {
       selectedCount: this.cleanup.preview.candidates.length - this.cleanup.excluded.size,
       excludedIds: [...this.cleanup.excluded],
     };
+    if(result.web.document?.kind==='admin' && this.page==='rooms') {
+      result.web.document.roomMonitor={filter:this.roomFilter,offset:this.roomOffset,hasMore:this.moreRooms,now:Date.now()+this.roomClockOffset};
+    }
     if(result.web.document?.kind==='admin'){result.web.document.adminOverview=this.overviewData;if(this.page==='special')result.web.document.adminSpecial=this.special.data();result.web.document.adminUsers=this.usersData;result.web.document.adminUserTotal=this.userTotal;result.web.document.adminUserQuery=this.query;result.web.document.adminRooms=this.roomsData;result.web.document.adminGames=this.gamesData;result.web.document.adminReviews=this.reviewsData;result.web.document.adminCodes=this.codesData;result.web.document.adminCodeDraft=this.codeDraft;if(this.settingsData)result.web.document.adminSettings={...this.settingsData,adRewardHours:this.rewardDraft,announcement:this.announcementDraft};}
     if(this.page==='codes'&&!pending){result.rows=result.rows.filter(r=>r.id!=='generate');result.rows.splice(6,0,{id:'codeDraft:count',text:'生成数量：'+this.codeDraft.count},{id:'codeDraft:days',text:'有效天数：'+this.codeDraft.days},{id:'codeDraft:note',text:'备注：'+(this.codeDraft.note||'未填写')},{id:'generateDraft',text:'生成兑换码'});}
     if(pending)result.web.underlay=this.model(false);
@@ -90,7 +99,7 @@ export class AdminPanel {
     if (this.page === 'friends') return {title:'用户仙友',web:{page:'sheet',backId:'page:users',document:{kind:'admin-friends',modal:true,adminFriendOwner:this.user?.nickname,adminFriends:this.friendDetails},underlay:{...adminUsersScreen(this.usersData),web:{page:'sheet',activeTab:'page:users',document:{kind:'admin',adminUsers:this.usersData,adminUserTotal:this.userTotal}}}}, rows: [...this.friendNames.map((name, index) => ({ id: `friend:${index}`, text: name })), { id: 'page:users', text: '返回用户列表' }] };
     if (this.page === 'overview' && this.overviewData) return adminOverviewScreen(this.overviewData);
     if (this.page === 'users') {const result=adminUsersScreen(this.usersData, this.query, this.usersData.length < this.userTotal);if(this.feedback)result.rows.unshift({id:'notice',text:this.feedback});return result;}
-    if (this.page === 'rooms') return adminRoomsScreen(this.roomsData);
+    if (this.page === 'rooms') return adminRoomsScreen(this.roomsData,this.roomFilter);
     if (this.page === 'games') return adminGamesScreen(this.gamesData, this.moreGames);
     if (this.page === 'codes') { const result = adminCodesScreen(this.codesData); if (this.feedback) { result.subtitle = this.feedback; result.rows.unshift({ id: 'guide:feedback', text: this.feedback }); } return result; }
     if (this.page === 'reviews') return { title: '内容审核', rows: [
@@ -106,14 +115,34 @@ export class AdminPanel {
     return { title: '管理员', rows: [{ id: 'page:overview', text: '刷新管理总览' }, { id: 'back', text: '返回游戏' }] };
   }
 
-  async load(page: Page): Promise<void> {
+  async refreshRoomList() {
+    if(this.page!=='rooms' || this.pending || Date.now()<this.roomRefreshAt)return;
+    this.roomRefreshAt=Date.now()+15000;
+    await this.load('rooms');
+  }
+
+  async load(page: Page,filter=this.roomFilter,offset=this.roomOffset): Promise<void> {
     const epoch = ++this.loadEpoch;
     this.page = page;
     this.feedback = '';
     if(page==='special'){await this.special.load();return;}
     if (page === 'overview') { const data = await this.api.overview(); if (epoch === this.loadEpoch) this.overviewData = data; }
     else if (page === 'users') { const result = await this.api.users(this.query, 0); if (epoch === this.loadEpoch) { this.usersData = result.users; this.userTotal = result.total; } }
-    else if (page === 'rooms'||page === 'games') { const [rooms,games]=await Promise.all([this.api.rooms(),this.api.games(0)]);if(epoch===this.loadEpoch){this.roomsData=rooms.rooms;this.gamesData=games.games;this.moreGames=games.games.length===20;} }
+    else if (page === 'rooms') {
+      const data=await this.api.rooms(filter,offset);
+      if(epoch!==this.loadEpoch)return;
+      if(offset && !data.rooms.length)return this.load('rooms',filter,0);
+      this.roomsData=data.rooms;
+      this.roomFilter=filter;
+      this.roomOffset=offset;
+      this.moreRooms=data.hasMore;
+      this.roomClockOffset=Date.parse(data.serverTime)-Date.now();
+      this.roomRefreshAt=Date.now()+15000;
+    }
+    else if (page === 'games') {
+      const data=await this.api.games(0);
+      if(epoch===this.loadEpoch){this.gamesData=data.games;this.moreGames=data.hasMore;}
+    }
     else if (page === 'codes') { const result = await this.api.codes(); if (epoch === this.loadEpoch) this.codesData = result.codes; }
     else if (page === 'reviews') { const result = await this.api.reviews(); if (epoch === this.loadEpoch) this.reviewsData = result.reviews; }
     else if (page === 'settings') { const data = await this.api.settings() as Settings; if (epoch === this.loadEpoch){this.settingsData=data;this.rewardDraft=data.adRewardHours;this.announcementDraft={...data.announcement};} }
@@ -153,7 +182,7 @@ export class AdminPanel {
     if (id === 'confirm:no') { this.pending = undefined; return; }
     if (id === 'confirm:yes' && this.pending) { const action = this.pending.action; this.pending = undefined; await action(); this.user = undefined; await this.load(this.page === 'user' ? 'users' : this.page); return; }
     if (id === 'more:users' && this.page === 'users' && this.usersData.length < this.userTotal) { const epoch = this.loadEpoch; const result = await this.api.users(this.query, this.usersData.length); if (epoch === this.loadEpoch) { this.usersData.push(...result.users); this.userTotal = result.total; } return; }
-    if (id === 'more:games' && this.page === 'games' && this.moreGames) { const epoch = this.loadEpoch; const result = await this.api.games(this.gamesData.length); if (epoch === this.loadEpoch) { this.gamesData.push(...result.games); this.moreGames = result.games.length === 20; } return; }
+    if (id === 'more:games' && this.page === 'games' && this.moreGames) { const epoch = this.loadEpoch; const result = await this.api.games(this.gamesData.length); if (epoch === this.loadEpoch) { this.gamesData.push(...result.games); this.moreGames = result.hasMore; } return; }
     if (id === 'copy:unused' && this.page === 'codes') {
       const unused = this.codesData.filter(code => !code.redeemedAt).map(code => `${code.code} (${code.days}天 - ${code.note || '无备注'})`);
       if (!unused.length) { this.feedback = '当前没有未使用兑换码'; return; }
@@ -166,6 +195,11 @@ export class AdminPanel {
       return;
     }
     if(id.startsWith('codeEditor:')){await this.special.handleCodeEditor(id,input);return;}
+    if(id==='page:rooms')return this.load('rooms','active',0);
+    if(id==='roomFilter:special')return this.load('special');
+    if(id==='roomFilter:active'||id==='roomFilter:pending'||id==='roomFilter:playing')return this.load('rooms',id.slice(11) as AdminRoomFilter,0);
+    if(id==='roomsNext'&&this.moreRooms)return this.load('rooms',this.roomFilter,this.roomOffset+20);
+    if(id==='roomsPrev'&&this.roomOffset)return this.load('rooms',this.roomFilter,this.roomOffset-20);
     if (id.startsWith('page:')) { await this.load(id.slice(5) as Page); return; }
     if(id.startsWith('playerCode:')&&this.user){await this.special.editPlayerCode(this.user,input,this.model());return;}
     if(this.page==='special'){await this.special.handle(id,input);return;}

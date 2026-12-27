@@ -5,7 +5,8 @@ import type {
   AdminCleanupPreview,
   AdminGameSummary,
   AdminOverview,
-  AdminRoomSummary,
+  AdminRoomFilter,
+  AdminRoomPage,
   AdminUserSummary,
   RedemptionCodeItem,
   Replay,
@@ -66,7 +67,7 @@ export class AdminService {
       const [uRes, uTodayRes, rRes, gRes, gTodayRes, sRes] = await Promise.all([
         client.query<{ count: string }>('SELECT count(*) FROM users'),
         client.query<{ count: string }>('SELECT count(*) FROM users WHERE created_at >= date_trunc(\'day\', now())'),
-        client.query<{ count: string }>("SELECT count(*) FROM rooms WHERE phase<>'closed'"),
+        client.query<{ count: string }>("SELECT count(*) FROM rooms WHERE phase<>'closed' AND offline_since IS NULL"),
         client.query<{ count: string }>('SELECT count(*) FROM games'),
         client.query<{ count: string }>('SELECT count(*) FROM games WHERE created_at >= date_trunc(\'day\', now())'),
         client.query<{ value: boolean }>('SELECT value FROM system_settings WHERE key = \'free_access_mode\''),
@@ -403,39 +404,39 @@ export class AdminService {
     }
   }
 
-  async getActiveRooms(): Promise<AdminRoomSummary[]> {
-    const client = await this.pool.connect();
-    try {
-      const res = await client.query<any>(`
-        SELECT r.id, r.code, r.host_id, u.nickname as host_nickname, r.phase,
-               COALESCE((r.settings->>'playerCount')::int, 6) as player_count,
-               COALESCE((r.settings->>'voiceChatEnabled')::boolean, false) as voice_chat_enabled,
-               r.created_at, r.offline_since,
-               (SELECT count(*) FROM room_members rm WHERE rm.room_id = r.id) as member_count
-        FROM rooms r
-        JOIN users u ON u.id = r.host_id
-        WHERE r.phase<>'closed'
-        ORDER BY r.created_at DESC
-      `);
-
-      return res.rows.map((r: any) => ({
-        id: r.id,
-        code: r.code,
-        hostId: r.host_id,
-        hostNickname: r.host_nickname,
-        phase: r.phase,
-        memberCount: Number(r.member_count || 0),
-        playerCount: Number(r.player_count || 6),
-        voiceChatEnabled: Boolean(r.voice_chat_enabled),
-        createdAt: new Date(r.created_at).toISOString(),
-        offlineSince: r.offline_since ? new Date(r.offline_since).toISOString() : null,
-      }));
-    } finally {
-      client.release();
-    }
+  async getRooms(filter: AdminRoomFilter, limit: number, offset: number): Promise<AdminRoomPage> {
+    const condition = {
+      active: 'r.offline_since IS NULL',
+      pending: 'r.recycle_at IS NOT NULL',
+      playing: "r.phase = 'playing'",
+    }[filter];
+    const order = filter === 'pending' ? 'r.recycle_at,r.id' : 'r.created_at DESC,r.id DESC';
+    const {rows} = await this.pool.query(`
+      SELECT r.*, u.nickname AS host_nickname, seats.members, seats.online
+      FROM (
+        SELECT r.id,r.code,r.host_id,r.phase,r.settings,r.created_at,r.offline_since,r.recycle_at
+        FROM rooms r WHERE r.phase<>'closed' AND ${condition}
+        ORDER BY ${order} LIMIT $1 OFFSET $2
+      ) r
+      JOIN users u ON u.id=r.host_id
+      CROSS JOIN LATERAL (
+        SELECT count(*)::int AS members, count(connection_id)::int AS online
+        FROM room_members WHERE room_id=r.id
+      ) seats
+      ORDER BY ${order}`,[limit+1,offset]);
+    return {
+      hasMore: rows.length > limit,
+      serverTime: new Date(this.store.now()).toISOString(),
+      rooms: rows.slice(0,limit).map(r => ({
+        id:r.id, code:r.code, hostId:r.host_id, hostNickname:r.host_nickname, phase:r.phase,
+        memberCount:r.members, onlineCount:r.online, playerCount:r.settings.playerCount ?? 6,
+        voiceChatEnabled:Boolean(r.settings.voiceChatEnabled), createdAt:r.created_at.toISOString(),
+        offlineSince:r.offline_since?.toISOString() ?? null, recycleAt:r.recycle_at?.toISOString() ?? null,
+      })),
+    };
   }
 
-  async getGameHistory(limit = 20, offset = 0): Promise<any[]> {
+  async getGameHistory(limit = 20, offset = 0): Promise<AdminGameSummary[]> {
     const client = await this.pool.connect();
     try {
       const res = await client.query<any>(`
@@ -444,7 +445,8 @@ export class AdminService {
                jsonb_array_length(g.state->'players') as player_count
         FROM games g
         JOIN rooms r ON r.id = g.room_id
-        ORDER BY g.created_at DESC
+        WHERE g.ended_at IS NOT NULL
+        ORDER BY g.ended_at DESC, g.id DESC
         LIMIT $1 OFFSET $2
       `, [limit, offset]);
 

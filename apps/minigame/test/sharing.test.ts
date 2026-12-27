@@ -7,7 +7,8 @@ import type { RoomView } from '@avalon/contracts';
 test('only open waiting rooms with seats can be invited, including legacy rooms without a token', () => {
   const { room } = parityFixture();
   const lobby: RoomView = { ...room, game: undefined, phase: 'waiting', members: room.members.slice(0, 1) };
-  assert.equal(inviteCard(lobby)?.query, 'invite=' + room.code);
+  assert.equal(inviteCard(lobby)?.query, 'invite=' + encodeURIComponent(room.code+'@'+room.id));
+  assert.equal(inviteCard({...lobby,inviteKey:'opaque-key'})?.query, 'invite=opaque-key');
   assert.equal(inviteCard({ ...lobby, acceptingNewMembers: false }), undefined);
   assert.equal(inviteCard({ ...lobby, members: room.members }), undefined);
   assert.equal(inviteCard({ ...lobby, phase: 'playing' }), undefined);

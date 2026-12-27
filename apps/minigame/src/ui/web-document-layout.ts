@@ -1,3 +1,4 @@
+import {roomFilters,roomTiming} from '../../../../packages/contracts/src/room-monitor.js';
 import {LOGIN_PROFILE_NOTICE} from '../screens/login-profile.js';
 import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import {ADMIN_QQ} from '../../../web/src/account-support.js';
@@ -459,7 +460,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     button('admin:logout','🚪 登出',44,{skin:'admin-tool',fontSize:12.5,tone:'red'},v.width/2+16,70,28);
     // The web admin header stays pinned while the navigation and cards scroll.
     for(const node of nodes)node.fixed=true;
-    const tabs=[['page:overview','📊 运营看板'],['page:settings','⚙️ 运营策略'],['page:users','👥 仙友用户 ('+(doc.adminUserTotal??0)+')'],['page:rooms','🏛️ 法坛对局 ('+(doc.adminRooms?.length??0)+')'],['page:codes','🎟️ 兑换码 ('+(doc.adminCodes?.length??0)+')'],['page:reviews','🛡️ 内容审核'],['page:special','专属房与靓号']];
+    const tabs=[['page:overview','📊 运营看板'],['page:settings','⚙️ 运营策略'],['page:users','👥 仙友用户 ('+(doc.adminUserTotal??0)+')'],['page:rooms','🏛️ 法坛对局'],['page:codes','🎟️ 兑换码 ('+(doc.adminCodes?.length??0)+')'],['page:reviews','🛡️ 内容审核'],['page:special','专属房与靓号']];
     y=86.59375;const navFrame=panel('admin-nav',80.59375,1,'admin-nav',0,v.width);let nx=12;for(const [id,label] of tabs){const tw=measure(label!,12.5,'system','600')+22;if(nx+tw>v.width-12){nx=12;y+=36;}button(id!,label!,y,{skin:'admin-tab',selected:model.web?.activeTab===id||id==='page:rooms'&&model.web?.activeTab==='page:games',fontSize:12.5,weight:'600'},nx,tw,30);nx+=tw+6;}navFrame.height=y+37-80.59375;y+=53;
     const aw=v.width-32,ax=16;
     if(model.web?.activeTab==='page:overview'&&doc.adminOverview){
@@ -468,10 +469,10 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       panel('admin-banner',y,bh,'admin-banner',ax,aw);txt('admin-banner-title',a.freeAccessMode?'🎉 公测全员畅玩模式生效中':'💼 商业化运营模式生效中',y+17,15,{tone:'green',fontFace:'display'},ax+21,aw-42);
       txt('admin-banner-text',bannerText,y+42,12.5,{lineHeight:18.75},ax+21,aw-42);
       button('admin:mode',a.freeAccessMode?'切换为商业化模式':'一键恢复全员免费模式',y+bh-53,{skin:'admin-primary',fontSize:14},ax+21,144,37);y+=bh+20;
-      const metrics=[['👥 累计注册用户',a.totalUsers],['🌱 今日新增用户',a.todayNewUsers],['⚡ 未关闭房间',a.activeRoomsCount],['🔌 在线长连接 (WS)',a.onlineConnections],['📜 累计对局总数',a.totalGames],['⚔️ 今日对局场次',a.todayGames]];
+      const metrics=[['👥 累计注册用户',a.totalUsers],['🌱 今日新增用户',a.todayNewUsers],['⚡ 活跃房间',a.activeRoomsCount],['🔌 在线长连接 (WS)',a.onlineConnections],['📜 累计对局总数',a.totalGames],['⚔️ 今日对局场次',a.todayGames]];
       const metricCols=Math.max(1,Math.floor((aw+12)/162));metrics.forEach(([label,value],i)=>add('label','admin-metric:'+i,String(value),ax+i%metricCols*(aw+12)/metricCols,y+Math.floor(i/metricCols)*86,(aw-12*(metricCols-1))/metricCols,74,{skin:'admin-metric',detail:String(label)}));y+=Math.ceil(metrics.length/metricCols)*86+8;
       panel('admin-shortcuts',y,142,'admin-card',ax,aw);txt('admin-shortcuts-title','⚡ 运营快捷捷径',y+18,15,{fontFace:'display'},ax+19,aw-38);
-      const actions=[['page:settings','📢 发送全服实时公告'],['page:users','🔍 查询与管理仙友'],['page:rooms','🏛️ 巡查未关闭法坛房间'],['page:codes','🎟️ 批量生成 VIP 兑换码']];
+      const actions=[['page:settings','📢 发送全服实时公告'],['page:users','🔍 查询与管理仙友'],['page:rooms','🏛️ 巡查法坛房间'],['page:codes','🎟️ 批量生成 VIP 兑换码']];
       let shortcutX=ax+19,shortcutY=y+56;for(const [id,label] of actions){const bw=measure(label!,12,'system','700')+24;if(shortcutX+bw>ax+aw-19){shortcutX=ax+19;shortcutY+=40;}button(id!,label!,shortcutY,{skin:'admin-tool',fontSize:12},shortcutX,bw,28);shortcutX+=bw+12;}y=shortcutY+46;
     }else if(model.web?.activeTab==='page:special'&&doc.adminSpecial&&!doc.adminSpecial.editing){
       const d=doc.adminSpecial,roomPanel=panel('admin-special-rooms',y,1,'admin-card',ax,aw);y+=19;
@@ -504,20 +505,40 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       if(d.history.nextCursor){button('special:more','加载更多分配记录',y,{skin:'admin-tool'},ax+18,aw-36,38);y+=50;}y+=12;historyPanel.height=y-historyPanel.y;
     }else if(model.web?.activeTab==='page:rooms'||model.web?.activeTab==='page:games'){
       const frame=panel('admin-rooms-panel',y,1,'admin-card',ax,aw);y+=19;
-      const historyLabel='📜 历史对局归档 ('+(doc.adminGames?.length??0)+')',activeLabel='⚡ 未关闭房间 ('+(doc.adminRooms?.length??0)+')',activeWidth=measure(activeLabel,12.5,'system','700')+24,historyWidth=measure(historyLabel,12.5,'system','700')+24,titleWidth=Math.max(22.46875,aw-38-activeWidth-historyWidth-8);
-      const titleText='🏛️ 法坛对局监控',titleMeasure=(value:string)=>measure(value,16,'display','700')+Math.max(0,textGraphemes(value).length-1)*.5,lineCount=wrapText(titleText,titleWidth,titleMeasure).length;
-      let low=16,high=titleWidth;for(let i=0;i<12;i++){const mid=(low+high)/2;if(wrapText(titleText,mid,titleMeasure).length<=lineCount)high=mid;else low=mid;}
-      const titleLines=wrapText(titleText,high,titleMeasure).map(line=>line.trim()),heading=add('label','admin-rooms-title',titleText,ax+19,y,titleWidth,titleLines.length*16+5,{skin:'admin-room-heading',fontFace:'display',fontSize:16,lines:titleLines}),headH=Math.max(28,heading.height);
-      const tabsX=ax+19+titleWidth,tabsMax=Math.max(0,tabsX+activeWidth+8+historyWidth-v.width),tabsScroll=Math.min(tabsMax,Math.max(0,model.horizontalScroll??0)),tabProps={skin:'admin-tool',fontSize:12.5,clipLeft:tabsX,clipRight:v.width,scrollMaxX:tabsMax};button('page:rooms',activeLabel,y+(headH-28)/2,tabProps,tabsX-tabsScroll,activeWidth,28);button('page:games',historyLabel,y+(headH-28)/2,tabProps,tabsX+activeWidth+8-tabsScroll,historyWidth,28);y+=headH+16;
-      if(model.web.activeTab==='page:rooms'){
-        if(!doc.adminRooms?.length){txt('admin-rooms-empty','当前没有未关闭的法坛房间',y+20,13,{tone:'muted',align:'center'},ax+18,aw-36);y+=76;}
+      txt('admin-rooms-title','法坛对局监控',y,16,{weight:'700'},ax+19,aw-38);y+=34;
+      const history=model.web.activeTab==='page:games',monitor=doc.roomMonitor;
+      const selected=history?'page:games':'roomFilter:'+(monitor?.filter??'active');
+      const filters=[...Object.entries(roomFilters).map(([key,label])=>['roomFilter:'+key,label]),['page:games','历史对局'],['roomFilter:special','专属房间']];
+      const cols=aw-38>=440?5:3,cellWidth=(aw-38-6*(cols-1))/cols;
+      filters.forEach(([id,label],i)=>{
+        button(id!,label!,y+Math.floor(i/cols)*50,{skin:'admin-tab',selected:id===selected,fontSize:13},
+          ax+19+(i%cols)*(cellWidth+6),cellWidth,44);
+      });
+      y+=Math.ceil(filters.length/cols)*50+8;
+      if(!history){
+        if(monitor&&(monitor.offset>0||monitor.hasMore)){
+          if(monitor.offset)button('roomsPrev','上一页',y,{skin:'admin-tool'},ax+19,74,44);
+          txt('roomsPage','第 '+(monitor.offset/20+1)+' 页',y+12,13,{align:'center'},ax+95,aw-190);
+          if(monitor.hasMore)button('roomsNext','下一页',y,{skin:'admin-tool'},ax+aw-93,74,44);
+          y+=56;
+        }
+        if(!doc.adminRooms?.length){txt('admin-rooms-empty','当前没有符合条件的房间',y+20,13,{tone:'muted',align:'center'},ax+18,aw-36);y+=76;}
         for(const r of doc.adminRooms??[]){
-          panel('admin-room:'+r.id,y,174,'admin-user-card',ax+19,aw-38);
-          txt('admin-room-title:'+r.id,'房间 #'+r.code,y+15,17,{tone:'gold',weight:'700',letterSpacing:1},ax+34,aw-170);
-          add('label','admin-room-phase:'+r.id,({'waiting':'等待入席','playing':'对局进行中','finished':'已结束 · 待续局','closed':'已关闭'}[r.phase]??r.phase),ax+aw-118,y+16,84,20,{skin:'admin-membership',selected:r.phase==='playing'});
-          txt('admin-room-info:'+r.id,'房主：'+r.hostNickname+'\n在席：'+r.memberCount+' / '+r.playerCount+' 人\n语音：'+(r.voiceChatEnabled?'🎙️ 开启':'无语音'),y+44,13,{lineHeight:20.5},ax+34,aw-68);
-          txt('admin-room-created:'+r.id,'创建于：'+new Date(r.createdAt).toLocaleTimeString('zh-CN'),y+105.5,12,{tone:'muted'},ax+34,aw-68);
-          button('room:'+r.id,'💥 一键强制解散',y+132,{skin:'admin-tool',fontSize:11.5,tone:'red'},ax+34,112,28);y+=188;
+          const card=panel('admin-room:'+r.id,y,1,'admin-user-card',ax+19,aw-38),px=ax+34,cw=aw-68;
+          const phase=({'waiting':'等待入席','playing':'对局进行中','finished':'已结束 · 待续局','closed':'已关闭'}[r.phase]??r.phase);
+          const phaseWidth=measure(phase,13,'system','700')+8;
+          const stacked=cw<phaseWidth+128;
+          txt('admin-room-title:'+r.id,'房间 #'+r.code,y+13,16,{tone:'gold',weight:'700'},px,stacked?cw:cw-phaseWidth);
+          txt('admin-room-phase:'+r.id,phase,y+(stacked?39:15),13,{weight:'700',align:stacked?'left':'right'},stacked?px:px+cw-phaseWidth,phaseWidth);
+          y+=stacked?64:44;
+          const info=txt('admin-room-info:'+r.id,'房主：'+r.hostNickname+'\n在线 '+r.onlineCount+' 人 · 在席 '+r.memberCount+' / '+r.playerCount+' 人\n语音：'+(r.voiceChatEnabled?'开启':'无语音'),y,13,{lineHeight:21},px,cw);
+          y+=info.height+4;
+          for(const [i,line] of roomTiming(r,monitor?.now??Date.now()).entries()){
+            y+=txt('admin-room-time:'+r.id+':'+i,line,y,13,{tone:'gold',weight:'600'},px,cw).height;
+          }
+          y+=txt('admin-room-created:'+r.id,'创建于 '+new Date(r.createdAt).toLocaleTimeString('zh-CN'),y+4,12,{tone:'muted'},px,cw).height+14;
+          button('room:'+r.id,'强制解散',y,{skin:'admin-tool',fontSize:13,tone:'red'},px,104,44);
+          y+=57;card.height=y-card.y;y+=14;
         }
       }else{
         if(!doc.adminGames?.length){txt('admin-games-empty','暂无历史对局数据',y+20,13,{tone:'muted',align:'center'},ax+18,aw-36);y+=76;}
@@ -592,7 +613,6 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       const saveWidth=Math.min(aw-100,measure('📢 立即推送全服广播',14,'system','700')+32),toggleWidth=aw-36-saveWidth;const toggleLines=wrapText('启用此广播横幅并在大厅循环展示',toggleWidth-27,t=>measure(t,13,'system'));const actionHeight=Math.max(54,toggleLines.length*19.5);button('broadcast:toggle','启用此广播横幅并在大厅循环展示',y,{skin:'admin-broadcast-check',fontSize:13,lines:toggleLines,lineHeight:19.5,selected:s.announcement.enabled},ax+18,toggleWidth,actionHeight);button('broadcast:save','📢 立即推送全服广播',y+4.5,{skin:'admin-primary',fontSize:14},ax+aw-18-saveWidth,saveWidth,37);y+=actionHeight+27;announcement.height=y-announcement.y;
     }else{
       txt('admin-page-title',model.title,y,18,{fontFace:'display'},ax,aw);y+=38;
-      if(['page:rooms','page:games'].includes(model.web?.activeTab??'')){rowButtons([{id:'page:rooms',text:'未关闭房间'},{id:'page:games',text:'历史对局'}],y,32);y+=44;}
       for(const r of model.rows){if(r.id==='back'||r.id.startsWith('page:'))continue;
         const lines=wrapText(r.text,aw-24,t=>measure(t,13)),h=Math.max(38,lines.length*20+20);
         if(/^(stats:|guide:|empty|summary|notice|error)/.test(r.id)){panel(r.id+':panel',y,h,'admin-card',ax,aw);txt(r.id,r.text,y+10,13,{},ax+12,aw-24);}
@@ -1312,7 +1332,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             add('label','friend-card:'+friend.id,friend.nickname,x,y,cardW,76,{skin:'friend-card',textRightInset:14,online:key==='accepted'?friend.online:undefined,selected:key==='incoming',image:friend.avatarUrl??'emblems/'+(friend.avatar??'cards')+'.png',detail:friend.status==='pending'?'申请与你结为仙友':friend.online?(friend.roomCode?'在房间 '+friend.roomCode:'大厅闲逛'):'离线',badge:friend.playerCode});
             const actions:{id:string;text:string;skin:string;tone?:WebNode['tone'];disabled?:boolean}[]=key==='incoming'?[{id:'acceptFriend:'+friend.id,text:'结为仙友',skin:'social-primary'}]:[{id:'friend:'+friend.id,text:'密札',skin:'social-chat'}];
             if(key==='accepted'&&doc.canInvite&&friend.online&&!doc.roomMemberIds?.includes(friend.id)){const invited=doc.invitedUserIds?.includes(friend.id);actions.push({id:'inviteFriend:'+friend.id,text:invited?'已召集':'召集',skin:'social-primary',disabled:Boolean(invited)});}
-            if(key==='accepted'&&!doc.canInvite&&friend.online&&friend.roomCode)actions.push({id:'joinFriend:'+friend.id,text:'加入对局',skin:'social-primary'});
+            if(key==='accepted'&&!doc.canInvite&&friend.online&&friend.roomCode&&friend.roomId)actions.push({id:'joinFriend:'+friend.id,text:'加入对局',skin:'social-primary'});
             if(key==='accepted')actions.push({id:'removeFriend:'+friend.id,text:'移除',skin:'social-remove',tone:'red'});
             const gap=6,actionW=(cardW-20-gap*(actions.length-1))/actions.length;
             actions.forEach((action,i)=>button(action.id,action.text,y+82,{skin:action.skin,fontSize:12.5,weight:'700',tone:action.tone,disabled:action.disabled},x+10+i*(actionW+gap),actionW,38));

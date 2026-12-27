@@ -199,12 +199,12 @@ test('battle history exposes the same completed early-assassination decisions as
 });
 
 test('friends can join an online accepted friend room only when not already seated',async()=>{
- const {user}=parityFixture(),friends=parityPlayerData().friends;friends[0]={...friends[0],roomCode:'654321'} as any;
+ const {user}=parityFixture(),friends=parityPlayerData().friends;friends[0]={...friends[0],roomId:'test-room',roomCode:'654321'} as any;
  const panel=new PlayerPanel({friends:async()=>({friends})} as any,user);
  await panel.open('friends');await panel.handle('friendTab:friends',async()=>undefined);
  const id='joinFriend:'+friends[0]!.id;
  assert.ok(layoutWebScreen(panel.model(),{width:390,height:844,top:0,bottom:0}).nodes.some(n=>n.id===id));
- assert.deepEqual(await panel.handle(id,async()=>undefined),{joinCode:'654321'});
+ assert.deepEqual(await panel.handle(id,async()=>undefined),{joinCode:'654321@test-room'});
  assert.equal(await panel.handle('joinFriend:unknown',async()=>undefined),undefined);
  await panel.open('friends',{roomId:'already-seated'});
  assert.equal(await panel.handle(id,async()=>undefined),undefined);

@@ -178,6 +178,14 @@ test('an in-flight login cannot be sent twice or advance until WeChat approves',
   assert.equal(f.app.model().web.document.kind,'passphrase-reminder');
 });
 
+test('numeric legacy shares never follow a recycled number or switch the current seat',async()=>{
+  const f=fixture(await bundleMain(),{existing:true,invite:'654321'});
+  await f.settle();
+  f.runtime.hide();f.runtime.show({query:{invite:'%36%35%34%33%32%31'}});await f.settle();
+  assert.equal(f.calls.filter(c=>c.path.endsWith('/rooms/join')).length,0);
+  assert.equal(f.app.room.id,f.old.id);
+});
+
 test('WeChat cold card wins over resume, warm repeat after creating a new room and same-room re-entry',async()=>{
   const f=fixture(await bundleMain(),{existing:true,invite:'friend-key'});
   const open=()=>f.runtime.show({query:{invite:'friend-key'}});

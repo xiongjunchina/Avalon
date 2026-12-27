@@ -24,3 +24,20 @@ export async function joinInvitedRoom(
     }
   }
 }
+
+// A friend knows the table number and session ID, not the password-bypassing
+// share token. Binding both preserves that distinction after number reuse.
+export function friendRoomKey(code:string, roomId:string) {
+  return code+'@'+roomId;
+}
+
+export function shareRoomKey(room:Pick<RoomView,'code'|'id'|'inviteKey'>) {
+  return room.inviteKey || friendRoomKey(room.code,room.id);
+}
+
+// Numeric-only legacy links cannot identify the original session. Plain manual
+// room number input is deliberately handled by the caller, outside this path.
+export function invitationKey(value:string|null|undefined) {
+  const key=value?.trim() ?? '';
+  return /^\d{6}$/.test(key) ? '' : key;
+}

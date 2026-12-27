@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { defaultSettings, type Replay, type Statistics } from '@avalon/contracts';
 import { headers, service } from './helpers.js';
 import { gameFixture, confirm, mission } from './game-helpers.js';
-import { ROOM_TTL_MS } from '../src/store.js';
 import { migrate } from '../src/db.js';
 const cookie=(token:string)=>({cookie:`avalon_session=${token}`});
 async function abort(f:Awaited<ReturnType<typeof gameFixture>>) {
@@ -93,7 +92,7 @@ test('replay allowlist reveals team ballots and task cards in completed replays,
 
 test('offline timeout is an accessible interrupted record, excluded from all win denominators',async t=>{
   const f=await gameFixture(t),auth=cookie(f.people[0].token),id=(await f.state()).game!.id;
-  await f.restart();f.advance(ROOM_TTL_MS+1);await f.store.maintain();
+  await f.restart();f.advance(60*60_000);await f.store.maintain();
   const stats=(await f.app.inject({url:'/api/me/stats',headers:auth})).json<Statistics>();
   assert.equal(stats.completed,0);assert.equal(stats.aborted,1);assert.equal(stats.winRate,null);assert.equal(stats.wins+stats.losses,0);
   assert.equal(Object.values(stats.byRole).reduce((n,s)=>n+s.aborted,0),1);

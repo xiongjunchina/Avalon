@@ -157,6 +157,7 @@ test('guest recovery key is saved before the following room lookup can fail',asy
 
 test('room entry accepts a room number or extracts an invitation without confusing it with a player code',()=>{
   assert.equal(entryRoomKey(' 999999 '),'999999');
+  assert.throws(()=>entryRoomKey('https://game.example/?invite=999999'),/INVALID_ROOM_ENTRY/);
   assert.equal(entryRoomKey('９９９９９９'),'999999');
   assert.equal(entryRoomKey('https://game.example/?invite=private-token&from=wechat'),'private-token');
   for(const input of ['', '小陈', 'https://game.example/', 'javascript:alert(1)', '12345']){

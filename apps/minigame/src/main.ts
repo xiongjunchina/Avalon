@@ -1,3 +1,4 @@
+import { friendRoomKey, invitationKey, shareRoomKey } from '../../../packages/contracts/src/room-join.js';
 import {ADMIN_QQ} from '../../web/src/account-support.js';
 import './platform/runtime-compat.js';
 import { TeamVoteTracker } from '../../web/src/team-vote-feedback.js';
@@ -84,7 +85,14 @@ function receiveInvite(raw:string|undefined,sender?:string,senderAvatar?:string)
 // remains a banner until tapped. Cold launch and onShow can report the same card.
 let queuedCard:string|undefined, joiningCard:string|undefined;
 function queueCard(raw?:string) {
-  if (!raw || !receiveInvite(raw)) return;
+  if (!raw) return;
+  let decoded=raw;
+  try { decoded=decodeURIComponent(raw); } catch { /* Inbox handles malformed encoding. */ }
+  if (!invitationKey(decoded)) {
+    showNotice('旧邀请已失效，请好友重新分享。');
+    return;
+  }
+  if (!receiveInvite(raw)) return;
   queuedCard=invites.code===joiningCard?undefined:invites.code;
 }
 function clearInvite(code:string) {
@@ -102,7 +110,7 @@ async function tryJoinPendingInvite(from=room, confirmed=false, reconciled=false
   joiningCard=code;
   clearInvite(code);
   try{
-    if(from && (from.code===code || from.inviteKey===code)){
+    if(from && (friendRoomKey(from.code,from.id)===code || from.inviteKey===code)){
       if(room?.id!==from.id)connect(from);
       else navigate(from.game?'game':'lobby');
       showNotice('已在邀请房间 '+from.code);
@@ -121,7 +129,7 @@ async function tryJoinPendingInvite(from=room, confirmed=false, reconciled=false
     if(!reconciled && !queuedCard && ['ALREADY_IN_ROOM','NETWORK_TIMEOUT','NETWORK'].includes(message)){
       const current=await owner.resume().catch(()=>undefined);
       if(lobby!==owner || user?.id!==owner.user.id || queuedCard)return;
-      if(current && (current.code===code || current.inviteKey===code)){
+      if(current && (friendRoomKey(current.code,current.id)===code || current.inviteKey===code)){
         connect(current);
         showNotice('已加入房间 '+current.code);
         return;
@@ -670,7 +678,18 @@ function render(scrollOnly=false) {
   const game=local?.view().game??room?.game;
   const speech=game?.phase==='discussion'?game.discussion?.speakerEndsAt:undefined;
   const end=speech??(game?.phase==='dealing'?game.dealEndsAt:game?.phase==='guanyin_window'?game.guanyinEndsAt:undefined);
-  if(!suspended && end){
+  if(!suspended && view==='admin' && current.web?.document?.roomMonitor){
+    countdownTimer=setTimeout(()=>{
+      if(suspended||view!=='admin')return;
+      if(busy){render();return;}
+      void adminPanel.refreshRoomList().then(()=>render()).catch(cause=>{
+        if(view==='admin'&&!suspended){
+          if(cause instanceof Error && cause.message==='ADMIN_UNAUTHORIZED'){adminPanel.onHide();navigate('entry');return;}
+          showNotice('刷新失败，请重新获取房间数据。');render();
+        }
+      });
+    },1000);
+  }else if(!suspended && end){
     const remaining=Date.parse(end)-(local?Date.now():serverClock.now());
     const seconds=Math.max(0,Math.ceil(remaining/1000));
     if(seconds!==lastCountdownSecond&&seconds>=1&&seconds<=3)sound.effect('tick');
@@ -866,7 +885,7 @@ function connect(next: RoomView) {
         roomBubbles.receive(message.fromUserId,message.text);render();setTimeout(()=>{if(!suspended)render();},3950);
       }
       if (message.type === 'directChat') { playerPanel?.onDirectChat(message); showNotice(`${message.fromUser.nickname}：${message.text}`, 5000, message.fromUser.id); }
-      if (message.type === 'roomInvitation' && !queuedCard && !joiningCard) { receiveInvite(message.roomCode, message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? 'emblems/'+(message.fromUser.avatar??'cards')+'.png'); render(); }
+      if (message.type === 'roomInvitation' && !queuedCard && !joiningCard) { receiveInvite(friendRoomKey(message.roomCode,message.roomId), message.fromUser.nickname, message.fromUser.avatarUrl ?? message.fromUser.wechatAvatarUrl ?? 'emblems/'+(message.fromUser.avatar??'cards')+'.png'); render(); }
       if (message.type === 'systemAnnouncement') { if(message.enabled)showAnnouncement(message.text); else { timedAnnouncement.clear(); announcement = ''; render(); } }
     },
     ended: reason => { nativeVoice.syncRoom(undefined, 0); connection = undefined; room = undefined; syncReadyReminder(); if(reason==='expired'){user=undefined;lobby=undefined;playerPanel=undefined;api.clearSession();hideGameSensitiveView();} if (practice) render(); else navigate('entry'); },
@@ -1039,7 +1058,7 @@ async function select(id: string) {
     return;
   }
   if((id==='copyRoomCode'||id==='copyRoom')&&room)return copyIdentifier(room.code,'房间号');
-  if(id==='copyRoomLink'&&room)return copyIdentifier(invitationUrl(baseUrl,room.inviteKey??room.code),'房间邀请链接');
+  if(id==='copyRoomLink'&&room)return copyIdentifier(invitationUrl(baseUrl,shareRoomKey(room)),'房间邀请链接');
   if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings=normalizeRoomSettings({...entrySettings,voiceChatEnabled:id==='mode:voice'});render();return;}
   if (id === 'gameMode:classic' || id === 'gameMode:brawl') {
     if (view === 'entry' && !auxiliary) entrySettings = selectGameMode(entrySettings, id === 'gameMode:brawl');
@@ -1083,7 +1102,8 @@ async function select(id: string) {
   if (id === 'input:join') return run(async () => { const value = await edit(id,'房间号或邀请链接',joinKey,200); if (value !== undefined) joinKey = value; }, true);
   if (id === 'joinSubmit' && lobby) return run(async () => {
     const encoded = /(?:\?|&)invite=([^&#]+)/.exec(joinKey)?.[1];
-    const key = encoded ? decodeURIComponent(encoded) : joinKey.trim();
+    const key = encoded ? invitationKey(decodeURIComponent(encoded)) : joinKey.trim();
+    if (encoded && !key) throw new Error('旧邀请已失效，请好友重新分享。');
     if (!key) throw new Error('请输入房间号或邀请链接');
     joinSubmitting = true; render();
     try { connect(await joinWithPassword(key)); }
@@ -1234,7 +1254,7 @@ async function select(id: string) {
     try {
       const title = adminPanel.model().title;
       const outcome = await adminPanel.handle(id, (label,maxLength,options)=>edit(id,label,options?.secret||id==='special:password'?'':adminPanel.inputValue(id),maxLength??200,options?.secret));
-      if (title !== adminPanel.model().title) scroll = 0;
+      if (title !== adminPanel.model().title || id==='roomsNext' || id==='roomsPrev') scroll = 0;
       if (outcome === 'back') { adminPanel.onHide(); navigate('entry'); }
     } catch (cause) {
       if (cause instanceof Error && cause.message === 'ADMIN_UNAUTHORIZED') { adminPanel.onHide(); navigate('entry'); }

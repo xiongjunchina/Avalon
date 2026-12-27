@@ -1,3 +1,4 @@
+import { friendRoomKey } from '../../../../packages/contracts/src/room-join.js';
 import { defaultSettings, defaultAnonymousTeamVote, ROOM_CHAT_PHRASES } from '@avalon/contracts';
 import { toggleSetting } from './settings.js';
 import {AVATAR_CATEGORIES, BUILTIN_AVATARS, type AvatarCategoryId} from '../../../web/src/avatar-catalog.js';
@@ -226,7 +227,7 @@ export class PlayerPanel {
     if(id==='profile:wechat'&&this.profileDraft){if(!this.wechatPicker)throw Error('当前环境不支持微信资料授权');const profile=await this.wechatPicker();this.profileDraft.nickname=profile.nickname;this.profileDraft.wechatAvatarUrl=profile.avatarUrl;this.profileDraft.avatarUrl=null;return;}
     if(id==='profile:save'&&this.profileDraft){if(!this.profileDraft.nickname.trim())throw new Error('请填写尊号');this.user=(await this.api.updateProfile(this.profileDraft)).user;this.profileDraft=undefined;this.profileEditing=false;this.feedback='资料已保存';return;}
     if(id==='uploadAvatar'&&this.profileEditing&&this.profileDraft){if(!this.avatarPicker)throw new Error('当前微信版本不支持上传头像');this.profileDraft.avatarUrl=await this.avatarPicker();this.profileDraft.wechatAvatarUrl=null;return;}
-    if(id.startsWith('joinFriend:')&&!this.roomId){const friend=this.friends.find(f=>f.id===id.slice(11)&&f.status==='accepted'&&f.online);if(friend?.roomCode)return {joinCode:friend.roomCode};return;}
+    if(id.startsWith('joinFriend:')&&!this.roomId){const friend=this.friends.find(f=>f.id===id.slice(11)&&f.status==='accepted'&&f.online);if(friend?.roomCode&&friend.roomId)return {joinCode:friendRoomKey(friend.roomCode,friend.roomId)};return;}
     if(id.startsWith('acceptFriend:')){await this.api.acceptFriend(id.slice(13));await this.open('friends',{roomId:this.roomId});return;}
     if(id.startsWith('inviteFriend:')&&this.roomId){const friend=this.friends.find(f=>f.id===id.slice(13)&&f.status==='accepted');if(friend&&!this.invitedUserIds.has(friend.id)){const result=await this.api.invite(this.roomId,friend.id);this.invitedUserIds.add(friend.id);this.feedback=result.online?'邀请已发送':'仙友暂不在线，可通过微信分享房间号';}return;}
     if(id.startsWith('removeFriend:')){const friend=this.friends.find(f=>f.id===id.slice(13));if(friend)this.pending={label:'删除仙友 '+friend.nickname+'？',action:()=>this.api.removeFriend(friend.id)};return;}

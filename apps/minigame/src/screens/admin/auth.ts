@@ -1,6 +1,6 @@
 import {applicationUrl} from '../../net/urls.js';
 import { networkCode } from '../../net/api.js';
-import type { AdminCleanupConfirmation, AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomSummary, AdminUserSummary, RedemptionCodeItem, Replay } from '@avalon/contracts';
+import type { AdminCleanupConfirmation, AdminCleanupPreview, AdminGameSummary, AdminOverview, AdminRoomFilter, AdminRoomPage, AdminUserSummary, RedemptionCodeItem, Replay } from '@avalon/contracts';
 import type { WechatPlatform } from '../../platform/wechat.js';
 
 export class AdminApi {
@@ -44,8 +44,11 @@ export class AdminApi {
   settings(): Promise<Record<string, unknown>> { this.guard(); return this.request('/settings'); }
   updateSetting(key: string, value: unknown) { this.guard(); return this.request<{ ok: boolean }>('/settings', { key, value }); }
   users(query = '', offset = 0): Promise<{ users: AdminUserSummary[]; total: number }> { this.guard(); return this.request(`/users?query=${encodeURIComponent(query)}&offset=${offset}`); }
-  rooms(): Promise<{ rooms: AdminRoomSummary[] }> { this.guard(); return this.request('/rooms'); }
-  games(offset = 0): Promise<{ games: AdminGameSummary[] }> { this.guard(); return this.request(`/games?offset=${offset}`); }
+  rooms(filter:AdminRoomFilter='active',offset=0): Promise<AdminRoomPage> {
+    this.guard();
+    return this.request(`/rooms?filter=${filter}&offset=${offset}`);
+  }
+  games(offset = 0): Promise<{ games: AdminGameSummary[];hasMore:boolean }> { this.guard(); return this.request(`/games?offset=${offset}`); }
   replay(id: string): Promise<Replay> { this.guard(); return this.request(`/games/${encodeURIComponent(id)}/replay`); }
   codes(): Promise<{ codes: RedemptionCodeItem[] }> { this.guard(); return this.request('/redemption-codes'); }
   generateCodes(count: number, days: number, note?: string) { this.guard(); return this.request<{ codes: string[] }>('/redemption-codes/generate', { count, days, ...(note ? { note } : {}) }); }

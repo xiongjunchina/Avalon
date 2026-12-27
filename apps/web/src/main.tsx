@@ -1,4 +1,4 @@
-import {joinInvitedRoom} from '../../../packages/contracts/src/room-join';
+import {friendRoomKey, invitationKey, joinInvitedRoom} from '../../../packages/contracts/src/room-join';
 import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
 import {finishField,usePrivateDraft} from './field-editing';
@@ -131,7 +131,7 @@ function App() {
   const [announcement, setAnnouncement] = useState<{ text: string; enabled: boolean } | null>(null);
   const [freeAccessMode, setFreeAccessMode] = useState<boolean>(false);
   const [entryIntent, setEntryIntent] = useState<EntryIntent | null>(null);
-  const [inviteKey, setInviteKey] = useState(() => new URLSearchParams(window.location.search).get('invite') ?? '');
+  const [inviteKey, setInviteKey] = useState(() => invitationKey(new URLSearchParams(window.location.search).get('invite')));
   const [knownAccounts, setKnownAccounts] = useState<KnownAccount[]>(knownAccountsList);
   const saveKnownAccount = (u: User) => setKnownAccounts(rememberAccount(u));
   useEffect(()=>{if(user)setKnownAccounts(rememberAccount(user));},[user?.id,user?.playerCode]);
@@ -167,7 +167,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(() => {
+    const raw=new URLSearchParams(window.location.search).get('invite');
+    return raw && !invitationKey(raw) ? '旧邀请已失效，请好友重新分享。' : '';
+  });
   const [connection, setConnection] = useState('连接中');
   const transportRef = useRef<RoomConnection | null>(null);
   const [bootRetry, setBootRetry] = useState(0);
@@ -728,7 +731,7 @@ function App() {
     setJoinOpen(false);
   }
 
-  const sameInvitation=room && (inviteKey===room.code || inviteKey===room.inviteKey);
+  const sameInvitation=room && (inviteKey===friendRoomKey(room.code,room.id) || inviteKey===room.inviteKey);
   useEffect(()=>{
     if(inviteKey && sameInvitation){clearInviteLink();setNotice('已在邀请房间 '+room?.code);}
   },[inviteKey,sameInvitation,room?.code]);
@@ -1174,13 +1177,13 @@ function App() {
                     onSubmit={e => {
                       e.preventDefault();
                       void run(async () => {
-                        let value = key.trim();
-                        try {
-                          value = new URL(value).searchParams.get('invite') ?? value;
-                        } catch {
-                          /* room code */
+                        let invite: string | null = null;
+                        try { invite = new URL(key.trim()).searchParams.get('invite'); } catch { /* manual code */ }
+                        if (invite !== null && !invitationKey(invite)) {
+                          setError('旧邀请已失效，请好友重新分享。');
+                          return;
                         }
-                        await joinRoom(value,joinPassword);
+                        await joinRoom(invite === null ? key.trim() : invitationKey(invite),joinPassword);
                       });
                     }}
                   >
@@ -1189,7 +1192,7 @@ function App() {
                       <input
                         id="room-key" inputMode="numeric" enterKeyHint={joinNeedsPassword?"next":"go"}
                         onKeyDown={e=>{if(joinNeedsPassword)finishField(e,"room-password");}}
-                        value={key}
+                        value={key.replace(/^([0-9]{6})@.*$/,'$1')}
                         required
                         placeholder="例如：6位数字房号（如 382910）或完整邀请链接"
                         onChange={e => {setKey(e.target.value);setJoinNeedsPassword(false);setJoinPassword('');}}

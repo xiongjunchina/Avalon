@@ -1,3 +1,4 @@
+import { invitationKey } from '../../../packages/contracts/src/room-join.js';
 import {looksLikeRoomNumber, type User} from '@avalon/contracts';
 import { api } from './api';
 import { type KnownAccount } from './known-accounts';
@@ -18,7 +19,7 @@ export function entryRoomKey(value: string): string {
   if(/^[1-9]\d{5}$/.test(trimmed))return trimmed;
   try{
     const url=new URL(trimmed);
-    const invite=url.searchParams.get('invite')?.trim();
+    const invite=invitationKey(url.searchParams.get('invite'));
     if(['http:','https:'].includes(url.protocol)&&invite&&invite.length<=200)return invite;
   }catch{ /* A room number is not a URL. */ }
   throw Error('INVALID_ROOM_ENTRY');

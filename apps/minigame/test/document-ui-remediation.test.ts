@@ -26,7 +26,7 @@ test('private chat keeps the friend name on a horizontal line beside independent
 });
 
 test('online friend row reserves readable text before placing chat join and remove actions below',()=>{
-  const model:ScreenModel={title:'仙友',rows:[],web:{page:'sheet',document:{kind:'friends',modal:true,friendTab:'friends',friends:[{id:'f',nickname:'测试长昵称',playerCode:'123456',status:'accepted',online:true,roomCode:'999999'} as any]}}};
+  const model:ScreenModel={title:'仙友',rows:[],web:{page:'sheet',document:{kind:'friends',modal:true,friendTab:'friends',friends:[{id:'f',nickname:'测试长昵称',playerCode:'123456',status:'accepted',online:true,roomCode:'999999',roomId:'session-1'} as any]}}};
   const nodes=layoutDocument(model,viewport).nodes,card=nodes.find(n=>n.id==='friend-card:f')!;
   assert.ok(card.width-67-(card.textRightInset??0)>=120);
   const actions=nodes.filter(n=>['friend:f','joinFriend:f','removeFriend:f'].includes(n.id));

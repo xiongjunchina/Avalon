@@ -21,5 +21,5 @@ export const reasons: Record<string, string> = {
   early_merlin_survived: '提前刺杀未命中孙悟空',
   unanimous_abort: '在线成员一致同意中断',
   host_ended: '房主结束游戏',
-  offline_timeout: '全员离线超过 24 小时',
+  offline_timeout: '全员离线超时',
 };

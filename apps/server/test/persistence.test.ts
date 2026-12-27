@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { database, service, headers, origin, localSocket } from './helpers.js';
-import { digest, SESSION_MS, ROOM_TTL_MS, GRACE_MS, PostgresStore } from '../src/store.js';
+import { digest, SESSION_MS, GRACE_MS, PostgresStore } from '../src/store.js';
 import type { Command } from '@avalon/contracts';
 const cmd=(version:number,type:Command['type'],payload:unknown,commandId=randomUUID())=>({expectedVersion:version,type,payload,commandId}) as Command;
 
@@ -80,14 +80,14 @@ test('host timeout: 60s boundary, reconnect cancellation, later member arrival a
   assert.equal((await s.snapshot(r.id))!.hostId,b.user.id);
 });
 
-test('restart grace and durable 24h expiry survive recovery; users retained; empty room closes immediately',async t=>{
+test('restart grace and durable 15-minute expiry survive recovery; users retained; empty room closes immediately',async t=>{
   const f=await database(t),s=f.store;
   const a=await s.createGuest('房主'),b=await s.createGuest('朋友');const r=await s.createRoom(a.user);await s.join(b.user,r.code);
   f.advance(120000);await s.recoverPresence();const bConn=randomUUID();await s.connect(b.user.id,r.id,bConn);
   assert.equal((await s.snapshot(r.id))!.hostId,a.user.id);
   f.advance(GRACE_MS-1);await s.touch([bConn]);await s.maintain();assert.equal((await s.snapshot(r.id))!.hostId,a.user.id);
   f.advance(1);await s.touch([bConn]);await s.maintain();assert.equal((await s.snapshot(r.id))!.hostId,b.user.id);
-  await s.disconnect(b.user.id,r.id,bConn);f.advance(ROOM_TTL_MS-1);
+  await s.disconnect(b.user.id,r.id,bConn);f.advance(15*60_000-1);
   await s.recoverPresence();await s.maintain();assert.notEqual(await s.snapshot(r.id),null);
   f.advance(1);await s.maintain();assert.equal(await s.snapshot(r.id),null);
   assert.equal((await s.authenticate(a.token)).id,a.user.id);assert.equal(await s.currentRoom(a.user.id),null);

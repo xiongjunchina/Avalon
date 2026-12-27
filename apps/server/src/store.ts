@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, randomInt } from 'node:crypto';
 import { hashSecret, verifySecret, newRecoveryCode } from './access-secrets.js';
 import { validatePassphrase } from './passphrases.js';
+import { allocateRoomCode } from './room-codes.js';
 import { allocatePlayerCode } from './player-codes.js';
 import { secureRandomBelow } from './secure-random.js';
 import { advanceExpiredSpeech, createGame, transition, projectGame, isEnded, finish, RuleError, ROLE_CONFIG, isBrawlRoleEligible, type GameState } from '@avalon/game-core';
@@ -13,12 +14,12 @@ export class DomainError extends Error {
 }
 export const SESSION_MS = 30 * 86400_000;
 export const GRACE_MS = 60_000;
-export const ROOM_TTL_MS = 86400_000;
+const MAINTENANCE_BATCH = 100;
 export const DEAL_MS = 5_000;
 const LEASE_MS = 45_000;
 export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 type RoomRow = { dedicated_room_id?: string | null; password_hash?: string | null; id: string; code: string; invite: string; host_id: string; settings: RoomView['settings'];
-  version: number; accepting_new_members: boolean; phase: RoomView['phase'] | 'closed'; offline_since: Date | null; current_game_id: string | null };
+  version: number; accepting_new_members: boolean; phase: RoomView['phase'] | 'closed'; offline_since: Date | null; recycle_at: Date | null; current_game_id: string | null };
 type MemberRow = { user_id: string; nickname: string; avatar: User['avatar']; avatar_url?: string | null; wechat_avatar_url?: string | null; player_code?: string | null;
 seat: number; ready: boolean;
   connection_id: string | null; last_seen_at: Date; disconnected_at: Date | null; joined_at: Date; join_order: string; role_preferences?: string[] };
@@ -425,8 +426,8 @@ export class PostgresStore {
       if (access.dedicatedRoomId && (!dedicated || dedicated.manager_id !== user.id)) throw new DomainError('FORBIDDEN', 403);
       if (dedicated && (await c.query("SELECT 1 FROM rooms WHERE dedicated_room_id=$1 AND phase<>'closed'", [dedicated.id])).rowCount) throw new DomainError('DEDICATED_ROOM_ACTIVE', 409);
       const id = randomUUID(), invite = randomBytes(24).toString('base64url');
-      let code = dedicated?.code ?? String(randomInt(100000, 1000000));
-      if (!dedicated) while ((await c.query('SELECT 1 FROM rooms WHERE code=$1 UNION ALL SELECT 1 FROM dedicated_rooms WHERE code=$1', [code])).rowCount) code = String(randomInt(100000, 1000000));
+      const code = dedicated?.code ?? await allocateRoomCode(c,this.date());
+      if (!code) throw new DomainError('SERVICE_UNAVAILABLE',503);
       const passwordHash = access.password === undefined ? dedicated?.password_hash ?? null : customHash;
       if (dedicated && access.password !== undefined) await c.query('UPDATE dedicated_rooms SET password_hash=$2, updated_at=$3 WHERE id=$1', [dedicated.id,passwordHash,this.date()]);
       await c.query(`INSERT INTO rooms(id,code,invite,host_id,settings,offline_since,created_at,dedicated_room_id,password_hash) VALUES($1,$2,$3,$4,$5,$6,$6,$7,$8)`, [id,code,invite,user.id,normalizeRoomSettings(initialSettings??dedicated?.settings??defaultSettings),this.date(),dedicated?.id ?? null,passwordHash]);
@@ -465,7 +466,13 @@ export class PostgresStore {
   async joinOrSwitch(user: User, key: string, password?: string, switchFrom?: {id:string; confirmed:boolean}) {
     return this.tx(async c => {
       await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE', [user.id]);
-      const found = await c.query("SELECT id FROM rooms WHERE code=$1 OR invite=$2 ORDER BY (phase<>'closed') DESC,created_at DESC LIMIT 1", [key.toUpperCase(),key]);
+      // A friend invitation is tied to this specific session and still needs
+      // the password. Only an explicit numeric entry follows a recycled code.
+      const bound = /^([1-9]\d{5})@([a-f0-9-]{36})$/.exec(key);
+      const code = bound?.[1] ?? key.toUpperCase();
+      const found = bound
+        ? await c.query('SELECT id FROM rooms WHERE code=$1 AND id::text=$2',[code,bound[2]])
+        : await c.query("SELECT id FROM rooms WHERE code=$1 OR invite=$2 ORDER BY (phase<>'closed') DESC,created_at DESC LIMIT 1", [code,key]);
       if (!found.rows[0]) throw new DomainError('ROOM_NOT_FOUND',404);
       const targetId:string = found.rows[0].id;
       const membership = async () => (await c.query<{room_id:string}>('SELECT room_id FROM room_members WHERE user_id=$1', [user.id])).rows[0]?.room_id;
@@ -477,7 +484,7 @@ export class PostgresStore {
       for (const id of ids) locked.set(id,await this.lock(c,id));
       const r = locked.get(targetId)!;
       this.open(r);
-      if (key!==r.invite && key.toUpperCase()!==r.code) throw new DomainError('ROOM_NOT_FOUND',404);
+      if (key!==r.invite && code!==r.code) throw new DomainError('ROOM_NOT_FOUND',404);
       const current = await membership();
       if (current && current !== r.id && (switchFrom?.id !== current || !locked.has(current))) throw new DomainError('ALREADY_IN_ROOM',409);
       const members = await this.members(c,r.id);
@@ -499,7 +506,8 @@ export class PostgresStore {
       }
       let seat=1; while (members.some(m => m.seat===seat)) seat++;
       await this.addMember(c,r.id,user.id,seat);
-      await c.query('UPDATE rooms SET version=version+1 WHERE id=$1',[r.id]);
+      // Refresh the waiting deadline when the second seat is taken offline.
+      await c.query('UPDATE rooms SET version=version+1,offline_since=offline_since WHERE id=$1',[r.id]);
       r.version++; return {room:await this.view(c,r,await this.members(c,r.id),user.id),leftRoomId:current};
     });
   }
@@ -722,9 +730,24 @@ export class PostgresStore {
     });
   }
   private async closeRoom(c:PoolClient,id:string) {
-    const r=await this.lock(c,id), game=await this.game(c,r);
-    if(game && !isEnded(game)) { finish(game,{winner:null,reason:'offline_timeout'}); await this.saveGame(c,id,game); }
-    await c.query("UPDATE rooms SET phase='closed',closed_at=$2,accepting_new_members=false WHERE id=$1",[id,this.date()]);
+    const r=await this.lock(c,id);
+    if (r.phase==='closed') return;
+    if (r.phase==='playing' && r.current_game_id) {
+      const game=(await c.query<{state:StoredGame}>(
+        'SELECT state FROM games WHERE id=$1 AND room_id=$2 AND ended_at IS NULL FOR UPDATE',
+        [r.current_game_id,id])).rows[0]?.state;
+      if (game && !isEnded(game)) {
+        finish(game,{winner:null,reason:'offline_timeout'});
+        // Scope the write to this unfinished session, never a historical game ID
+        // from a serialized snapshot.
+        await c.query('UPDATE games SET state=$3,ended_at=$4 WHERE id=$1 AND room_id=$2 AND ended_at IS NULL',
+          [r.current_game_id,id,game,this.date()]);
+      }
+    }
+    const closedAt=this.date();
+    await c.query("UPDATE rooms SET phase='closed',closed_at=$2,accepting_new_members=false WHERE id=$1",[id,closedAt]);
+    await c.query(`INSERT INTO room_code_cooldowns(code,reuse_at) VALUES($1,$2::timestamptz + interval '24 hours')
+      ON CONFLICT(code) DO UPDATE SET reuse_at=EXCLUDED.reuse_at`,[r.code,closedAt]);
     await c.query('DELETE FROM room_members WHERE room_id=$1',[id]);
   }
   async forceCloseRoom(id: string) {
@@ -756,9 +779,9 @@ export class PostgresStore {
   async recoverPresence() {
     this.restartGraceUntil=this.now()+GRACE_MS;
     await this.tx(async c=>{
-      // Preserve the last durable online timestamp on a crash; do not reset a 24h expiry.
-      await c.query(`UPDATE rooms r SET offline_since=COALESCE(offline_since,(SELECT max(last_seen_at) FROM room_members WHERE room_id=r.id),created_at) WHERE phase<>'closed'`);
-      await c.query('UPDATE room_members SET disconnected_at=CASE WHEN connection_id IS NOT NULL THEN $1 ELSE COALESCE(disconnected_at,$1) END,connection_id=NULL',[this.date()]);
+      // Preserve the last durable online timestamp on a crash; never extend a pending deadline.
+      await c.query(`UPDATE rooms r SET offline_since=COALESCE(offline_since,(SELECT max(last_seen_at) FROM room_members WHERE room_id=r.id),created_at) WHERE phase<>'closed' AND offline_since IS NULL`);
+      await c.query('UPDATE room_members SET disconnected_at=CASE WHEN connection_id IS NOT NULL THEN $1 ELSE COALESCE(disconnected_at,$1) END,connection_id=NULL WHERE connection_id IS NOT NULL OR disconnected_at IS NULL',[this.date()]);
     });
   }
   private async handover(c:PoolClient,r:RoomRow,members:MemberRow[]) {
@@ -771,25 +794,40 @@ export class PostgresStore {
     return true;
   }
   async maintain():Promise<string[]> {
-    const ids=await this.tx(async c=>(await c.query("SELECT id FROM rooms WHERE phase<>'closed'")).rows.map(r=>r.id as string));
+    const now=this.date(), stale=new Date(now.getTime()-LEASE_MS);
+    // Separate bounded queues keep a backlog of offline rooms from starving
+    // heartbeat expiry or host transfer. No transaction per healthy room.
+    const ids=await this.tx(async c=>(await c.query<{id:string}>(`
+      (SELECT id FROM rooms WHERE recycle_at <= $1 ORDER BY recycle_at,id LIMIT $4)
+      UNION
+      (SELECT room_id FROM room_members WHERE connection_id IS NOT NULL AND last_seen_at <= $2
+        ORDER BY last_seen_at,room_id LIMIT $4)
+      UNION
+      (SELECT r.id FROM room_members m JOIN rooms r ON r.id=m.room_id AND r.host_id=m.user_id
+        WHERE r.phase <> 'closed' AND r.offline_since IS NULL AND m.connection_id IS NULL AND m.disconnected_at <= $3
+        ORDER BY m.disconnected_at,m.room_id LIMIT $4)`,
+      [now,stale,new Date(now.getTime()-GRACE_MS),MAINTENANCE_BATCH])).rows.map(r=>r.id));
     const changed:string[]=[];
     for(const id of ids) {
       const updated=await this.tx(async c=>{
-        const r=await this.lock(c,id); if(r.phase==='closed') return false;
-        const expired=await c.query('UPDATE room_members SET connection_id=NULL,disconnected_at=last_seen_at WHERE room_id=$1 AND connection_id IS NOT NULL AND last_seen_at<=$2',[id,new Date(this.now()-LEASE_MS)]);
+        // A reconnect may already have won the lock since candidate selection.
+        const r=(await c.query<RoomRow>("SELECT * FROM rooms WHERE id=$1 AND phase<>'closed' FOR UPDATE SKIP LOCKED",[id])).rows[0];
+        if (!r) return false;
+        const expired=await c.query('UPDATE room_members SET connection_id=NULL,disconnected_at=last_seen_at WHERE room_id=$1 AND connection_id IS NOT NULL AND last_seen_at<=$2',[id,stale]);
         const members=await this.members(c,id);
         if(!members.some(m=>m.connection_id)) {
-          if(!r.offline_since) {
-            r.offline_since=new Date(Math.max(...members.map(m=>m.last_seen_at.getTime()),0));
-            await c.query('UPDATE rooms SET offline_since=$2 WHERE id=$1',[id,r.offline_since]);
+          if(!r.offline_since && members.length) {
+            const lastSeen=new Date(Math.max(...members.map(m=>m.last_seen_at.getTime())));
+            r.recycle_at=(await c.query('UPDATE rooms SET offline_since=$2 WHERE id=$1 RETURNING recycle_at',[id,lastSeen])).rows[0].recycle_at;
           }
-          if(!members.length || this.now()-r.offline_since.getTime()>=ROOM_TTL_MS) { await this.closeRoom(c,id); return true; }
+          if(!members.length || (r.recycle_at && r.recycle_at<=now)) { await this.closeRoom(c,id); return true; }
         }
         return (await this.handover(c,r,members)) || !!expired.rowCount;
       });
       if(updated) changed.push(id);
     }
     await this.tx(async c=>{
+      await c.query('DELETE FROM room_code_cooldowns WHERE reuse_at<=$1',[now]);
       await c.query("DELETE FROM command_receipts cr USING rooms r WHERE cr.room_id=r.id AND r.closed_at<=$1",[new Date(this.now()-SESSION_MS)]);
       await c.query('DELETE FROM sessions WHERE expires_at<=$1',[this.date()]);
     });

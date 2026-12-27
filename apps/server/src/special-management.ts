@@ -1,3 +1,4 @@
+import { roomCodeTaken } from './room-codes.js';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { dedicatedRoomSchema, type DedicatedRoom, type PlayerCodeAvailability, type PlayerCodeReservation, type PlayerCodeHistoryPage } from '@avalon/contracts';
@@ -28,8 +29,7 @@ export class SpecialManagement {
       const active = id ? (await c.query("SELECT * FROM rooms WHERE dedicated_room_id=$1 AND phase<>'closed' FOR UPDATE",[id])).rows[0] : undefined;
       if (active) throw new DomainError('DEDICATED_ROOM_ACTIVE',409);
       if (!old || old.code !== input.code) {
-        const used = await c.query('SELECT 1 FROM rooms WHERE code=$1 UNION ALL SELECT 1 FROM dedicated_rooms WHERE code=$1',[input.code]);
-        if (used.rowCount) throw new DomainError('ROOM_CODE_TAKEN',409);
+        if (await roomCodeTaken(c,new Date(this.store.now()),input.code)) throw new DomainError('ROOM_CODE_TAKEN',409);
       }
       if (old) await c.query('UPDATE dedicated_rooms SET code=$2,name=$3,manager_id=$4,settings=$5,password_hash=$6,updated_at=$7 WHERE id=$1',
         [id,input.code,input.name,input.managerId,input.settings,input.password===undefined?old.password_hash:passwordHash,new Date(this.store.now())]);

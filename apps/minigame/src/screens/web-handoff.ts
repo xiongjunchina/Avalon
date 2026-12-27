@@ -1,3 +1,4 @@
+import { shareRoomKey } from '../../../../packages/contracts/src/room-join.js';
 import type { RoomView, User } from '@avalon/contracts';
 import type { MiniGameApi } from '../net/api.js';
 import { applicationUrl, invitationUrl } from '../net/urls.js';
@@ -42,7 +43,7 @@ export async function copyWebEntry(
   runtime: Pick<WxRuntime, 'setClipboardData'>, base: string, room: RoomView,
 ): Promise<void> {
   if (!runtime.setClipboardData) throw new Error('当前设备不支持复制链接');
-  const url = kind === 'invite' ? invitationUrl(base, room.inviteKey ?? room.code)
+  const url = kind === 'invite' ? invitationUrl(base, shareRoomKey(room))
     : personalHandoffUrl(base, (await api.request<{ ticket: string; expiresAt: string }>(
       '/sessions/web-handoff', { roomId: room.id },
     )).ticket);

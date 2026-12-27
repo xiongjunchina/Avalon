@@ -5,7 +5,7 @@ import type { Command, RoomView, ServerMessage } from '@avalon/contracts';
 import type { WebSocket } from 'ws';
 import type { PoolClient } from 'pg';
 import { headers, origin, localSocket } from './helpers.js';
-import { DomainError, ROOM_TTL_MS } from '../src/store.js';
+import { DomainError } from '../src/store.js';
 import { gameFixture, confirm, propose, mission } from './game-helpers.js';
 test('start gating, locked seats/settings, private HTTP projection and restart mid-vote preserve original deal',async t=>{
   const f=await gameFixture(t,false),host=f.people[0];
@@ -168,9 +168,9 @@ test('game transaction failure rolls back state, version and receipt; retry succ
   await f.pool.query('DROP TRIGGER fail_game_write ON games');await f.store.execute(team[1],f.room.id,action);
   assert.equal((await f.state()).game!.mission,2);
 });
-test('24h expiry persists interrupted game without winner',async t=>{
+test('60-minute expiry persists interrupted game without winner',async t=>{
   const f=await gameFixture(t), id=(await f.state()).game!.id;
-  await f.restart();f.advance(ROOM_TTL_MS+1);await f.store.maintain();
+  await f.restart();f.advance(60*60_000);await f.store.maintain();
   assert.equal(await f.store.snapshot(f.room.id),null);
   const game=(await f.pool.query('SELECT state FROM games WHERE id=$1',[id])).rows[0].state;
   assert.equal(game.phase,'aborted');assert.deepEqual(game.result,{winner:null,reason:'offline_timeout'});

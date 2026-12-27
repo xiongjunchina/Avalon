@@ -44,7 +44,7 @@ test('only storage or protocol changes require the disposable database', () => {
 });
 
 test('cleanup and replay code require isolated database coverage', () => {
-  for(const path of ['src/admin.ts','src/accounts.ts','test/admin-cleanup.test.ts'])
+  for(const path of ['src/admin.ts','src/accounts.ts','test/admin-cleanup.test.ts','src/room-codes.ts','src/special-management.ts','test/room-lifecycle.test.ts'])
     assert.equal(behaviorScope(['apps/server/'+path]).postgres,true);
 });
 

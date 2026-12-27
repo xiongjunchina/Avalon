@@ -1,4 +1,4 @@
-import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, PlayerCodeReservation, PlayerCodeHistoryPage, AdminOverview, AdminUserSummary, AdminRoomSummary, AdminGameSummary, RedemptionCodeItem, Avatar, DirectMessage, FriendSummary, GameSummary, GameView, Replay, RoomChatMessage, Settings, SettingPreset, Statistics, User } from '@avalon/contracts';
+import type { PlayerCodeAvailability, PlayerCodeAllocation, DedicatedRoom, PlayerCodeReservation, PlayerCodeHistoryPage, AdminOverview, AdminUserSummary, AdminRoomFilter, AdminRoomSummary, AdminGameSummary, RedemptionCodeItem, Avatar, DirectMessage, FriendSummary, GameSummary, GameView, Replay, RoomChatMessage, Settings, SettingPreset, Statistics, User } from '@avalon/contracts';
 import type { RoleGalleryItem } from '../../../web/src/roles.js';
 
 export interface WebDocument {
@@ -35,6 +35,7 @@ export interface WebDocument {
   adminUserQuery?:string;
   adminFriendOwner?:string;
   adminFriends?:{nickname:string;player_code:string;status:string}[];
+  roomMonitor?:{filter:AdminRoomFilter;offset:number;hasMore:boolean;now:number};
   adminRooms?:AdminRoomSummary[];
   adminGames?:AdminGameSummary[];
   adminCodes?:RedemptionCodeItem[];
