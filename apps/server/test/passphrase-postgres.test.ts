@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { database, service, headers, origin, localSocket } from './helpers.js';
 import { verifySecret } from '../src/access-secrets.js';
+import { MiniGameApi } from '../../minigame/src/net/api.js';
+import { WechatPlatform, type WxRequestOptions, type WxRuntime } from '../../minigame/src/platform/wechat.js';
 
 const cookie = (token:string) => ({ cookie:`avalon_session=${token}` });
 const cookieFrom = (value:unknown) => String(value).split(';')[0];
@@ -12,6 +14,61 @@ async function until(check:()=>boolean) {
   while(!check()&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
   assert.ok(check(),'expected revoked socket to close');
 }
+
+test('WeChat passphrase recovery works from a clean launch and after an expired token',async t=>{
+  const {app,store,pool}=await service(t);
+  const owner=await store.createGuest('恢复测试');
+  const playerCode=owner.user.playerCode!,passphrase='Peach2468';
+  await store.setPassphrase(owner.user.id,owner.token,passphrase);
+  const storage=new Map<string,unknown>();
+  const statuses:number[]=[];
+  // Use the shipped client headers. Adding the web Origin or CSRF marker here
+  // would hide failures before the switch handler even sees the passphrase.
+  const api=new MiniGameApi(new WechatPlatform({
+    getStorageSync:(key:string)=>storage.get(key),
+    setStorageSync:(key:string,value:unknown)=>storage.set(key,value),
+    removeStorageSync:(key:string)=>storage.delete(key),
+    async request(o:WxRequestOptions){
+      const reply=await app.inject({method:o.method as 'POST',url:new URL(o.url).pathname,
+        headers:o.header,payload:JSON.stringify(o.data)});
+      statuses.push(reply.statusCode);
+      o.success({statusCode:reply.statusCode,data:reply.json()});
+    }
+  } as unknown as WxRuntime),'https://fixture.invalid');
+  await assert.rejects(api.loginWithPassphrase(playerCode,'Incorrect8'),/PASSPHRASE_INVALID/);
+  assert.equal(api.session.get(),undefined);
+  assert.equal((await api.loginWithPassphrase(playerCode,passphrase)).id,owner.user.id);
+  assert.equal((await api.refresh()).id,owner.user.id);
+  assert.deepEqual(statuses,[403,200,200]);
+  await store.setTemporaryPassphrase(owner.user.id,playerCode,'Lotus8642');
+  const restored=await api.loginWithPassphrase(playerCode,'Lotus8642');
+  assert.equal(restored.id,owner.user.id);
+  assert.equal(restored.mustChangePassphrase,true);
+  assert.deepEqual(statuses.slice(3),[401,200]);
+  assert.deepEqual((await pool.query('SELECT id FROM users')).rows,[{id:owner.user.id}]);
+});
+
+test('WeChat recovery requires proof independently of cookies and keeps web origin checks',async t=>{
+  const {app,store}=await service(t);
+  const owner=await store.createGuest('入口测试');
+  const playerCode=owner.user.playerCode!,passphrase='River8642';
+  await store.setPassphrase(owner.user.id,owner.token,passphrase);
+  const native={'x-avalon-client':'minigame'};
+  const call=(h:Record<string,string>,payload:object={playerCode,passphrase})=>
+    app.inject({method:'POST',url:'/api/sessions/switch',headers:h,payload});
+  assert.equal((await call({})).json().error,'ORIGIN_REJECTED');
+  assert.equal((await call({origin})).json().error,'CSRF_REJECTED');
+  assert.equal((await call({...native,origin:'https://other.invalid'})).json().error,'ORIGIN_REJECTED');
+  assert.equal((await call({...native,...cookie(owner.token)},{playerCode})).json().error,'ACCOUNT_RECOVERY_REQUIRED');
+  const response=await call(native);
+  assert.equal(response.statusCode,200);
+  assert.equal(response.headers['set-cookie'],undefined);
+  assert.equal((await store.authenticate(response.json().token)).id,owner.user.id);
+  const web=await call(headers);
+  assert.equal(web.statusCode,200);
+  assert.ok(web.headers['set-cookie']);
+  assert.equal(web.json().token,undefined);
+});
 
 test('PostgreSQL chosen passphrase preserves current session, profiles and other users while retiring old recovery paths',async t=>{
   const f=await service(t), owner=await f.store.createGuest('原玩家',{registrationId:randomUUID()}),other=await f.store.createGuest('旁观者');

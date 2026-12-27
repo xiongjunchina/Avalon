@@ -146,6 +146,12 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return privacy.write(user.id,async()=>fn(await authenticate(req,reply)));
   };
   const safetyActor=(req:FastifyRequest)=>safety.actor(bearerToken(req.headers.authorization)??req.cookies.avalon_session);
+  // A fresh WeChat client has no Bearer session or browser Origin. The marker
+  // selects the transport only; recovery must prove ownership without cookies.
+  const nativeRecovery=(req:FastifyRequest)=>req.method==='POST' && req.url==='/api/sessions/switch'
+    && req.headers.origin===undefined && req.headers.authorization===undefined
+    && req.headers['x-avalon-client']==='minigame'
+    && req.headers['content-type']?.split(';')[0].trim().toLowerCase()==='application/json';
   app.addHook('onRequest',async req=>{
     if(!storageHealthy||closing)throw new DomainError('SERVICE_UNAVAILABLE',503);
     if(process.env.CONTENT_SAFETY_MAINTENANCE==='true'&&!['/api/health'].includes(req.url)
@@ -154,7 +160,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     // Only this callback uses WeChat message signatures instead of browser/session authentication.
     if(req.routeOptions.url==='/api/wechat/privacy' && (req.method==='GET'||req.method==='POST'))return;
     const websocketRequest=req.headers.upgrade==='websocket';
-    const miniGameLogin=req.method==='POST'&&req.url==='/api/sessions/minigame';
+    const miniGameLogin=(req.method==='POST'&&req.url==='/api/sessions/minigame')||nativeRecovery(req);
     const socketTicket=websocketRequest&&req.url.startsWith('/api/rooms/')
       ? new URL(req.url,origin).searchParams.get('ticket')??undefined : undefined;
     if(!requestOriginAllowed({method:req.method,origin:req.headers.origin,authorization:req.headers.authorization,
@@ -236,7 +242,9 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     const { playerCode, expectedUserId, recoveryCode, passphrase } = z.object({
       playerCode: specialCodeSchema, recoveryCode: z.string().min(1).max(128).optional(), passphrase:z.string().min(1).max(128).optional(), expectedUserId: z.string().uuid().optional(),
     }).strict().refine(v=>!(v.recoveryCode&&v.passphrase)).parse(req.body);
-    const sourceToken=miniGameToken??req.cookies.avalon_session;
+    const recovering=nativeRecovery(req);
+    if(recovering&&!passphrase&&!recoveryCode)throw new DomainError('ACCOUNT_RECOVERY_REQUIRED',403);
+    const sourceToken=recovering?undefined:miniGameToken??req.cookies.avalon_session;
     let trustedSameAccount=false;
     if(sourceToken) {
       try { const source=await store.authenticate(sourceToken); trustedSameAccount=source.playerCode===playerCode; }
@@ -248,7 +256,7 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     catch(error) { if(!trustedSameAccount&&error instanceof DomainError&&['PASSPHRASE_INVALID','ACCOUNT_RECOVERY_INVALID','ACCOUNT_RECOVERY_REQUIRED','USER_NOT_FOUND'].includes(error.code))loginAttempts.failure(playerCode,req.ip); throw error; }
     const {user,token}=result;
     loginAttempts.success(playerCode,req.ip);
-    setSession(reply, token);
+    if(!recovering)setSession(reply,token);
     return miniGameToken || req.headers['x-avalon-client'] === 'minigame' ? { user, token } : { user };
   });
   app.post('/api/sessions/minigame', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async req => {

@@ -7,6 +7,30 @@ import { layoutDocument, measureWebText } from '../src/ui/web-document-layout.js
 import type { ScreenModel } from '../src/ui/widgets.js';
 
 const viewport={width:393,height:844,top:88,bottom:34};
+test('brawl chapters and all 30 role cards use classic guide typography at phone and desktop widths',()=>{
+  for(const width of [320,393,430,1280]){
+    const page=(tab:'roles'|'rules',brawl:boolean)=>layoutDocument(guideScreen(undefined,tab,false,false,0,brawl),{...viewport,width}).nodes;
+    const rules=page('rules',true),classic=page('rules',false);
+    const typography=(n:typeof rules[number])=>[n.fontFace??'sans',n.fontSize,n.weight??'400',n.lineHeight];
+    for(const [prefix,id] of [['brawl-section-title:','guide-title:0'],['brawl-section-eyebrow:','guide-eyebrow:0']]){
+      const reference=classic.find(n=>n.id===id)!;
+      for(const n of rules.filter(n=>n.id.startsWith(prefix)))assert.deepEqual(typography(n),typography(reference),n.id);
+    }
+    assert.deepEqual(typography(rules.find(n=>n.id==='guide:win')!),['sans',12.5,'400',18.125]);
+    const list=page('roles',true),names=list.filter(n=>n.id.startsWith('guide-role:brawl:'));
+    assert.equal(names.length,30);
+    for(const n of names){
+      assert.deepEqual(typography(n),['display',18,'600',20.6875]);
+      const roleId=n.id.slice('guide-role:brawl:'.length);
+      const detail=list.find(item=>item.id==='guide-role-ability:'+roleId)!;
+      assert.deepEqual(typography(detail),['sans',12.5,'400',17.25]);
+      assert.equal(n.lines!.join(' · '),n.text);
+      for(const line of n.lines!)assert.ok(measureWebText(line,18,'display','600')+line.length-1<=n.width-20+.1,n.text);
+      assert.ok(n.y+n.height<=list.find(item=>item.id==='guide-role-title:'+roleId)!.y);
+    }
+    assert.ok(![...rules,...list].some(n=>n.fontFace==='calligraphy'));
+  }
+});
 const tools=()=>{
   const {room,user}=parityFixture('waiting',12),underlay=lobbyScreen(room,user);
   return {...underlay,title:'房间工具',web:{page:'sheet',backId:'auxiliaryClose',document:{kind:'tools',modal:true},underlay}} as ScreenModel;

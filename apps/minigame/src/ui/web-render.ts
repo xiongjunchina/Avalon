@@ -470,7 +470,7 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     else write('×',n.x+n.width-17,cy,24,20,'center',sans,'700',theme.goldInk);
     return;
   }
-  if(n.skin==='auth-tab'){ctx.save();shadow(ctx,theme.shadow,12,0);fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fdf8eb',8,n.selected?theme.border:theme.rule);ctx.shadowBlur=0;write(n.text,cx,cy,n.width-16,13.5,'center',sans,'700',n.selected?'#fffbeb':theme.goldInk);ctx.restore();return;}
+  if(n.skin==='auth-tab'){ctx.save();shadow(ctx,theme.shadow,12,0);fill(ctx,n,n.selected?gradient(ctx,n,['#b45309','#78350f'],180):'#fdf8eb',8,n.selected?theme.border:theme.rule);ctx.shadowBlur=0;write(n.text,cx,cy,n.width-16,n.fontSize??13.5,'center',sans,n.weight??'700',n.selected?'#fffbeb':theme.goldInk);ctx.restore();return;}
   if(n.skin==='admin-audit-frame'||n.skin==='admin-audit-player'){fill(ctx,n,'transparent',n.skin==='admin-audit-frame'?8:6,theme.rule);return;}
   if(n.skin==='admin-replay-header'){ctx.save();cornerRect(ctx,n,13,13,0,0);ctx.fillStyle=theme.background;ctx.fill();rule(ctx,{...n,y:n.y+n.height,height:1},theme.rule);ctx.restore();return;}
   if(n.skin==='admin-replay-frame'||n.skin==='admin-replay-result'){fill(ctx,n,n.skin==='admin-replay-frame'?theme.panel:theme.background,n.skin==='admin-replay-frame'?14:10,theme.rule);return;}

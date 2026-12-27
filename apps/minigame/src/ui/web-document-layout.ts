@@ -379,8 +379,8 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     y+=32+gap;
     add('label','auth-rule','',x,y,w,1,{skin:'rule',fixed:true}); y+=gap; bodyStart=y;
     const tabW=(w-8)/2;
-    button('auth:create','微信登录',y,{skin:'auth-tab',selected:!switching},x,tabW,fieldH);
-    button('auth:switch','恢复我的账号',y,{skin:'auth-tab',selected:switching},x+tabW+8,tabW,fieldH);
+    button('auth:create','微信登录',y,{skin:'auth-tab',fontSize:13.5,selected:!switching},x,tabW,fieldH);
+    button('auth:switch','恢复我的账号',y,{skin:'auth-tab',fontSize:13.5,selected:switching},x+tabW+8,tabW,fieldH);
     y+=fieldH+gap;
     if (switching) {
       copy('auth-label','玩家 ID（非房间号）',15,'gold');

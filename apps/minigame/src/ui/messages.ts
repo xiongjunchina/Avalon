@@ -1,6 +1,8 @@
 import { errors } from '../../../web/src/api.js';
 
 const miniGameErrors: Record<string, string> = {
+  ORIGIN_REJECTED:'服务端未识别小游戏请求来源，请重新打开小游戏。若仍失败，请联系管理员。',
+  CSRF_REJECTED:'小游戏请求校验失败，请重新打开小游戏。若仍失败，请联系管理员。',
   PRIVACY_VERIFICATION_REQUIRED:'请使用绑定的微信身份验证，或先在个人中心设置账号口令。',
   INVALID_CREDENTIALS:'验证失败，请核对当前账号口令或绑定的微信身份。',
   USER_IN_ACTIVE_ROOM:'请先退出房间或结束当前对局，再回来操作。',

@@ -312,7 +312,7 @@ export function BrawlGuideRoles({ onSelectRole }: { onSelectRole?: (role: BrawlR
         <dl className="guide-role-dl">
           <div className="guide-role-detail">
             <dt>专属神通</dt>
-            <dd style={{ color: '#92400e', fontWeight: 'bold' }}>【{role.skill.skillName}】</dd>
+            <dd>【{role.skill.skillName}】</dd>
           </div>
           <div className="guide-role-detail">
             <dt>施法时机</dt>

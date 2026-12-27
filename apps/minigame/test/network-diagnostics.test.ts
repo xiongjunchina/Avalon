@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { MiniGameApi } from '../src/net/api.js';
 import { describeMiniGameError } from '../src/ui/messages.js';
 
+test('request guards are distinguished from a wrong passphrase',()=>{
+  for(const code of ['ORIGIN_REJECTED','CSRF_REJECTED']){
+    assert.match(describeMiniGameError(new Error(code)),/小游戏.*管理员/);
+  }
+  assert.match(describeMiniGameError(new Error('PASSPHRASE_INVALID')),/口令不正确/);
+});
+
 test('excluded assassination targets receive a neutral actionable message',()=>{
  assert.equal(describeMiniGameError(new Error('ASSASSINATION_TARGET_EXCLUDED')),'当前不能选择该目标，请重新选择。');
 });
