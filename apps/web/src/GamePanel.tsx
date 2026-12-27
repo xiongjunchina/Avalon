@@ -1,3 +1,4 @@
+import { TeamVoteStamp, useVoteStamp } from './TeamVoteStamp';
 import { PrivateExtensions, ExtensionHistory } from './Extensions';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Command, GameView, Player, RoomView, RoundView } from '@avalon/contracts';
@@ -111,6 +112,7 @@ export function GamePanel({
   hasUnreadChat?: boolean;
 }) {
   const g = room.game!;
+  const stamp = useVoteStamp(g, room.settings.rejectionScope, connected);
   const self = g.self;
   const speechEnd=Date.parse(g.discussion?.speakerEndsAt??'');
   const [tick,setTick]=useState(Date.now);
@@ -878,6 +880,7 @@ export function GamePanel({
                 flank === 'left' ? 'flank-seat-left' : 'flank-seat-right',
                 p.id === userId ? 'is-me' : '',
                 isCaptain ? 'is-captain' : '',
+                isCaptain && stamp?.captainId === p.id ? 'vote-handover' : '',
                 isProposed ? 'is-on-team' : '',
                 isTargeted ? 'is-targeted' : '',
                 canTapSeat ? 'is-interactive' : '',
@@ -1023,6 +1026,7 @@ export function GamePanel({
                 </picture>
               </div>
 
+              {stamp && arenaScene && <TeamVoteStamp key={stamp.key} stamp={stamp} scene={arenaScene} width={arenaWidth} />}
               {arenaPlayers.map((p, idx) => {
                 const position = seats?.[idx];
                 return renderSeat(p, position?.flank??'left', position?{
@@ -1600,7 +1604,7 @@ export function GamePanel({
         <div className="quest-vote-track-zone" aria-label={`护经进度：${successes}胜${failures}负，流局${g.rejectionCount}/${isBrawl ? BRAWL_MAX_REJECTIONS_BEFORE_FORCE : 5}，${g.players.length}人局，仙${blueCount} 妖${redCount}`}>
           <span className="quest-summary-item">⚔ 护经 <strong>{successes}:{failures}</strong> 群妖</span>
           <span className="quest-summary-divider">◇</span>
-          <span className="quest-summary-item">♨ 流局 <strong>{g.rejectionCount}/{isBrawl ? BRAWL_MAX_REJECTIONS_BEFORE_FORCE : 5}</strong>{isBrawl && ' · 两流必发'}</span>
+          <span className={stamp?.captainId ? 'quest-summary-item vote-count-flash' : 'quest-summary-item'}>♨ 流局 <strong>{g.rejectionCount}/{isBrawl ? BRAWL_MAX_REJECTIONS_BEFORE_FORCE : 5}</strong>{isBrawl && ' · 两流必发'}</span>
           <span className="quest-summary-divider">◇</span>
           <span className="quest-summary-item">👥 <strong>{g.players.length}</strong>人局</span>
           <span className="quest-summary-divider">◇</span>

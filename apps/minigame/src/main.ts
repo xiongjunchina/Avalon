@@ -1,5 +1,7 @@
 import {ADMIN_QQ} from '../../web/src/account-support.js';
 import './platform/runtime-compat.js';
+import { TeamVoteTracker } from '../../web/src/team-vote-feedback.js';
+import { enableSharing, inviteCard } from './platform/sharing.js';
 import {brawlReplaySkills} from '../../web/src/brawl-replay-labels.js';
 import { reasons } from '../../web/src/game-presentation.js';
 import {BRAWL_ROLE_REGISTRY, startDrill, chooseDrill, drillView} from '@avalon/game-core';
@@ -552,6 +554,8 @@ const wechatProfileButton=new WechatProfileButton(wx,profile=>{playerPanel?.appl
 let cachedWebLayout=createScrollLayoutCache();
 const motionEpoch=Date.now();
 let motionGeneration=0;
+const teamVotes = new TeamVoteTracker();
+let voteTimer: ReturnType<typeof setTimeout> | undefined;
 const visualRaf=wx.requestAnimationFrame?.bind(wx)??(typeof requestAnimationFrame==='function'?requestAnimationFrame:undefined);
 const frameDiagnostics=__MINIGAME_PERF_HUD__?new FrameDiagnostics():undefined;
 const frameNow=()=>typeof performance!=='undefined'?performance.now():Date.now();
@@ -566,7 +570,13 @@ function render(scrollOnly=false) {
   const generation=++motionGeneration;
   clearTimeout(countdownTimer);
   sound.voiceActive(nativeVoice.connecting||nativeVoice.joined);
-  if(!scrollOnly)sound.update(view === 'practice' ? practice?.view().game : view === 'game' ? room?.game : undefined, !suspended && (view === 'practice' || view === 'game' && connectionStatus === '已连接'));
+  clearTimeout(voteTimer);
+  if (!scrollOnly) {
+    const activeRoom = view === 'practice' ? practice?.view() : view === 'game' ? room : undefined;
+    const active = !suspended && (view === 'practice' || view === 'game' && connectionStatus === '已连接');
+    sound.update(activeRoom?.game, active);
+    teamVotes.update(activeRoom?.game, active, activeRoom?.settings.rejectionScope ?? 'mission', Date.now());
+  }
   configureDocumentMetrics(canvas);
   const current = scrollOnly&&lastPaintModel?{...lastPaintModel,scroll}:model();
   lastPaintModel=current;
@@ -574,12 +584,37 @@ function render(scrollOnly=false) {
   lastPaintLayout=layout;
   maxPaintScroll=layout?.maxScroll??0;
   scroll = layout ? Math.max(0, Math.min(scroll, layout.maxScroll)) : clampScroll(current.rows, viewport, scroll, current.scene);
-  rows = paintFrame({ ...current, scroll,web:current.web?{...current.web,animationTime:Date.now()-motionEpoch}:undefined }, layout);
+  const onTable = current.web?.page === 'table' && !current.web.document?.modal && !suspended;
+  const paint = () => {
+    const now = Date.now();
+    const stamp = onTable ? teamVotes.visible(now) : undefined;
+    return paintFrame({ ...current, scroll, web: current.web ? {
+      ...current.web, animationTime: now - motionEpoch,
+      voteFrame: stamp ? { stamp, age: now - stamp.started } : undefined,
+    } : undefined }, layout);
+  };
+  rows = paint();
   const authRegion=layout?.nodes.find(n=>n.id==='profile:wechat');
   wechatProfileButton.sync(!suspended&&!busy&&authRegion&&authRegion.y>=(authRegion.clipTop??0)&&authRegion.y+authRegion.height<=(authRegion.clipBottom??viewport.height)?authRegion:undefined);
-  // Only the visible altar animates. Home and waiting rooms have no idle redraw loop.
-  const animated=!!visualRaf&&!suspended&&!current.web?.document?.modal&&layout?.nodes.some(n=>n.kind==='altar'&&n.y+n.height>viewport.top&&n.y<viewport.height-viewport.bottom);
-  if(animated){let lastVisual=frameNow();const frame=()=>{if(suspended||generation!==motionGeneration)return;const now=frameNow();if(Date.now()>=scrollingUntil&&now-lastVisual>=1000/30){lastVisual=now;paintFrame({...current,scroll,web:{...current.web!,animationTime:Date.now()-motionEpoch}},layout);}visualRaf!(frame);};visualRaf!(frame);}
+  // A transient stamp shares the visual clock, never the command or turn timers.
+  const altar = !suspended && !current.web?.document?.modal && layout?.nodes.some(n =>
+    n.kind === 'altar' && n.y + n.height > viewport.top && n.y < viewport.height - viewport.bottom);
+  if (altar || (onTable && teamVotes.visible(Date.now()))) {
+    let lastVisual = frameNow();
+    const frame = () => {
+      if (suspended || generation !== motionGeneration) return;
+      const now = frameNow(), voting = onTable && teamVotes.visible(Date.now());
+      if (!voting && !altar) { paint(); return; }
+      if (Date.now() >= scrollingUntil && now - lastVisual >= 1000 / 30) {
+        lastVisual = now;
+        paint();
+      }
+      if (visualRaf) visualRaf(frame);
+      else if (voting) voteTimer = setTimeout(frame, 80);
+    };
+    if (visualRaf) visualRaf(frame);
+    else if (onTable) voteTimer = setTimeout(frame, 80);
+  }
   // Countdown updates remain separate from visual animation.
 
   const local=view==='practice'?practice:undefined;
@@ -947,7 +982,13 @@ async function select(id: string) {
     return copyIdentifier(replayId,'对局编号');
   }
   sound.activate(); sound.effect('tap'); platform.vibrate('light');
-  if(id==='share'&&room){if(wx.shareAppMessage)wx.shareAppMessage({title:`来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`,query:`invite=${encodeURIComponent(room.inviteKey??room.code)}`});else showNotice(`请告知好友房间号 ${room.code}`);return;}
+  if (id === 'share' && room) {
+    const card = inviteCard(room);
+    if (!card) showNotice(room.phase !== 'waiting' ? '本局已开始，暂时无法邀请' : room.acceptingNewMembers ? '房间已满' : '当前房间暂停加入');
+    else if (wx.shareAppMessage) wx.shareAppMessage(card);
+    else showNotice(`请告知好友房间号 ${room.code}`);
+    return;
+  }
   if((id==='copyRoomCode'||id==='copyRoom')&&room)return copyIdentifier(room.code,'房间号');
   if(id==='copyRoomLink'&&room)return copyIdentifier(invitationUrl(baseUrl,room.inviteKey??room.code),'房间邀请链接');
   if(view==='entry'&&(id==='mode:offline'||id==='mode:voice')){entrySettings=normalizeRoomSettings({...entrySettings,voiceChatEnabled:id==='mode:voice'});render();return;}
@@ -1232,7 +1273,6 @@ async function select(id: string) {
     else if (id === 'start') lobby.start();
     else if (id === 'settings') { setupIntent = 'room'; editableSettings = { ...room.settings }; navigate('settings'); }
     else if (id === 'leave') lobby.leave();
-    else if (id === 'share') { if (wx.shareAppMessage) wx.shareAppMessage({ title: `来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑`, query: `invite=${encodeURIComponent(room.inviteKey??room.code)}` }); else { error = `请告知好友房间号 ${room.code}`; render(); } }
     else if (id === 'friends' && playerPanel) return run(async () => { previousView = 'lobby'; await playerPanel!.open('friends', { roomId: room!.id,roomMemberIds:room!.members.map(m=>m.id) }); navigate('player'); });
     else if (id === 'presets' && playerPanel && room.hostId === user?.id) return run(async () => { previousView = 'lobby'; await playerPanel!.open('presets', { roomId: room!.id, settings: room!.settings, canApplyPreset: true }); navigate('player'); });
     else if (id.startsWith('member:')) {
@@ -1373,4 +1413,7 @@ if (typeof wx.login==='function' && typeof wx.request==='function' && api.sessio
   knownAccounts.remember(user);
   await continueAccountLogin();
 }, !invites.code);
-wx.onShareAppMessage?.(() => ({ title: room ? `来嘻游 · 谁是真悟空房间 ${room.code} 一起论剑` : '嘻游 · 谁是真悟空', ...(room ? { query: `invite=${encodeURIComponent(room.inviteKey??room.code)}` } : {}) }));
+enableSharing(wx, () => ({
+  lobby: view === 'lobby' && !practice && !auxiliary && !pendingConfirm && !busy ? room : undefined,
+  brawl: (view === 'lobby' ? room?.settings : entrySettings)?.brawlModeEnabled,
+}));

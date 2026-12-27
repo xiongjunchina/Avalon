@@ -71,8 +71,10 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   createInnerAudioContext?(): { src: string; loop?: boolean; volume?: number; play(): void; pause(): void; stop(): void; destroy(): void; onEnded?(callback: () => void): void; onError?(callback: (error?: {errCode?:number;errMsg?:string}) => void): void };
   onShow(callback: (options?: { query?: { invite?: string } }) => void): void;
   onHide(callback: () => void): void;
-  onShareAppMessage?(callback: () => { title: string; query?: string }): void;
-  shareAppMessage?(options: { title: string; query: string }): void;
+  onShareAppMessage?(callback: () => { title: string; imageUrl: string; query?: string }): void;
+  onShareTimeline?(callback: () => { title: string; imageUrl: string }): void;
+  showShareMenu?(options: { menus: ('shareAppMessage' | 'shareTimeline')[]; fail?(): void }): void;
+  shareAppMessage?(options: { title: string; imageUrl: string; query: string }): void;
   getAccountInfoSync?(): { miniProgram?: { envVersion?: string } };
   getLaunchOptionsSync?(): { query?: { invite?: string } };
   vibrateShort?(options?: { type?: 'light' | 'medium' | 'heavy'; success?(): void; fail?(): void }): void;

@@ -647,3 +647,32 @@
   transform: translateY(-1px) !important;
 }
 
+
+/* Decoration only. The arena, seats and action dock keep their layout and hit areas. */
+.team-vote-stamp {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  animation: vote-imprint ease-out both;
+}
+@keyframes vote-imprint {
+  0% { transform: scale(.84); }
+  8%, 92% { transform: scale(1); opacity: 1; }
+  100% { opacity: 0; }
+}
+.vote-handover .flank-avatar-wrap {
+  animation: vote-halo .64s ease-in-out 1.2s 2;
+}
+.vote-handover .seat-corner-captain {
+  animation: vote-crown .64s ease-out 1.2s 2;
+}
+.vote-count-flash { animation: vote-count .68s ease-out 2; }
+@keyframes vote-halo {
+  50% { box-shadow: 0 0 0 2px #fff7c0, 0 0 0 4px #e69a1a, 0 0 12px 4px #ffd754; }
+}
+@keyframes vote-crown { 50% { scale: 1.18; } }
+@keyframes vote-count { 50% { background-color: #ffda87; box-shadow: 0 0 0 3px #ffda87; } }
+@media (prefers-reduced-motion: reduce) {
+  .team-vote-stamp, .vote-handover .flank-avatar-wrap, .vote-handover .seat-corner-captain,
+  .vote-count-flash { animation: none; }
+}

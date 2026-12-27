@@ -30,6 +30,7 @@ export function resultHeroGeometry(width:number,self:string,reason:string){
 
 export interface WebSurface {
   animationTime?:number;
+  voteFrame?: { stamp: import('../../../web/src/team-vote-feedback.js').VoteStamp; age: number };
   soundPreferences?:{music:boolean;effects:boolean};
   serverNow?:number;
   inviteAvatar?:string;

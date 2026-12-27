@@ -10,6 +10,7 @@ import {blurBackdrop} from './backdrop.js';
 import {setDocumentTextMeasurer,measureWebText} from './web-document-layout.js';
 import type { Artwork } from './assets.js';
 import { hitTest, wrapText, textGraphemes, type HitRegion, type SafeViewport } from './layout.js';
+import { paintVoteStamp, stampBox } from '../../../web/src/vote-stamp.js';
 import { resultHeroGeometry, layoutWebScreen, type WebNode, type WebLayout } from './web-layout.js';
 import type { ScreenModel } from './widgets.js';
 
@@ -1343,6 +1344,46 @@ export function clearPlayerRenderCache(canvas:HTMLCanvasElement){
   bodyRasters.delete(canvas);
   documentWidths.clear();
 }
+function paintTeamVote(ctx: CanvasRenderingContext2D, layout: WebLayout,
+  { stamp, age }: NonNullable<NonNullable<ScreenModel['web']>['voteFrame']>) {
+  const arena = layout.nodes.find(n => n.id === 'arena-frame');
+  if (!arena) return;
+  const seats = layout.nodes.filter(n => n.skin === 'orbit-seat');
+  const box = stampBox(arena, seats);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, layout.contentTop, arena.x * 2 + arena.width, layout.contentBottom - layout.contentTop);
+  ctx.clip();
+  if (box) paintVoteStamp(ctx, box, stamp, age, calligraphy, sans);
+  if (stamp.captainId && age < 1200) {
+    const score = layout.nodes.find(n => n.skin === 'score-bar');
+    if (score?.detail) {
+      const { widths } = JSON.parse(score.detail) as { widths: number[] };
+      const total = widths.reduce((a, b) => a + b, 0) + (widths.length - 1) * 6;
+      const x = Math.max(score.x + 8, score.x + (score.width - total) / 2) + widths[0]! + widths[1]! + 12;
+      ctx.globalAlpha = Math.sin(Math.PI * age / 600) ** 2;
+      ctx.strokeStyle = '#bf6912';
+      ctx.lineWidth = 1.5;
+      rect(ctx, x - 4, score.y + 4, widths[2]! + 8, score.height - 8, 6);
+      ctx.stroke();
+    }
+  }
+  const seat = seats.find(n => n.id === 'player:' + stamp.captainId && n.badge?.includes('队长'));
+  if (seat && age >= 1200 && age < 2480) {
+    const d = seat.avatarSize ?? 44, x = seat.x + seat.width / 2, y = seat.y + d / 2;
+    const pulse = Math.sin(Math.PI * (age - 1200) / 640) ** 2;
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = '#ffce47';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, d / 2 + 2 + pulse, 0, Math.PI * 2); ctx.stroke();
+    const { captain, size } = seatCornerBadgeLayout(d);
+    ctx.beginPath();
+    ctx.arc(x - d / 2 + captain.x + size / 2, seat.y + captain.y + size / 2, size / 2 + 1, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v: SafeViewport, artwork?: Artwork, preparedLayout?: WebLayout): HitRegion[] {
   const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas 2D is unavailable');
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -1381,7 +1422,7 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
   let cached=bodyRasters.get(canvas);
   if(cacheable){
     const {scroll:_scroll,web,...content}=model;
-    const {animationTime:_time,...webContent}=web!;
+    const {animationTime:_time,voteFrame:_vote,...webContent}=web!;
     const key=JSON.stringify([content,webContent,v,fontRevision,artwork?.revision??0]);
     if(!cached||cached.key!==key){cached?.layers.forEach(layer=>layer.clear());cached={key,layers:[]};bodyRasters.set(canvas,cached);}
   }else{cached?.layers.forEach(layer=>layer.clear());bodyRasters.delete(canvas);}
@@ -1410,9 +1451,10 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
     if(!rasterized)pending.forEach(paintVisible);
     pending=[];layerIndex++;
   };
-  // Only the altar changes over time; do not repaint every seat and action around it.
+  // Keep moving decorations outside the cached table and action layers.
   for(const node of moving){if(node.kind==='altar'){paintBody();paintVisible(node);}else pending.push(node);}
   paintBody();
+  if (model.web?.voteFrame) paintTeamVote(ctx, layout, model.web.voteFrame);
   layout.nodes.filter(n=>n.fixed&&n.kind==='panel'&&!isBackdropPanel(n)).forEach(paintVisible);
   layout.nodes.filter(n=>n.fixed&&n.kind!=='panel').forEach(paintVisible);
   // Web mobile surfaces scroll by touch without a persistent decorative scrollbar.

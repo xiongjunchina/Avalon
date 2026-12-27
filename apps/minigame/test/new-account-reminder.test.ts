@@ -37,9 +37,11 @@ function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing
   const ctx=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient,measureText:(text:string)=>({width:text.length*8})} as any,{get:(target,key)=>key in target?target[key]:()=>{}});
   const runtime:any={createCanvas:()=>({getContext:()=>ctx}),getSystemInfoSync:()=>({screenWidth:393,screenHeight:844,pixelRatio:1,safeArea:{top:44,bottom:810}}),
     getStorageSync:(k:string)=>stored.get(k),setStorageSync:(k:string,v:unknown)=>stored.set(k,v),removeStorageSync:(k:string)=>stored.delete(k),
-    getAccountInfoSync:()=>({miniProgram:{envVersion:'trial'}}),getLaunchOptionsSync:()=>({query:{invite}}),onShow(fn:any){runtime.show=fn;},onHide(fn:any){runtime.hide=fn;},onShareAppMessage(){},
+    getAccountInfoSync:()=>({miniProgram:{envVersion:'trial'}}),getLaunchOptionsSync:()=>({query:{invite}}),onShow(fn:any){runtime.show=fn;},onHide(fn:any){runtime.hide=fn;},onShareAppMessage(fn:any){runtime.friendCard=fn;},
+    onShareTimeline(fn:any){runtime.timelineCard=fn;},showShareMenu(opts:any){runtime.menus=opts.menus;},
+    shareAppMessage(card:any){runtime.directCard=card;},
     showKeyboard(){},hideKeyboard(){},onKeyboardConfirm(fn:typeof confirm){confirm=fn;},offKeyboardConfirm(){confirm=undefined;},
-    connectSocket:()=>({onOpen(){},onMessage(){},onClose(){},onError(){},close(){},send(){}}),
+    connectSocket:()=>({onOpen(fn:any){runtime.openSocket=fn;},onMessage(fn:any){runtime.message=fn;},onClose(){},onError(){},close(){},send(){}}),
     request(o:any){const path=new URL(o.url).pathname;calls.push({path,data:o.data});let data:unknown;
       if(path.endsWith('/sessions/minigame'))data={user:{...user},token:'new-session',newlyCreated};
       else if(path.endsWith('/system/announcement'))data={announcement:{enabled:false,text:''},freeAccessMode:true};
@@ -64,7 +66,7 @@ function fixture(source:string,{automatic=true,newlyCreated=true,invite,existing
   const enableLogin=()=>runtime.login=(o:any)=>{events.push('login');o.success({code:'fixture-wechat'});};
   if(automatic)enableLogin();
   const sandbox:any={wx:runtime,URL,console,setTimeout,clearTimeout,performance};runInNewContext(source,sandbox);
-  return {old,app:sandbox.__entryTest,stored,calls,enableLogin,runtime,events,input:async(id:string,value:string)=>{const pending=sandbox.__entryTest.select(id);confirm!({value});await pending;},settle:()=>new Promise(resolve=>setTimeout(resolve,30))};
+  return {old,get painted(){return sandbox.__painted;},app:sandbox.__entryTest,stored,calls,enableLogin,runtime,events,input:async(id:string,value:string)=>{const pending=sandbox.__entryTest.select(id);confirm!({value});await pending;},settle:()=>new Promise(resolve=>setTimeout(resolve,30))};
 }
 
 test('a truly new ID may skip the reminder or save/cancel setup and continue its original create/join destination once',async()=>{
@@ -300,4 +302,51 @@ test('tapping the result reads the player role and verdict in Chinese',async t=>
   const copy=f.app.model().rows.map((r:any)=>r.text).join(' ');
   assert.match(copy,/蓝方获胜/);assert.match(copy,/我的底牌：孙悟空/);
   assert.doesNotMatch(copy,/merlin|survived/);
+});
+
+test('WeChat menus use the current lobby, never retain an earlier invitation and never share private game state',async()=>{
+  const source=await bundleMain();
+  const guest=fixture(source);await guest.settle();
+  assert.deepEqual([...guest.runtime.menus],['shareAppMessage','shareTimeline']);
+  assert.equal(guest.runtime.friendCard().query,undefined);
+  assert.equal(guest.runtime.timelineCard().query,undefined);
+  const f=fixture(source,{existing:true});await f.settle();
+  assert.equal(f.runtime.friendCard().query,'invite=old-key');
+  f.runtime.show({query:{invite:'next/key+123'}});await f.settle();
+  const card=f.runtime.friendCard();
+  assert.equal(card.query,'invite=next%2Fkey%2B123');
+  assert.match(card.title,/654321/);
+  await f.app.select('share');
+  assert.deepEqual(f.runtime.directCard,card);
+  assert.doesNotMatch(JSON.stringify(f.runtime.timelineCard()),/invite|654321|next|old-key|新朋友/);
+  f.app.showResult(parityFixture('mission').room);
+  assert.doesNotMatch(JSON.stringify(f.runtime.friendCard()),/invite|123456|654321|next|old-key|新朋友/);
+  assert.match(f.runtime.friendCard().imageUrl,/^art\/home\/.*\.jpg$/);
+});
+
+test('live socket settlements reach the WeChat table once and hide on backgrounding', async () => {
+  const source=await bundleMain();
+  for (const pass of [true,false]) {
+    const f=fixture(source,{existing:true});await f.settle();
+    f.runtime.openSocket();
+    const { room }=parityFixture('vote');
+    let version=2;
+    const send=()=>f.runtime.message({data:JSON.stringify({type:'snapshot',room:{
+      ...room, id:f.old.id, viewerId:f.old.viewerId, version:version++,
+    }})});
+    send();
+    assert.equal(f.painted.web.voteFrame,undefined);
+    const g=room.game;
+    g.phase=pass?'mission':'proposing';
+    g.rounds[0].vote={approvals:pass?4:3,rejections:pass?2:3,passed:pass};
+    if(!pass){g.captainId=room.members[1].id;g.rejectionCount=1;}
+    send();
+    const stamp=f.painted.web.voteFrame.stamp;
+    assert.equal(stamp.title,pass?'组队通过':'流局');
+    assert.equal(f.painted.web.page,'table');
+    send();
+    assert.equal(f.painted.web.voteFrame.stamp,stamp);
+    f.runtime.hide();f.runtime.show();await f.settle();
+    assert.equal(f.painted.web.voteFrame,undefined);
+  }
 });
