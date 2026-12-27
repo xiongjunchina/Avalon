@@ -60,8 +60,18 @@ export async function database(t:{after:(fn:()=>Promise<void>)=>void}) {
     pool=fixturePool(target.connectionString,schema);await migrate(pool);
     if(audit){await installJobLedger(pool);ledger=true;}
     let timestamp=Date.now();
-    const store=new PostgresStore(pool,()=>timestamp);
-    return {pool,store,admin,schema,advance:(ms:number)=>{timestamp+=ms;},now:()=>timestamp};
+    const now=()=>timestamp;
+    let store=new PostgresStore(pool,now);
+    // A process restart discards every old connection, even if pg has not
+    // delivered all of their disconnect events yet. Cleanup owns the new pool.
+    const reconnect=async()=>{
+      await store.pool.end();
+      pool=fixturePool(target.connectionString,schema);
+      await migrate(pool,{exclusive:true});
+      store=new PostgresStore(pool,now);
+    };
+    return {get pool(){return store.pool;},get store(){return store;},
+      admin,schema,reconnect,advance:(ms:number)=>{timestamp+=ms;},now};
   }catch(error){
     try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Isolated test fixture initialization and cleanup failed.');}
     throw error;
@@ -77,9 +87,21 @@ export async function service(t:{after:(fn:()=>Promise<void>)=>void}) {
     try{await current?.app.close();}finally{for(const fn of cleanups)await fn();}
   };
   t.after(cleanup);
-  try{current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();}
+  const start=async()=>{
+    current=await buildApp({store:db.store,maintenanceMs:600000});
+    await current.app.ready();
+  };
+  try{await start();}
   catch(error){try{await cleanup();}catch(cleanupError){throw new AggregateError([error,cleanupError],'Isolated test service initialization and cleanup failed.');}throw error;}
-  return {...db,get app(){return current!.app;},get ownershipLost(){return current!.ownershipLost;},restart:async()=>{
-    await current!.app.close();current=await buildApp({store:db.store,maintenanceMs:600000});await current.app.ready();
-  }};
+  return {
+    admin:db.admin,schema:db.schema,advance:db.advance,now:db.now,
+    get store(){return db.store;},get pool(){return db.pool;},
+    get app(){return current!.app;},get ownershipLost(){return current!.ownershipLost;},
+    restart:async({freshPool=false}={})=>{
+      await current!.app.close();
+      current=undefined;
+      if(freshPool)await db.reconnect();
+      await start();
+    }
+  };
 }

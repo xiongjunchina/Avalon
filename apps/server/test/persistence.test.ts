@@ -115,25 +115,52 @@ test('database write failure rolls back state and receipt; no memory success fal
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM command_receipts')).rows[0].n,0);
 });
 
-test('ownership loss signals shutdown, rejects new writes and allows clean recovery on restart',{timeout:10_000},async t=>{
-  const f=await service(t);
-  const guest=await f.store.createGuest('断线房主'),room=await f.store.createRoom(guest.user);
-  const ready=cmd(room.version,'setReady',{ready:true});
-  await f.store.execute(guest.user.id,room.id,ready);
-  const before=(await f.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
-  await f.admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name=$1',[f.schema]);
-  await f.ownershipLost;
-  assert.equal((await f.app.inject({url:'/api/health'})).statusCode,503);
-  const response=await f.app.inject({method:'POST',url:'/api/sessions/guest',headers,payload:{nickname:'故障时访客'}});
-  assert.equal(response.statusCode,503);assert.equal(response.json().error,'SERVICE_UNAVAILABLE');
-  assert.equal((await f.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n,before);
-  await f.restart();
-  assert.equal((await f.app.inject({url:'/api/health'})).statusCode,200);
-  await f.store.execute(guest.user.id,room.id,ready);
-  const recovered=await f.store.snapshot(room.id);
-  assert.equal(recovered?.version,room.version+1);
-  assert.equal(recovered?.members[0].ready,true);
-});
+for (const scope of ['all connections', 'owner only'] as const) {
+  test(`ownership loss rejects writes and recovers on restart (${scope})`, {timeout:10_000}, async t => {
+    const f = await service(t);
+    const guest = await f.store.createGuest('断线房主');
+    const room = await f.store.createRoom(guest.user);
+    const ready = cmd(room.version,'setReady',{ready:true});
+    const original = await f.store.execute(guest.user.id,room.id,ready);
+
+    const terminated = await f.admin.query(`
+      SELECT pg_terminate_backend(a.pid) AS sent FROM pg_stat_activity a
+      WHERE a.datname=current_database() AND a.application_name=$1
+        AND ($2::boolean OR EXISTS (
+          SELECT 1 FROM pg_locks l WHERE l.pid=a.pid AND l.locktype='advisory' AND l.granted
+        ))`, [f.schema, scope==='all connections']);
+    if (scope==='owner only') assert.equal(terminated.rows.length,1);
+    else assert.ok(terminated.rows.length>=2);
+    assert.ok(terminated.rows.every(row=>row.sent));
+    await f.ownershipLost;
+
+    // A healthy data connection must not let requests bypass the lost ownership lock.
+    if (scope==='owner only') await f.store.health();
+    const oldPool = f.pool;
+    let borrowedAfterLoss = false;
+    oldPool.on('acquire',()=>{borrowedAfterLoss=true;});
+    assert.equal((await f.app.inject({url:'/api/health'})).statusCode,503);
+    const response = await f.app.inject({method:'POST',url:'/api/sessions/guest',headers,payload:{nickname:'故障时访客'}});
+    assert.equal(response.statusCode,503);
+    assert.equal(response.json().error,'SERVICE_UNAVAILABLE');
+
+    // Only the owner has signalled loss. Other terminated clients may still
+    // appear idle, so verify committed users via the unaffected admin pool.
+    const users = await f.admin.query(`SELECT id FROM "${f.schema}".users`);
+    assert.deepEqual(users.rows,[{id:guest.user.id}]);
+    await f.restart({freshPool:true});
+    assert.equal(borrowedAfterLoss,false);
+    assert.equal(oldPool.ended,true);
+    assert.notEqual(f.pool,oldPool);
+    assert.equal((await f.app.inject({url:'/api/health'})).statusCode,200);
+    assert.equal((await f.store.authenticate(guest.token)).id,guest.user.id);
+    const replay = await f.store.execute(guest.user.id,room.id,ready);
+    assert.deepEqual(replay.result,original.result);
+    const recovered = await f.store.snapshot(room.id);
+    assert.equal(recovered?.version,room.version+1);
+    assert.equal(recovered?.members[0].ready,true);
+  });
+}
 
 test('single server ownership prevents another instance from resetting presence',async t=>{
   const f=await service(t);const {buildApp}=await import('../src/app.js');
