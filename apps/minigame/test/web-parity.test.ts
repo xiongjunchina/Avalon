@@ -169,7 +169,16 @@ test('compact results place all revealed players before rematch without repeatin
  }
 });
 
-test('home sound control reflects only available audio channels',()=>{
- for(const enabled of [true,false]){const model=entryScreen({id:'u',nickname:'行者',playerCode:'123456'});model.web!.soundPreferences={music:!enabled,effects:enabled};
- assert.equal(layoutWebScreen(model,{width:390,height:844,top:88,bottom:34}).nodes.find(n=>n.id==='sound')!.text,enabled?'声音已开':'已静音');}
+test('home sound control is muted only when both music and effects are off',()=>{
+ for(const [music,effects,label] of [
+  [false,false,'已静音'],
+  [true,false,'声音已开'],
+  [false,true,'声音已开'],
+  [true,true,'声音已开'],
+ ] as const){
+  const model=entryScreen({id:'u',nickname:'行者',playerCode:'123456'});
+  model.web!.soundPreferences={music,effects};
+  const sound=layoutWebScreen(model,{width:390,height:844,top:88,bottom:34}).nodes.find(n=>n.id==='sound')!;
+  assert.equal(sound.text,label,`music=${music}, effects=${effects}`);
+ }
 });
