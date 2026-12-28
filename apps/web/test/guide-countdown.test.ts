@@ -106,6 +106,8 @@ test('countdown uses server time and elapsed monotonic duration, and never shows
 
 test('guide navigation renders dedicated mode tab bar row above controls with clean dual-mode buttons', () => {
   const classicHtml = renderToStaticMarkup(createElement(GuidePanel, { onBack: () => {}, initialMode: 'classic' }));
+  assert.doesNotMatch(classicHtml, /\bAVALON\b|阿瓦隆/);
+  assert.match(classicHtml, /取经正果 · 群妖乱道/);
   assert.match(classicHtml, /class="guide-mode-tab-bar" role="radiogroup"/);
   assert.match(classicHtml, /class="guide-mode-tab is-active">📜 经典模式<\/button>/);
   assert.match(classicHtml, />⚔️ 仙魔大乱斗<\/button>/);

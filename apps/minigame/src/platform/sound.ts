@@ -1,6 +1,6 @@
 import {applicationUrl} from '../net/urls.js';
 import { AudioEventTracker, effectFile, parseSoundPreferences, SOUND_STORAGE_KEY, type EffectCue, type SoundPreferences } from '../../../web/src/audio-events.js';
-import { BACKGROUND_MUSIC } from '../../../web/src/audio-catalog.js';
+import { BACKGROUND_MUSIC, type BackgroundMusic } from '../../../web/src/audio-catalog.js';
 import type { GameView } from '@avalon/contracts';
 import type { WechatPlatform } from './wechat.js';
 
@@ -18,7 +18,8 @@ export class MiniGameSound {
   private music?: ReturnType<NonNullable<WechatPlatform['runtime']['createInnerAudioContext']>>;
   private readonly mediaOrigin: string;
   private effects: ReturnType<NonNullable<WechatPlatform['runtime']['createInnerAudioContext']>>[] = [];
-  constructor(private readonly platform: WechatPlatform, origin: string, private readonly report: (text: string) => void) {
+  constructor(private readonly platform: WechatPlatform, origin: string, private readonly report: (text: string) => void,
+    private readonly track: BackgroundMusic | null = BACKGROUND_MUSIC) {
     // Audio paths are absolute public assets. The legacy /avalon API prefix
     // redirects media with 308; native audio should use the final URL directly.
     this.mediaOrigin = origin.match(/^https?:\/\/[^/]+/i)?.[0] ?? origin;
@@ -36,7 +37,7 @@ export class MiniGameSound {
   }
   activate() {
     this.active = true;
-    if (this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
+    if (!this.track || this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
     const music = this.platform.runtime.createInnerAudioContext(); this.music = music;
     music.onError?.(error => {
       if (this.music !== music) return;
@@ -44,7 +45,7 @@ export class MiniGameSound {
       music.destroy(); this.music = undefined;
       this.report('音乐暂时无法加载，可在声音设置中重试。');
     });
-    music.src = applicationUrl(this.mediaOrigin,BACKGROUND_MUSIC.file); music.loop = true; music.volume = .26;
+    music.src = applicationUrl(this.mediaOrigin,this.track.file); music.loop = true; music.volume = .26;
     music.play();
   }
   effect(cue: EffectCue) {

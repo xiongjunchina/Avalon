@@ -747,7 +747,7 @@ export function GuidePanel({ onBack, initialMode = 'classic' }: { onBack: () => 
           </div>
         ) : (
           <div>
-            <p className="eyebrow">WESTWARD AVALON / 取经正果与群妖乱道</p>
+            <p className="eyebrow">取经正果 · 群妖乱道</p>
             <h1>《嘻游 · 经典模式》</h1>
             <p className="muted">两个悟空，你信哪一个？齐天大圣暗中辨识群妖，红孩儿伺机刺杀大圣</p>
           </div>

@@ -1,7 +1,18 @@
+import type { SoundPreferences } from './audio-events';
+
 export interface BackgroundMusic { file: string; title: string }
 
-// User-supplied recording, preserved byte-for-byte. The content hash avoids stale caches.
-export const BACKGROUND_MUSIC: BackgroundMusic = {
-  file: '/audio/v2/yungong-xunyin-f8c50d48a06f.mp3',
-  title: '许镜清 · 云宫迅音（经典女声吟唱序曲版）',
-};
+// Only published tracks belong here. Keep the saved preference when no track is available.
+export const BACKGROUND_MUSIC: BackgroundMusic | null = null;
+
+function soundOptions(music: BackgroundMusic | null) {
+  return [
+    ...(music ? [{ key: 'music' as const, label: '背景音乐', detail: music.title }] : []),
+    { key: 'effects' as const, label: '操作音效', detail: '法器反馈 · 降妖法鼓 · 金箍惊鸣 · 胜负终章' },
+  ];
+}
+export const SOUND_OPTIONS = soundOptions(BACKGROUND_MUSIC);
+
+export function soundEnabled(preferences?: SoundPreferences, track = BACKGROUND_MUSIC) {
+  return !!(preferences?.effects || (track && preferences?.music));
+}

@@ -7,12 +7,13 @@ import {measureWebText} from '../src/ui/web-document-layout.js';
 import {parityFixture} from '../scripts/parity-fixture.js';
 import {gameScreen} from '../src/screens/game.js';
 
-test('voice join is visible before music settings without scrolling on short phones',()=>{
+test('voice join is visible before effects settings without scrolling on short phones',()=>{
  const voice=new NativeVoice({},async()=>({} as any),()=>{});voice.syncRoom('test-room',5);
  for(const width of [320,390,430]){
   const layout=layoutWebScreen({title:'声音设置',rows:voice.rows(),web:{page:'sheet',document:{kind:'sound',modal:true,soundPreferences:{music:true,effects:true}}}}, {width,height:568,top:88,bottom:34});
   const join=layout.nodes.find(n=>n.id==='voice:join')!;
   assert.ok(join,'voice join exists');
+  assert.deepEqual(layout.nodes.filter(n=>n.id.startsWith('sound:')).map(n=>n.id), ['sound:effects']);
   assert.ok(join.y>=layout.contentTop && join.y+join.height<=layout.contentBottom,'join must be fully visible without scrolling');
  }
 });

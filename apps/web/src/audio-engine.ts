@@ -1,6 +1,6 @@
 import { assetUrl } from './deployment';
 import { ACCENT_PRIORITIES, effectFile, type EffectCue, type MusicScene, type SoundPreferences } from './audio-events';
-import { BACKGROUND_MUSIC, type BackgroundMusic } from './audio-catalog';
+import { BACKGROUND_MUSIC, soundEnabled, type BackgroundMusic } from './audio-catalog';
 
 type Channel = 'music' | 'effect' | 'accent';
 export class SoundEngine {
@@ -27,7 +27,7 @@ export class SoundEngine {
   }
   // Try on entry; browsers that restrict autoplay unlock on the next user interaction.
   async activate() {
-    if (this.disposed || !this.foreground || (!this.preferences.music && !this.preferences.effects)) return;
+    if (this.disposed || !this.foreground || !soundEnabled(this.preferences, this.music)) return;
     try {
       this.context ??= new AudioContext();
       if (this.context.state !== 'running') await this.context.resume();

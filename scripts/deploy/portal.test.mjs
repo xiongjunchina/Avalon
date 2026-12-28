@@ -32,6 +32,7 @@ test('portal presents the approved copy with responsive local artwork and direct
   assert.match(html, /<h1 class="sr-only">游戏大厅<\/h1>/);
   assert.match(html, /每个人都在说话，谁在说真话？/);
   assert.match(html, /两个悟空，你信哪一个？/);
+  assert.equal(games.find(g => g.id === 'avalon').label, '嘻游');
   assert.match(html, /组队、表决、暗中试探，找出取经路上的妖。/);
   assert.match(html, /<span>进入取经局<\/span>/);
   assert.doesNotMatch(html, /天黑以后，谁还值得信任？/);

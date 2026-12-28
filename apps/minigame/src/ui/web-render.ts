@@ -1,3 +1,4 @@
+import { soundEnabled } from '../../../web/src/audio-catalog.js';
 import {CORE_ACTION_STYLE as actionStyle} from '../../../web/src/core-action-style.js';
 import {paintAssassinationSword} from '../../../web/src/assassination-sword.js';
 import {compactSeatRestrictions,seatCornerBadgeLayout} from '../../../web/src/seat-status-layout.js';
@@ -1341,7 +1342,7 @@ function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel,
     if(home&&n.id.startsWith('mode:')&&n.selected){homeControl(ctx,n,16,true);}
     if(home&&n.id==='friends'&&n.count){const label=n.width<64?'仙友':'👥 仙友';text(ctx,label,cx-9,cy,n.width-26,n.fontSize??13,theme.text,'center',homeInterface,'400');circle(ctx,n.x+n.width-12,cy,8,'#dc2626','#f87171');text(ctx,String(Math.min(n.count,99)),n.x+n.width-12,cy,15,11,theme.text,'center',sans,'700');ctx.restore();return;}
     if(n.id==='sound'){
-      const enabled=!!(model.web?.soundPreferences?.music||model.web?.soundPreferences?.effects);
+      const enabled=soundEnabled(model.web?.soundPreferences);
       fill(ctx,n,enabled?gradient(ctx,n,['#0f766e','#047857'],150):'#fef2f2',radius,enabled?'#99f6e4':'#dc2626');
       soundIcon(ctx,cx,cy,!enabled,enabled?'#ffffff':'#b91c1c');ctx.restore();return;
     }

@@ -1,4 +1,5 @@
 import { friendRoomKey, invitationKey, shareRoomKey } from '../../../packages/contracts/src/room-join.js';
+import { SOUND_OPTIONS } from '../../web/src/audio-catalog.js';
 import {ADMIN_QQ} from '../../web/src/account-support.js';
 import './platform/runtime-compat.js';
 import { TeamVoteTracker } from '../../web/src/team-vote-feedback.js';
@@ -510,8 +511,7 @@ function model(): ScreenModel {
   }
   if (auxiliary === 'webHandoff' && room && user) return feedback(webHandoffScreen(room, user));
   if (auxiliary === 'sound') return feedback({ title: '声音设置', rows: [
-    { id: 'sound:music', text: '背景音乐：' + (sound.preferences.music ? '开' : '关') },
-    { id: 'sound:effects', text: '游戏音效：' + (sound.preferences.effects ? '开' : '关') },
+    ...SOUND_OPTIONS.map(({ key, label }) => ({ id: 'sound:' + key, text: label + '：' + (sound.preferences[key] ? '开' : '关') })),
     ...nativeVoice.rows(),
   ], web: { page: 'sheet', background: 'library', backId: 'auxiliaryClose',document:{kind:'sound',modal:true,soundPreferences:sound.preferences},underlay:view==='practice'&&practice?gameUnderlay(practice.view(),practice.user):room&&user?(room.game?gameUnderlay(room,user):lobbyScreen(room,user)):entryScreen(user,'',false) } });
   if (view==='practice'&&auxiliary === 'practiceSeats' && practice) return feedback({title:'选择演练视角',rows:[],web:{page:'sheet',background:'sword',backId:'auxiliaryClose',document:{kind:'practice-seats',modal:true,practiceSeatOffsets,practiceSeats:practice.perspectives().map(p=>({id:p.id,seat:p.seat,nickname:p.nickname,roleName:p.roleName??formatRoleName(p.role),bonusRoleName:p.bonusRoleName,current:p.id===practice!.user.id}))},underlay:gameUnderlay(practice.view(),practice.user)}});

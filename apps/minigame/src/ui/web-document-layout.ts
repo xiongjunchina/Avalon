@@ -16,7 +16,7 @@ import { MINI_GAME_VOICE_ENABLED } from '../features.js';
 import { roomVoiceGuidance } from '../screens/web-handoff.js';
 import {settingOptions} from '../screens/settings.js';
 import {webTreasureCopy} from './web-treasure-copy.js';
-import {BACKGROUND_MUSIC} from '../../../web/src/audio-catalog.js';
+import { SOUND_OPTIONS } from '../../../web/src/audio-catalog.js';
 import {settingsText} from '../../../web/src/settings-summary.js';
 import {brawlOrdealNote, buildSetupRoster, guidePlayerConfig, rolePresenceLabel} from '../../../web/src/setup-roster.js';
 import {AVATAR_CATEGORIES, BUILTIN_AVATARS} from '../../../web/src/avatar-catalog.js';
@@ -690,7 +690,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
     const voiceRows=model.rows.filter(r=>r.id.startsWith('voice:')||r.id.startsWith('guide:voice'));
     for(const row of voiceRows){if(row.id.startsWith('voice:')){button(row.id,row.text,y,{skin:'pill',primary:row.id==='voice:join'});y+=50;}else if(row.id!=='guide:voice-scope'){para(row.id,row.text,13);}}
     const scope=voiceRows.find(r=>r.id==='guide:voice-scope');if(scope)para(scope.id,scope.text,12);
-    for(const [id,label,detail] of [['music','背景音乐',BACKGROUND_MUSIC.title],['effects','操作音效','法器反馈 · 降妖法鼓 · 金箍惊鸣 · 胜负终章']] as const){
+    for(const {key:id,label,detail} of SOUND_OPTIONS){
       const lines=wrapText(detail,w-60,t=>measure(t.replace(/·/g,''),12,'sans','400')+(t.match(/·/g)?.length??0)*2.89),h=58+lines.length*17;
       button('sound:'+id,label,y,{skin:'sound-option',selected:doc.soundPreferences?.[id],detail,lines,fontSize:16},x,w,h);y+=h+10;
     }

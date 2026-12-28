@@ -4,7 +4,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { createGame, projectGame, transition } from '@avalon/game-core';
 import { defaultSettings, type GameView } from '@avalon/contracts';
 import { AudioEventTracker, EFFECT_CUES, effectFile, gameAudioCues, parseSoundPreferences } from '../src/audio-events';
-import { BACKGROUND_MUSIC } from '../src/audio-catalog';
+import { BACKGROUND_MUSIC, SOUND_OPTIONS, soundEnabled } from '../src/audio-catalog';
 import { SoundEngine } from '../src/audio-engine';
 
 const players = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, seat: i + 1, nickname: `仙友${i}` }));
@@ -77,10 +77,13 @@ test('assassination plays one sword draw and does not replay when restored', () 
   assert.deepEqual(tracker.update(assassination, true), []);
 });
 test('every non-vocal effect is packaged and all rejected narration/loops are removed', () => {
-  assert.ok(existsSync(`apps/web/public${BACKGROUND_MUSIC.file}`), BACKGROUND_MUSIC.file);
+  assert.equal(BACKGROUND_MUSIC, null);
+  assert.deepEqual(SOUND_OPTIONS.map(o => o.key), ['effects']);
+  assert.equal(soundEnabled({ music: true, effects: false }), false);
+  assert.equal(soundEnabled({ music: false, effects: true }), true);
   for (const cue of EFFECT_CUES) assert.ok(existsSync(`apps/web/public${effectFile(cue)}`), cue);
   const files = readdirSync('apps/web/public/audio', { recursive: true }).map(String);
-  assert.ok(!files.some(file => /voice-|lobby\.mp3|table\.mp3|tension\.mp3/.test(file)));
+  assert.ok(!files.some(file => /yungong|voice-|lobby\.mp3|table\.mp3|tension\.mp3/.test(file)));
 });
 
 // Verify cancellation and independent channels without requiring an actual sound device.
@@ -108,6 +111,12 @@ test('audio defaults on, respects stored mute, and cancels independent or hidden
   await muted.activate(); await muted.effect('tap'); await muted.transition(['confirm']);
   assert.equal(contexts,0); assert.equal(loads,0);
   muted.dispose();
+  const legacy = new SoundEngine();
+  legacy.configure({ music: true, effects: false });
+  await legacy.activate();
+  assert.equal(contexts, 0);
+  assert.equal(loads, 0);
+  legacy.dispose();
   const engine = new SoundEngine(() => {}, { file: '/test-theme.mp3', title: 'Test fixture' }); const flush = () => new Promise(resolve => setImmediate(resolve));
   engine.setForeground(false); await engine.activate(); assert.equal(contexts, 0);
   engine.setForeground(true); await flush();

@@ -45,7 +45,7 @@ test('tall native home retains both image edges and undistorted monkey portraits
 
 test('home sound setting is an icon-only square with a state label retained for interaction metadata',()=>{
  for(const width of [320,390,430])for(const enabled of [false,true]){
-  const model=entryScreen({id:'u',nickname:'行者'});model.web!.soundPreferences={music:enabled,effects:false};
+  const model=entryScreen({id:'u',nickname:'行者'});model.web!.soundPreferences={music:!enabled,effects:enabled};
   const viewport={width,height:844,top:88,bottom:34},layout=layoutWebScreen(model,viewport),sound=layout.nodes.find(n=>n.id==='sound')!;
   assert.equal(sound.width,sound.height);
   assert.equal(sound.text,enabled?'声音已开':'已静音');

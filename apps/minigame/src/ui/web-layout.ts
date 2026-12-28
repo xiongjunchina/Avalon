@@ -1,3 +1,4 @@
+import { soundEnabled } from '../../../web/src/audio-catalog.js';
 import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
 import { treasureAccess } from '../../../web/src/treasure-access.js';
@@ -181,7 +182,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('button',web.user?'account':'loginOpen',web.user?.nickname??'游客浏览',homePad,top,avatarW,toolbarH,{fixed:true,badge:'home-avatar',image:web.user?.avatarUrl??web.user?.wechatAvatarUrl??'emblems/'+(web.user?.avatar??'cards')+'.png'});
     const soundW=toolbarH,friendW=w<=380?65:80,switchW=w<=380?53:61.2,toolsW=web.user?friendW+soundW+switchW+12:soundW;
     let toolX=w-homePad-toolsW;
-    for(const [id,title,width] of (web.user?[['friends','👥 仙友',friendW],['sound',web.soundPreferences?.music||web.soundPreferences?.effects?'声音已开':'已静音',soundW],['switch','🚪 换号',switchW]]:[['sound',web.soundPreferences?.music||web.soundPreferences?.effects?'声音已开':'已静音',soundW]]) as [string,string,number][]){add('button',id,title,toolX,top,width,toolbarH,{fixed:true,fontSize:13,count:id==='friends'?web.friendRequests:undefined});toolX+=width+6;}
+    for(const [id,title,width] of (web.user?[['friends','👥 仙友',friendW],['sound',soundEnabled(web.soundPreferences)?'声音已开':'已静音',soundW],['switch','🚪 换号',switchW]]:[['sound',soundEnabled(web.soundPreferences)?'声音已开':'已静音',soundW]]) as [string,string,number][]){add('button',id,title,toolX,top,width,toolbarH,{fixed:true,fontSize:13,count:id==='friends'?web.friendRequests:undefined});toolX+=width+6;}
     const nav=nativeNavigation(v);
     let modeLeft=0,modeY=top+toolbarH+8;
     if(nav){

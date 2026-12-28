@@ -169,7 +169,7 @@ test('compact results place all revealed players before rematch without repeatin
  }
 });
 
-test('home sound control reflects music and effects preferences',()=>{
- for(const enabled of [true,false]){const model=entryScreen({id:'u',nickname:'行者',playerCode:'123456'});model.web!.soundPreferences={music:enabled,effects:false};
+test('home sound control reflects only available audio channels',()=>{
+ for(const enabled of [true,false]){const model=entryScreen({id:'u',nickname:'行者',playerCode:'123456'});model.web!.soundPreferences={music:!enabled,effects:enabled};
  assert.equal(layoutWebScreen(model,{width:390,height:844,top:88,bottom:34}).nodes.find(n=>n.id==='sound')!.text,enabled?'声音已开':'已静音');}
 });
