@@ -1,7 +1,7 @@
 import { preferenceModeInfo } from '../../../packages/contracts/src/preference-mode.js';
 import { classicNineMinionNote } from '../../../packages/contracts/src/role-descriptions.js';
 import type {Role,Settings} from '@avalon/contracts';
-import {BRAWL_PLAYER_CONFIG,BRAWL_ROLE_REGISTRY,ROLE_CONFIG,failuresRequiredFor,isBrawlRoleEligible,missionSizesFor,teamOf} from '@avalon/game-core';
+import {BRAWL_PLAYER_CONFIG,BRAWL_ROLE_REGISTRY,ROLE_CONFIG,classicRolesFor,failuresRequiredFor,isBrawlRoleEligible,missionSizesFor,teamOf} from '@avalon/game-core';
 import {defaultRoleArtPrefix,FEMALE_DEMONS,roleNames} from './roles';
 
 /** Public setup metadata only: never takes players, preferences or a dealt game. */
@@ -52,7 +52,7 @@ export function guidePlayerConfig(mode:'classic'|'brawl', count:number) {
   };
 }
 
-export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlModeEnabled'|'rolePreferenceEnabled'|'preferenceMode'>):SetupRosterModel {
+export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlModeEnabled'|'rolePreferenceEnabled'|'preferenceMode'>,rulesetVersion?:string):SetupRosterModel {
   if(settings.brawlModeEnabled){
     const config=BRAWL_PLAYER_CONFIG[settings.playerCount];
     if(!config)throw Error('INVALID_PLAYER_COUNT');
@@ -68,8 +68,8 @@ export function buildSetupRoster(settings:Pick<Settings,'playerCount'|'brawlMode
       note:isBrawlRoleEligible('erlang_shen',settings.playerCount) ? note : note+'5–6人局不抽二郎神。',
     };
   }
-  const roles=ROLE_CONFIG[settings.playerCount];
-  if(!roles)throw Error('INVALID_PLAYER_COUNT');
+  const roles=classicRolesFor(settings.playerCount,rulesetVersion);
+  if(!roles.length)throw Error('INVALID_PLAYER_COUNT');
   const group=(camp:'blue'|'red'):SetupRosterGroup=>{
     const selected=roles.filter(role=>teamOf(role)===camp),counts=new Map<Role,number>();
     for(const role of selected)counts.set(role,(counts.get(role)??0)+1);

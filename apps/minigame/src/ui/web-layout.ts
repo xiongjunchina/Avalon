@@ -1,3 +1,4 @@
+import { dealCardBox, type DealSettings } from '../../../web/src/deal-card.js';
 import { soundEnabled } from '../../../web/src/audio-catalog.js';
 import {buildLabel} from '../../../../packages/contracts/src/build-version.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
@@ -31,6 +32,7 @@ export function resultHeroGeometry(width:number,self:string,reason:string){
 
 export interface WebSurface {
   animationTime?:number;
+  deal?: DealSettings & { remainingMs: number; rulesetVersion?: string };
   voteFrame?: { stamp: import('../../../web/src/team-vote-feedback.js').VoteStamp; age: number };
   soundPreferences?:{music:boolean;effects:boolean};
   serverNow?:number;
@@ -566,16 +568,8 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
   }
   if (web.page === 'sheet' && web.sheet === 'dealing') {
     nodes.length = 0;
-    const countdownRow = model.rows.find(r => r.id === 'dealCountdown');
-    const statusRow = model.rows.find(r => r.id === 'status');
-    const secondsMatch = /(\d+)\s*秒/.exec(countdownRow?.text ?? '');
-    const cardW = Math.min(full, 340), cardH = 264, cardX = (w - cardW) / 2, cardY = Math.max(top + 48, (v.height - cardH) / 2);
-    add('panel', 'sheet-frame', '', cardX, cardY, cardW, cardH, { fixed: true });
-    add('label', 'dealing-title', model.title, cardX + 20, cardY + 24, cardW - 40, 34, { fixed: true, skin: 'dealing-title', fontSize: 24, fontFace: 'calligraphy', align: 'center' });
-    add('label', 'dealing-ring', secondsMatch ? secondsMatch[1]! : '…', cardX + cardW / 2 - 42, cardY + 68, 84, 84, { fixed: true, skin: 'dealing-countdown', fontSize: 40, fontFace: 'sans', weight: '700', align: 'center' });
-    if (countdownRow) add('label', 'dealCountdown', countdownRow.text, cardX + 20, cardY + 166, cardW - 40, 28, { fixed: true, skin: 'dealing-copy', fontSize: 16, fontFace: 'sans', weight: '700', align: 'center' });
-    if (statusRow) add('label', 'status', statusRow.text, cardX + 20, cardY + 198, cardW - 40, 22, { fixed: true, skin: 'dealing-copy', fontSize: 13, fontFace: 'sans', weight: '500', tone: 'muted', align: 'center' });
-    add('label', 'dealing-hint', web.settings?.autoRevealRoleEnabled ? '全员同步倒计时，结束后自动展示你的真身' : '全员同步倒计时，结束后请点击「真身」查看身份', cardX + 20, cardY + 224, cardW - 40, 22, { fixed: true, skin: 'dealing-copy', fontSize: 12, fontFace: 'sans', weight: '400', tone: 'muted', align: 'center' });
+    const box = dealCardBox(w, v.height, nativeNavigation(v)?.bodyTop ?? v.top, v.bottom);
+    add('panel', 'sheet-frame', '', box.x, box.y, box.width, box.height, { fixed: true, skin: 'deal-card' });
     return { nodes, maxScroll: 0, contentTop: top, contentBottom: bottom };
   }
   // Setup and secondary pages use the same lacquer sheet, tabs, fields and portrait cards as web.

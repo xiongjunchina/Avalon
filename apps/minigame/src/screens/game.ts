@@ -1,3 +1,4 @@
+import { dealTimeLeft } from '../../../web/src/deal-card.js';
 import { reasons as resultReasons } from '../../../web/src/game-presentation.js';
 import { guardianSealReceipt } from '../../../web/src/identity-presentation.js';
 import { missionSizeLabel } from '../../../web/src/game-presentation.js';
@@ -101,13 +102,20 @@ const phaseName: Record<GameView['phase'], string> = {
 export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Date.now()): ScreenModel {
   const game = room.game;
   if (!game) return { title: '等待牌局', rows: [{ id: 'back', text: '返回房间' }] };
+  if (game.phase === 'dealing') {
+    const remainingMs = dealTimeLeft(game.dealEndsAt ? Date.parse(game.dealEndsAt) - now : 0);
+    const text = remainingMs ? `正在发牌，还需${Math.ceil(remainingMs / 1000)}秒` : '正在同步身份牌…';
+    const { playerCount, brawlModeEnabled, autoRevealRoleEnabled } = room.settings;
+    return { title: '正在发牌', rows: [{ id: 'dealCountdown', text }],
+      web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop',
+        deal: { remainingMs, rulesetVersion: game.rulesetVersion, playerCount, brawlModeEnabled, autoRevealRoleEnabled } } };
+  }
   const self = game.self;
   const round = game.rounds?.at(-1);
   const playerLabel = (id: string) => { const player = game.players.find(value => value.id === id); return player ? `${player.seat}号 ${player.nickname}` : '未知玩家'; };
   const privateClassic = ui.privateRoleVisible && !game.brawl?.enabled;
   const rows = [
     { id: 'status', text: `第${game.mission}轮 · ${phaseName[game.phase]}` },
-    ...(game.phase === 'dealing' && game.dealEndsAt ? [{ id: 'dealCountdown', text: `正在发牌，还需${Math.max(0, Math.ceil((Date.parse(game.dealEndsAt) - now) / 1000))}秒` }] : []),
     { id: 'progress', text: `流局 ${game.rejectionCount}/${game.brawl?.enabled?'2 · 两流必发':'5'} · 本轮${missionSizeLabel(game)}人出征 · ${game.failuresRequired}张失败牌才失败` },
     ...game.rounds.filter(value => value.result).map(value => ({ id: `round:${value.number}`, text: `第${value.number}轮任务${value.result!.passed ? '成功' : '失败'} · ${value.result!.masked?'迷雾隐藏牌数':value.result!.failures+'张失败牌'}` })),
     ...(round?.team.length ? [{ id: 'team', text: `出征队伍：${round.team.map(playerLabel).join('、')}` }] : []),
@@ -196,7 +204,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
   }
   rows.push({ id: 'chat', text: '房间聊天' });
   // Keep the current decision and private identity above the seat board on small phones.
-  const first = new Set(['status', 'dealCountdown', 'progress', 'role', 'confirmRole', 'submitted', 'approve', 'reject', 'abstain', 'confirmInspection', 'earlyAttempt', 'earlySkip']);
+  const first = new Set(['status', 'progress', 'role', 'confirmRole', 'submitted', 'approve', 'reject', 'abstain', 'confirmInspection', 'earlyAttempt', 'earlySkip']);
   const ordered = [...rows.filter(row => first.has(row.id)), ...rows.filter(row => !first.has(row.id))];
   if (game.phase === 'team_vote') ordered.push({ id: 'openVote', text: self?.teamVoted ? '查看表决进度' : '全员落印表决' });
   ordered.push({ id: 'history', text: '取经战况' }, { id: 'guide', text: '识妖谱' });
@@ -219,8 +227,6 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
       brawlRolePending:Boolean(!game.result&&game.phase==='role_reveal'&&self&&!self.confirmed),
       canAssassinate:Boolean(game.phase==='assassination'&&self?.role==='assassin'),
       assassinExcludedIds:game.phase==='assassination'&&self?.role==='assassin'?[user.id,...(game.selfBrawl?.dapengExcludedPlayerId?[game.selfBrawl.dapengExcludedPlayerId]:[]),...(game.selfBrawl?.shituoExcludedPlayerId?[game.selfBrawl.shituoExcludedPlayerId]:[])]:undefined } };
-  if (game.phase === 'dealing') return { title: '即将发牌', rows: ordered.filter(row => ['dealCountdown', 'status'].includes(row.id)),
-    web: { page: 'sheet', sheet: 'dealing', background: 'sword', backId: 'noop', settings: room.settings } };
   return ui.overlay && ui.overlay!=='result' ? gameOverlayScreen(room, user, ui, base, now) : base;
 }
 

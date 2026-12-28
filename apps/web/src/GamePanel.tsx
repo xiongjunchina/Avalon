@@ -368,7 +368,8 @@ export function GamePanel({
         serverTime={room.serverTime}
         connected={connected}
         onTick={() => onSound?.('tick')}
-        autoRevealRoleEnabled={room.settings.autoRevealRoleEnabled}
+        settings={room.settings}
+        rulesetVersion={g.rulesetVersion}
       />
     );
   }

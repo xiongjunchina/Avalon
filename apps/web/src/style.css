@@ -93,11 +93,14 @@ div[style*="display: flex"] > button,
 :focus-visible { outline:3px solid #f6d598; outline-offset:4px }
 .error,.notice { padding:14px 18px; border:1px solid #9d875f; border-radius:4px; overflow-wrap:anywhere; background:#302b20; color:#f0dcb0 }
 .error { color:#ffc3b1; background:#382723; border-color:#bc8167 }
-.deal-countdown { margin-top:24px; padding:28px 16px; text-align:center; border:1px solid #897651; background:var(--ink); border-radius:6px 20px 6px 20px }
-.deal-card-back { display:grid; place-items:center; width:154px; height:200px; margin:24px auto; border:4px double var(--accent); border-radius:5px 16px 5px 16px; color:var(--accent); background:var(--surface) }
-.deal-card-back>.emblem { width:36px; height:36px; margin-top:15px }
-.deal-card-back strong { font:72px/1 var(--display); font-variant-numeric:tabular-nums; align-self:start }
-.deal-message { font:22px/1.5 var(--display); color:var(--accent) }
+.deal-countdown {
+  position:fixed; inset:0; z-index:20;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:linear-gradient(#18173a1f,#280e1717 40%,#441b1a29), var(--scene) var(--scene-position)/cover no-repeat #59392a;
+}
+.deal-countdown canvas { display:block; width:100%; height:100% }
+.room-table-screen:has(> .deal-countdown) > .match-bar { display:none }
+.deal-offline { margin:24px auto; padding:20px; text-align:center; border:1px solid #897651; background:var(--ink); border-radius:14px }
 .guide { margin:20px auto 32px; max-width:1000px; padding:0 14px }
 .guide-heading { display:flex; align-items:center; justify-content:space-between; gap:20px }
 .guide-heading button { width:auto; flex-shrink:0; margin:0 }

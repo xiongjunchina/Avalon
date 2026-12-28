@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type RoomView } from '@avalon/contracts';
 import { BRAWL_BASE_ROLE_CONFIG, ROLE_CONFIG, createGame, failuresRequiredFor, missionSizesFor, projectGame, teamOf, transition } from '@avalon/game-core';
 import { GuidePanel, GuideRules, GuideRoles, roleDescriptions } from '../src/GuidePanel.js';
+import { dealCard, dealCardBox } from '../src/deal-card.js';
 import { remainingSeconds, DealCountdown } from '../src/DealCountdown.js';
 import { GamePanel } from '../src/GamePanel.js';
 
@@ -92,16 +93,58 @@ test('captain preselects a lineup before discussion and confirms it only when op
   assert.doesNotMatch(render(),/预选阵容 \(3\/3\)/);
 });
 
-test('countdown uses server time and elapsed monotonic duration, and never shows a role or early confirmation',()=>{
+test('countdown uses server time and elapsed monotonic duration, and shows only public setup without early confirmation',()=>{
   assert.deepEqual([0,999,1000,4999,5000,9000].map(ms=>remainingSeconds(5000,ms)),[5,5,4,1,0,0]);
   assert.equal(remainingSeconds(2200,1200),1);assert.equal(remainingSeconds(-60000,0),0);
   const players=Array.from({length:5},(_,i)=>({id:randomUUID(),seat:i+1,nickname:`倒计时${i+1}`}));
   const game=createGame(randomUUID(),players,{...defaultSettings,playerCount:5},a=>a);game.phase='dealing';game.dealEndsAt='2026-09-30T08:00:05Z';
   const room:RoomView={id:randomUUID(),code:'DEAL',hostId:players[0].id,version:1,serverTime:'2026-09-30T08:00:00Z',phase:'playing',settings:game.settings,acceptingNewMembers:true,members:players.map(p=>({...p,online:true,ready:true})),game:projectGame(game,players[0].id)};
   const html=renderToStaticMarkup(createElement(GamePanel,{room,userId:players[0].id,disabled:false,connected:true,send:()=>{}}));
-  assert.match(html,/5 秒后揭晓身份/);assert.doesNotMatch(html,/私下查看我的身份|我已记住身份|\/art\/roles\//);
-  const offline=renderToStaticMarkup(createElement(DealCountdown,{deadline:game.dealEndsAt,serverTime:room.serverTime,connected:false}));
-  assert.match(offline,/连接恢复后继续同步发牌/);assert.doesNotMatch(offline,/5 秒后/);
+  assert.match(html, /正在发牌，还需5秒/);
+  assert.match(html, /蓝方 3 人，孙悟空、唐三藏、取经护法/);
+  assert.match(html, /红方 2 人，六耳猕猴、红孩儿/);
+  assert.match(html, /发牌后点击「真身」私下查看身份/);
+  assert.doesNotMatch(html, /第.*轮|私下查看我的身份|我已记住身份|倒计时[1-5]|<button|evilIds/);
+  const offline=renderToStaticMarkup(createElement(DealCountdown,{deadline:game.dealEndsAt,serverTime:room.serverTime,settings:room.settings,connected:false}));
+  assert.match(offline,/连接恢复后继续同步发牌/);assert.doesNotMatch(offline,/还需|canvas/);
+  assert.equal(remainingSeconds(NaN, 0), 0);
+  assert.equal(remainingSeconds(5100, 0), 5);
+});
+
+test('countdown follows both public setups for 5–12, including legacy classic nine and concealed brawl draws', () => {
+  const counts = [[3,2],[4,2],[4,3],[5,3],[5,4],[6,4],[6,5],[7,5]];
+  for (let playerCount = 5; playerCount <= 12; playerCount++) for (const brawlModeEnabled of [false, true]) {
+    const card = dealCard({ playerCount, brawlModeEnabled, autoRevealRoleEnabled: true });
+    assert.equal(card.players, playerCount + ' 人局');
+    assert.equal(card.mode, brawlModeEnabled ? '仙魔大乱斗' : '经典模式');
+    assert.deepEqual(card.groups.map(g => g.total), counts[playerCount-5]);
+    assert.match(card.hint, /自动亮牌.*避开旁人/);
+    assert.doesNotMatch(card.hint, /点击|真身/);
+    for (const g of card.groups) {
+      if (brawlModeEnabled) {
+        const fixed = playerCount < 9 ? 2 : 3;
+        assert.equal(g.items.filter(i => i.image).length, fixed);
+        const pending = g.total - fixed;
+        assert.deepEqual(g.items.filter(i => i.pending).map(i => i.label), pending ? ['待分配 ×'+pending] : []);
+      } else {
+        assert.ok(!g.items.some(i => i.pending));
+        assert.ok(!g.items.some(i => /取经护法|女妖精/.test(i.label) && i.image));
+      }
+    }
+  }
+  const settings = { playerCount: 9, brawlModeEnabled: false, autoRevealRoleEnabled: false };
+  assert.deepEqual(dealCard(settings, 'standard-no-lancelot-v8').groups.map(g => g.total), [6,3]);
+  assert.deepEqual(dealCard({ ...settings, playerCount: 10 }).groups[0].items.map(i => i.label),
+    ['孙悟空', '唐三藏', '观音菩萨', '取经护法 ×3']);
+});
+
+test('countdown uses the approved portrait proportions and clears safe areas', () => {
+  assert.deepEqual(dealCardBox(393, 852), { x: 18.5, y: 167, width: 356, height: 518 });
+  for (const [w,h] of [[320,568],[375,667],[393,650],[430,932],[1280,800]]) {
+    const box = dealCardBox(w,h,88,34);
+    assert.ok(box.x > 0 && box.x+box.width < w);
+    assert.ok(box.y >= 88 && box.y+box.height <= h-34);
+  }
 });
 
 test('guide navigation renders dedicated mode tab bar row above controls with clean dual-mode buttons', () => {

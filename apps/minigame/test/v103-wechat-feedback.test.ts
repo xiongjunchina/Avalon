@@ -75,6 +75,7 @@ test('dealing 5-second countdown paints text AFTER sheet-frame backdrop instead 
   room.game!.dealEndsAt = '2026-12-24T00:00:05.000Z';
   const model = gameScreen(room, user, { privateRoleVisible: false, ballotVisible: false }, Date.parse('2026-12-24T00:00:01.000Z'));
   const drawOrder: string[] = [];
+  const styles = new Map<string, { fillStyle: string; font: string }>();
   const state = { fillStyle: '', font: '' };
   const ctx = new Proxy(state, {
     set(target, key, value) { (target as Record<string | symbol, unknown>)[key] = value; return true; },
@@ -83,17 +84,32 @@ test('dealing 5-second countdown paints text AFTER sheet-frame backdrop instead 
       if (key === 'measureText') return (s: string) => ({ width: s.length * 7 });
       if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => ({ addColorStop() {} });
       if (key === 'fill') return () => { drawOrder.push('fill'); };
-      if (key === 'fillText') return (t: string) => { drawOrder.push('text:' + t); };
+      if (key === 'fillText') return (t: string) => { drawOrder.push('text:' + t); styles.set(t, { fillStyle: state.fillStyle, font: state.font }); };
       return () => {};
     },
   });
   renderWebScreen(model, { getContext: () => ctx } as unknown as HTMLCanvasElement, phone393);
-  const firstCountdownIdx = drawOrder.findIndex(e => e === 'text:4');
+  const firstCountdownIdx = drawOrder.lastIndexOf('text:4');
   const lastPanelFillIdx = drawOrder.lastIndexOf('fill');
   assert.ok(firstCountdownIdx > 0, 'countdown digit must render');
-  assert.ok(drawOrder.some(e => e === 'text:正在发牌，还需4秒'));
-  assert.ok(drawOrder.some(e => e === 'text:即将发牌'));
+  for (const label of ['经典模式', '6 人局', '正在发牌', '蓝方', '红方', '取经护法 ×2', '发牌后点击「', '真身', '」私下查看身份']) {
+    assert.ok(styles.has(label), label);
+  }
+  assert.equal(styles.get('真身')!.fillStyle, '#b51e21');
+  assert.match(styles.get('真身')!.font, /^700 /);
+  assert.match(styles.get('发牌后点击「')!.font, /^400 /);
+  assert.equal(styles.get('」私下查看身份')!.fillStyle, '#6e5032');
+  assert.doesNotMatch(drawOrder.join(''), /第.*轮/);
   assert.ok(lastPanelFillIdx < firstCountdownIdx, 'sheet-frame backdrop must paint before countdown text, never after');
+
+  room.settings.autoRevealRoleEnabled = true;
+  const expired = gameScreen(room, user, { privateRoleVisible: true, ballotVisible: false }, Date.parse(room.game!.dealEndsAt));
+  assert.doesNotMatch(JSON.stringify(expired), /第.*轮|evilIds|selfBrawl|players|nickname/);
+  styles.clear();
+  const hits = renderWebScreen(expired, { getContext: () => ctx } as unknown as HTMLCanvasElement, phone393);
+  assert.deepEqual(hits, []);
+  assert.ok(styles.has('同步身份') && styles.has('发牌后自动亮牌，请避开旁人视线'));
+  assert.ok(!styles.has('真身'));
 });
 
 test('waiting room seats are tappable and player card exposes playerCode, copy, add-friend, and host kick', () => {

@@ -17,7 +17,7 @@ test('classic nine-player setup has two guardians and a minion without a treasur
   const roster=buildSetupRoster({...defaultSettings,playerCount:9,brawlModeEnabled:false});
   assert.deepEqual(roster.blue.items.map(i=>[i.name,i.count]),[['孙悟空',1],['唐三藏',1],['观音菩萨',1],['取经护法',2]]);
   assert.deepEqual(roster.red.items.map(i=>i.name),['六耳猕猴','红孩儿','黄眉老怪','女妖精']);
-  assert.match(roster.note,/9人局的女妖精没有专属法宝/);
+  assert.match(roster.note,/9人局女妖精没有专属法宝/);
   const treasure=classicTreasureDescription('minion',9);
   assert.match(treasure,/没有专属法宝/);
   assert.doesNotMatch(treasure,/同心铃|建议护经/);

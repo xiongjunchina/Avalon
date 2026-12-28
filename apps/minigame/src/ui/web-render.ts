@@ -1,3 +1,4 @@
+import { dealCard, paintDealCard } from '../../../web/src/deal-card.js';
 import { soundEnabled } from '../../../web/src/audio-catalog.js';
 import {CORE_ACTION_STYLE as actionStyle} from '../../../web/src/core-action-style.js';
 import {paintAssassinationSword} from '../../../web/src/assassination-sword.js';
@@ -826,12 +827,6 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
     write(n.text,cx,cy+.5,18,16,'center',systemSans,'700',theme.danger);return;
   }
   if(n.skin==='waiting-offline'){fill(ctx,n,theme.background,16,theme.rule);write(n.text,cx,cy,n.width-8,11,'center',sans,'400',theme.muted);return;}
-  if(n.skin==='dealing-title'){write(n.text,cx,cy,n.width,n.fontSize??24,'center',calligraphy,'700',theme.heading);return;}
-  if(n.skin==='dealing-countdown'){
-    ctx.save();shadow(ctx,'#b4530940',16,4);circle(ctx,cx,cy,Math.min(n.width,n.height)/2-2,gradient(ctx,n,['#fef3c7','#fde68a','#f5c864'],145),'#b45309');ctx.restore();
-    write(n.text,cx,cy+1,n.width-12,n.fontSize??40,'center',sans,'700','#78350f');return;
-  }
-  if(n.skin==='dealing-copy'){write(n.text,cx,cy,n.width,n.fontSize??14,'center',sans,n.weight??'500',n.tone==='muted'?theme.muted:theme.text);return;}
   if(n.skin==='waiting-social'){
     const voicePalette=n.id.startsWith('voice:')?(
       n.id==='voice:join'?{colors:['#0f766e','#047857'],border:'#a7f3d0',ink:'#ffffff'}
@@ -1132,6 +1127,15 @@ export function navigationHitArea(n:WebNode,v:SafeViewport):WebNode{
  return {...n,x:Math.max(0,Math.min(v.width-width,n.x-(width-n.width)/2)),y:Math.max(v.top,n.y-(height-n.height)/2),width,height};
 }
 function drawNode(ctx: CanvasRenderingContext2D, n: WebNode, model: ScreenModel, viewportWidth:number, artwork?: Artwork) {
+  if (n.skin === 'deal-card' && model.web?.deal) {
+    const deal = model.web.deal;
+    paintDealCard(ctx, n, dealCard(deal, deal.rulesetVersion), deal.remainingMs,
+      (size, face) => face === '700' && nativeSans && !sansWeights['700']
+        ? '700 ' + size + 'px ' + sans
+        : resolvedFont(face === 'brush' ? calligraphy : sans, size, face === '700' ? '700' : '400').font,
+      name => artwork?.get(name) as CanvasImageSource | undefined);
+    return;
+  }
   if(n.skin==='waiting-name-edit')return;
   if(n.skin==='clear-input'){
     text(ctx,'×',n.x+n.width/2,n.y+n.height/2,n.width,22,'#885011');return;
@@ -1483,7 +1487,11 @@ export function renderWebScreen(model: ScreenModel, canvas: HTMLCanvasElement, v
       ctx.drawImage(bg as CanvasImageSource,(v.width-bg.width*scale)/2,(v.height-bg.height*scale)*(scene==='gate'?.46:scene==='sword'?.4:scene==='pavilion'?.55:.5),bg.width*scale,bg.height*scale);
     }
   }
-  // Individual translucent paper controls provide contrast; no full-screen veil hides the selected illustration.
+  if (model.web?.sheet === 'dealing') {
+    const shade = ctx.createLinearGradient(0, 0, 0, v.height);
+    shade.addColorStop(0, '#18173a1f'); shade.addColorStop(.4, '#280e1717'); shade.addColorStop(1, '#441b1a29');
+    ctx.fillStyle = shade; ctx.fillRect(0, 0, v.width, v.height);
+  }
   const layout = preparedLayout ?? layoutWebScreen(model, v);
   const moving=layout.nodes.filter(n=>!n.fixed);
   const factory=backdropFactory??(canvas.ownerDocument?()=>canvas.ownerDocument.createElement('canvas'):undefined);
