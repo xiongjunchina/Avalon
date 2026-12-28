@@ -1,3 +1,4 @@
+import { canTransferHost, hostChangeNotice } from '../../../packages/contracts/src/host-transfer';
 import {friendRoomKey, invitationKey, joinInvitedRoom} from '../../../packages/contracts/src/room-join';
 import { gameConfirm } from './game-dialog';
 import { BackButton } from './BackButton';
@@ -605,6 +606,13 @@ function App() {
   useEffect(() => {
     setRolePrefModalOpen(false);
   }, [room?.id, room?.phase, room?.settings.brawlModeEnabled, room?.settings.rolePreferenceEnabled]);
+
+  const previousHost = useRef<Pick<RoomView,'id'|'hostId'> | undefined>(undefined);
+  useEffect(() => {
+    const message = room && user && hostChangeNotice(previousHost.current, room, user.id);
+    previousHost.current = room ? { id: room.id, hostId: room.hostId } : undefined;
+    if (message) setNotice(message);
+  }, [room, user]);
 
   // Apply pre-room setup settings once connected as host
   useEffect(() => {
@@ -1615,8 +1623,13 @@ function App() {
             if (!target) return null;
             return (
               <PlayerCardModal
+                key={room.id + target.id}
                 member={target}
                 selfId={user.id}
+                onTransferHost={!disabled && canTransferHost(room, user.id, target.id) ? () => {
+                  setSelectedMemberId(undefined);
+                  command({ type: 'transferHost', payload: { userId: target.id } });
+                } : undefined}
                 isHost={room.hostId === target.id}
                 inGame={false}
                 allowFriendActions={true}

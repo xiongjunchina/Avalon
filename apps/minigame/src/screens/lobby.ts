@@ -1,3 +1,4 @@
+import { canTransferHost } from '../../../../packages/contracts/src/host-transfer.js';
 import { joinInvitedRoom, type SwitchFrom } from '../../../../packages/contracts/src/room-join.js';
 import { defaultSettings, type Command, type RoomView, type Settings, type User } from '@avalon/contracts';
 import type { MiniGameApi } from '../net/api.js';
@@ -51,6 +52,9 @@ export class LobbyController {
   ready(value: boolean) { return this.send('setReady', { ready: value }); }
   start() { return this.room?.hostId === this.user.id && this.send('startGame', {}); }
   updateSettings(settings: Settings) { return this.room?.hostId === this.user.id && this.send('updateSettings', settings); }
+  transferHost(userId: string) {
+    return !!this.room && canTransferHost(this.room, this.user.id, userId) && this.send('transferHost', { userId });
+  }
   kick(userId: string) { return this.room?.hostId === this.user.id && this.send('kickMember', { userId }); }
   leave() { return this.send('leaveRoom', {}); }
 }

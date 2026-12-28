@@ -285,3 +285,28 @@ test('invitation protects an active game even with explicit confirmation',async 
   assert.equal((await f.state()).members.length,5);
   assert.equal((await f.store.snapshot(other.id))?.members.length,1);
 });
+
+test('host transfer broadcasts exactly one change to both seats and rejects the former host', async t => {
+  const { app, guest, create, connect } = await fixture(t);
+  const a = await guest('一号'), b = await guest('二号');
+  const room = await create(a.cookie);
+  const join = await app.inject({ method: 'POST', url: '/api/rooms/join', headers: { ...headers, cookie: b.cookie }, payload: { key: room.code } });
+  assert.equal(join.statusCode, 200);
+  const left = await connect(a.cookie, room.id), right = await connect(b.cookie, room.id);
+  const before: RoomView = (await right.next(m => m.type === 'snapshot' && m.room.members.every(p => p.online))).room;
+  const request = { type: 'transferHost', commandId: randomUUID(), expectedVersion: before.version, payload: { userId: b.user.id } };
+  left.send(request);
+  assert.equal((await left.next(m => m.type === 'commandResult' && m.commandId === request.commandId)).ok, true);
+  for (const peer of [left, right]) {
+    const next: RoomView = (await peer.next(m => m.type === 'snapshot' && m.room.hostId === b.user.id)).room;
+    assert.equal(next.version, before.version + 1);
+    assert.deepEqual(next.members, before.members);
+  }
+  left.send(request);
+  assert.equal((await left.next(m => m.type === 'commandResult')).ok, true);
+  left.send({ ...request, commandId: randomUUID(), expectedVersion: before.version + 1 });
+  assert.equal((await left.next(m => m.type === 'commandResult')).error, 'FORBIDDEN');
+  right.send({ type: 'setAdmission', commandId: randomUUID(), expectedVersion: before.version + 1, payload: { acceptingNewMembers: false } });
+  assert.equal((await right.next(m => m.type === 'commandResult')).ok, true);
+  await left.next(m => m.type === 'snapshot' && !m.room.acceptingNewMembers);
+});

@@ -1,3 +1,4 @@
+import { canTransferHost, hostChangeNotice, transferPrompt } from '../../../packages/contracts/src/host-transfer.js';
 import { friendRoomKey, invitationKey, shareRoomKey } from '../../../packages/contracts/src/room-join.js';
 import { SOUND_OPTIONS } from '../../web/src/audio-catalog.js';
 import {ADMIN_QQ} from '../../web/src/account-support.js';
@@ -22,10 +23,10 @@ import {invitationUrl} from './net/urls.js';
 import type {Role} from '@avalon/contracts';
 import { attachTouchNavigation } from './ui/touch.js';
 import { micModeFor, normalizeRoomSettings, defaultSettings, defaultAnonymousTeamVote, type Command, type RoomView, type Settings, type User, type DedicatedRoom } from '@avalon/contracts';
-import { WechatPlatform, type WxRuntime } from './platform/wechat.js';
+import { desktopInput, WechatPlatform, type WxRuntime } from './platform/wechat.js';
 import { MiniGameApi } from './net/api.js';
 import { MiniGameRoomConnection } from './net/socket.js';
-import { drawShell } from './ui/canvas.js';
+import { drawShell, resizeCanvas } from './ui/canvas.js';
 import { hideSensitiveView, clampScroll, type HitRegion } from './ui/layout.js';
 import { askText, cancelTextInput, editingLayout, editingText, maskInput, tapTextInput } from './ui/input.js';
 import { hitTest, renderScreen, type ScreenModel } from './ui/widgets.js';
@@ -68,7 +69,8 @@ const baseUrl = __MINIGAME_API_BASE_URL__;
 const clientVersion = miniGameVersion(wx);
 const retryWebFonts=installWebFonts(wx,()=>{setTimeout(render,0);});
 const platform = new WechatPlatform(wx);
-const canvas = drawShell(platform);
+let viewport = platform.viewport();
+const canvas = drawShell(platform, viewport);
 setBackdropCanvasFactory(()=>wx.createCanvas() as unknown as HTMLCanvasElement);
 const artwork = createArtwork(wx, () => render(), baseUrl);
 const api = new MiniGameApi(platform, baseUrl);
@@ -180,7 +182,6 @@ const adminPanel = new AdminPanel(new AdminApi(platform, baseUrl, () => api.sess
   wx.setClipboardData({ data: text, success: resolve, fail: reject });
 }));
 const extras = new PlayerExtras(api);
-const viewport = platform.viewport();
 
 let user: User | undefined;
 let room: RoomView | undefined;
@@ -248,7 +249,7 @@ function showAnnouncement(text:string){
   if(view==='lobby'||view==='game'||view==='practice')timedAnnouncement.show(text,6000);
   else{timedAnnouncement.clear();announcement=text;render();}
 }
-let pendingConfirm: { label: string; confirmText?:string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
+let pendingConfirm: { label: string; title?: string; validFor?: (snapshot: RoomView) => boolean; confirmText?:string; execute: () => void; cancelExecute?:()=>void; screen?:ScreenModel; underlay?:ScreenModel } | undefined;
 let rows: HitRegion[] = [];
 let scroll = 0;
 let countdownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -483,7 +484,7 @@ function model(): ScreenModel {
   if(auxiliary==='rolePreferences' && view==='lobby' && room && user)return feedback(rolePreferenceScreen(room,user,preferenceDraft));
   if(auxiliary==='publicStatus'&&publicStatus)return feedback(publicStatus);
   if(pendingConfirm?.screen)return feedback(pendingConfirm.screen);
-  if (pendingConfirm) return feedback({ title: '确认操作',
+  if (pendingConfirm) return feedback({ title: pendingConfirm.title ?? '确认操作',
     rows: [{ id: 'notice', text: pendingConfirm.label }, { id: 'confirm:yes', text: pendingConfirm.confirmText??'确认执行' }, { id: 'confirm:no', text: '取消' }], web: { page: 'sheet', background:'sword',backId:'confirm:no',document:{kind:'confirm',modal:true},underlay:pendingConfirm.underlay } });
   let result: ScreenModel;
   const isLastUnready = room && user ? readyReminder(room, user.id) : false;
@@ -630,8 +631,8 @@ function render(scrollOnly=false) {
   lastPaintModel=current;
   const layout = current.web ? editingLayout(cachedWebLayout(current,viewport,webFontRevision(),scrollOnly),viewport) : undefined;
   lastPaintLayout=layout;
-  maxPaintScroll=layout?.maxScroll??0;
-  scroll = layout ? Math.max(0, Math.min(scroll, layout.maxScroll)) : clampScroll(current.rows, viewport, scroll, current.scene);
+  maxPaintScroll = layout?.maxScroll ?? clampScroll(current.rows, viewport, Infinity, current.scene);
+  scroll = Math.max(0, Math.min(scroll, maxPaintScroll));
   const onTable = current.web?.page === 'table' && !current.web.document?.modal && !suspended;
   const paint = () => {
     const now = Date.now();
@@ -817,6 +818,9 @@ function connect(next: RoomView) {
   connection = new MiniGameRoomConnection({ api, platform, roomId: next.id, userId:user?.id, baseUrl, handlers: {
     snapshot: snapshot => {
       const changedGame = snapshot.game?.id !== room?.game?.id;
+      const hostNotice = user && hostChangeNotice(room, snapshot, user.id);
+      const invalidTransfer = pendingConfirm?.validFor && !pendingConfirm.validFor(snapshot);
+      if (invalidTransfer) pendingConfirm = undefined;
 
       if(auxiliary==='rolePreferences' && (!user || !canChooseRoles(snapshot,user.id) || snapshot.id!==room?.id)) hideGameSensitiveView();
       if(auxiliary==='rolePreferences')preferenceDraft=preferenceList(preferenceDraft,snapshot.settings.playerCount);
@@ -873,7 +877,9 @@ function connect(next: RoomView) {
         };
       }
       syncReadyReminder();
-      render();
+      if (!practice && hostNotice) showNotice(hostNotice);
+      else if (invalidTransfer) showNotice('房间状态已变化，请重新选择。');
+      else render();
     },
     status: value => { connectionStatus = value; if(room)syncVoice(room); if (value !== '已连接' && !practice) hideGameSensitiveView(); render(); },
     busy: value => { commandBusy = value; render(); },
@@ -936,7 +942,7 @@ const buildMemberCard=(targetId:string,labels:string[]=[],cardFeedback='')=>{
   const canToggleMute=Boolean(inGame&&!ended&&room.hostId===user.id&&targetId!==user.id);
   const brawlSkills=ended&&room.game?.brawl?.enabled?brawlReplaySkills(room.game.revealedBrawlRoles?.[targetId],room.game.brawl.playerStates?.[targetId]?.bonusRoleId):[];
   const underlay=inGame?gameUnderlay(room,user):lobbyScreen(room,user);
-  return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,inGame,isMuted,canToggleMute,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
+  return publicPlayerCardScreen({member,selfId:user.id,isHost:room.hostId===member.id,canKick:!inGame&&room.hostId===user.id,canTransfer:canTransferHost(room,user.id,member.id),inGame,isMuted,canToggleMute,labels,brawlSkills,friend,feedback:cardFeedback||undefined},underlay);
 };
 
 async function select(id: string) {
@@ -1155,6 +1161,35 @@ async function select(id: string) {
     if(auxiliary==='publicStatus'&&publicStatusTargetId===targetId)publicStatus=buildMemberCard(targetId,publicStatusLabels,text);
     showNotice(text);
   },true);
+  if (id.startsWith('memberTransfer:') && room && user && !practice) {
+    const targetId = id.slice('memberTransfer:'.length);
+    const member = room.members.find(m => m.id === targetId);
+    if (!member || !canTransferHost(room, user.id, targetId)) return;
+    const { id: roomId, phase } = room;
+    const actor = user.id, labels = publicStatusLabels;
+    const validFor = (snapshot: RoomView) => snapshot.id === roomId && snapshot.phase === phase &&
+      user?.id === actor && canTransferHost(snapshot, actor, targetId) &&
+      snapshot.members.some(m => m.id === targetId && m.seat === member.seat);
+    auxiliary = undefined;
+    publicStatus = undefined;
+    publicStatusTargetId = undefined;
+    publicStatusLabels = [];
+    publicStatusFeedback = '';
+    scroll = 0;
+    pendingConfirm = {
+      title: '转交房主', confirmText: '确认转交',
+      label: transferPrompt(member, phase === 'finished'),
+      underlay: phase === 'finished' ? gameUnderlay(room, user) : lobbyScreen(room, user),
+      validFor,
+      cancelExecute: () => { if (room && validFor(room)) openMemberCard(targetId, labels); },
+      execute: () => {
+        if (!room || !validFor(room)) return showError('房间状态已变化，请重新选择。');
+        if (!lobby?.transferHost(targetId)) showError(describeMiniGameError(new Error(connection?.sendBlockedReason ?? 'NETWORK')));
+      },
+    };
+    render();
+    return;
+  }
   if(id.startsWith('memberKick:')&&room&&user&&room.hostId===user.id){
     const targetId=id.slice('memberKick:'.length),member=room.members.find(item=>item.id===targetId);
     if(member&&targetId!==user.id){auxiliary=undefined;publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';pendingConfirm={underlay:lobbyScreen(room,user),label:`移除 ${member.nickname}？`,execute:()=>{if(room?.hostId===user?.id)lobby?.kick(targetId);}};render();}
@@ -1483,7 +1518,7 @@ cancelQueuedPaint=renderQueue.cancel;
 function scheduleRender(reuseContent=true) { renderQueue.request(reuseContent); }
 
 const cancelTouchMotion=attachTouchNavigation(wx, {
-  scrollBy(delta,inFrame) { if(editingText())return false;lastInputAt=frameNow();const before=scroll;scroll = Math.min(maxPaintScroll,Math.max(0, scroll + delta));scrollingUntil=Date.now()+180;if(scroll!==before){if(inFrame)renderQueue.flush();else scheduleRender();}else lastInputAt=undefined;return scroll!==before; },
+  scrollBy(delta,inFrame) { if(suspended||editingText()||!Number.isFinite(delta))return false;lastInputAt=frameNow();const before=scroll;scroll = Math.min(maxPaintScroll,Math.max(0, scroll + delta));scrollingUntil=Date.now()+180;if(scroll!==before){if(inFrame)renderQueue.flush();else scheduleRender();}else lastInputAt=undefined;return scroll!==before; },
   canScrollHorizontal(x,y){
     const hit=rows.find(r=>r.scrollMaxX!==undefined&&x>=(r.clipLeft??0)&&x<=(r.clipRight??viewport.width)&&y>=Math.max(r.y,r.clipTop??r.y)&&y<=Math.min(r.y+r.height,r.clipBottom??r.y+r.height));
     const node=hit&&lastPaintLayout?.nodes.find(node=>node.id===hit.id);
@@ -1505,6 +1540,17 @@ const cancelTouchMotion=attachTouchNavigation(wx, {
   },
   pressEnd:releaseTalk,
   tap(x,y) { const row=hitTest(rows,x,y); if(row) void select(row.id);else if(editingText())tapTextInput(''); },
+});
+if (desktopInput(wx)) wx.onWindowResize?.(size => {
+  if (![size.windowWidth, size.windowHeight].every(n => Number.isFinite(n) && n > 0)) return;
+  cancelTouchMotion();
+  renderQueue.cancel();
+  viewport = platform.viewport(size);
+  resizeCanvas(canvas, viewport, platform.screen().pixelRatio);
+  horizontalScroll = 0;
+  practiceSeatDrag = undefined;
+  cachedWebLayout = createScrollLayoutCache();
+  render();
 });
 platform.onHide(() => { afterEdit=undefined;if(typeof creationAccess.password==='string')delete creationAccess.password;privacyForm?.clear();passphraseForm?.clear();recoveryCode='';cancelTouchMotion();releaseTalk();if(room)void nativeVoice.setMicMode('listen').catch(voiceError);roomBubbles.clear();settingsChoice.close();void nativeVoice.foreground(false); suspended = true; sound.foreground(false); cancelTextInput(); hideGameSensitiveView(); if (auxiliary === 'practiceSeats'||auxiliary==='practiceSeatInfo'||auxiliary==='publicStatus'){auxiliary = undefined;publicStatus=undefined;publicStatusTargetId=undefined;publicStatusLabels=[];publicStatusFeedback='';} pendingConfirm = undefined; adminPanel.onHide(); if (view === 'admin') view = 'entry'; render(); });
 platform.onShow(options => {

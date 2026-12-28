@@ -1120,7 +1120,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         panel('member-code-card',y,44,'friend-code-card');
         add('label',row.id,row.text,x+12,y+10,w-24,24,{skin:'member-code-value',fontFace:'mono',fontSize:16,tone:'gold',align:'center',lineHeight:24});
         y+=56;
-      }else if(row.id==='editMyProfile'||row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberKick:')||row.id.startsWith('playerMute:toggle:')){
+      }else if(row.id==='editMyProfile'||row.id.startsWith('memberCode:copy:')||row.id.startsWith('memberFriend:')||row.id.startsWith('memberTransfer:')||row.id.startsWith('memberKick:')||row.id.startsWith('playerMute:toggle:')){
         const primary=row.id==='editMyProfile'||row.id.startsWith('memberFriend:');
         const danger=row.id.startsWith('memberKick:');
         button(row.id,row.text,y,{skin:'tool-action',fontFace:'sans',fontSize:14,weight:'700',primary,tone:danger?'red':undefined},x,w,44);

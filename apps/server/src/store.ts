@@ -445,7 +445,7 @@ export class PostgresStore {
       if (r.phase !== 'waiting') throw new DomainError('GAME_IN_PROGRESS',409);
       if (r.version !== expectedVersion) throw new DomainError('VERSION_CONFLICT',409);
       await c.query('UPDATE rooms SET password_hash=$2,invite=$3,version=version+1 WHERE id=$1',[roomId,encoded,randomBytes(24).toString('base64url')]);
-      if (r.dedicated_room_id) await c.query('UPDATE dedicated_rooms SET password_hash=$2,updated_at=$3 WHERE id=$1',[r.dedicated_room_id,encoded,this.date()]);
+      if (r.dedicated_room_id) await c.query('UPDATE dedicated_rooms SET password_hash=$2,updated_at=$3 WHERE id=$1 AND manager_id=$4',[r.dedicated_room_id,encoded,this.date(),userId]);
       return this.view(c,await this.lock(c,roomId),await this.members(c,roomId),userId);
     });
   }
@@ -637,6 +637,15 @@ export class PostgresStore {
         await c.query('UPDATE room_members SET role_preferences=$3 WHERE room_id=$1 AND user_id=$2',[roomId,userId,JSON.stringify(sanitized)]);
       } else if (command.type==='leaveRoom') {
         await this.removeLeavingMember(c,r,members,userId);
+      } else if (command.type==='transferHost') {
+        if (r.host_id !== userId) throw new DomainError('FORBIDDEN',403);
+        if (r.phase !== 'waiting' && r.phase !== 'finished') throw new DomainError('HOST_TRANSFER_LOCKED',409);
+        const target = members.find(m => m.user_id === command.payload.userId);
+        if (!target?.connection_id || target.user_id === userId || target.last_seen_at.getTime() <= this.now() - LEASE_MS)
+          throw new DomainError('HOST_TARGET_UNAVAILABLE',409);
+        // The room lock serializes transfers with start/return, disconnect and automatic handover.
+        // Never change seats, game state, readiness or the dedicated room's manager.
+        await c.query('UPDATE rooms SET host_id=$2 WHERE id=$1',[roomId,target.user_id]);
       } else if (command.type==='kickMember') {
         if (r.phase==='playing') throw new DomainError('GAME_IN_PROGRESS',409);
         if (r.host_id!==userId) throw new DomainError('FORBIDDEN',403);
@@ -706,7 +715,7 @@ export class PostgresStore {
         if(r.phase!=='finished') throw new DomainError('WRONG_PHASE',409);
         await c.query("UPDATE rooms SET phase='waiting',current_game_id=NULL WHERE id=$1",[roomId]);
         await c.query('UPDATE room_members SET ready=false WHERE room_id=$1',[roomId]);
-      } else if(!['setReady','updateSettings','setAdmission','leaveRoom','kickMember','setRolePreferences'].includes(command.type)) {
+      } else if(!['setReady','updateSettings','setAdmission','leaveRoom','kickMember','transferHost','setRolePreferences'].includes(command.type)) {
         const game=ballotGame ?? await this.game(c,r);
         if(!game) throw new DomainError('WRONG_PHASE',409);
         // The engine still checks eligibility, ballot type and duplicate votes

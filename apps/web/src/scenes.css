@@ -5952,6 +5952,29 @@ dialog.table-modal-backdrop::backdrop { background: #081b2d55; }
   font-weight: 700;
 }
 
+.player-card-transfer-prompt {
+  margin: 14px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.result-host-badge {
+  position: absolute;
+  z-index: 4;
+  left: calc(50% - 15px);
+  top: -2px;
+  width: 30px;
+  box-sizing: border-box;
+  text-align: center;
+  background: #78350f;
+  color: #fff8df;
+  border: 1px solid #eac568;
+  border-radius: 7px;
+  font: 700 10px/13px 'Noto Sans SC', sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .player-card-kick-btn {
   background: #fff1f2 !important;
   color: #b91c1c !important;

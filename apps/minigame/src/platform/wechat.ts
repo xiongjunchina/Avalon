@@ -44,7 +44,7 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   chooseImage?(options: { count: number; sizeType: string[]; sourceType: string[];
     success(result: { tempFilePaths: string[]; tempFiles?: { size: number }[] }): void; fail(error: unknown): void }): void;
   getFileSystemManager?(): { readFileSync(path: string, encoding: 'base64'): string | ArrayBuffer };
-  getSystemInfoSync(): { screenWidth: number; screenHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number; left?:number; right?:number } };
+  getSystemInfoSync(): { platform?: string; windowWidth?: number; windowHeight?: number; screenWidth: number; screenHeight: number; pixelRatio: number; safeArea?: { top: number; bottom: number; left?:number; right?:number } };
   getMenuButtonBoundingClientRect?(): { top: number; bottom: number;left?:number;right?:number;width?:number;height?:number };
   getStorageSync(key: string): unknown;
   setStorageSync(key: string, value: unknown): void;
@@ -64,6 +64,11 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   offKeyboardComplete?(callback: (event?: { value?: string }) => void): void;
   onKeyboardInput?(callback: (event: { value: string }) => void): void;
   offKeyboardInput?(callback: (event: { value: string }) => void): void;
+  onWheel?(callback: (event: { x: number; y: number; deltaX: number; deltaY: number }) => void): void;
+  onMouseDown?(callback: (event: MousePoint & { button: number }) => void): void;
+  onMouseMove?(callback: (event: MousePoint) => void): void;
+  onMouseUp?(callback: (event: MousePoint & { button: number }) => void): void;
+  onWindowResize?(callback: (size: WindowSize) => void): void;
   onTouchStart?(callback: (event: { touches: { clientX: number; clientY: number }[] }) => void): void;
   onTouchMove?(callback: (event: { touches: { clientX: number; clientY: number }[] }) => void): void;
   onTouchCancel?(callback: () => void): void;
@@ -82,6 +87,15 @@ export interface WxRuntime extends NativeVoiceRuntime, PrivacyRuntime, ProfileRu
   requestAnimationFrame?(callback: () => void): number;
 }
 
+export interface WindowSize { windowWidth: number; windowHeight: number }
+interface MousePoint { x: number; y: number }
+
+export function desktopInput(runtime: WxRuntime) {
+  const platform = runtime.getSystemInfoSync?.().platform?.toLowerCase();
+  return platform ? ['windows', 'mac', 'macos', 'win32', 'darwin', 'linux', 'devtools', 'ohos_pc'].includes(platform)
+    : !!(runtime.onWheel || runtime.onMouseDown);
+}
+
 export class WechatPlatform {
   constructor(readonly runtime: WxRuntime) {}
   vibrate(type: 'light' | 'medium' | 'heavy' = 'light') {
@@ -89,8 +103,17 @@ export class WechatPlatform {
   }
   canvas() { return this.runtime.createCanvas(); }
   screen() { return this.runtime.getSystemInfoSync(); }
-  viewport(): SafeViewport {
-    const screen = this.screen();
+  viewport(size?: WindowSize): SafeViewport {
+    const info = this.screen();
+    // A desktop window can be much smaller than the physical screen. The
+    // resize callback is authoritative even if getSystemInfoSync still lags.
+    const desktop = desktopInput(this.runtime);
+    const width = size?.windowWidth ?? info.windowWidth;
+    const height = size?.windowHeight ?? info.windowHeight;
+    const screen = desktop && width && height && width > 0 && height > 0 ? {
+      ...info, screenWidth: width, screenHeight: height,
+      safeArea: info.screenWidth === width && info.screenHeight === height ? info.safeArea : undefined,
+    } : info;
     const statusTop = screen.safeArea?.top ?? 0;
     const insets={
       left:Math.max(0,screen.safeArea?.left??0),

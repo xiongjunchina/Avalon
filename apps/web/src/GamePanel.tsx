@@ -1,3 +1,4 @@
+import { canTransferHost } from '../../../packages/contracts/src/host-transfer';
 import { TeamVoteStamp, useVoteStamp } from './TeamVoteStamp';
 import { PrivateExtensions, ExtensionHistory } from './Extensions';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -834,6 +835,7 @@ export function GamePanel({
           const isActionSelect =
             (['proposing', 'discussion'].includes(effectivePhase) && captain && canEditSeat(p.id)) ||
             (g.phase === 'assassination' && self?.role === 'assassin' && p.id !== userId);
+          const resultHost = ended && room.id !== 'practice-room' && room.hostId === p.id;
           const canTapSeat =
             !disabled &&
             (isActionSelect || (room.id !== 'practice-room' && Boolean(member) && !(['proposing', 'discussion'].includes(effectivePhase) && captain) && !(g.phase === 'assassination' && self?.role === 'assassin')));
@@ -864,7 +866,7 @@ export function GamePanel({
               key={p.id}
               role={canTapSeat ? 'button' : undefined}
               tabIndex={canTapSeat ? 0 : undefined}
-              aria-label={`${p.seat}号 ${p.nickname}${isCaptain ? '，队长' : ''}${isProposed ? '，已入阵' : ''}${isTargeted ? '，已锁定' : ''}`}
+              aria-label={`${p.seat}号 ${p.nickname}${resultHost ? '，房主' : ''}${isCaptain ? '，队长' : ''}${isProposed ? '，已入阵' : ''}${isTargeted ? '，已锁定' : ''}`}
               aria-pressed={canTapSeat ? isProposed || isTargeted : undefined}
               onClick={() => canTapSeat && handleSeatTap(p.id)}
               onKeyDown={e => {
@@ -936,6 +938,7 @@ export function GamePanel({
                   className={`seat-online-dot ${member?.online === false ? 'is-offline' : 'is-online'}`}
                   title={member?.online === false ? '离线' : '在线'}
                 />
+                {resultHost && <span className="result-host-badge">房主</span>}
                 <SeatCornerBadges items={arenaBadges.get(p.id)!.map((badge,index)=>({...badge,key:String(index)}))} avatarSize={fittedArena?.avatarSize??44}/>
                 {assassination?.targetId === p.id && <AssassinationSword/>}
                 <SeatMicBadge
@@ -1490,6 +1493,10 @@ export function GamePanel({
           isHost={room.hostId===player.id}
           inGame={true}
           canKick={false}
+          onTransferHost={ended && !disabled && canTransferHost(room, userId, player.id) ? () => {
+            setSeatDetailsId(undefined);
+            send({ type: 'transferHost', payload: { userId: player.id } });
+          } : undefined}
           isMuted={Boolean(g.mutedPlayerIds?.includes(player.id))}
           canToggleMute={isOnlineRoom && room.settings.voiceChatEnabled && !ended && room.hostId === userId && player.id !== userId}
           onToggleMute={() => {

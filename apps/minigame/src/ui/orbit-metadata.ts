@@ -27,6 +27,7 @@ export function publicPlayerCardScreen(input:{
   selfId: string;
   isHost: boolean;
   canKick: boolean;
+  canTransfer?: boolean;
   inGame: boolean;
   isMuted?: boolean;
   canToggleMute?: boolean;
@@ -60,6 +61,7 @@ export function publicPlayerCardScreen(input:{
             : [{ id: `memberFriend:add:${member.id}`, text: '添加为仙友' }]
     ) : []),
     ...(canToggleMute && !isSelf ? [{ id: `playerMute:toggle:${member.id}`, text: isMuted ? '🔊 解除闭麦' : '🔇 临时闭麦' }] : []),
+    ...(input.canTransfer && !isSelf && member.online ? [{ id: `memberTransfer:${member.id}`, text: '转交房主' }] : []),
     ...(canKick && !isSelf ? [{ id: `memberKick:${member.id}`, text: '移出房间' }] : []),
     { id: 'guide:metadata', text: isSelf ? (inGame ? '仅展示你的公开状态与仙友 ID。' : '可修改昵称与头像，或复制仙友 ID 分享给好友。') : inGame ? '仅展示公开信息与仙友 ID；添加后可私聊或邀请入房。' : '点击复制仙友 ID，或直接发送仙友申请。' },
   ];

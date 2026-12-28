@@ -29,6 +29,8 @@ export const errors: Record<string, string> = {
   PLAYER_CODE_TAKEN: '该仙友码已被占用。', PLAYER_CODE_RETIRED: '该号码关联历史对局，已保留，不能重新分配。',
   PLAYER_CODE_CHANGED: '玩家号码已被更新，请刷新后重试。', ACCOUNT_CODE_CHANGED: '玩家 ID 已变更，请刷新信息后使用新的玩家 ID 重试。',
   USER_IN_ACTIVE_GAME: '玩家正在对局中，请结束本局后改号。', MANAGES_DEDICATED_ROOMS: '该玩家管理专属房，请先转移房主管理权。',
+  HOST_TRANSFER_LOCKED: '只能在等待房或本局结束后转交房主。',
+  HOST_TARGET_UNAVAILABLE: '请选择本房间内其他在线玩家接任房主。',
   NOT_READY: '需要人数到齐且所有人准备后，房主才能开局。',
   ROLE_PREFERENCE_DISABLED: '房主已关闭心仪选角。',
   CLEANUP_PREVIEW_STALE: '名单已过期或账号状态有变，本次未删除。请重新预览。',

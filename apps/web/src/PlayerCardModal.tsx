@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { FriendSummary } from '@avalon/contracts';
 import { api, describe } from './api';
+import { transferPrompt } from '../../../packages/contracts/src/host-transfer';
 import { Modal } from './Modal';
 
 export interface PlayerCardMember {
@@ -23,6 +24,7 @@ export function PlayerCardModal({
   canToggleMute = false,
   onToggleMute,
   onKick,
+  onTransferHost,
   onEditProfile,
   onClose,
   label = '仙友名片',
@@ -38,6 +40,7 @@ export function PlayerCardModal({
   canToggleMute?: boolean;
   onToggleMute?: () => void;
   onKick?: () => void;
+  onTransferHost?: () => void;
   onEditProfile?: () => void;
   onClose: () => void;
   label?: string;
@@ -47,8 +50,12 @@ export function PlayerCardModal({
   const code = member.playerCode && /^\d{6}$/.test(member.playerCode) ? member.playerCode : undefined;
   const [friend, setFriend] = useState<FriendSummary | undefined>();
   const [busy, setBusy] = useState(false);
+  const [confirmTransfer, setConfirmTransfer] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+
+  const eligible = !!onTransferHost;
+  useEffect(() => { setConfirmTransfer(false); }, [member.id, member.seat, eligible]);
 
   useEffect(() => {
     setFeedback('');
@@ -115,6 +122,24 @@ export function PlayerCardModal({
     }
   };
 
+  if (confirmTransfer && onTransferHost) {
+    return (
+      <Modal label="转交房主" onClose={onClose}>
+        <section className="table-modal-sheet player-card-sheet">
+          <header className="table-modal-head">
+            <strong>转交房主</strong>
+            <button type="button" className="secondary tool-pill" onClick={onClose}>关闭</button>
+          </header>
+          <p className="player-card-transfer-prompt">{transferPrompt(member, inGame)}</p>
+          <div className="player-card-actions">
+            <button type="button" className="secondary" onClick={() => setConfirmTransfer(false)}>取消</button>
+            <button type="button" onClick={onTransferHost}>确认转交</button>
+          </div>
+        </section>
+      </Modal>
+    );
+  }
+
   return (
     <Modal label={label} onClose={onClose}>
       <section className="table-modal-sheet player-card-sheet">
@@ -165,6 +190,11 @@ export function PlayerCardModal({
           {canToggleMute && !isSelf && onToggleMute && (
             <button type="button" className="player-card-mute-btn" onClick={onToggleMute}>
               {isMuted ? '🔊 解除闭麦' : '🔇 临时闭麦'}
+            </button>
+          )}
+          {onTransferHost && (
+            <button type="button" className="secondary" disabled={busy} onClick={() => setConfirmTransfer(true)}>
+              转交房主
             </button>
           )}
           {canKick && !isSelf && onKick && (

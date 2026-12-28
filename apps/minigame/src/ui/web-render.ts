@@ -623,6 +623,10 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
       }else write(symbol,x+size/2,y+size/2,size-3,12,'center',sans,'700',foreground);
     };
     if(n.badge?.includes('队长'))corner('captain','','#78350f','#fefcf5');
+    if(n.badge==='房主'){
+      fill(ctx,{...n,x:cx-15,y:py-2,width:30,height:15},'#78350f',7,'#eac568');
+      write('房主',cx,py+5.5,26,10,'center',sans,'700','#fff8df');
+    }
     const vote:Record<string,[string,string]>={'赞成':['✓','#146d42'],'反对':['×','#a11d3b'],'弃权':['−','#674c18'],'已投':['▣','#4f5268'],'已出牌':['▣','#4f5268']};
     if(n.detail&&vote[n.detail]){const [symbol,surface]=vote[n.detail]!;corner('vote',symbol,surface,'#ffffff');}
     const numberX=cx-d/2+10;
