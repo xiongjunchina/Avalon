@@ -82,7 +82,7 @@ import { SeatMicBadge } from './SeatMicBadge';
 import { FriendsModal, RoomInvitationToast, DirectChatToast } from './FriendsModal';
 import { voiceManager, type VoiceState } from './agora-voice';
 import { uuidToRtcUid, type VoiceTokenResponse, type FriendSummary, type RoomChatMessage } from '@avalon/contracts';
-import { AdminDashboard } from './AdminDashboard';
+const AdminDashboard = React.lazy(() => import('./AdminDashboard').then(({ AdminDashboard }) => ({ default: AdminDashboard })));
 import { ChatDrawer } from './ChatDrawer';
 import { RolePreferenceModal } from './RolePreferenceModal';
 import { WebHandoffEntry } from './WebHandoffGate';
@@ -1026,7 +1026,9 @@ function App() {
       )}
 
       {page === 'admin' ? (
-        <AdminDashboard onBackToGame={() => setPage(user ? 'table' : 'table')} />
+        <React.Suspense fallback={<div role="status">正在载入管理后台…</div>}>
+          <AdminDashboard onBackToGame={() => setPage('table')} />
+        </React.Suspense>
       ) : page === 'guide' ? (
         <GuidePanel
           onBack={() => setPage(user ? guideReturn.current : 'table')}

@@ -3,7 +3,7 @@ import type { AdminRoomFilter, AdminRoomPage } from '@avalon/contracts';
 import { gameConfirm, gameInput, gameNotice } from './game-dialog';
 import { BackButton } from './BackButton';
 import { deployment } from './deployment';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cleanupRiskLabel, confirmCleanup, defaultCleanupExclusions } from '@avalon/contracts';
 import type {
   AdminCleanupConfirmation,
@@ -20,9 +20,19 @@ import { ReplayView } from './AccountPanel';
 import { AdminRoleAssignmentAudit } from './AdminRoleAssignmentAudit';
 import { AdminContentSafety } from './AdminContentSafety';
 import './admin.css';
+import {AdminIcon,AdminMark} from './AdminIcon';
+import {AdminAnalytics} from './AdminAnalytics';
+import './admin-theme.css';
+
 import { SpecialAdmin, PlayerCodeEditor } from './SpecialAdmin';
 import { adminRoomPhaseLabel } from './admin-room-state';
 import {AdminPassphraseReset} from './AdminPassphraseReset';
+
+const sections = [
+ ['overview','运营看板','dash'], ['analytics','数据分析','analytic'], ['strategy','运营策略','gear'],
+ ['users','仙友用户','people'], ['rooms','法坛对局','room'], ['codes','兑换码','ticket'],
+ ['special','专属房与靓号','star'], ['content','内容审核','shield']
+] as const;
 
 function CleanupDialog({ preview, onCancel, onConfirm, busy }: {
   preview: AdminCleanupPreview;
@@ -84,8 +94,9 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [cleanup, setCleanup] = useState<AdminCleanupPreview>();
   const [cleanupBusy, setCleanupBusy] = useState(false);
 
-  // Tabs: 'overview' | 'strategy' | 'users' | 'rooms' | 'codes'
-  const [activeTab, setActiveTab] = useState<'overview' | 'strategy' | 'users' | 'rooms' | 'codes' | 'special' | 'content'>('overview');
+  const [activeTab,setActiveTab]=useState<typeof sections[number][0]>('overview');
+  const [moreOpen,setMoreOpen]=useState(false);
+  const [analyticsRefresh,setAnalyticsRefresh]=useState(0);
   const [specialRefresh,setSpecialRefresh]=useState(0);
   const [contentRefresh,setContentRefresh]=useState(0);
 
@@ -133,7 +144,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [copyFeedback, setCopyFeedback] = useState('');
 
   // API Helper
-  const adminApi = async <T,>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> => {
+  const adminApi = useCallback(async <T,>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> => {
     const res = await fetch(deployment.path(`api/admin${path}`), {
       method,
       headers: {
@@ -155,7 +166,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       throw new Error(data.error || '请求异常');
     }
     return res.json();
-  };
+  }, [adminKey]);
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -476,21 +487,21 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         <div className="admin-login-screen">
           <div className="admin-login-card">
             <BackButton label="返回前台游戏大厅" onClick={onBackToGame} />
-            <div className="admin-login-emblem">⛩️</div>
+            <div className="admin-login-emblem"><AdminMark size={42}/></div>
             <h2 className="admin-login-title">法坛中枢 · 管理后台</h2>
-            <p className="admin-login-sub">运营与用户增长控制台（方案 2）</p>
+            <p className="admin-login-sub">运营管理 · 仅限管理员访问</p>
 
             <form onSubmit={handleLogin} className="admin-login-form">
               <div className="admin-input-group">
-                <label className="admin-input-label">管理员访问口令 (Admin Secret)</label>
+                <label htmlFor="admin-login-secret" className="admin-input-label">管理员访问口令</label>
                 <div style={{ position: 'relative', width: '100%' }}>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    value={loginInput}
+                    id="admin-login-secret" value={loginInput}
                     onChange={e => setLoginInput(e.target.value)}
                     placeholder="请输入后台管理员访问口令"
                     className="admin-input"
-                    style={{ paddingRight: '44px' }}
+                    style={{ paddingRight: '54px' }}
                     autoFocus
                   />
                   <button
@@ -515,7 +526,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     title={showPassword ? '隐藏口令' : '显示口令'}
                     aria-label={showPassword ? '隐藏口令' : '显示口令'}
                   >
-                    {showPassword ? '👁️' : '👁️‍🗨️'}
+                    {showPassword ? '隐藏' : '显示'}
                   </button>
                 </div>
               </div>
@@ -539,7 +550,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         <div className="admin-header-left">
           <BackButton label="返回大厅" onClick={onBackToGame} />
           <h1 className="admin-header-title">
-            <span>⛩️ 法坛中枢</span>
+            <span><AdminMark/> 法坛中枢</span>
             <span className="admin-header-sub">· 运营管理</span>
           </h1>
           <span className="admin-status-badge">● 系统正常</span>
@@ -551,6 +562,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             className="admin-tool-btn"
             onClick={() => {
               if (activeTab === 'overview') { void loadOverview(); void loadSettings(); }
+              else if (activeTab === 'analytics') setAnalyticsRefresh(v=>v+1);
               else if (activeTab === 'strategy') { void loadSettings(); }
               else if (activeTab === 'users') { void loadUsers(userSearchQuery); }
               else if (activeTab === 'rooms') { void loadRooms(); }
@@ -559,57 +571,30 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               else if (activeTab === 'content') { setContentRefresh(v=>v+1); }
             }}
           >
-            🔄 刷新数据
+            <AdminIcon name="again"/>刷新数据
           </button>
           <button type="button" className="admin-tool-btn danger" onClick={handleLogout}>
-            🚪 登出
+            登出
           </button>
         </div>
       </header>
 
       {/* Navigation Tabs */}
-      <nav className="admin-nav-bar">
-        <button
-          type="button"
-          className={`admin-nav-item ${activeTab === 'overview' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('overview')}
-        >
-          📊 运营看板
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-item ${activeTab === 'strategy' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('strategy')}
-        >
-          ⚙️ 运营策略
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-item ${activeTab === 'users' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('users')}
-        >
-          👥 仙友用户 ({userTotal})
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-item ${activeTab === 'rooms' ? 'is-active' : ''}`}
-          onClick={() => {setRoomSubTab('active');setRoomOffset(0);setActiveTab('rooms');}}
-        >
-          🏛️ 法坛对局
-        </button>
-        <button
-          type="button"
-          className={`admin-nav-item ${activeTab === 'codes' ? 'is-active' : ''}`}
-          onClick={() => setActiveTab('codes')}
-        >
-          🎟️ 兑换码 ({codes.length})
-        </button>
-        <button type="button" className={`admin-nav-item ${activeTab==='special'?'is-active':''}`} onClick={()=>setActiveTab('special')}>专属房与靓号</button>
-        <button type="button" className={`admin-nav-item ${activeTab==='content'?'is-active':''}`} onClick={()=>setActiveTab('content')}>内容审核</button>
+      <nav className="admin-nav-bar" data-expanded={moreOpen} aria-label="管理后台">
+        {sections.map(([id,title,icon],i)=><button type="button" key={id} className={'admin-nav-item'+(activeTab===id?' is-active':'')+(i>=3?' admin-more-item':'')}
+          aria-current={activeTab===id?'page':undefined}
+          onClick={()=>{
+            if(id==='rooms'){setRoomSubTab('active');setRoomOffset(0)}
+            setActiveTab(id);setMoreOpen(false);
+          }}><AdminIcon name={icon} size={15}/>{title}</button>)}
+        <button type="button" className="admin-nav-item admin-more-toggle" aria-expanded={moreOpen}
+          onClick={()=>setMoreOpen(!moreOpen)}>{moreOpen?'收起 ▴':'更多 ▾'}</button>
       </nav>
 
       {/* Main Container */}
-      <main className="admin-main-container">
+      <div className="admin-main-container">
+        {activeTab==='analytics'?<AdminAnalytics request={adminApi} refreshToken={analyticsRefresh} replay={handleViewGameReplay} />:
+         <div className="admin-page-heading"><h2>{sections.find(([id])=>id===activeTab)![1]}</h2></div>}
         {activeTab==='special'&&<SpecialAdmin request={adminApi} refreshToken={specialRefresh} onRoomsChanged={loadOverview}/>}
         {activeTab==='content'&&<AdminContentSafety request={adminApi} refreshToken={contentRefresh}/>}
         {codeUser&&<PlayerCodeEditor user={codeUser} request={adminApi} onClose={()=>setCodeUser(null)} onSaved={()=>void loadUsers(userSearchQuery)}/>}
@@ -621,18 +606,18 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             <div className="admin-banner-card">
               <div className="admin-banner-content">
                 <h4>
-                  <span>{settings?.freeAccessMode ? '🎉 公测全员畅玩模式生效中' : '💼 商业化运营模式（广告+VIP）生效中'}</span>
+                  <span>{!settings ? '正在读取运营策略…' : settings.freeAccessMode ? '公测全员畅玩模式生效中' : '商业化运营模式（广告+VIP）生效中'}</span>
                 </h4>
                 <p>
-                  {settings?.freeAccessMode
-                    ? '当前系统处于【冷启动全员免费体验阶段】。所有对局复盘、高级角色板子均向所有玩家零门槛免费开放，无任何弹窗广告或付费限制，让玩家尽享纯粹开黑乐趣！'
-                    : '当前已切换至【商业化运营模式】。玩家看激励视频广告可获得 24 小时灵气特权或兑换 VIP 会员。'}
+                  {!settings ? null : settings.freeAccessMode
+                    ? '所有玩家均可免费使用战绩复盘、高级角色和房主管理功能。'
+                    : `玩家观看激励视频可获得 ${settings?.adRewardHours ?? 24} 小时灵气特权，也可兑换 VIP 会员。`}
                 </p>
               </div>
               <button
                 type="button"
                 className="admin-primary-btn"
-                onClick={toggleFreeAccessMode}
+                disabled={!settings} onClick={toggleFreeAccessMode}
                 style={{ padding: '8px 16px', fontSize: '13px' }}
               >
                 {settings?.freeAccessMode ? '切换为商业化模式' : '一键恢复全员免费模式'}
@@ -642,46 +627,46 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             {/* Metrics */}
             <div className="admin-metric-grid">
               <div className="admin-metric-card">
-                <span className="admin-metric-label">👥 累计注册用户</span>
+                <span className="admin-metric-label"><AdminIcon name="people"/>累计注册用户</span>
                 <span className="admin-metric-value">{overview?.totalUsers ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">🌱 今日新增用户</span>
+                <span className="admin-metric-label"><AdminIcon name="up"/>今日新增用户</span>
                 <span className="admin-metric-value">{overview?.todayNewUsers ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">⚡ 活跃房间</span>
+                <span className="admin-metric-label"><AdminIcon name="room"/>活跃房间</span>
                 <span className="admin-metric-value">{overview?.activeRoomsCount ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">🔌 在线长连接 (WS)</span>
+                <span className="admin-metric-label"><AdminIcon name="again"/>在线连接</span>
                 <span className="admin-metric-value">{overview?.onlineConnections ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">📜 累计对局总数</span>
+                <span className="admin-metric-label"><AdminIcon name="duel"/>累计对局总数</span>
                 <span className="admin-metric-value">{overview?.totalGames ?? '…'}</span>
               </div>
               <div className="admin-metric-card">
-                <span className="admin-metric-label">⚔️ 今日对局场次</span>
+                <span className="admin-metric-label"><AdminIcon name="cal"/>今日对局场次</span>
                 <span className="admin-metric-value">{overview?.todayGames ?? '…'}</span>
               </div>
             </div>
 
             {/* Quick Actions Panel */}
             <div className="admin-panel">
-              <h3 className="admin-panel-title">⚡ 运营快捷捷径</h3>
+              <h3 className="admin-panel-title">常用操作</h3>
               <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <button type="button" className="admin-action-btn" onClick={() => setActiveTab('strategy')}>
-                  📢 发送全服实时公告
+                  发送全服实时公告
                 </button>
                 <button type="button" className="admin-action-btn" onClick={() => setActiveTab('users')}>
-                  🔍 查询与管理仙友
+                  查询与管理仙友
                 </button>
                 <button type="button" className="admin-action-btn" onClick={() => {setRoomSubTab('active');setRoomOffset(0);setActiveTab('rooms');}}>
-                  🏛️ 巡查法坛房间
+                  巡查法坛房间
                 </button>
                 <button type="button" className="admin-action-btn" onClick={() => setActiveTab('codes')}>
-                  🎟️ 批量生成 VIP 兑换码
+                  批量生成 VIP 兑换码
                 </button>
               </div>
             </div>
@@ -692,11 +677,11 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         {activeTab === 'strategy' && (
           <div>
             <div className="admin-panel">
-              <h3 className="admin-panel-title">⚙️ 商业化与功能放开策略</h3>
+              <h3 className="admin-panel-title">游戏访问与会员策略</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="admin-strategy-mode">
                   <div>
-                    <strong style={{ fontSize: '15px', color: '#f8fafc' }}>公测全员畅玩模式（冷启动零摩擦）</strong>
+                    <strong style={{ fontSize: '15px', color: '#f8fafc' }}>公测全员畅玩模式</strong>
                     <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#94a3b8' }}>
                       开启后，全体玩家无需看广告、无需开通 VIP，即可免费体验战绩复盘、高级阵营板子与房主管理特权。
                     </p>
@@ -704,11 +689,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   <button
                     type="button"
                     className="admin-primary-btn"
-                    onClick={toggleFreeAccessMode}
-                    style={{
-                      background: settings?.freeAccessMode ? '#10b981' : '#64748b',
-                      color: '#ffffff',
-                    }}
+                    disabled={!settings} onClick={toggleFreeAccessMode}
                   >
                     {settings?.freeAccessMode ? '已开启（全员免费）' : '已关闭（商业模式）'}
                   </button>
@@ -753,19 +734,19 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
 
             {/* Broadcast Announcement */}
             <div className="admin-panel">
-              <h3 className="admin-panel-title">📢 全服跑马灯实时广播推送</h3>
+              <h3 className="admin-panel-title">全服公告</h3>
               <p style={{ fontSize: '13px', color: '#94a3b8', margin: '0 0 14px' }}>
-                编辑文字并点击推送后，全服所有当前在线的 WebSocket 客户端将立即同步弹出跑马灯或置顶广播。
+                推送后，当前在线玩家将立即看到公告。
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <textarea
                   value={announcementInput}
                   onChange={e => setAnnouncementInput(e.target.value)}
                   rows={3}
-                  className="admin-input"
+                  className="admin-input admin-broadcast"
                   placeholder="请输入要向全服仙友广播的公告内容…"
                 />
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="admin-broadcast-actions">
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
@@ -775,7 +756,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     <span>启用此广播横幅并在大厅循环展示</span>
                   </label>
                   <button type="button" className="admin-primary-btn" onClick={handleBroadcastAnnouncement}>
-                    📢 立即推送全服广播
+                    立即推送全服广播
                   </button>
                 </div>
               </div>
@@ -787,7 +768,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         {activeTab === 'users' && (
           <div className="admin-panel">
             <h3 className="admin-panel-title">
-              <span>👥 仙友用户列表 ({userTotal})</span>
+              <span>仙友用户列表 ({userTotal})</span>
             </h3>
 
             {/* Search Bar & Batch Clean */}
@@ -801,7 +782,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 className="admin-input admin-search-input"
               />
               <button type="button" className="admin-primary-btn" onClick={() => void loadUsers(userSearchQuery)}>
-                🔍 搜索
+                搜索
               </button>
               {userSearchQuery && (
                 <button type="button" className="admin-tool-btn" onClick={() => { setUserSearchQuery(''); void loadUsers(''); }}>
@@ -824,7 +805,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 onClick={previewCleanup}
                 title="预览全站可清理的无战绩账号"
               >
-                🗑️ 批量清理无战绩账号
+                批量清理无战绩账号
               </button>
             </div>
 
@@ -866,7 +847,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         <td>
                           {u.isVip ? (
                             <span className="badge-vip" title={`到期时间：${u.vipUntil}`}>
-                              ⭐ 尊享会员
+                              尊享会员
                             </span>
                           ) : settings?.freeAccessMode ? (
                             <span className="badge-free">公测全免</span>
@@ -877,7 +858,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         <td>
                           {u.isBanned ? (
                             <span className="badge-banned" title={u.bannedReason || ''}>
-                              🚫 已封禁
+                              已封禁
                             </span>
                           ) : (
                             <span style={{ color: '#4ade80', fontSize: '12px' }}>● 正常</span>
@@ -892,20 +873,20 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                           <button type="button" className="admin-action-btn" onClick={()=>setCodeUser(u)}>改仙友码</button>
                           <button type="button" className="admin-action-btn" onClick={()=>setPassphraseUser(u)}>重置口令</button>
                           <button type="button" className="admin-action-btn" onClick={() => handleGrantVip(u)} title="赠送VIP">
-                            🎁 赠会员
+                            赠会员
                           </button>
                           <button
                             type="button"
                             className={`admin-action-btn ${u.isBanned ? '' : 'danger'}`}
                             onClick={() => handleBanUser(u)}
                           >
-                            {u.isBanned ? '✅ 解封' : '🚫 封禁'}
+                            {u.isBanned ? '解封' : '封禁'}
                           </button>
                           <button type="button" className="admin-action-btn" onClick={() => handleViewFriends(u)} title="查看好友关系">
-                            👥 社交
+                            社交
                           </button>
                           <button type="button" className="admin-action-btn" onClick={() => handleResetProfile(u)} title="重置资料">
-                            🔄 重置
+                            重置资料
                           </button>
                           <button
                             type="button"
@@ -920,7 +901,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                             title={u.gamesCount > 0 ? `该仙友有 ${u.gamesCount} 局历史对局战绩，不可删除` : '彻底删除该无战绩账号'}
                             disabled={u.gamesCount > 0}
                           >
-                            🗑️ 删除
+                            删除
                           </button>
                         </td>
                       </tr>
@@ -946,14 +927,14 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                       </div>
                       <div className="admin-user-card-badges">
                         {u.isVip ? (
-                          <span className="badge-vip" title={`到期时间：${u.vipUntil}`}>⭐ 会员</span>
+                          <span className="badge-vip" title={`到期时间：${u.vipUntil}`}>会员</span>
                         ) : settings?.freeAccessMode ? (
                           <span className="badge-free">公测全免</span>
                         ) : (
                           <span className="badge-normal">普通</span>
                         )}
                         {u.isBanned ? (
-                          <span className="badge-banned" title={u.bannedReason || ''}>🚫 封禁</span>
+                          <span className="badge-banned" title={u.bannedReason || ''}>封禁</span>
                         ) : (
                           <span style={{ color: '#4ade80', fontSize: '11px', fontWeight: 600 }}>● 正常</span>
                         )}
@@ -961,29 +942,29 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     </div>
 
                     <div className="admin-user-card-meta">
-                      <span>⚔️ {u.gamesCount} 局</span>
-                      <span>👥 {u.friendsCount} 位好友</span>
-                      <span>📅 {new Date(u.createdAt).toLocaleDateString()}</span>
+                      <span>{u.gamesCount} 局</span>
+                      <span>{u.friendsCount} 位好友</span>
+                      <span>{new Date(u.createdAt).toLocaleDateString()}</span>
                     </div>
 
                     <div className="admin-user-card-actions">
                       <button type="button" className="admin-action-btn" onClick={()=>setCodeUser(u)}>改仙友码</button>
                       <button type="button" className="admin-action-btn" onClick={()=>setPassphraseUser(u)}>重置口令</button>
                           <button type="button" className="admin-action-btn" onClick={() => handleGrantVip(u)} title="赠送VIP">
-                        🎁 赠VIP
+                        赠VIP
                       </button>
                       <button
                         type="button"
                         className={`admin-action-btn ${u.isBanned ? '' : 'danger'}`}
                         onClick={() => handleBanUser(u)}
                       >
-                        {u.isBanned ? '✅ 解封' : '🚫 封禁'}
+                        {u.isBanned ? '解封' : '封禁'}
                       </button>
                       <button type="button" className="admin-action-btn" onClick={() => handleViewFriends(u)} title="查看社交圈">
-                        👥 社交
+                        社交
                       </button>
                       <button type="button" className="admin-action-btn" onClick={() => handleResetProfile(u)} title="重置资料">
-                        🔄 重置
+                        重置资料
                       </button>
                       <button
                         type="button"
@@ -998,7 +979,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         title={u.gamesCount > 0 ? `该仙友有 ${u.gamesCount} 局历史对局战绩，不可删除` : '彻底删除该无战绩账号'}
                         disabled={u.gamesCount > 0}
                       >
-                        🗑️ 删除
+                        删除
                       </button>
                     </div>
                   </div>
@@ -1057,7 +1038,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
         {/* ================= Tab 4: Rooms & Matches ================= */}
         {activeTab === 'rooms' && (
           <div className="admin-panel">
-            <h3 className="admin-panel-title">🏛️ 法坛对局监控</h3>
+            <h3 className="admin-panel-title">法坛对局监控</h3>
             <div className="admin-room-filters">
               {([...Object.keys(roomFilters),'history'] as (AdminRoomFilter|'history')[]).map(filter=>
                 <button type="button" key={filter} aria-pressed={roomSubTab===filter} className="admin-tool-btn"
@@ -1091,7 +1072,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         <div>房主：<span className="admin-room-host">{r.hostNickname}</span></div>
                         <div>在线 {r.onlineCount} 人 · 在席 {r.memberCount} / {r.playerCount} 人</div>
                         {roomTiming(r,roomNow).map((line,i)=><div className="admin-room-time" key={i}>{line}</div>)}
-                        <div>语音：{r.voiceChatEnabled ? '🎙️ 开启' : '无语音'}</div>
+                        <div>语音：{r.voiceChatEnabled ? '开启' : '无语音'}</div>
                         <div style={{ fontSize: '12px', color: '#94a3b8' }}>
                           创建于：{new Date(r.createdAt).toLocaleTimeString()}
                         </div>
@@ -1102,7 +1083,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         onClick={() => handleKillRoom(r)}
                         style={{ alignSelf: 'flex-start', marginTop: '6px' }}
                       >
-                        💥 一键强制解散
+                        一键强制解散
                       </button>
                     </div>
                   ))}
@@ -1164,7 +1145,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                                 onClick={() => handleViewGameReplay(g.id)}
                                 title="点击调取本局完整复盘"
                               >
-                                🔍 查看复盘
+                                查看复盘
                               </button>
                             </td>
                           </tr>
@@ -1209,7 +1190,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                           onClick={() => handleViewGameReplay(g.id)}
                           style={{ width: '100% !important', padding: '8px 12px', fontSize: '13px' }}
                         >
-                          {replayLoading ? '读取复盘中…' : '🔍 查看本局完整复盘'}
+                          {replayLoading ? '读取复盘中…' : '查看本局完整复盘'}
                         </button>
                       </div>
                     ))
@@ -1232,7 +1213,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
           <div>
             {/* Generator Form */}
             <div className="admin-panel">
-              <h3 className="admin-panel-title">🎟️ 批量生成 VIP 兑换码</h3>
+              <h3 className="admin-panel-title">批量生成 VIP 兑换码</h3>
               <form onSubmit={handleGenerateCodes} className="admin-form-row">
                 <div className="admin-input-group">
                   <label className="admin-input-label">生成数量</label>
@@ -1269,7 +1250,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   />
                 </div>
                 <button type="submit" className="admin-primary-btn">
-                  🚀 立即生成
+                  立即生成
                 </button>
               </form>
             </div>
@@ -1283,7 +1264,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   {copyFeedback && <span style={{ color: '#34d399', fontSize: '13px' }}>{copyFeedback}</span>}
                   <button type="button" className="admin-tool-btn" onClick={handleCopyUnusedCodes}>
-                    📋 一键复制全部可用码
+                    一键复制全部可用码
                   </button>
                 </div>
               </div>
@@ -1349,15 +1330,15 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Admin Replay Inspection Modal */}
       {inspectingReplay && (
         <div className="admin-replay-modal-backdrop" onClick={() => setInspectingReplay(null)}>
-          <div className="admin-replay-modal" onClick={e => e.stopPropagation()}>
+          <div className="admin-replay-modal" role="dialog" aria-label="法坛对局全景复盘" onClick={e => e.stopPropagation()}>
             <div className="admin-replay-modal-head">
               <h3 className="admin-replay-modal-title">
-                <span>📜 法坛对局全景复盘</span>
+                <span>法坛对局全景复盘</span>
                 <span style={{ fontSize: '12px', color: '#ffd875', fontWeight: 500, marginLeft: '6px' }}>
                   ({inspectingReplay.playerCount}人局 · 胜者：{inspectingReplay.result.winner === 'blue' ? '蓝方' : inspectingReplay.result.winner === 'red' ? '红方' : '中断'})
                 </span>

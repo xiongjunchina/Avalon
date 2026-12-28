@@ -12,6 +12,7 @@ import { Accounts, historyQuery } from './accounts.js';
 import { generateVoiceToken, uuidToRtcUid } from './agora.js';
 import { FriendsService } from './friends.js';
 import { AdminService } from './admin.js';
+import { AnalyticsReader } from './analytics-query.js';
 import { PrivacyService, selfPrivacy, adminPrivacy, reviewPrivacy } from './privacy.js';
 import { registerWechatPrivacy } from './wechat-privacy.js';
 import { exchangeWechatCode, loginWithWechatCode } from './wechat-auth.js';
@@ -573,6 +574,12 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
       return { ok: false };
     }
     return { ok: true };
+  });
+
+  const analytics=new AnalyticsReader(store.pool,store.now);
+  app.get('/api/admin/analytics',{config:{rateLimit:{max:30,timeWindow:'1 minute'}}},async req=>{
+    privacyAdmin(req);
+    return analytics.report(req.query);
   });
 
   app.get('/api/admin/overview', async (req, reply) => {

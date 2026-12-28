@@ -504,11 +504,6 @@
 }
 
 /* 13. Mobile Responsive Cards for Users */
-.admin-user-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .admin-user-card {
   background: rgba(18, 24, 38, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -602,11 +597,6 @@
 }
 
 /* Match History Mobile Cards */
-.admin-game-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .admin-game-card {
   background: rgba(18, 24, 38, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.08);
