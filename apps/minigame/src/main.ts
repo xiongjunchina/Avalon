@@ -621,7 +621,8 @@ function render(scrollOnly=false) {
   if (!scrollOnly) {
     const activeRoom = view === 'practice' ? practice?.view() : view === 'game' ? room : undefined;
     const active = !suspended && (view === 'practice' || view === 'game' && connectionStatus === '已连接');
-    sound.update(activeRoom?.game, active);
+    const musicGame = view === 'guide' && guideReturn === 'practice' ? practice?.view().game : activeRoom?.game ?? room?.game;
+    sound.update(activeRoom?.game, active, musicGame);
     teamVotes.update(activeRoom?.game, active, activeRoom?.settings.rejectionScope ?? 'mission', Date.now());
   }
   configureDocumentMetrics(canvas);
@@ -1265,7 +1266,10 @@ async function select(id: string) {
     if (id === 'back') { guideModeOverride=undefined;guideRoleId=undefined;guideArt=false;guideChaptersOpen=false;navigate(guideReturn); }
     else if (id === 'guide:mode:classic' || id === 'guide:mode:brawl') { guideModeOverride = id === 'guide:mode:brawl'; guideRoleId = undefined; guideArt = false; guideChaptersOpen = false; scroll = 0; render(); }
     else if(id==='guide:chapters'){guideChaptersOpen=!guideChaptersOpen;render();}
-    else if(id==='guide:directory'||id.startsWith('guide-jump:')){guideChaptersOpen=false;const target=id==='guide:directory'?'guide-directory':id.slice('guide-jump:'.length);const layout=layoutWebScreen({...model(),scroll:0},viewport),node=layout.nodes.find(n=>n.id===target);if(node)scroll=Math.max(0,node.y-viewport.top-76);render();}
+    else if(id==='guide:directory'||id.startsWith('guide-jump:')){guideChaptersOpen=false;const target=id==='guide:directory'?'guide-directory':id.slice('guide-jump:'.length);const layout=layoutWebScreen({...model(),scroll:0},viewport),node=layout.nodes.find(n=>n.id===target);if(node){
+      const top=Math.max(layout.contentTop,viewport.top+58);
+      scroll=Math.min(layout.maxScroll,Math.max(0,node.y-top-4));
+    }render();}
     else if (id==='guideArt'){guideGalleryScroll=scroll;guideArt=true;scroll=0;render();}
     else if(id==='guideArtClose'){guideArt=false;guideRoleId=undefined;scroll=guideGalleryScroll;render();}
     else if(id==='guide:rules'||id==='guide:config'){guideChaptersOpen=false;guideSection=id==='guide:rules'?'rules':'config';guideRoleId=undefined;scroll=0;render();}

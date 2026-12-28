@@ -8,10 +8,10 @@ import { preferenceModeInfo } from '../../../../packages/contracts/src/preferenc
 import {layoutPracticeSeats} from './practice-seats.js';
 import { theme } from './theme.js';
 import { CORE_ACTION_STYLE as actionStyle } from '../../../web/src/core-action-style.js';
-import { layoutBrawlGuide } from './web-brawl-guide.js';
+import { brawlGuideSections, layoutBrawlDetail } from './web-brawl-guide.js';
 import { brawlReplaySkills } from '../../../web/src/brawl-replay-labels.js';
 import { brawlTimelineText } from '../screens/brawl.js';
-import { getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
+import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
 import { MINI_GAME_VOICE_ENABLED } from '../features.js';
 import { roomVoiceGuidance } from '../screens/web-handoff.js';
 import {settingOptions} from '../screens/settings.js';
@@ -47,7 +47,7 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
   if(v.width>760){const width=720,offset=(v.width-width)/2,layout=layoutDocument(model,{...v,width});for(const node of layout.nodes){node.x+=offset;if(node.clipLeft!==undefined)node.clipLeft+=offset;if(node.clipRight!==undefined)node.clipRight+=offset;}return layout;}
   const doc=model.web!.document!, nodes:WebNode[]=[];
   if(doc.kind==='practice-seats')return layoutPracticeSeats(model,v,measureWebText);
-  if(doc.brawlMode && ['guide','guide-role','art'].includes(doc.kind))return layoutBrawlGuide(model,v,measureWebText);
+  if(doc.brawlMode && (doc.kind==='guide-role'||doc.kind==='art'))return layoutBrawlDetail(model,v,measureWebText);
   const drawer=doc.kind==='chat'&&doc.activeTab!=='direct';
   const adminFriends=doc.kind==='admin-friends',auth=doc.kind==='auth',sound=doc.kind==='sound';
   const registration=auth&&!doc.switchingAccount&&model.web!.authMode!=='switch';
@@ -1384,6 +1384,9 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       feedback.slice(0,1).forEach(r=>button(r.id==='error'?'error':'dismissFeedback',r.text,fy+Math.min(60,h-70),{skin:'toast',tone:r.id==='error'?'red':'gold',fixed:true,fontSize:12},x,w,56));
       add('hitbox','noop','',ox,fy,width,h,{skin:'hitbox',fixed:true});add('hitbox',model.web!.backId??'back','',0,top,v.width,available,{skin:'hitbox',fixed:true});return {nodes,maxScroll,contentTop:fy+streamTop,contentBottom:fy+streamBottom};
     } else if(doc.kind==='guide'||doc.kind==='guide-role') {
+      const brawl=!!doc.brawlMode, rolesTab=doc.activeTab==='roles';
+      const brawlSections=brawl&&!rolesTab?brawlGuideSections(model.rows,doc.activeTab==='config'):undefined;
+      const brawlRoles=brawl&&rolesTab?Object.values(BRAWL_ROLE_REGISTRY):[];
       y=14;
       panel('guide-toolbar',y,50,'card');
       button('back','返回',y+5,{skin:'nav-back',fixed:true},x+4,38,40);
@@ -1393,15 +1396,27 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
       button('guide:directory','目录↑',y+5,{skin:'pill',fixed:true,fontSize:12},x+w-52,48,40);
       nodes.find(n=>n.id==='guide-toolbar')!.fixed=true;
       y+=58;
-      button('guide:mode:classic','经典模式',y,{skin:'pill',fontSize:12,selected:true},x,(w-8)/2,30);
-      button('guide:mode:brawl','仙魔大乱斗',y,{skin:'pill',fontSize:12},x+(w+8)/2,(w-8)/2,30);
+      button('guide:mode:classic','经典模式',y,{skin:'pill',fontSize:12,selected:!brawl},x,(w-8)/2,30);
+      button('guide:mode:brawl','仙魔大乱斗',y,{skin:'pill',fontSize:12,selected:brawl},x+(w+8)/2,(w-8)/2,30);
       y+=38;
-      panel('guide-brand',y,87.5,'profile');txt('guide-brand-title','《嘻游 · 谁是真悟空》',y+12,20,{fontFace:'display'},x+14,w-28);txt('guide-brand-tagline','一念佛魔皆幻相，谁是修道取经人',y+53,13,{},x+14,w-28);y+=87.5;
-      const chapters=doc.activeTab==='roles'?Object.entries(roleNames).map(([role,label])=>({id:'guide-anchor:'+role,label})):['胜负条件','对局流程','人数配置','房主设置','终局与刺杀','专属法宝'].map((label,i)=>({id:'guide-anchor:'+(i+1),label}));
+      panel('guide-brand',y,87.5,'profile');
+      txt('guide-brand-title',brawl?'《嘻游 · 仙魔大乱斗》':'《嘻游 · 谁是真悟空》',y+12,20,{fontFace:'display'},x+14,w-28);
+      txt('guide-brand-tagline',brawl?'三界神魔同局，法宝奇劫辨真身':'一念佛魔皆幻相，谁是修道取经人',y+53,13,{},x+14,w-28);
+      y+=87.5;
+      const chapters=rolesTab
+        ? brawl ? brawlRoles.map(r=>({id:'guide-anchor:brawl:'+r.id,label:r.name}))
+          : Object.entries(roleNames).map(([role,label])=>({id:'guide-anchor:'+role,label}))
+        : (brawlSections?.map(s=>s.label)??['胜负条件','对局流程','人数配置','房主设置','终局与刺杀','专属法宝'])
+          .map((label,i)=>({id:'guide-anchor:'+(i+1),label}));
       if(doc.guideChaptersOpen){
-        const menuY=54,menuW=Math.min(240,w-4),menuX=x+w-menuW-2,itemH=Math.min(34,(available-menuY-12)/chapters.length);
-        panel('guide-chapter-menu',menuY,chapters.length*itemH+4,'input',menuX,menuW).fixed=true;
-        chapters.forEach((c,i)=>button('guide-jump:'+c.id,c.label,menuY+2+i*itemH,{skin:'chapter-option',fixed:true,fontSize:13},menuX+2,menuW-4,itemH));
+        // Thirty roles need a grid so the menu stays readable above the home indicator.
+        const cols=brawl&&rolesTab?3:1,rows=Math.ceil(chapters.length/cols);
+        const menuY=64,menuW=Math.min(cols===3?480:240,w-4),menuX=x+w-menuW-2,cell=(menuW-4)/cols;
+        const safeY=v.menuButton?Math.max(v.menuButton.bottom,v.menuButton.top+32,v.top+32)+46-top:menuY;
+        const itemH=Math.min(34,(available-safeY-10)/rows);
+        panel('guide-chapter-menu',menuY,rows*itemH+4,'input',menuX,menuW).fixed=true;
+        chapters.forEach((c,i)=>button('guide-jump:'+c.id,c.label,menuY+2+Math.floor(i/cols)*itemH,
+          {skin:'chapter-option',fixed:true,fontSize:13},menuX+2+i%cols*cell,cell,itemH));
       }
       const dh=34.796875+Math.ceil(chapters.length/3)*46;
       panel('guide-directory',y,dh,'card');txt('guide-index-label',doc.activeTab==='roles'?'角色目录':'规则目录',y+10,12,{tone:'gold'},x+8,w-16);
@@ -1410,32 +1425,82 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
         if(presence){const pw=Math.min(w,measure(presence,12,'sans','700')+20);add('label','guide-presence:'+item.id,presence,x+(w-pw)/2,y,pw,22,{skin:'compact-state-pill',tone:'red',fontSize:12,weight:'700'});y+=28;}
         add('button','guideArt',item.fullName,x,y,w,142,{skin:'identity-card',image:'roles/'+item.artPrefix+'-160.webp',detail:item.title+'|'+item.motto,team:item.team});y+=156;
         for(const r of model.rows.filter(r=>r.id.startsWith('role-')))para(r.id,r.text,14);
-      } else if(doc.activeTab==='roles') {
-        const introPrivacy=txt('guide-privacy','以下为各角色通用规则，点击法相可看大图。',y-2,12,{lineHeight:18,tone:'muted'});y=introPrivacy.y+introPrivacy.height+10;
-        for(const team of ['blue','red'] as const){add('label','guide-faction:'+team,team==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道',x,y,w,40,{skin:'guide-faction',team});y+=48;
-          for(const role of Object.keys(roleNames).filter(r=>teamOf(r as Role)===team) as Role[]){
+      } else if(rolesTab) {
+        const intro= brawl?'30 位神魔各有本命技能。5–8 人局固定 4 位核心，9–12 人局固定 6 位。点击法相可看大图。':'以下为各角色通用规则，点击法相可看大图。';
+        const introPrivacy=txt('guide-privacy',intro,y-2,12,{lineHeight:18,tone:'muted'});y=introPrivacy.y+introPrivacy.height+10;
+        const detail=(id:string,label:string,value:string)=>{
+          const lines=wrapText(value,w-116,t=>measure(t,12.5)),h=10+Math.max(17.515625,lines.length*17.25);
+          panel(brawl?'guide-frame:'+id:id+':frame',y,h,'guide-role-detail',x+13,w-26);
+          txt(brawl?'guide-label:'+id:id+':label',label,y+7,11.5,{tone:'gold',weight:'700',letterSpacing:.5,lineHeight:15.525},x+22,64);
+          txt(id,value,y+5,12.5,{fontFace:'sans',lineHeight:17.25,lines},x+94,w-116);
+          y+=h+4;
+        };
+        for(const team of ['blue','red'] as const){
+          const faction=team==='blue'?(brawl?'蓝方 · 取经仙佛':'蓝方 · 取经正果'):(brawl?'红方 · 混世妖魔':'红方 · 群妖乱道');
+          const campRoles=brawlRoles.filter(r=>r.camp===team);
+          add('label','guide-faction:'+team,faction+(brawl?'（'+campRoles.length+'位）':''),x,y,w,40,{skin:'guide-faction',team});y+=48;
+          const roleHeader=(id:string,name:string,title:string,motto:string,artPrefix:string,presence='')=>{
+            const tw=w-84;
+            const nameWidth=(value:string)=>measure(value,18,'display','600')+Math.max(0,textGraphemes(value).length-1);
+            const lines=brawl&&nameWidth(name)>tw ? name.split(' · ') : wrapText(name,tw,nameWidth);
+            const mottoLines=wrapText(motto,tw,t=>measure(t,12,'sans','500'));
+            let dx=0,dy=0;
+            const badges=[faction,title,presence].filter(Boolean).map(text=>{
+              const width=measure(text,10.5,'sans','600')+Math.max(0,textGraphemes(text).length-1)*.5+14;
+              if(dx&&dx+width>tw){dx=0;dy+=21;}
+              const badge={text,x:dx,y:dy,width};dx+=width+4;return badge;
+            });
+            const height=95.53125+dy+(lines.length-1)*20.6875+(mottoLines.length-1)*17;
+            add('button','guide-role:'+id,name,x+5,y,w-10,height,{
+              skin:'guide-role-heading',image:'roles/'+artPrefix+'-160.webp',team,lines,
+              fontFace:'display',fontSize:18,weight:'600',lineHeight:20.6875,letterSpacing:1,
+              guideHeading:{badges,nameY:36.984375+dy,motto:mottoLines},
+            });
+            y+=height+6;
+          };
+          if(brawl){
+            for(const r of campRoles){
+              const frame=panel('guide-anchor:brawl:'+r.id,y,1,team==='blue'?'guide-role-blue':'guide-role-red');y+=5;
+              roleHeader('brawl:'+r.id,r.fullName,r.title,r.motto,r.artPrefix,rolePresenceLabel('brawl',r.id));
+              detail('guide-role-skill:'+r.id,'专属神通','【'+r.skill.skillName+'】');
+              detail('guide-role-timing:'+r.id,'施法时机',(BRAWL_PHASE_NAMES[r.skill.triggerPhase]??r.skill.triggerPhase)+' · '+(r.skill.actionType==='passive'?'常驻被动':'整局限用 1 次'));
+              detail('guide-role-ability:'+r.id,'神通效果',r.skill.description);
+              detail('guide-role-tip:'+r.id,'嘻游战术',getBrawlTacticalTip(r.id));
+              y+=7;frame.height=y-frame.y;y+=8;
+            }
+          }else for(const role of Object.keys(roleNames).filter(r=>teamOf(r as Role)===team) as Role[]){
             const item=getRoleGalleryItem(role),frame=panel('guide-anchor:'+role,y,1,team==='blue'?'guide-role-blue':'guide-role-red');y+=5;
             const presence=rolePresenceLabel('classic',role);
-            const title=roleNames[role]+(presence?' · '+presence:'')+(role==='loyal'?'（白龙 / 猪八戒 / 沙悟净 / 金刚）':role==='minion'?'（玉兔精 / 白骨精 / 老鼠精 / 蜘蛛精）':''),titleLines=wrapText(title,w-84,v=>measure(v,18,'display')+Math.max(0,textGraphemes(v).length-1)),headH=95.53125+(titleLines.length-1)*20.6875;add('button','guide-role:'+item.id,title,x+5,y,w-10,headH,{skin:'guide-role-heading',image:'roles/'+defaultRoleArtPrefix(role)+'-160.webp',team,detail:roleTitles[role]+'|'+roleMottos[role],lines:titleLines});y+=headH+6;
+            const title=roleNames[role]+(presence?' · '+presence:'')+(role==='loyal'?'（白龙 / 猪八戒 / 沙悟净 / 金刚）':role==='minion'?'（玉兔精 / 白骨精 / 老鼠精 / 蜘蛛精）':'');
+            roleHeader(item.id,title,roleTitles[role],roleMottos[role],defaultRoleArtPrefix(role));
             for(const [key,label] of [['ability','能力与视野'],['visibility','谁能看见你'],['treasure','专属法宝'],['tip','玩法提示']] as const){
-              const value=key==='treasure'?roleTreasures[role]:roleDescriptions[role][key],lines=wrapText(value,w-116,t=>measure(t,12.5)),h=10+Math.max(17.515625,lines.length*17.25);
-              panel('guide:'+role+':'+key+':frame',y,h,'guide-role-detail',x+13,w-26);txt('guide:'+role+':'+key+':label',label,y+7,11.5,{tone:'gold',weight:'700',letterSpacing:.5,lineHeight:15.525},x+22,64);txt('guide:'+role+':'+key,value,y+5,12.5,{lineHeight:17.25},x+94,w-116);y+=h+4;
+              detail('guide:'+role+':'+key,label,key==='treasure'?roleTreasures[role]:roleDescriptions[role][key]);
             }
             const variants=ALL_GALLERY_ROLES.filter(r=>r.role===role);if(variants.length>1){y+=14;const gallery=panel('guide-variants-frame:'+role,y,1,'guide-gallery',x+13,w-26);y+=13;const n=txt('guide-variants:'+role,'✦ '+(role==='loyal'?'四位取经护法使者':'四位绝色妖仙')+'法相（点击鉴赏高清立绘大图）：',y,13,{tone:'gold',weight:'600',lineHeight:18.2,letterSpacing:.5},x+26,w-52);y+=n.height+24;variants.forEach((r,i)=>add('button','guide-role:'+r.id,r.name,x+26+i%2*(w-44)/2,y+Math.floor(i/2)*176.53125,(w-60)/2,154.53125,{skin:'guide-variant',image:'roles/'+r.artPrefix+'-160.webp',team,detail:r.title}));y+=Math.ceil(variants.length/2)*176.53125-3;gallery.height=y-gallery.y;}
             y+=7;frame.height=y-frame.y;y+=8;
           }y+=4;
         }
-        const privacy=txt('guide-end-privacy','蓝方任务只能出成功，红方可出成功或失败。红方互认只看阵营，不知队友具体角色。',y,12,{tone:'muted'});y+=privacy.height+12;
+        const privacy=txt('guide-end-privacy',brawl?'人物介绍是通用规则，不显示本局谁拿到什么身份。':'蓝方任务只能出成功，红方可出成功或失败。红方互认只看阵营，不知队友具体角色。',y,12,{tone:'muted'});y+=privacy.height+12;
       }
       else {
-        webGuideSections.forEach((section,si)=>{
+        (brawlSections??webGuideSections).forEach((section,si)=>{
           const gx=x+13,gw=w-26,frame=panel('guide-anchor:'+(si+1),y,1,'guide-section',x,w);y+=14;
           txt('guide-eyebrow:'+si,section.eyebrow,y,12.5,{tone:'muted',lineHeight:18.125},gx,gw);y+=22.125;
           const title=txt('guide-title:'+si,section.title,y,16.5,{fontFace:'display',tone:'gold',lineHeight:23.921875},gx,gw);y+=title.height+8;
           for(const [bi,block] of section.blocks.entries()){
             const id='guide-block:'+si+':'+bi;
             const paragraph=(key:string,text:string,muted=false)=>{const n=txt(key,text,y,12.5,{lineHeight:18.125,tone:muted?'muted':undefined},gx,gw);y+=n.height+3;};
-            if(block.kind==='victories')for(const [i,item] of block.items.entries()){
+            if(block.kind==='guide-copy'){
+              const prefix=block.label+'：',inline=block.text.startsWith(prefix);
+              if(block.label&&!inline){
+                const sub=txt(block.id+':label',block.label,y+4,13,{tone:'gold',weight:'700',lineHeight:18.84375},gx,gw);
+                y=sub.y+sub.height+2;
+              }
+              const copy=txt(block.id,block.text,y,12.5,{fontFace:'sans',lineHeight:18.125,
+                emphasis:inline?[{text:prefix,weight:'700',color:theme.goldInk}]:undefined},gx,gw);
+              y+=copy.height+7;
+            }
+            else if(block.kind==='victories')for(const [i,item] of block.items.entries()){
               const h=52+wrapText(item.text,gw-22,t=>measure(t,12)).length*16.796875,card=panel(id+':'+i,y,h,item.team==='blue'?'guide-victory-blue':'guide-victory-red',gx,gw);
               add('label',id+':emblem:'+i,'',gx+11,y+11,24,24,{skin:'guide-emblem',image:'emblems/'+item.team+'-faction.png'});
               txt(id+':title:'+i,item.title,y+11,15,{fontFace:'display',tone:item.team==='blue'?'blue':'red'},gx+43,gw-54);
@@ -1443,13 +1508,13 @@ export function layoutDocument(model:ScreenModel,v:SafeViewport):WebLayout {
             }
             else if(block.kind==='steps')for(const [i,item] of block.items.entries()){
               y+=3;const card=panel(id+':'+i,y,1,'guide-step',gx,gw);y+=9;
-              add('label',id+':emblem:'+i,'',gx+9,y+4.25,26,26,{skin:'guide-emblem',image:'emblems/'+['cards','crown','chronicle','blue','assassin'][i]+'.png'});
+              add('label',id+':emblem:'+i,'',gx+9,y+4.25,26,26,{skin:'guide-emblem',image:'emblems/'+['cards','crown','chronicle','blue','red'][i]+'.png'});
               txt(id+':title:'+i,item.title,y,13.5,{tone:'gold',weight:'700',lineHeight:19.575},gx+43,gw-54);txt(id+':sub:'+i,item.subtitle,y+19.5625,11.5,{tone:'muted',lineHeight:14.9375},gx+43,gw-54);y+=38.5;
               for(const [pi,p] of item.paragraphs.entries()){const n=txt(id+':'+i+':p:'+pi,p.text,y,12.5,{lineHeight:18.125},gx+9,gw-20);y+=n.height+3;}y+=6;card.height=y-card.y;y+=i===block.items.length-1?9:11;
             }
             else if(block.kind==='configs')for(const [i,item] of block.items.entries()){
               const card=panel(id+':'+i,y,1,'guide-config',gx,gw);y+=9;
-              const {blue,red,missions}=guidePlayerConfig('classic',i+5);
+              const {blue,red,missions}=guidePlayerConfig(brawl?'brawl':'classic',i+5);
               const title=txt(id+':title:'+i,item.title,y,14,{fontFace:'display',tone:'gold',lineHeight:20.296875,
                 emphasis:[{text:blue+'蓝',color:theme.blue},{text:red+'红',color:theme.danger}]},gx+11,gw-22);
               y+=title.height+3;

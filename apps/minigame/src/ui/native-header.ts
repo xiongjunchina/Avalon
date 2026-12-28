@@ -55,23 +55,23 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
       for(const n of nodes)if(!n.fixed)n.y-=scroll;
     }
   }else if(!doc.modal||doc.brawlMode&&doc.kind==='art'){
-    const classicGuide=['guide','guide-role'].includes(doc.kind)&&!doc.brawlMode;
+    const commonGuide=doc.kind==='guide'||doc.kind==='guide-role'&&!doc.brawlMode;
     // LayoutDocument has already applied scroll. Recover the unscrolled geometry
     // before deciding which nodes belong below the native row; otherwise tab
     // positions and maxScroll change as paragraphs cross the top boundary.
     const oldScroll=Math.max(0,Math.min(model.scroll??0,layout.maxScroll));
-    for(const n of nodes)if(!n.fixed)n.y+=oldScroll;else if(classicGuide)n.y+=Math.min(oldScroll,14);
+    for(const n of nodes)if(!n.fixed)n.y+=oldScroll;else if(commonGuide)n.y+=Math.min(oldScroll,14);
     let heading=nodes.find(n=>n.id==='page-title'||n.id==='guide-title');
-    if(classicGuide&&!heading){heading={id:'guide-title',kind:'label',skin:'text',text:'嘻游识妖谱',x:left+46,y:nav.top,width:pageRight-left-50,height:32,fontFace:'display',fontSize:18,align:'left',tone:'gold',fixed:true};nodes.push(heading);}
+    if(commonGuide&&!heading){heading={id:'guide-title',kind:'label',skin:'text',text:doc.brawlMode?'仙魔大乱斗 · 识妖谱':'嘻游识妖谱',x:left+46,y:nav.top,width:pageRight-left-50,height:32,fontFace:'display',fontSize:18,align:'left',tone:'gold',fixed:true};nodes.push(heading);}
     const back=nodes.find(n=>n.kind==='button'&&(n.id===model.web?.backId||n.id==='back'||n.id==='guideClose'));
     if(heading&&back){
-      const oldHeadingY=heading.y,headerId=classicGuide?'guide-toolbar':doc.brawlMode?'brawl-guide-toolbar':'native-nav-surface';
+      const oldHeadingY=heading.y,headerId=commonGuide?'guide-toolbar':doc.brawlMode?'brawl-guide-toolbar':'native-nav-surface';
       frame(headerId);Object.assign(back,{x:left+6,y:nav.top,width:32,height:32,fixed:true});
       const headingW=pageRight-left-50,size=v.width<360?16:18;
       let copy=heading.text;
       if(copy.includes('仙魔大乱斗')&&measureWebText(copy,size,heading.fontFace,heading.weight)>headingW)copy='乱斗识妖谱';
       Object.assign(heading,{x:left+46,y:nav.top});title(heading,copy,headingW,size);
-      if(classicGuide){
+      if(commonGuide){
         const tabs=['guide:rules','guide:roles','guide:chapters','guide:directory'].map(id=>nodes.find(n=>n.fixed&&n.id===id)!),inner=Math.min(696,v.width-24),unit=(inner-18)/5;
         let at=left;
         tabs.forEach((n,i)=>{if(!n)return;const width=unit*(i===2?2:1);Object.assign(n,{x:at,y:nav.bodyTop,width,height:34,lines:undefined,fontSize:12,fixed:true});at+=width+6;});

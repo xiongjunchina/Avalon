@@ -19,6 +19,6 @@ export function createScrollLayoutCache(compute=layoutWebScreen){
   const scroll=Math.max(0,Math.min(model.scroll??0,base.maxScroll));
   // Native headers are normalized against unscrolled content and are entirely
   // fixed; only the legacy browser guide collapses its initial 14px inset.
-  return {...base,nodes:base.nodes.map(n=>n.fixed?(!viewport.menuButton&&(doc?.kind==='guide'||doc?.kind==='guide-role')?{...n,y:n.y-Math.min(scroll,14)}:n):{...n,y:n.y-scroll})};
+  return {...base,nodes:base.nodes.map(n=>n.fixed?(!viewport.menuButton&&(doc?.kind==='guide'||doc?.kind==='guide-role'&&!doc.brawlMode)?{...n,y:n.y-Math.min(scroll,14)}:n):{...n,y:n.y-scroll})};
  };
 }

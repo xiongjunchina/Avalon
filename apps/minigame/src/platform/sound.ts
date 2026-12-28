@@ -1,6 +1,6 @@
 import {applicationUrl} from '../net/urls.js';
-import { AudioEventTracker, effectFile, parseSoundPreferences, SOUND_STORAGE_KEY, type EffectCue, type SoundPreferences } from '../../../web/src/audio-events.js';
-import { BACKGROUND_MUSIC, type BackgroundMusic } from '../../../web/src/audio-catalog.js';
+import { AudioEventTracker, effectFile, parseSoundPreferences, SOUND_STORAGE_KEY, type EffectCue, type MusicScene, type SoundPreferences } from '../../../web/src/audio-events.js';
+import { BACKGROUND_MUSIC, musicFor, musicSceneFor, type MusicTracks } from '../../../web/src/audio-catalog.js';
 import type { GameView } from '@avalon/contracts';
 import type { WechatPlatform } from './wechat.js';
 
@@ -8,6 +8,7 @@ export class MiniGameSound {
   readonly tracker = new AudioEventTracker();
   preferences: SoundPreferences;
   private active = false;
+  private scene: MusicScene = 'lobby';
   private voice=false;
   voiceActive(value:boolean){
     if(value===this.voice)return;this.voice=value;
@@ -19,7 +20,7 @@ export class MiniGameSound {
   private readonly mediaOrigin: string;
   private effects: ReturnType<NonNullable<WechatPlatform['runtime']['createInnerAudioContext']>>[] = [];
   constructor(private readonly platform: WechatPlatform, origin: string, private readonly report: (text: string) => void,
-    private readonly track: BackgroundMusic | null = BACKGROUND_MUSIC) {
+    private readonly tracks: MusicTracks | null = BACKGROUND_MUSIC) {
     // Audio paths are absolute public assets. The legacy /avalon API prefix
     // redirects media with 308; native audio should use the final URL directly.
     this.mediaOrigin = origin.match(/^https?:\/\/[^/]+/i)?.[0] ?? origin;
@@ -30,14 +31,35 @@ export class MiniGameSound {
     const turningOn = enabled && !this.preferences[key];
     this.preferences = { ...this.preferences, [key]: enabled };
     this.platform.set(SOUND_STORAGE_KEY, JSON.stringify(this.preferences));
-    if (!this.preferences.music) { this.music?.stop(); this.music?.destroy(); this.music = undefined; }
+    if (!this.preferences.music) this.stopMusic();
     if (!this.preferences.effects) this.clearEffects();
     this.activate();
     if (key === 'effects' && turningOn) this.effect('confirm');
   }
+  private stopMusic() {
+    const old = this.music;
+    this.music = undefined;
+    old?.stop();
+    old?.destroy();
+  }
+  private musicLevel() {
+    return this.scene === 'lobby' ? .26 : this.scene === 'tension' ? .15 : .20;
+  }
+  private setScene(scene: MusicScene) {
+    if (this.scene === scene) return;
+    const previous = musicFor(this.scene, this.tracks);
+    this.scene = scene;
+    if (previous === musicFor(scene, this.tracks)) {
+      if (this.music) this.music.volume = this.musicLevel();
+      return;
+    }
+    this.stopMusic();
+    if (this.active) this.activate();
+  }
   activate() {
     this.active = true;
-    if (!this.track || this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
+    const track = musicFor(this.scene, this.tracks);
+    if (!track || this.voice || !this.visible || !this.preferences.music || this.music || !this.platform.runtime.createInnerAudioContext) return;
     const music = this.platform.runtime.createInnerAudioContext(); this.music = music;
     music.onError?.(error => {
       if (this.music !== music) return;
@@ -45,7 +67,9 @@ export class MiniGameSound {
       music.destroy(); this.music = undefined;
       this.report('音乐暂时无法加载，可在声音设置中重试。');
     });
-    music.src = applicationUrl(this.mediaOrigin,this.track.file); music.loop = true; music.volume = .26;
+    music.loop = true;
+    music.volume = this.musicLevel();
+    music.src = applicationUrl(this.mediaOrigin, track.file);
     music.play();
   }
   effect(cue: EffectCue) {
@@ -56,7 +80,10 @@ export class MiniGameSound {
     const cleanup = () => { this.effects = this.effects.filter(item => item !== audio); audio.destroy(); };
     audio.onEnded?.(cleanup); audio.onError?.(cleanup); this.effects.push(audio); audio.play();
   }
-  update(game: GameView | undefined, live: boolean) { for (const cue of this.tracker.update(game ?? null, this.visible && live, game?.result ? game.self?.team : undefined)) this.effect(cue); }
+  update(game: GameView | undefined, live: boolean, musicGame = game) {
+    this.setScene(musicSceneFor(musicGame));
+    for (const cue of this.tracker.update(game ?? null, this.visible && live, game?.result ? game.self?.team : undefined)) this.effect(cue);
+  }
   foreground(value: boolean) {
     this.visible = value; this.tracker.reset();
     if (!value) { this.music?.pause(); this.clearEffects(); }

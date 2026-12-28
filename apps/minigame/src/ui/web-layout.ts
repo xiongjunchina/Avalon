@@ -78,6 +78,7 @@ export interface WebNode extends HitRegion {
   fixed?: boolean; primary?: boolean; selected?: boolean; disabled?: boolean; muted?: boolean;
   skin?: string; emphasis?:{text:string;weight?:string;color?:string}[]; letterSpacing?:number; fontSize?: number; lineHeight?: number; fontFace?: 'sans'|'display'|'calligraphy'|'system'|'home'|'mono'; weight?: string; align?: 'left'|'center'|'right'; tone?: 'blue'|'red'|'gold'|'muted'|'green';
   textRightInset?: number; image?: string; detail?: string; badge?: string; selfPlayer?: boolean; online?: boolean; team?: 'blue' | 'red'; passed?: boolean; count?: number;
+  guideHeading?: { badges:{text:string; x:number; y:number; width:number}[]; nameY:number; motto:string[] };
   roleText?: string;
   assassination?: AssassinationResult;
   assassinationTarget?: boolean;

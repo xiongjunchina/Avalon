@@ -141,8 +141,9 @@ test('role list and details share the availability header without repeating it i
     ['guanyin_pusa',true,'9人起必出'],['huangmei_laoguai',true,'9人起必出'],['erlang_shen',true,'7人起可抽'],
   ] as const){
     const list=layoutDocument(guideScreen(undefined,'roles',false,false,0,brawl),v).nodes;
-    const heading=list.find(n=>n.id===(brawl?'guide-role-title:':'guide-role:')+id)!;
-    assert.ok(heading.text.includes(availability),id);
+    const heading=list.find(n=>n.id===(brawl?'guide-role:brawl:':'guide-role:')+id)!;
+    if(brawl)assert.equal(heading.guideHeading!.badges.filter(b=>b.text===availability).length,1,id);
+    else assert.ok(heading.text.includes(availability),id);
     const tactics=list.find(n=>n.id===(brawl?'guide-role-tip:'+id:'guide:'+id+':tip'))!;
     assert.doesNotMatch(tactics.text,/人.*必出|人及以上可抽/);
     const detail=layoutDocument(guideScreen((brawl?'brawl:':'')+id,'roles'),v).nodes;

@@ -1,6 +1,6 @@
 import { assetUrl } from './deployment';
 import { ACCENT_PRIORITIES, effectFile, type EffectCue, type MusicScene, type SoundPreferences } from './audio-events';
-import { BACKGROUND_MUSIC, soundEnabled, type BackgroundMusic } from './audio-catalog';
+import { BACKGROUND_MUSIC, musicFor, soundEnabled, type MusicTracks } from './audio-catalog';
 
 type Channel = 'music' | 'effect' | 'accent';
 export class SoundEngine {
@@ -17,7 +17,7 @@ export class SoundEngine {
   private accent?: { cue: EffectCue; priority: number; generation: number };
   private lastUi?: { cue: EffectCue; at: number };
   private disposed = false;
-  constructor(private report: (message: string) => void = () => {}, private music: BackgroundMusic | null = BACKGROUND_MUSIC) {}
+  constructor(private report: (message: string) => void = () => {}, private readonly music: MusicTracks | null = BACKGROUND_MUSIC) {}
 
   configure(preferences: SoundPreferences) {
     this.preferences = preferences;
@@ -47,10 +47,24 @@ export class SoundEngine {
   }
   setScene(scene: MusicScene) {
     if (scene === this.scene) return;
+    const previous = musicFor(this.scene, this.music);
     this.scene = scene;
-    // A single selected theme continues through navigation, without restarting.
-    if (scene && this.musicNode) this.duck();
-    else void this.startMusic();
+    if (previous === musicFor(scene, this.music)) {
+      this.duck();
+      return;
+    }
+    // Fade the old scene even if the new download fails or the round ends.
+    if (this.musicNode && this.context) {
+      const old = this.musicNode;
+      this.musicNode = undefined;
+      const gain = this.nodes.get(old)?.gain.gain;
+      const now = this.context.currentTime;
+      gain?.cancelScheduledValues(now);
+      gain?.setValueAtTime(gain.value, now);
+      gain?.linearRampToValueAtTime(0, now + .6);
+      old.stop(now + .65);
+    }
+    void this.startMusic();
   }
   private async load(path: string) {
     if (!this.buffers.has(path)) {
@@ -75,7 +89,7 @@ export class SoundEngine {
     }
   }
   private voiceDucking = false;
-  private musicLevel() { return this.accent ? .025 : this.voiceDucking ? .035 : this.scene === 'tension' ? .12 : .20; }
+  private musicLevel() { return this.accent ? .025 : this.voiceDucking ? .035 : this.scene === 'tension' ? .12 : this.scene === 'table' ? .16 : .20; }
   setVoiceDucking(active: boolean) {
     if (this.voiceDucking === active) return;
     this.voiceDucking = active;
@@ -87,21 +101,13 @@ export class SoundEngine {
   }
   private async startMusic() {
     const generation = ++this.musicGeneration;
-    if (!this.scene || !this.music || !this.preferences.music || !this.foreground || this.context?.state !== 'running') {
-      if (!this.scene && this.musicNode && this.context) {
-        const old = this.musicNode; this.musicNode = undefined;
-        this.nodes.get(old)?.gain.gain.linearRampToValueAtTime(0, this.context.currentTime + .6);
-        old.stop(this.context.currentTime + .65);
-      }
-      return;
-    }
+    const track = musicFor(this.scene, this.music);
+    if (!track || this.disposed || !this.preferences.music || !this.foreground || this.context?.state !== 'running') return;
     try {
-      const buffer = await this.load(this.music.file);
+      const buffer = await this.load(track.file);
       if (generation !== this.musicGeneration || !this.preferences.music || !this.foreground || this.context.state !== 'running') return;
-      const old = this.musicNode;
       this.musicNode = this.source(buffer, 'music', 0, true);
       this.nodes.get(this.musicNode)!.gain.gain.linearRampToValueAtTime(this.musicLevel(), this.context.currentTime + .7);
-      if (old) { this.nodes.get(old)?.gain.gain.linearRampToValueAtTime(0, this.context.currentTime + .7); old.stop(this.context.currentTime + .72); }
     } catch { if (generation === this.musicGeneration) this.report('背景音乐加载失败，关闭后重新开启可重试。'); }
   }
   private playable() { return this.preferences.effects && this.foreground && !this.disposed && this.context?.state === 'running'; }

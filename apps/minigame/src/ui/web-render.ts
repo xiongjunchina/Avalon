@@ -773,13 +773,22 @@ function drawDocumentNode(ctx:CanvasRenderingContext2D,n:WebNode,model:ScreenMod
   if(n.skin==='guide-variant'){ctx.save();shadow(ctx,'#d4a35966',14,4);fill(ctx,n,theme.background,10,n.team==='blue'?'#5aa0f073':'#f05a5a73');ctx.restore();ctx.save();ctx.lineWidth=2;circle(ctx,cx,n.y+36,26,theme.background,theme.border);ctx.restore();image(n.image,cx-25,n.y+11,50,50,true);write(n.detail??'',cx,n.y+83,n.width-12,10.5,'center',sans,'700',n.team==='blue'?theme.blue:theme.danger);write(n.text,cx,n.y+110,n.width-12,13,'center',sans,'700');fill(ctx,{...n,x:cx-24,y:n.y+130,width:48,height:16},'#fbbf2426',8,'transparent');write('🔍 大图',cx,n.y+138,n.width-12,9.5,'center',sans,'700',theme.goldInk);return;}
   if(n.skin==='guide-role-detail'){fill(ctx,n,theme.background,6,theme.rule);return;}
   if(n.skin==='guide-role-blue'||n.skin==='guide-role-red'){ctx.save();shadow(ctx,theme.shadow,22,8);fill(ctx,n,n.skin==='guide-role-blue'?theme.blueWash:theme.redWash,14,n.skin==='guide-role-blue'?'#557f94':'#a16f65');ctx.restore();return;}
-  if(n.skin==='guide-role-heading'){
-    const d=48,tx=n.x+66,tw=n.width-74,[title,motto]=n.detail?.split('|')??[],lines=n.lines??[n.text],extra=(lines.length-1)*20.6875;
-    circle(ctx,n.x+32,n.y+(n.height-1)/2,d/2,theme.background,theme.border);image(n.image,n.x+9,n.y+(n.height-1)/2-23,d-2,d-2,true);
-    const faction=n.team==='blue'?'蓝方 · 取经正果':'红方 · 群妖乱道',fw=measureWebText(faction,10.5,'sans','600')+(textGraphemes(faction).length-1)*.5+14,twBadge=measureWebText(title??'',10.5,'sans','600')+Math.max(0,textGraphemes(title??'').length-1)*.5+14;
-    fill(ctx,{...n,x:tx,y:n.y+6,width:fw,height:17.640625},n.team==='blue'?theme.blueWash:theme.redWash,9,'#557f94');text(ctx,faction,tx+fw/2,n.y+14.8203125,fw-12,10.5,n.team==='blue'?theme.blue:theme.danger,'center',sans,'600',.5);
-    fill(ctx,{...n,x:tx+fw+4,y:n.y+6,width:twBadge,height:17.640625},'#dfbd7d24',9,'#dfbd7d66');text(ctx,title??'',tx+fw+4+twBadge/2,n.y+14.8203125,twBadge-12,10.5,theme.goldInk,'center',sans,'600',.5);
-    lines.forEach((line,i)=>text(ctx,line,tx,n.y+36.984375+i*20.6875,tw,18,theme.text,'left',display,'600',1));write(motto??'',tx,n.y+57.125+extra,tw,12,'left',sans,'500',theme.blue);write('🔍 点击赏析完整法相大图 ›',tx,n.y+81.14+extra,tw,10,'left',sans,'400',theme.goldInk);rule(ctx,{...n,y:n.y+n.height-1,height:1},theme.rule);return;
+  if(n.skin==='guide-role-heading'&&n.guideHeading){
+    const tx=n.x+66,tw=n.width-74,lines=n.lines??[n.text],{badges,nameY,motto}=n.guideHeading;
+    const faction=n.team==='blue'?theme.blue:theme.danger;
+    circle(ctx,n.x+32,cy-.5,24,theme.background,theme.border);
+    image(n.image,n.x+9,cy-23.5,46,46,true);
+    badges.forEach((b,i)=>{
+      const x=tx+b.x,y=n.y+6+b.y;
+      fill(ctx,{...n,x,y,width:b.width,height:17.640625},i===0?(n.team==='blue'?theme.blueWash:theme.redWash):'#dfbd7d24',9,i===0?'#557f94':'#dfbd7d66');
+      text(ctx,b.text,x+b.width/2,y+8.8203125,b.width-12,10.5,i===0?faction:i===2?theme.danger:theme.goldInk,'center',sans,'600',.5);
+    });
+    const lh=n.lineHeight!;
+    lines.forEach((line,i)=>write(line,tx,n.y+nameY+i*lh,tw,n.fontSize,'left',display,n.weight,theme.text));
+    const mottoY=n.y+nameY+(lines.length-1)*lh+20.140625;
+    motto.forEach((line,i)=>text(ctx,line,tx,mottoY+i*17,tw,12,theme.blue,'left',sans,'500'));
+    text(ctx,'🔍 点击赏析完整法相大图 ›',tx,n.y+n.height-14.39125,tw,10,theme.goldInk,'left',sans,'400');
+    rule(ctx,{...n,y:n.y+n.height-1,height:1},theme.rule);return;
   }
   if(n.skin==='identity-card') {
     fill(ctx,n,gradient(ctx,n,n.team==='red' ? redCard : blueCard,135),14,n.team==='blue'?'#52b0ff88':'#ff5e5788');

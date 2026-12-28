@@ -2,17 +2,17 @@ import { BRAWL_ROLE_REGISTRY } from '@avalon/game-core';
 import { rolePresenceLabel } from '../../../web/src/setup-roster.js';
 import type { ScreenModel } from './widgets.js';
 import type { WebLayout, WebNode } from './web-layout.js';
-import { textGraphemes, wrapText, type SafeViewport } from './layout.js';
-import { BRAWL_PHASE_NAMES, getBrawlTacticalTip } from '../../../web/src/brawl-roles.js';
+import { wrapText, type SafeViewport } from './layout.js';
+import { WUYUE_MISSIONS } from '../../../web/src/roles.js';
+import { brawlPlayerConfig } from '../screens/guide.js';
 
 const roleTitle=(role:typeof BRAWL_ROLE_REGISTRY[string])=>
   [role.title,role.camp==='blue'?'取经仙佛':'混世妖魔',rolePresenceLabel('brawl',role.id)].filter(Boolean).join(' · ');
 
 type Measure=(text:string,size:number,face?:WebNode['fontFace'],weight?:string)=>number;
 
-/** A reading page follows the web guide's chapter rhythm. Paragraphs share one
- * paper surface; only role cards and genuinely actionable controls have boxes. */
-export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measure):WebLayout{
+// Standalone detail from setup, gallery artwork and the in-game private portrait only.
+export function layoutBrawlDetail(model:ScreenModel,v:SafeViewport,measure:Measure):WebLayout{
   const doc=model.web!.document!,nodes:WebNode[]=[],pad=14,w=v.width-pad*2,top=v.top+6,bottom=v.height-v.bottom-8;
   const add=(kind:WebNode['kind'],id:string,text:string,x:number,y:number,width:number,height:number,extra:Partial<WebNode>={})=>{const n={kind,id,text,x,y,width,height,...extra};nodes.push(n);return n;};
   const button=(id:string,text:string,x:number,y:number,width:number,height=38,extra:Partial<WebNode>={})=>add('button',id,text,x,y,width,height,{skin:'tool-action',fontSize:13,fontFace:'sans',weight:extra.skin==='pill'||extra.skin==='auth-tab'?'500':'600',lines:[text],primary:false,...extra});
@@ -37,11 +37,6 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
   const paper=add('panel','brawl-reading-paper','',pad,y,w,1,{skin:'reading-sheet'}),ix=pad+14,iw=w-28;
   y+=14;
   const para=(id:string,text:string,size=12.5,lineHeight=18.125)=>{const node=copy(id,text,ix,y,iw,size,{lineHeight});y+=node.height+10;return node;};
-  const section=(id:string,eyebrow:string,title:string)=>{
-    if(y>contentTop+18){y+=5;add('label','brawl-section-rule:'+id,'',ix,y,iw,1,{skin:'rule'});y+=15;}
-    const label=copy('brawl-section-eyebrow:'+id,eyebrow,ix,y,iw,12.5,{tone:'muted',lineHeight:18.125});y+=label.height+4;
-    const headline=copy('brawl-section-title:'+id,title,ix,y,iw,16.5,{fontFace:'display',tone:'gold',lineHeight:23.921875});y+=headline.height+10;
-  };
   const eyebrow=copy('brawl-guide-eyebrow',doc.kind==='art'?'神魔法相录':doc.activeTab==='roles'?'三十神魔 · 仙佛与群妖':doc.activeTab==='config'?'人数配额 · 固定领军':'取经天机卷 · 身份推理',ix,y,iw,doc.game?10.5:12.5,
     doc.game?{tone:'gold',weight:'600',lineHeight:16}:{tone:'muted',lineHeight:18.125});
   y+=eyebrow.height+8;
@@ -63,47 +58,55 @@ export function layoutBrawlGuide(model:ScreenModel,v:SafeViewport,measure:Measur
     if(doc.kind==='art'&&doc.game){button(model.web!.backId??'back','返回真身',ix,y,iw);y+=48;}
     else if(doc.kind==='art'){button('guideArtPrev','上一位',ix,y,(iw-8)/2);button('guideArtNext','下一位',ix+(iw+8)/2,y,(iw-8)/2);y+=48;}
     else{button('guide:roles','返回三十神魔图鉴',ix,y,44,44,{skin:'nav-back'});y+=48;}
-  }else if(doc.activeTab==='roles'){
-    section('roles','01 / 神魔图鉴','本命法宝与取经心法');
-    para('brawl-role-guide-intro','人物介绍是通用规则，不显示本局谁拿到什么身份。点击角色名，可查看完整法相与神通说明。',12,18);
-    for(const r of Object.values(BRAWL_ROLE_REGISTRY)){
-      const start=y,frame=add('panel','guide-role-frame:'+r.id,'',ix,y,iw,1,{skin:r.camp==='blue'?'guide-victory-blue':'guide-victory-red',team:r.camp});
-      add('portrait','guide-role-portrait:'+r.id,'',ix+10,y+12,48,48,{skin:'avatar',image:'roles/'+r.artPrefix+'-160.webp',team:r.camp});
-      // Keep the classic name size. Break at the title/name separator on narrow cards.
-      const nameWidth=measure(r.fullName,18,'display','600')+textGraphemes(r.fullName).length-1;
-      const lines=nameWidth>iw-100?r.fullName.split(' · '):[r.fullName];
-      const nameHeight=30+(lines.length-1)*20.6875;
-      button('guide-role:brawl:'+r.id,r.fullName,ix+70,y+10,iw-80,nameHeight,
-        {fontFace:'display',fontSize:18,letterSpacing:1,lineHeight:20.6875,lines,tone:r.camp});
-      const title=copy('guide-role-title:'+r.id,roleTitle(r),ix+70,y+16+nameHeight,iw-80,10.5,{tone:'muted',weight:'600',lineHeight:17.640625});
-      y=Math.max(start+80,title.y+title.height+8);
-      for(const [kind,text] of [
-        ['timing','施法时机：'+(BRAWL_PHASE_NAMES[r.skill.triggerPhase]??r.skill.triggerPhase)+' · '+(r.skill.actionType==='passive'?'常驻被动':'整局限用 1 次')],
-        ['ability','【'+r.skill.skillName+'】'+r.skill.description],
-        ['tip','嘻游战术：'+getBrawlTacticalTip(r.id)],
-      ]){const node=copy('guide-role-'+kind+':'+r.id,text!,ix+10,y,iw-20,12.5,{lineHeight:17.25});y+=node.height+7;}
-      frame.height=y-start+4;y+=16;
-    }
-  }else{
-    const groups=doc.activeTab==='config'?[
-      {id:'config',eyebrow:'01 / 人数配额',title:'5–12人，固定领军与天机盲盒',ids:model.rows.map(row=>row.id)},
-    ]:[
-      {id:'win',eyebrow:'01 / 胜负与身份',title:'五难取经，真假相争',ids:['guide:win','guide:role','guide:design']},
-      {id:'team',eyebrow:'02 / 组队与出征',title:'领队点将，众仙论道',ids:['guide:team','guide:force','guide:mission','guide:host']},
-      {id:'ordeals',eyebrow:'03 / 奇劫与军令',title:'奇劫变局，法宝破局',ids:['guide:wager','guide:ordeals',...model.rows.filter(row=>row.id.startsWith('guide:ordeal:')).map(row=>row.id)]},
-      {id:'privacy',eyebrow:'04 / 公法与私密',title:'公屏知法，终局见真',ids:['guide:privacy']},
-    ];
-    const rendered=new Set<string>();
-    if(doc.activeTab==='rules'){
-      const jw=(iw-18)/4;
-      groups.forEach((group,gi)=>button('guide-jump:brawl-section-title:'+group.id,['胜负','组队','奇劫','公法'][gi]!,ix+gi*(jw+6),y,jw,28,{skin:'pill',fontSize:12}));
-      y+=36;
-    }
-    for(const group of groups){section(group.id,group.eyebrow,group.title);for(const id of group.ids){const row=model.rows.find(item=>item.id===id);if(row){para(row.id,row.text);rendered.add(row.id);}}}
-    for(const row of model.rows)if(!rendered.has(row.id))para(row.id,row.text);
   }
   paper.height=y-paper.y+4;y+=12;
   const maxScroll=Math.max(0,y-bottom),scroll=Math.min(maxScroll,Math.max(0,model.scroll??0));
   for(const node of nodes)if(!node.fixed){node.y-=scroll;node.clipTop=contentTop;node.clipBottom=bottom;}
   return {nodes,maxScroll,contentTop,contentBottom:bottom};
+}
+
+/** Feed mode-specific copy into the same sections and mission grids as classic. */
+export function brawlGuideSections(rows: ScreenModel['rows'], configOnly: boolean) {
+  const byId = new Map(rows.map(row => [row.id, row.text]));
+  const copy = (id: string, label = '') => ({kind:'guide-copy' as const, id, label, text:byId.get(id)!});
+  const config = {
+    label:'人数配置', eyebrow:'02 / 人数配置', title:'5–12 人局固定领军与天机盲盒',
+    blocks:[copy('guide:config:core'), {
+      kind:'configs' as const,
+      items:Array.from({length:8}, (_, i) => {
+        const { title, core, draws, missions, twoFailHint } = brawlPlayerConfig(i+5);
+        return {
+          title, paragraphs:[core,draws,'五难出征人数 · '+twoFailHint].map(text => ({text})),
+          missions:missions.map((m, j) => {
+            const label=WUYUE_MISSIONS[j]!.shortLabel, count=m.size+'人';
+            return {label, count, text:label+count};
+          }),
+        };
+      }),
+    }],
+  };
+  if (configOnly) return [{...config, eyebrow:'01 / 人数配置'}];
+  return [
+    {label:'胜负条件', eyebrow:'01 / 仙魔三界对决', title:'五难取经，真假相争', blocks:[
+      copy('guide:win'),
+      {kind:'victories' as const, items:[
+        {team:'blue',title:'蓝方 · 取经仙佛',text:byId.get('guide:win:blue')!},
+        {team:'red',title:'红方 · 混世妖魔',text:byId.get('guide:win:red')!},
+      ]},
+    ]},
+    config,
+    {label:'组队出征', eyebrow:'03 / 组队与出征', title:'领队点将，众仙论道', blocks:[
+      copy('guide:team','组队表决'), copy('guide:force','两流必发'), copy('guide:mission','任务出牌'),
+    ]},
+    {label:'奇劫军令', eyebrow:'04 / 奇劫与军令', title:'流局、军令状与奇劫', blocks:[
+      copy('guide:wager','军令状'), copy('guide:ordeals','八十一难奇劫'),
+      ...rows.filter(row=>row.id.startsWith('guide:ordeal:')).map(row=>copy(row.id,row.text.split('：')[0])),
+    ]},
+    {label:'本命技能', eyebrow:'05 / 三十神魔', title:'私密线索与本命技能', blocks:[
+      copy('guide:role'), copy('guide:design'),
+    ]},
+    {label:'房主与复盘', eyebrow:'06 / 房主设置与战报', title:'公屏知法，终局见真', blocks:[
+      copy('guide:host','房主设置'), copy('guide:privacy','复盘解密'),
+    ]},
+  ];
 }

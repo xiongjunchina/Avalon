@@ -19,9 +19,9 @@
     "file": "sans.ttf",
     "family": "Noto Sans SC",
     "source": "https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYw.ttf",
-    "sha256": "8ae779db865713e7d0e57056e5ab0d8b5ae57ced8d9d60dd40b11d000c163f76",
-    "glyphs": 1223,
-    "bytes": 323680
+    "sha256": "d09cd945f546e82e560277e70a5e8e00c2ae47ba464dfac983159984288fda98",
+    "glyphs": 1372,
+    "bytes": 368776
   },
   {
     "file": "sans500.ttf",
@@ -43,8 +43,8 @@
     "file": "sans700.ttf",
     "family": "Noto Sans SC:wght@700",
     "source": "https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaGzjCnYw.ttf",
-    "sha256": "fe38853eba603d73ca314dd538130be697055d3e33ffc058e21725e2d5b2385d",
-    "glyphs": 1223,
-    "bytes": 323524
+    "sha256": "609ad317bcd65922e8b594d90212579f9256402987878ab44982a6ebc08ef6a4",
+    "glyphs": 1372,
+    "bytes": 368580
   }
 ]

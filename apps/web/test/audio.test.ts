@@ -4,7 +4,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { createGame, projectGame, transition } from '@avalon/game-core';
 import { defaultSettings, type GameView } from '@avalon/contracts';
 import { AudioEventTracker, EFFECT_CUES, effectFile, gameAudioCues, parseSoundPreferences } from '../src/audio-events';
-import { BACKGROUND_MUSIC, SOUND_OPTIONS, soundEnabled } from '../src/audio-catalog';
+import { BACKGROUND_MUSIC, musicSceneFor, SOUND_OPTIONS, soundEnabled } from '../src/audio-catalog';
 import { SoundEngine } from '../src/audio-engine';
 
 const players = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, seat: i + 1, nickname: `仙友${i}` }));
@@ -77,9 +77,15 @@ test('assassination plays one sword draw and does not replay when restored', () 
   assert.deepEqual(tracker.update(assassination, true), []);
 });
 test('every non-vocal effect is packaged and all rejected narration/loops are removed', () => {
-  assert.equal(BACKGROUND_MUSIC, null);
-  assert.deepEqual(SOUND_OPTIONS.map(o => o.key), ['effects']);
-  assert.equal(soundEnabled({ music: true, effects: false }), false);
+  assert.deepEqual(Object.values(BACKGROUND_MUSIC).map(t=>t.title), ['夜雨听局','仙妖斗阵']);
+  for (const track of Object.values(BACKGROUND_MUSIC)) assert.ok(existsSync('apps/web/public'+track.file));
+  assert.deepEqual(SOUND_OPTIONS.map(o => o.key), ['music','effects']);
+  assert.equal(soundEnabled({ music: true, effects: false }), true);
+  assert.equal(soundEnabled({ music: false, effects: false }), false);
+  assert.equal(musicSceneFor(null),'lobby');
+  for (const phase of ['dealing','proposing','mission','discussion'] as const) assert.equal(musicSceneFor({phase}),'table');
+  assert.equal(musicSceneFor({phase:'assassination'}),'tension');
+  assert.equal(musicSceneFor({phase:'aborted'}),null);
   assert.equal(soundEnabled({ music: false, effects: true }), true);
   for (const cue of EFFECT_CUES) assert.ok(existsSync(`apps/web/public${effectFile(cue)}`), cue);
   const files = readdirSync('apps/web/public/audio', { recursive: true }).map(String);
@@ -100,7 +106,7 @@ test('audio defaults on, respects stored mute, and cancels independent or hidden
     async resume() { if (resumeAllowed) this.state = 'running'; } async suspend() { this.state = 'suspended'; } async close() { this.state = 'closed'; }
     async decodeAudioData() { return {}; }
     createBufferSource() { return new FakeSource(); }
-    createGain() { return { gain: { value: 0, setTargetAtTime() {}, linearRampToValueAtTime() {} }, disconnect() {} }; }
+    createGain() { return { gain: { value: 0, setTargetAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {} }, disconnect() {} }; }
   }
   t.mock.method(globalThis, 'fetch', async () => { loads++; return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) } as Response; });
   const old = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
@@ -111,13 +117,13 @@ test('audio defaults on, respects stored mute, and cancels independent or hidden
   await muted.activate(); await muted.effect('tap'); await muted.transition(['confirm']);
   assert.equal(contexts,0); assert.equal(loads,0);
   muted.dispose();
-  const legacy = new SoundEngine();
+  const legacy = new SoundEngine(undefined, null);
   legacy.configure({ music: true, effects: false });
   await legacy.activate();
   assert.equal(contexts, 0);
   assert.equal(loads, 0);
   legacy.dispose();
-  const engine = new SoundEngine(() => {}, { file: '/test-theme.mp3', title: 'Test fixture' }); const flush = () => new Promise(resolve => setImmediate(resolve));
+  const engine = new SoundEngine(); const flush = () => new Promise(resolve => setImmediate(resolve));
   engine.setForeground(false); await engine.activate(); assert.equal(contexts, 0);
   engine.setForeground(true); await flush();
   assert.equal(contexts, 1); assert.equal(loads, 0);
@@ -132,8 +138,14 @@ test('audio defaults on, respects stored mute, and cancels independent or hidden
   await engine.transition(['victory']); assert.ok(effect.stopped);
   const victory = sources.at(-1)!; assert.equal(victory.stopped,false);
   await engine.transition(['page']); assert.equal(victory.stopped,false);
-  engine.setScene('table'); await flush(); assert.equal(sources.filter(s => s.loop).length, 1);
-  engine.configure({ music: false, effects: true }); assert.ok(music.stopped); assert.equal(victory.stopped,false);
+  engine.setScene('table'); await flush();
+  assert.equal(sources.filter(s => s.loop).length, 2);
+  assert.ok(music.stopped);
+  engine.setScene('tension'); engine.setScene('table'); await flush();
+  assert.equal(sources.filter(s => s.loop).length, 2);
+  const table = sources.at(-1)!;
+  assert.ok(table.loop&&!table.stopped);
+  engine.configure({ music: false, effects: true }); assert.ok(table.stopped); assert.equal(victory.stopped,false);
   engine.configure({ music: false, effects: false }); assert.ok(victory.stopped); 
   engine.configure({ music: true, effects: true }); await flush();
   engine.setForeground(false); assert.ok(sources.every(s => s.stopped));

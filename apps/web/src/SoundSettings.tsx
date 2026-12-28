@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameView } from '@avalon/contracts';
-import { AudioEventTracker, parseSoundPreferences, SOUND_STORAGE_KEY, type EffectCue, type MusicScene, type SoundPreferences } from './audio-events';
+import { AudioEventTracker, parseSoundPreferences, SOUND_STORAGE_KEY, type EffectCue, type SoundPreferences } from './audio-events';
 import { interactionCue, PAGE_SOUND_EVENT } from './audio-interactions';
-import { SOUND_OPTIONS, soundEnabled } from './audio-catalog';
+import { musicSceneFor, SOUND_OPTIONS, soundEnabled } from './audio-catalog';
 import { SoundEngine } from './audio-engine';
 import { voiceManager } from './agora-voice';
 import { Modal } from './Modal';
@@ -82,8 +82,7 @@ export function useGameSound(game: GameView | null, active: boolean, connected: 
   useEffect(() => {
     const live = active && connected && visible;
     const cues = tracker.current.update(game, live, game?.result ? game.self?.team : undefined);
-    const scene: MusicScene = !active || !game ? 'lobby' : game.result ? null : game.phase === 'assassination' ? 'tension' : 'table';
-    engine.setScene(scene);
+    engine.setScene(musicSceneFor(game));
     if (!connected || !visible) engine.cancelEffects();
     else if (cues.length) void engine.transition(cues);
   }, [engine, game, active, connected, visible]);
