@@ -132,13 +132,17 @@ case "$1" in
   cat-file)
     # Emulate older Git that attempts network on a missing batch-check object.
     if [ "$FAULT" = legacy ]; then export GIT_NO_LAZY_FETCH=0; fi ;;
-  fetch)
+  fetch|-c)
+    case " $* " in *" fetch "*) ;; *) exec "$GIT_BINARY" "$@" ;; esac
     if [ "$2" = -h ]; then exec "$GIT_BINARY" "$@"; fi
     case " $* " in *" --stdin "*) step=objects ;; *) step=refs ;; esac
     echo "$step" >> "$CALLS"
+    if [ "$step" = objects ]; then
+      export GIT_TRACE_PACKET="$CALLS.packets"
+      if [ "$FAULT" = incomplete ]; then exit 0; fi
+    fi
     if [ "$FAULT" = "$step" ] || { [ "$FAULT" = "once" ] && [ "$step" = objects ] && ! grep -q '^cut$' "$CALLS"; }; then
-      shift
-      exec "$GIT_BINARY" fetch --upload-pack=cut-pack "$@"
+      exec "$GIT_BINARY" "$@" --upload-pack=cut-pack
     fi ;;
   merge)
     [ "$GIT_NO_LAZY_FETCH" = 1 ] && [ "$GIT_ALLOW_PROTOCOL" = "" ] || exit 91
@@ -164,8 +168,43 @@ exec "$GIT_BINARY" "$@"
     }
     return {...result,calls};
   }
-  return {...f,update};
+  return {...f,update,packets:()=>readFileSync(log+'.packets','utf8')};
 }
+
+test('runtime blob fetch does not advertise the already fetched commit as complete', t=>{
+  const f=updateFixture(t);
+  // Model a retry with origin/main already pointing at a blobless target.
+  assert.equal(f.run().status,0);
+  git(f.consumer,'fetch','--filter=blob:none','origin','main');
+  assert.equal(git(f.consumer,'rev-parse','origin/main'),f.target);
+  const blob=git(f.source,'rev-parse',f.target+':apps/web/src/main.ts');
+  const localObjects=()=>git(f.consumer,'cat-file','--batch-all-objects','--batch-check=%(objectname)').split('\n');
+  assert.ok(!localObjects().includes(blob));
+  const result=f.update('','--source-only');
+  assert.equal(result.status,0,result.stderr);
+  const packets=f.packets();
+  // Local upload-pack may serve the blob even when GitHub omits it. Check
+  // the actual protocol exchange instead of relying on checkout success.
+  assert.match(packets,new RegExp('fetch> want '+blob));
+  assert.doesNotMatch(packets,/fetch> have /);
+  assert.ok(localObjects().includes(blob));
+  assert.ok(!localObjects().includes(f.newBlob));
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);
+  assert.equal(git(f.consumer,'status','--porcelain'),'');
+});
+
+test('successful transport with missing blobs is retried before any checkout', t=>{
+  const f=updateFixture(t);
+  const attempt=f.update('incomplete','--if-changed');
+  assert.notEqual(attempt.status,0);
+  assert.match(attempt.stderr,/仍缺少/);
+  assert.deepEqual(attempt.calls,['refs','objects','objects','objects']);
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.base);
+  assert.equal(git(f.consumer,'status','--porcelain'),'');
+  const retry=f.update('','--source-only');
+  assert.equal(retry.status,0,retry.stderr);
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);
+});
 
 for (const fault of ['refs','objects']) test('interrupted real '+fault+' download leaves a clean checkout and reruns without repair', t=>{
   const f=updateFixture(t);

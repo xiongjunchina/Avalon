@@ -194,11 +194,20 @@ def stage_revision(repo, revision, patterns, protected, folder):
     files = runtime_files(repo, patterns, index)
     missing = missing_blobs(repo, files)
     if missing:
-        result = git(repo, 'fetch', '--ipv4', '--no-tags', '--recurse-submodules=no',
+        # The refs fetch already recorded the target commit without its blobs.
+        # Advertising it as a "have" can make the server omit even explicit
+        # blob wants. Like Git's promisor fetch, negotiate no common commits
+        # for this batch only. The branch fetch must remain incremental.
+        result = git(repo, '-c', 'fetch.negotiationAlgorithm=noop',
+                     'fetch', '--ipv4', '--no-tags', '--recurse-submodules=no',
                      '--filter=blob:none', 'origin', '--stdin', input='\n'.join(missing) + '\n',
                      check=False, download=True)
         if result.returncode:
             print('预取运行对象失败：' + result.stderr.strip(), file=sys.stderr)
+            return 75
+        remaining = missing_blobs(repo, files)
+        if remaining:
+            print('预取后仍缺少 %d 个运行对象，停止检出。' % len(remaining), file=sys.stderr)
             return 75
     # Exercise Git's actual sparse checkout offline, including unchanged files.
     work = folder / 'checkout'
