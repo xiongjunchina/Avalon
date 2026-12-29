@@ -780,6 +780,20 @@
 .admin-viewport .special-card p { margin: 6px 0; color: #cbd5e1; }
 .admin-viewport .special-card small { display: block; margin-top: 6px; font: inherit; color: #94a3b8; }
 .admin-viewport .special-room-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-viewport .special-card .special-room-actions { margin-top: 8px; }
+.admin-viewport .special-admin .special-card .admin-action-btn { min-height: 44px !important; white-space: nowrap; }
+.admin-viewport .special-admin .special-feedback {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: #111a28;
+  color: #93edd3;
+  overflow-wrap: anywhere;
+}
+.admin-viewport .special-admin .special-feedback.error { color: #ffaaa3; }
 .admin-viewport .special-room-actions .admin-action-btn { margin-right: 0 !important; }
 .admin-viewport .special-editor {
   width: min(100%, 540px);

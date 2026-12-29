@@ -71,6 +71,96 @@ test('any started game retains its old code, active game blocks renumbering and 
  await m.assignCode(p.user.id,old,code);assert.equal((await s.authenticate(p.token))!.playerCode,old);assert.equal((await m.audit(p.user.id)).length,2);
 });
 
+test('reclaiming a historical grant leaves the current code alone and never exposes ordinary or erased numbers',async t=>{
+  const f=await gameFixture(t,false), m=new SpecialManagement(f.store), [a,b]=f.people;
+  const ordinary=a.user.playerCode!,code=await vacant(m),second=await vacant(m,800000);
+  await m.assignCode(a.user.id,code,ordinary);
+  await f.command(a.user.id,'startGame');
+  await f.command(a.user.id,'endGame');
+  await m.assignCode(a.user.id,second,code);
+  const grant=(await m.reservations()).find(r=>r.code===code)!;
+  assert.equal(grant.state,'retired');
+  await assert.rejects(m.reclaimCode(a.user.id,code,grant.assignmentId!,'assigned'),/PLAYER_CODE_CHANGED/);
+  await assert.rejects(m.reclaimCode(a.user.id,ordinary,grant.assignmentId!,'retired'),/PLAYER_CODE_CHANGED/);
+  assert.deepEqual(await m.reclaimCode(a.user.id,code,grant.assignmentId!,'retired'),{oldCode:code,newCode:null});
+  assert.equal((await f.store.authenticate(a.token))!.playerCode,second);
+  assert.equal((await m.availability(code)).status,'reserved');
+  await m.assignCode(b.user.id,code,b.user.playerCode!);
+  const retired=(await m.reservations()).find(r=>r.code===b.user.playerCode)!;
+  assert.equal(retired.state,'retired');
+  assert.equal(retired.assignmentId,null);
+  await assert.rejects(m.reclaimCode(b.user.id,retired.code,grant.assignmentId!,'retired'),/PLAYER_CODE_CHANGED/);
+  await f.pool.query("UPDATE player_code_reservations SET user_id=NULL WHERE code=$1",[retired.code]);
+  assert.equal((await m.availability(retired.code)).status,'retired');
+  assert.equal((await m.reservations()).find(r=>r.code===retired.code)!.assignmentId,null);
+});
+
+test('reclaim requires admin, current owner, exact grant and idle template; retry cannot revoke a later grant',async t=>{
+  const f=await service(t),s=f.store,m=new SpecialManagement(s);
+  const a=await s.createGuest('原主人'),b=await s.createGuest('新主人'),code=await vacant(m);
+  await m.assignCode(a.user.id,code,a.user.playerCode!);
+  const grant=(await m.reservations()).find(r=>r.code===code)!;
+  await m.saveRoom({managerId:a.user.id,name:'专属',code,settings:defaultSettings});
+  const room=(await m.rooms())[0];
+  for(const [url,payload] of [
+    [`/api/admin/dedicated-rooms/${room.id}/reclaim`,{code,managerId:a.user.id}],
+    [`/api/admin/player-codes/${code}/reclaim`,{userId:a.user.id,assignmentId:grant.assignmentId,state:'assigned'}],
+  ] as const) {
+    assert.equal((await f.app.inject({method:'POST',url,headers,payload})).statusCode,401);
+    assert.equal((await f.app.inject({method:'POST',url,headers:adminHeaders(),payload:{}})).statusCode,400);
+  }
+  await m.saveRoom({...room,managerId:b.user.id},room.id);
+  await assert.rejects(m.reclaimRoom(room.id,code,a.user.id),/DEDICATED_ROOM_CHANGED/);
+  assert.equal((await m.rooms())[0].managerId,b.user.id);
+  await assert.rejects(m.reclaimCode(b.user.id,code,grant.assignmentId!,'assigned'),/PLAYER_CODE_CHANGED/);
+  const result=await m.reclaimCode(a.user.id,code,grant.assignmentId!,'assigned');
+  await m.assignCode(a.user.id,code,result.newCode!);
+  await assert.rejects(m.reclaimCode(a.user.id,code,grant.assignmentId!,'assigned'),/PLAYER_CODE_CHANGED/);
+  assert.equal((await s.authenticate(a.token))!.playerCode,code);
+  await m.reclaimRoom(room.id,code,b.user.id);
+  await assert.rejects(m.saveRoom(room,room.id),/ROOM_NOT_FOUND/);
+  assert.deepEqual(await m.pendingRoomCodes(),[code]);
+});
+
+test('reissue lookup prefers an exact player code to a newer matching nickname',async t=>{
+  const f=await service(t),a=await f.store.createGuest('接收人');
+  f.advance(1000);
+  await f.store.createGuest('昵称'+a.user.playerCode);
+  const res=await f.app.inject({url:'/api/admin/users?query='+a.user.playerCode+'&limit=1',headers:adminHeaders()});
+  assert.equal(res.statusCode,200);
+  assert.equal(res.json().users[0].id,a.user.id);
+});
+
+test('reclaim and opening a dedicated room cannot both succeed',async t=>{
+  const f=await database(t),s=f.store,m=new SpecialManagement(s),a=await s.createGuest('房主');
+  await m.saveRoom({code:'777788',name:'专属',managerId:a.user.id,settings:defaultSettings});
+  const room=(await m.rooms())[0];
+  const results=await Promise.allSettled([m.reclaimRoom(room.id,room.code,a.user.id),s.createRoom(a.user,undefined,{dedicatedRoomId:room.id})]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  if(results[0].status==='fulfilled'){
+    assert.deepEqual(await m.pendingRoomCodes(),[room.code]);
+    assert.equal(await s.currentRoom(a.user.id),null);
+  }else{
+    assert.match(results[0].reason.message,/DEDICATED_ROOM_ACTIVE/);
+    assert.equal((await m.rooms())[0].activeRoomId,await s.currentRoom(a.user.id));
+  }
+});
+
+test('reclaim rolls back the replacement and reservation together if the audit write fails',async t=>{
+  const f=await database(t),s=f.store,m=new SpecialManagement(s),a=await s.createGuest('持有人');
+  const code=await vacant(m);
+  await m.assignCode(a.user.id,code,a.user.playerCode!);
+  const grant=(await m.reservations())[0];
+  await f.pool.query('ALTER TABLE player_code_audit ADD CONSTRAINT fail_test_reclaim CHECK (NOT is_reclaim)');
+  // The transaction wrapper intentionally does not expose PostgreSQL errors.
+  await assert.rejects(m.reclaimCode(a.user.id,code,grant.assignmentId!,'assigned'),/SERVICE_UNAVAILABLE/);
+  assert.equal((await s.authenticate(a.token))!.playerCode,code);
+  assert.deepEqual(await m.reservations(),[grant]);
+  assert.equal((await m.allocationHistory()).history[0].reclaimedAt,null);
+  await f.pool.query('ALTER TABLE player_code_audit DROP CONSTRAINT fail_test_reclaim');
+  assert.ok((await m.reclaimCode(a.user.id,code,grant.assignmentId!,'assigned')).newCode);
+});
+
 test('admin endpoints require configured key, validate input and account switching requires private credentials',async t=>{
  const f=await service(t),admin=new AdminService(f.store),key=process.env.ADMIN_KEY!;
  delete process.env.ADMIN_KEY;assert.equal(admin.verifyKey(key),false);process.env.ADMIN_KEY=key;

@@ -615,7 +615,16 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return { ok: true };
   });
 
-  app.get('/api/admin/dedicated-rooms',async(req,reply)=>{requireAdmin(req,reply);return {rooms:await special.rooms()};});
+  app.get('/api/admin/dedicated-rooms',async(req,reply)=>{
+    requireAdmin(req,reply);
+    return {rooms:await special.rooms(),pendingCodes:await special.pendingRoomCodes()};
+  });
+  app.post<{Params:{id:string}}>('/api/admin/dedicated-rooms/:id/reclaim',async(req,reply)=>{
+    requireAdmin(req,reply);
+    const {code,managerId}=z.object({code:specialCodeSchema,managerId:z.string().uuid()}).strict().parse(req.body);
+    await special.reclaimRoom(z.string().uuid().parse(req.params.id),code,managerId);
+    return {ok:true};
+  });
   app.post('/api/admin/dedicated-rooms',async(req,reply)=>{requireAdmin(req,reply);const input=dedicatedRoomSchema.parse(req.body);await safety.text(input.name,'profile');await special.saveRoom(input);return {ok:true};});
   app.put<{Params:{id:string}}>('/api/admin/dedicated-rooms/:id',async(req,reply)=>{requireAdmin(req,reply);const input=dedicatedRoomSchema.parse(req.body);await safety.text(input.name,'profile');await special.saveRoom(input,z.string().uuid().parse(req.params.id));return {ok:true};});
   app.get('/api/admin/player-codes',async(req,reply)=>{requireAdmin(req,reply);return {codes:await special.reservations()};});
@@ -629,12 +638,23 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   });
   app.post('/api/admin/player-codes',async(req,reply)=>{requireAdmin(req,reply);const {code,note}=z.object({code:specialCodeSchema,note:z.string().trim().max(80).default('')}).strict().parse(req.body);await special.reserveCode(code,note);return {ok:true};});
   app.delete<{Params:{code:string}}>('/api/admin/player-codes/:code',async(req,reply)=>{requireAdmin(req,reply);await special.releaseReservation(specialCodeSchema.parse(req.params.code));return {ok:true};});
+  async function notifyCodeChanged(id:string,playerCode:string) {
+    const conn=connections.get(id);if(conn)send(conn.socket,{type:'playerCodeChanged',playerCode});
+    const roomId=await store.currentRoom(id);if(roomId)publish(roomId);
+  }
+  app.post<{Params:{code:string}}>('/api/admin/player-codes/:code/reclaim',async(req,reply)=>{
+    requireAdmin(req,reply);
+    const {userId,assignmentId,state}=z.object({userId:z.string().uuid(),assignmentId:z.string().uuid(),
+      state:z.enum(['assigned','retired'])}).strict().parse(req.body);
+    const result=await special.reclaimCode(userId,specialCodeSchema.parse(req.params.code),assignmentId,state);
+    if(result.newCode)await notifyCodeChanged(userId,result.newCode);
+    return result;
+  });
   app.post<{Params:{id:string}}>('/api/admin/users/:id/player-code',async(req,reply)=>{
     requireAdmin(req,reply);const id=z.string().uuid().parse(req.params.id);
     const {playerCode,expectedCode}=z.object({playerCode:specialCodeSchema,expectedCode:specialCodeSchema}).strict().parse(req.body);
     const result=await special.assignCode(id,playerCode,expectedCode);
-    const conn=connections.get(id);if(conn)send(conn.socket,{type:'playerCodeChanged',playerCode});
-    const roomId=await store.currentRoom(id);if(roomId)publish(roomId);
+    await notifyCodeChanged(id,playerCode);
     return result;
   });
   app.get<{Params:{id:string}}>('/api/admin/users/:id/player-code-history',async(req,reply)=>{requireAdmin(req,reply);return {history:await special.audit(z.string().uuid().parse(req.params.id))};});

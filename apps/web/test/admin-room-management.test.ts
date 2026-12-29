@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultSettings, type DedicatedRoom } from '@avalon/contracts';
-import { adminRoomPhaseLabel, closeDedicatedRoomSession } from '../src/admin-room-state';
+import { adminRoomPhaseLabel, closeDedicatedRoomSession, reclaimDedicatedRoom, reclaimPlayerCode } from '../src/admin-room-state';
 import { DedicatedRoomCard } from '../src/SpecialAdmin';
 import { GameDialog } from '../src/game-dialog';
 import { describe } from '../src/api';
@@ -18,12 +18,12 @@ const dedicated: DedicatedRoom = {
 test('dedicated room card distinguishes waiting, playing and completed sessions with a close action', () => {
   for (const phase of ['waiting', 'playing', 'finished'] as const) {
     const html = renderToStaticMarkup(createElement(DedicatedRoomCard, {
-      room: { ...dedicated, activePhase: phase }, busy: false, onEdit() {}, onEnd() {},
+      room: { ...dedicated, activePhase: phase }, busy: false, onEdit() {}, onEnd() {}, onReclaim() {},
     }));
     assert.ok(html.includes(adminRoomPhaseLabel(phase)), phase);
     assert.match(html, /<button[^>]*disabled=""[^>]*>修改配置与密码<\/button>/);
     assert.match(html, /<button[^>]*class="admin-action-btn danger"[^>]*>结束本次房间<\/button>/);
-    assert.doesNotMatch(html, /已开桌/);
+    assert.doesNotMatch(html, /已开桌|回收专属房/);
     if (phase === 'finished') assert.match(html, /房主可返回等待区续局/);
   }
   assert.equal(adminRoomPhaseLabel('finished'), '已结束 · 待续局');
@@ -32,10 +32,30 @@ test('dedicated room card distinguishes waiting, playing and completed sessions 
 
 test('idle dedicated rooms can be edited and have no current-session close button', () => {
   const html = renderToStaticMarkup(createElement(DedicatedRoomCard, {
-    room: { ...dedicated, activeRoomId: undefined, activePhase: undefined }, busy: false, onEdit() {}, onEnd() {},
+    room: { ...dedicated, activeRoomId: undefined, activePhase: undefined }, busy: false, onEdit() {}, onEnd() {}, onReclaim() {},
   }));
   assert.match(html, /待开桌/);
+  assert.match(html, /回收专属房/);
   assert.doesNotMatch(html, /disabled=|结束本次房间/);
+});
+
+test('reclaim confirms the holder and sends only the displayed grant or idle room',async()=>{
+  const calls:unknown[]=[];
+  const request=async(path:string,body:object)=>{calls.push([path,body]);return {newCode:'568341'};};
+  const idle={...dedicated,activeRoomId:undefined,activePhase:undefined};
+  const grant={code:'888888',state:'assigned' as const,userId:'owner',assignmentId:'grant',note:'',nickname:'仙友甲'};
+  await reclaimDedicatedRoom(dedicated,request,async()=>true);
+  await reclaimDedicatedRoom(idle,request,async()=>false);
+  await reclaimPlayerCode(grant,request,async()=>false);
+  await reclaimPlayerCode({...grant,assignmentId:null},request,async()=>true);
+  assert.deepEqual(calls,[]);
+  await reclaimDedicatedRoom(idle,request,async text=>/999999.*测试房主.*历史战绩/.test(text));
+  const result=await reclaimPlayerCode(grant,request,async text=>/仙友甲.*888888.*普通仙友码/.test(text));
+  assert.match(result!,/568341/);
+  assert.deepEqual(calls,[
+    ['/dedicated-rooms/dedicated-config-id/reclaim',{code:idle.code,managerId:idle.managerId}],
+    ['/player-codes/888888/reclaim',{userId:'owner',assignmentId:'grant',state:'assigned'}],
+  ]);
 });
 
 test('confirmed closing targets only the active room and explicitly preserves the dedicated configuration', async () => {

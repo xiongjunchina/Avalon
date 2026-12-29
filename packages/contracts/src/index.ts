@@ -46,10 +46,12 @@ export interface DedicatedRoom {
 export interface PlayerCodeReservation {
   code: string; state: 'reserved' | 'assigned' | 'retired'; userId?: string | null; nickname?: string | null; note: string;
   oldCode?: string | null; assignedAt?: string | null;
+  assignmentId?: string | null;
 }
 export interface PlayerCodeAllocation {
   id: string; userId: string | null; nickname: string | null;
   oldCode: string; newCode: string; retained: boolean; note: string; createdAt: string;
+  isReclaim?: boolean; reclaimedAt?: string | null;
 }
 export interface PlayerCodeHistoryPage {
   history: PlayerCodeAllocation[]; nextCursor: string | null;

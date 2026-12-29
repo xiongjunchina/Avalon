@@ -159,7 +159,7 @@ export class AdminService {
         FROM users u
         LEFT JOIN user_memberships m ON m.user_id = u.id
         ${where}
-        ORDER BY u.created_at DESC
+        ORDER BY ${q ? '(u.player_code = $2) DESC NULLS LAST,' : ''} u.created_at DESC
         LIMIT $${limitIdx} OFFSET $${offsetIdx}
       `;
 

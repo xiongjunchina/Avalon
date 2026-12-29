@@ -5,11 +5,19 @@ import { defaultSettings, type AdminRoomSummary, type Command } from '@avalon/co
 import { DEAL_MS } from '../src/store.js';
 import { SpecialManagement } from '../src/special-management.js';
 import { headers, service } from './helpers.js';
+import { migrate } from '../src/db.js';
+import { roomCodeTaken } from '../src/room-codes.js';
 
-test('finished dedicated rooms remain manageable after host handover and can reopen without losing history or credentials', async t => {
+process.env.ADMIN_KEY ??= 'local-test-'+randomUUID();
+
+test('finished dedicated rooms can reopen, migrate, and reissue both public numbers without moving history', async t => {
   const f = await service(t), store = f.store, special = new SpecialManagement(store);
   const people = await Promise.all(Array.from({ length: 5 }, (_, index) => store.createGuest(`朋友${index + 1}`)));
   const manager = people[0], newcomer = await store.createGuest('新朋友');
+  let fancy = '888888';
+  while ((await special.availability(fancy)).status!=='available') fancy=String(Number(fancy)+1);
+  await special.reserveCode(fancy,'朋友专用');
+  await special.assignCode(manager.user.id,fancy,manager.user.playerCode!);
   const settings = { ...defaultSettings, playerCount: 5, voiceChatEnabled: true };
   await special.saveRoom({ code: '999999', name: '朋友专属', managerId: manager.user.id, settings, password: '5678' });
   const dedicated = (await special.rooms(manager.user.id))[0];
@@ -24,6 +32,9 @@ test('finished dedicated rooms remain manageable after host handover and can reo
     await command(person.user.id, 'setReady', { ready: true });
   }
   await command(manager.user.id, 'startGame');
+  const assignment=(await special.reservations()).find(r=>r.code===fancy)!;
+  await assert.rejects(special.reclaimCode(manager.user.id,fancy,assignment.assignmentId!,'assigned'),/USER_IN_ACTIVE_GAME/);
+  await assert.rejects(special.reclaimRoom(dedicated.id,dedicated.code,manager.user.id),/DEDICATED_ROOM_ACTIVE/);
   const join = (key: string, password?: string) => f.app.inject({ method: 'POST', url: '/api/rooms/join',
     headers: { ...headers, cookie: `avalon_session=${newcomer.token}` }, payload: { key, ...(password ? { password } : {}) } });
   const blockedLive = await join(room.inviteKey!);
@@ -43,6 +54,7 @@ test('finished dedicated rooms remain manageable after host handover and can reo
   const wrongTarget = people[perspectives.findIndex(snapshot => snapshot.game!.self!.role === 'percival')];
   await command(assassin.user.id, 'assassinate', { targetId: wrongTarget.user.id });
   const finished = await state(); assert.equal(finished.phase, 'finished');
+  await assert.rejects(special.reclaimRoom(dedicated.id,dedicated.code,manager.user.id),/DEDICATED_ROOM_ACTIVE/);
   assert.equal((await store.join(manager.user, room.code)).phase, 'finished', 'existing members may reconnect without resetting the result');
   const blockedFinished = await join(room.code, '5678');
   assert.equal(blockedFinished.statusCode, 409); assert.equal(blockedFinished.json().error, 'GAME_FINISHED');
@@ -80,4 +92,77 @@ test('finished dedicated rooms remain manageable after host handover and can reo
   assert.equal(wrongPassword.statusCode, 403); assert.equal(wrongPassword.json().error, 'ROOM_PASSWORD_INVALID');
   const joined = await join(reopened.code, '5678');
   assert.equal(joined.statusCode, 200); assert.equal(joined.json().room.id, reopened.id);
+  await assert.rejects(special.reclaimRoom(dedicated.id,dedicated.code,manager.user.id),/DEDICATED_ROOM_ACTIVE/);
+  await store.forceCloseRoom(reopened.id);
+
+  const auth={...headers,cookie:'avalon_session='+manager.token};
+  assert.equal((await f.app.inject({method:'PUT',url:'/api/me/favorites/'+gameId,headers:auth})).statusCode,200);
+  const archive=async()=>({
+    reports:await Promise.all(people.map(person=>Promise.all([
+      '/api/me/stats','/api/me/games','/api/me/games?favorites=true','/api/games/'+gameId+'/replay',
+    ].map(async url=>{
+      const result=await f.app.inject({url,headers:{cookie:'avalon_session='+person.token}});
+      assert.equal(result.statusCode,200);
+      return result.json();
+    })))),
+    games:(await f.pool.query('SELECT * FROM games')).rows,
+    participants:(await f.pool.query('SELECT * FROM game_participants ORDER BY user_id')).rows,
+    favorites:(await f.pool.query('SELECT * FROM favorites')).rows,
+    room:(await f.pool.query('SELECT * FROM rooms WHERE id=$1',[room.id])).rows,
+  });
+  const before=await archive();
+  assert.equal(before.reports[0][2].games[0].id,gameId);
+  // Recreate the pre-upgrade constraints only in the disposable fixture and
+  // migrate a populated database, including a real finished game and grant.
+  await f.pool.query(`DROP INDEX dedicated_room_current_code,dedicated_room_reclaimed_code;
+    ALTER TABLE dedicated_rooms DROP CONSTRAINT dedicated_room_ownership, DROP COLUMN reclaimed_at,
+      ALTER COLUMN manager_id SET NOT NULL, ADD UNIQUE(code);
+    ALTER TABLE player_code_audit DROP COLUMN reclaimed_at,DROP COLUMN is_reclaim;
+    DELETE FROM schema_migrations WHERE version='018_special_reclamation.sql'`);
+  await migrate(f.pool);
+  await migrate(f.pool);
+  assert.deepEqual(await archive(),before);
+  const post=(url:string,payload:object)=>f.app.inject({method:'POST',url:'/api/admin/'+url,headers:adminHeaders,payload});
+  const reclaimRoom=()=>post('dedicated-rooms/'+dedicated.id+'/reclaim',{code:dedicated.code,managerId:manager.user.id});
+  assert.equal((await reclaimRoom()).statusCode,200);
+  assert.equal((await reclaimRoom()).statusCode,409);
+  assert.deepEqual(await special.rooms(manager.user.id),[]);
+  assert.deepEqual((await f.app.inject({url:'/api/admin/dedicated-rooms',headers:adminHeaders})).json().pendingCodes,[dedicated.code]);
+  assert.ok(await store.tx(c=>roomCodeTaken(c,new Date(f.now()),dedicated.code)));
+  await assert.rejects(store.createRoom(manager.user,undefined,{dedicatedRoomId:dedicated.id}),/FORBIDDEN/);
+  const fresh={code:dedicated.code,name:'新专属房',managerId:newcomer.user.id,settings:defaultSettings};
+  const raced=await Promise.all([post('dedicated-rooms',fresh),post('dedicated-rooms',fresh)]);
+  assert.deepEqual(raced.map(r=>r.statusCode).sort(),[200,409]);
+  const template=(await special.rooms(newcomer.user.id))[0];
+  assert.notEqual(template.id,dedicated.id);
+  assert.deepEqual(await special.pendingRoomCodes(),[]);
+  assert.equal(template.hasPassword,false);
+  const next=await store.createRoom(newcomer.user,undefined,{dedicatedRoomId:template.id});
+  assert.equal(next.code,room.code);
+  assert.notEqual(next.inviteKey,room.inviteKey);
+  assert.equal(next.settings.playerCount,defaultSettings.playerCount);
+  await assert.rejects(store.join(manager.user,room.inviteKey!),/ROOM_CLOSED/);
+
+  const reclaim=()=>post('player-codes/'+fancy+'/reclaim',{userId:manager.user.id,assignmentId:assignment.assignmentId,state:'assigned'});
+  const race=await Promise.all([reclaim(),reclaim()]);
+  assert.deepEqual(race.map(r=>r.statusCode).sort(),[200,409]);
+  const replacement=race.find(r=>r.statusCode===200)!.json().newCode;
+  assert.match(replacement,/^[1-9]\d{5}$/);
+  assert.notEqual(replacement,fancy);
+  assert.equal((await store.authenticate(manager.token))!.playerCode,replacement);
+  assert.equal((await special.availability(fancy)).status,'reserved');
+  assert.ok(!(await special.reservations()).some(r=>r.code===replacement));
+  const assigned=await post('users/'+newcomer.user.id+'/player-code',{playerCode:fancy,expectedCode:newcomer.user.playerCode});
+  assert.equal(assigned.statusCode,200,assigned.body);
+  assert.equal((await reclaim()).statusCode,409);
+  assert.equal((await store.authenticate(newcomer.token))!.playerCode,fancy);
+  assert.equal((await store.switchAccount(replacement,manager.user.id,undefined,manager.recoveryCode)).user.id,manager.user.id);
+  await assert.rejects(store.switchAccount(fancy,manager.user.id,undefined,manager.recoveryCode),/ACCOUNT_CODE_CHANGED/);
+  const events=(await special.allocationHistory()).history;
+  assert.ok(events.find(e=>e.id===assignment.assignmentId)?.reclaimedAt);
+  assert.equal(events.filter(e=>e.isReclaim&&e.newCode===replacement).length,1);
+  assert.deepEqual(await archive(),before);
+  const outsider={cookie:'avalon_session='+newcomer.token};
+  assert.equal((await f.app.inject({url:'/api/me/games',headers:outsider})).json().games.length,0);
+  assert.equal((await f.app.inject({url:'/api/games/'+gameId+'/replay',headers:outsider})).statusCode,404);
 });
