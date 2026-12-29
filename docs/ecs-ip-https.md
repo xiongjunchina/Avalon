@@ -12,8 +12,7 @@ https://www.alibabacloud.com/help/en/icp-filing/basic-icp-service/product-overvi
 在 ECS 终端执行，先备份现有配置。此备份只创建一次；不打印数据库密码：
 
 ```bash
-cd /opt/avalon
-git pull --ipv4 --ff-only
+cd /opt/avalon && bash /root/update-avalon.sh --source-only || exit 1
 if [ ! -f deploy/.env.ecs.before-ip ]; then cp -p deploy/.env.ecs deploy/.env.ecs.before-ip; fi
 sed -i \
   -e 's|^APP_ORIGIN=.*|APP_ORIGIN=https://47.112.7.117|' \
@@ -84,7 +83,7 @@ install -m 700 /opt/avalon/scripts/ecs-launcher.sh /root/update-avalon.sh
 /root/update-avalon.sh
 ```
 
-脚本在 `/opt/avalon` 拉取当前分支，使用提交编号构建 `server` 和 `gateway`，构建成功后保存 `IMAGE_TAG`，启动容器并最多等待 180 秒。它根据 Compose 实际解析的 `APP_ORIGIN` 自动选择 IP 或域名 override：`https://47.112.7.117` 使用 `compose.ip.example.yaml`，`https://完整域名` 使用 `compose.public.example.yaml`。入口须为标准 HTTPS，不带端口或路径。
+脚本在 `/opt/avalon` 将干净的 `main` 快进至本次获取的 `origin/main` 提交，使用提交编号构建 `server` 和 `gateway`，构建成功后保存 `IMAGE_TAG`，启动容器并最多等待 180 秒。它根据 Compose 实际解析的 `APP_ORIGIN` 自动选择 IP 或域名 override，公网 IP 使用 `compose.ip.example.yaml`，完整域名使用 `compose.public.example.yaml`。入口须为标准 HTTPS，不带端口或路径。
 
 因此，备案后切换域名无需替换 `/root/update-avalon.sh`。完成 DNS 指向，并将 `deploy/.env.ecs` 中的 `APP_ORIGIN` 改为实际 HTTPS 域名后，保持 `COOKIE_SECURE=true`、`GATEWAY_PORT=443`、原 `PROJECT` 和数据库配置，再执行同一脚本即可。已有 `PUBLIC_IP` 可保留，域名模式不使用它。切换后需另外确认域名证书、公网 `/api/health`、网页和 WebSocket；容器健康等待不能证明公网证书或 DNS 已生效。
 
@@ -94,23 +93,35 @@ install -m 700 /opt/avalon/scripts/ecs-launcher.sh /root/update-avalon.sh
 
 脚本通过普通 `docker compose config` 的解析结果读取入口，不依赖 `config --environment`。若已安装的旧脚本提示 `unknown flag: --environment`，执行上方安装命令更新 `/root/update-avalon.sh` 后重试；仅拉取仓库不会替换 `/root` 中的脚本副本。
 
+### 断网重试与首次升级
+
+手动更新、定时检查和仅同步源码共用同一把发布锁。脚本先核对本地版本，再分两步下载，先获取提交和目录树，再按白名单批量补齐缺失的运行文件。两步均使用 IPv4，每步最多尝试三次。后一次获取对象可能改写 `FETCH_HEAD`，所以脚本始终使用第一次获取的完整提交编号。
+
+脚本在临时目录中用独立索引禁网试检出，核对运行文件和本地路径冲突。通过后才禁用 Git 传输并快进正式工作区。下载中断时可能已有对象进入缓存，但不会切换到新版本，也不会启动构建或推进成功记录。网络恢复后重跑原命令即可，已启用定时器的主机也可等下一轮。
+
+如果当前版本的目录树缺失，脚本用临时索引重建，并核对根目录树与当前提交完全一致。缺少的运行文件对象只从内容与索引一致的原文件补回。发现本地改动、分支分叉或路径冲突时会停止，请保留现场核查。不要用强制重置或清理工作区的方式处理。
+
+仅需同步源码时执行 `bash /root/update-avalon.sh --source-only`。该命令不构建镜像、不切换服务、不更新发布记录，也不会停用既有定时器。后续定时检查仍按实际发布版本判断是否需要发布。
+
+旧脚本首次升级仍使用旧流程。已启用最小检出的机器如需从首次升级就启用保护，可从同一个已审核的提交取出 `scripts/update-ecs.sh` 和 `scripts/configure-ecs-source.py`，一起放在仓库外的独立目录。执行 `bash /该目录/update-ecs.sh --source-only`，成功后继续使用原固定入口。无需覆盖仓库内的脚本或修改运行配置。
+
 ## 每 10 分钟检查并自动发布
 
 在 ECS 网页终端以 root 身份安装并启用：
 
 ```bash
-cd /opt/avalon && git pull --ipv4 --ff-only && bash scripts/install-ecs-auto-update.sh
+cd /opt/avalon && bash scripts/update-ecs.sh --source-only && bash scripts/install-ecs-auto-update.sh
 ```
 
 安装器保留 `deploy/.env.ecs` 和已有发布记录，将固定入口放入 `/root/update-avalon.sh`，将 service／timer 安装到 `/etc/systemd/system`，校验配置并启用定时器。需要 Bash、Git、Docker Compose、flock 和运行中的 systemd；Git 访问须支持无人值守认证。安装器不会单独执行一次发布；定时器启动后按计划检查，若存在关机期间错过的检查，systemd 可能立即补跑一次。以后修改 service 或 timer 配置时，重新执行本节安装命令应用配置。
 
 定时器在 ECS 本地时间每小时的 00、10、20、30、40、50 分检查 `origin/main`。自动检查只允许在干净的 `main` 分支上运行，先 fetch，再以快进方式更新到本次获取的确切提交；分支分叉或存在本地改动时停止并记录错误。无更新时不调用 Docker；有待发布版本时，在构建前和构建后分别通过 PostgreSQL 只读查询核对进行中房间数量，查询限时 5 秒。任一次发现进行中的对局，本轮正常延后至下次检查，不替换应用、不修改环境配置或成功记录；查询失败或结果无效则报错停止。自动和手动更新共用发布锁；已有发布在运行时，本次自动检查跳过，下一轮再检查。
 
-可选的提交核验仅用于自动发布。默认关闭，不需要额外凭证。启用前应先确保目标机已安装包含核验逻辑的脚本、`gh` 可用，且已通过独立的只读身份获得目标仓库的 Actions 读取权限。在定时服务环境中将 `AVALON_CI_REPOSITORY` 设为与 origin 一致的 `组织名/仓库名`。不要向仓库、应用环境文件或命令行写入令牌。
+自动发布和仅同步源码支持可选的提交核验。默认关闭，不需要额外凭证。启用前应先确保目标机已安装包含核验逻辑的脚本、`gh` 可用，且已通过独立的只读身份获得目标仓库的 Actions 读取权限。在执行环境中将 `AVALON_CI_REPOSITORY` 设为与 origin 一致的 `组织名/仓库名`。不要向仓库、应用环境文件或命令行写入令牌。
 
 启用后，脚本在快进合并前核对 GitHub 上 `repo-hygiene.yml` 和 `behavior.yml` 两个工作流。两者都必须来自指定仓库 `main` 上本次 fetch 所得完整提交的 push，且最新运行已完成并成功。任一运行缺失、等待、失败或无法查询都会停止本轮发布，下次定时检查再试。合并后还会复核实际提交。行为检查按变更路径选择规则、双端、服务端纯内存用例与模拟发布测试，无法确定基准提交时覆盖全部这些用例。持久化、协议或门禁本身变更时，另启独立的 Actions 作业，在该作业私有的 PostgreSQL 服务中验证并发、重连、广播与命令幂等。作业按运行编号与重试轮次隔离数据库，在日志中列出测试创建的 UUID 及清理结果。测试失败时仍执行残留检查。作业不读取部署凭据，不使用现有环境的数据库。
 
-手动 pull 与自动 fetch 均显式使用 `--ipv4`，与 ECS 上已成功的 `curl -4` 检查一样，选择 IPv4。GitHub 首页返回 HTTP 200 只证明该次网页请求可达，仍需以实际 Git 拉取结果确认仓库访问；网络故障时保留原成功记录，下轮再试。若 SSH 443 提示缺少已知主机密钥，表示尚未完成主机校验，不能据此认为 GitHub 仓库的 SSH 认证已通过。
+GitHub 首页返回 HTTP 200 只证明该次网页请求可达，仍需以实际 Git 拉取结果确认仓库访问。若 SSH 443 提示缺少已知主机密钥，表示尚未完成主机校验，不能据此认为 GitHub 仓库的 SSH 认证已通过。
 
 成功记录保存在 `deploy/runtime/last-successful-deploy`，只有容器健康等待和状态查询均成功后才写入完整提交编号。构建或启动失败不更新成功记录；即使代码已经拉取，下次仍会重试。旧的 `IMAGE_TAG` 不是成功证明，因此首次检查没有成功记录时，会发布一次建立基线。手动执行 `/root/update-avalon.sh` 也会更新成功记录。替换失败后的自动回退属于恢复尝试，应结合退出码和日志核对，不能视为发布成功。单次自动运行最多 30 分钟，超时后同样不会推进成功记录。
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manual: no arguments. Scheduled checks: --if-changed (origin/main only).
+# Manual: no arguments. Scheduled: --if-changed. Upgrade tooling: --source-only.
 set -euo pipefail
 umask 077
 
@@ -30,18 +30,24 @@ cleanup() {
 trap cleanup EXIT
 
 automatic=false
+source_only=false
+usage='用法：update-avalon.sh [--if-changed|--source-only]'
+(( $# <= 1 )) || fail "$usage"
 case "${1:-}" in
-  '') [[ $# -eq 0 ]] || fail '用法：update-avalon.sh [--if-changed]' ;;
-  --if-changed) [[ $# -eq 1 ]] || fail '用法：update-avalon.sh [--if-changed]'; automatic=true ;;
-  *) fail '用法：update-avalon.sh [--if-changed]' ;;
+  '') [[ $# -eq 0 ]] || fail "$usage" ;;
+  --if-changed) automatic=true ;;
+  --source-only) source_only=true ;;
+  *) fail "$usage" ;;
 esac
 
+helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/configure-ecs-source.py"
 cd "${AVALON_DIR:-/opt/avalon}"
 env_file=deploy/.env.ecs
 [[ -f "$env_file" ]] || fail "缺少 $PWD/$env_file"
-for tool in git docker flock python3; do
+for tool in git flock python3; do
   command -v "$tool" >/dev/null || fail "未安装 $tool"
 done
+"$source_only" || command -v docker >/dev/null || fail '未安装 docker'
 
 # The lock is released by the OS even if the process exits unexpectedly.
 mkdir -p deploy/runtime
@@ -50,13 +56,19 @@ if ! flock -n 9; then
   if "$automatic"; then printf '已有发布正在运行，本次检查跳过。\n'; exit 0; fi
   fail '已有发布脚本正在运行，请等待其结束。'
 fi
-worktree_status="$(git status --porcelain)"
-[[ -z "$worktree_status" ]] || fail '仓库存在未提交改动，请先处理，脚本不会覆盖。'
+export GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1
+offline_git() { GIT_ALLOW_PROTOCOL='' git "$@"; }
+require_clean() {
+  local status
+  status="$(offline_git status --porcelain)"
+  [[ -z "$status" ]] || fail '仓库存在未提交改动，请先处理，脚本不会覆盖。'
+}
+[[ "$(offline_git symbolic-ref --short HEAD)" == main ]] || fail '发布只允许在 main 分支运行。'
 
-# Configure the checkout before any fetch: deployment must not download evidence
-# images or materialize development-only paths from new commits.
-[[ -f scripts/configure-ecs-source.py ]] || fail '缺少 ECS 源码隔离工具，请先安装源码隔离引导包。'
-python3 scripts/configure-ecs-source.py --repo "$PWD"
+[[ -f "$helper" ]] || fail '缺少 ECS 源码隔离工具，请先安装源码隔离引导包。'
+source_tool=(python3 "$helper" --repo "$PWD" --manifest "$PWD/deploy/runtime-source-paths.json")
+"${source_tool[@]}" --prepare-update
+require_clean
 
 state_file=deploy/runtime/last-successful-deploy
 
@@ -85,42 +97,59 @@ sys.exit(0 if ok else 1)
   done
 }
 
+# Only downloads can be retried. The helper returns 75 for a failed batch
+# transfer, and a different status for local validation errors.
+download() {
+  local attempt result
+  for attempt in 1 2 3; do
+    if "$@"; then return 0; else result=$?; fi
+    if [[ "$1" != git && "$result" != 75 ]]; then return "$result"; fi
+    (( attempt < 3 )) || fail '源码下载失败，尚未切换版本。网络恢复后直接重跑同一命令。'
+    printf '源码下载中断，%s 秒后重试……\n' "$attempt" >&2
+    sleep "$attempt"
+  done
+}
+
+printf '检查 origin/main 是否有新版本……\n'
+current_revision="$(offline_git rev-parse HEAD)"
+download git fetch --ipv4 --no-tags --recurse-submodules=no --filter=blob:none origin main
+target_revision="$(offline_git rev-parse FETCH_HEAD)"
+offline_git merge-base --is-ancestor "$current_revision" "$target_revision" || fail '本地 main 与远端不满足快进条件，请人工检查。'
 if "$automatic"; then
-  [[ "$(git symbolic-ref --short HEAD)" == main ]] || fail '自动发布只允许在 main 分支运行。'
-  export GIT_TERMINAL_PROMPT=0
-  printf '检查 origin/main 是否有新版本……\n'
-  git fetch --ipv4 --no-tags --filter=blob:none origin main
-  target_revision="$(git rev-parse FETCH_HEAD)"
-  current_revision="$(git rev-parse HEAD)"
-  git merge-base --is-ancestor "$current_revision" "$target_revision" || fail '本地 main 与远端不满足快进条件，请人工检查。'
   deployed_revision=''
   if [[ -f "$state_file" ]]; then deployed_revision="$(cat "$state_file")"; fi
   if [[ "$target_revision" == "$deployed_revision" && "$current_revision" == "$target_revision" ]]; then
     printf '没有待发布的新版本，本次检查结束。\n'
     exit 0
   fi
-  check_release_ci "$target_revision"
-  git merge --ff-only "$target_revision"
-else
-  printf '拉取当前分支代码……\n'
-  git pull --ipv4 --ff-only
 fi
-revision="$(git rev-parse HEAD)"
-if "$automatic" && [[ "$revision" != "$target_revision" ]]; then fail '合并后提交与自动发布目标不一致。'; fi
+if "$automatic" || "$source_only"; then check_release_ci "$target_revision"; fi
+download "${source_tool[@]}" --stage-revision "$target_revision"
+# The batch fetch can change FETCH_HEAD. Only merge the original pinned SHA.
+require_clean
+[[ "$(offline_git symbolic-ref --short HEAD)" == main && "$(offline_git rev-parse HEAD)" == "$current_revision" ]] || fail '下载期间本地分支发生变化。'
+offline_git merge --ff-only --no-stat --no-overwrite-ignore "$target_revision"
+revision="$(offline_git rev-parse HEAD)"
+[[ "$revision" == "$target_revision" ]] || fail '合并后提交与发布目标不一致。'
+require_clean
+if "$source_only"; then
+  printf '源码已更新至 %s，未构建、未切换容器、未修改发布记录。\n' "$revision"
+  exit 0
+fi
 if "$automatic" && [[ -n "$deployed_revision" ]]; then
   # Rename detection can lazily download removed media blobs in a partial clone.
-  changed_files="$(git diff --no-renames --name-only "$deployed_revision" "$revision")"
+  changed_files="$(offline_git diff --no-renames --name-only "$deployed_revision" "$revision")"
   portal_only=true
   [[ -n "$changed_files" ]] || portal_only=false
   while IFS= read -r changed; do
-    case "$changed" in deploy/portal/*|docs/game-portal.md|scripts/deploy/portal*.test.*|scripts/update-ecs.sh|scripts/deploy/update-ecs.test.mjs) ;; *) portal_only=false ;; esac
+    case "$changed" in deploy/portal/*|docs/game-portal.md|docs/ecs-ip-https.md|scripts/deploy/portal*.test.*|scripts/update-ecs.sh|scripts/configure-ecs-source.py|scripts/deploy/ecs-source.test.mjs|scripts/deploy/update-ecs.test.mjs) ;; *) portal_only=false ;; esac
   done <<< "$changed_files"
   if "$portal_only"; then
     printf '仅公共入口或发布脚本发生变化，Avalon 无需重新部署；保留实际部署版本记录。\n'
     exit 0
   fi
 fi
-IMAGE_TAG="$(git rev-parse --short HEAD)"
+IMAGE_TAG="$(offline_git rev-parse --short HEAD)"
 export IMAGE_TAG
 
 env_value() { awk -F= -v key="$1" '$1==key {value=substr($0,index($0,"=")+1)} END {print value}' "$env_file"; }

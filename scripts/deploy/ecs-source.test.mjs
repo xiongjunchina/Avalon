@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync,renameSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,13 +10,14 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const helper=join(root,'scripts/configure-ecs-source.py'),manifest=join(root,'deploy/runtime-source-paths.json');
 function git(cwd,...args){const p=spawnSync('git',args,{cwd,encoding:'utf8',env:{...process.env,GIT_TERMINAL_PROMPT:'0'}});assert.equal(p.status,0,p.stderr);return p.stdout.trim();}
 function put(dir,path,content){const file=join(dir,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);}
-function fixture(t){
+function fixture(t,clean=false){
  const dir=mkdtempSync(join(tmpdir(),'avalon-ecs-source-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const remote=join(dir,'remote.git'),source=join(dir,'source'),consumer=join(dir,'consumer');
  git(dir,'init','--bare',remote);git(remote,'config','uploadpack.allowFilter','true');
  git(dir,'init','-b','main',source);git(source,'config','user.name','Source Fixture');git(source,'config','user.email','fixture@invalid');
  put(source,'.gitignore','deploy/.env.ecs\ndeploy/runtime/\ndeploy/backups/\ndeploy/certs/\n*.log\n');
  put(source,'package.json','{"name":"fixture"}\n');put(source,'apps/web/src/main.ts','export const version="base";\n');
+ if(clean)put(source,'deploy/runtime-source-paths.json',readFileSync(manifest));
  put(source,'apps/server/src/index.ts','export const server=true;\n');put(source,'apps/server/migrations/001.sql','SELECT 1;\n');
  put(source,'apps/web/public/needed.webp','runtime');put(source,'apps/web/src/unused.test.ts','excluded-test');
  put(source,'docs/old.png',randomBytes(2*1024*1024));put(source,'skills/notes.md','not-runtime');put(source,'apps/minigame/assets/unused.png','no-ecs');
@@ -29,6 +30,7 @@ function fixture(t){
  git(source,'add','.');git(source,'commit','-m','target with generated screenshot');git(source,'push','origin','main');
  const target=git(source,'rev-parse','HEAD'),newBlob=git(source,'rev-parse','HEAD:docs/new-large.png');
  const locals={'deploy/.env.ecs':'SECRET_LOCAL_ENV\n','deploy/runtime/state':'live-runtime\n','deploy/backups/history.dump':'preserve-backup\n','deploy/certs/key.pem':'private-local-cert\n','docs/local.log':'ignored-local-log\n','docs/personal.txt':'untracked-note\n'};
+ if(clean)delete locals['docs/personal.txt'];
  for(const [path,body]of Object.entries(locals))put(consumer,path,body);
  const run=(...args)=>spawnSync('python3',[helper,'--repo',consumer,'--manifest',manifest,...args],{cwd:dir,encoding:'utf8',env:{...process.env,GIT_TERMINAL_PROMPT:'0'}});
  return{dir,source,remote,consumer,base,target,oldBlob,newBlob,locals,run};
@@ -90,4 +92,177 @@ test('manifest retains Docker build dependencies while excluding unrelated sourc
  for(const path of ['package.json','package-lock.json','tsconfig.json','tsconfig.server.json','scripts/build-server.mjs','scripts/migrate.ts','apps/server/package.json','apps/web/package.json','apps/web/index.html','apps/web/vite.config.ts','packages/contracts/package.json','packages/game-core/package.json','deploy/Dockerfile','deploy/Caddyfile','deploy/gateway-entrypoint.sh'])assert.ok(data.files.includes(path),path);
  for(const path of ['apps/server/src','apps/server/migrations','apps/web/src','apps/web/public','packages/contracts/src','packages/game-core/src','deploy/portal/assets'])assert.ok(data.directories.includes(path),path);
  for(const path of [...data.files,...data.directories])assert.doesNotMatch(path,/^(?:docs|skills|artwork|备案素材|output|apps\/minigame)(?:\/|$)/);
+});
+
+function updateFixture(t) {
+  const f = fixture(t, true);
+  const {dir, consumer, remote, base} = f;
+  const bin = join(dir,'bin'), log = join(dir,'calls');
+  mkdirSync(bin);
+  put(consumer,'deploy/runtime/last-successful-deploy',base+'\n');
+  writeFileSync(log,'');
+  function executable(name, body) {
+    writeFileSync(join(bin,name),body,{mode:0o700});
+  }
+  executable('flock','#!/bin/sh\nexit 0\n');
+  executable('sleep','#!/bin/sh\nexit 0\n');
+  executable('docker','#!/bin/sh\necho docker >> "$CALLS"\nexit 90\n');
+  // Cut a real upload-pack stream after negotiation and before the pack trailer.
+  executable('cut-pack',`#!/usr/bin/env python3
+import os, subprocess, sys
+child = subprocess.Popen(['git-upload-pack', *sys.argv[1:]], stdout=subprocess.PIPE)
+while True:
+    chunk = os.read(child.stdout.fileno(), 65536)
+    if not chunk:
+        sys.exit(child.wait())
+    if b'PACK' in chunk:
+        sys.stdout.buffer.write(chunk[:chunk.index(b'PACK')+8])
+        sys.stdout.buffer.flush()
+        with open(os.environ['CALLS'],'a') as log:
+            log.write('cut\\n')
+        child.kill()
+        child.wait()
+        sys.exit(1)
+    sys.stdout.buffer.write(chunk)
+    sys.stdout.buffer.flush()
+`);
+  executable('git',`#!/bin/sh
+set -eu
+case "$1" in
+  cat-file)
+    # Emulate older Git that attempts network on a missing batch-check object.
+    if [ "$FAULT" = legacy ]; then export GIT_NO_LAZY_FETCH=0; fi ;;
+  fetch)
+    if [ "$2" = -h ]; then exec "$GIT_BINARY" "$@"; fi
+    case " $* " in *" --stdin "*) step=objects ;; *) step=refs ;; esac
+    echo "$step" >> "$CALLS"
+    if [ "$FAULT" = "$step" ] || { [ "$FAULT" = "once" ] && [ "$step" = objects ] && ! grep -q '^cut$' "$CALLS"; }; then
+      shift
+      exec "$GIT_BINARY" fetch --upload-pack=cut-pack "$@"
+    fi ;;
+  merge)
+    [ "$GIT_NO_LAZY_FETCH" = 1 ] && [ "$GIT_ALLOW_PROTOCOL" = "" ] || exit 91
+    echo offline >> "$CALLS"
+    mv "$REMOTE" "$REMOTE.disconnected" ;;
+esac
+exec "$GIT_BINARY" "$@"
+`);
+  const gitBinary = spawnSync('sh',['-c','command -v git'],{encoding:'utf8'}).stdout.trim();
+  function update(fault, ...options) {
+    writeFileSync(log,'');
+    const result = spawnSync('bash',[join(root,'scripts/update-ecs.sh'),...options],{
+      cwd:dir,encoding:'utf8',timeout:30000,
+      env:{...process.env,AVALON_DIR:consumer,AVALON_CI_REPOSITORY:'',PATH:bin+':'+process.env.PATH,
+           CALLS:log,FAULT:fault,REMOTE:remote,GIT_BINARY:gitBinary}
+    });
+    assert.ifError(result.error);
+    const calls = readFileSync(log,'utf8').trim().split('\n').filter(Boolean);
+    assert.ok(!calls.includes('docker'));
+    assert.equal(readFileSync(join(consumer,'deploy/runtime/last-successful-deploy'),'utf8'),base+'\n');
+    for (const [name,bytes] of Object.entries(f.locals)) {
+      assert.equal(readFileSync(join(consumer,name),'utf8'),bytes,name);
+    }
+    return {...result,calls};
+  }
+  return {...f,update};
+}
+
+for (const fault of ['refs','objects']) test('interrupted real '+fault+' download leaves a clean checkout and reruns without repair', t=>{
+  const f=updateFixture(t);
+  const attempt=f.update(fault,...(fault==='refs'?['--if-changed']:[]));
+  assert.notEqual(attempt.status,0);
+  assert.match(attempt.stderr,/early EOF|unexpected disconnect|remote end hung up/i);
+  assert.equal(attempt.calls.filter(c=>c==='cut').length,3,attempt.stderr);
+  assert.ok(!attempt.calls.includes('offline'));
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.base);
+  assert.equal(git(f.consumer,'status','--porcelain'),'');
+  assert.equal(readFileSync(join(f.consumer,'apps/web/src/main.ts'),'utf8'),'export const version="base";\n');
+  assert.ok(!existsSync(join(f.consumer,'packages/contracts/src/role-descriptions.ts')));
+  const retry=f.update('','--source-only');
+  assert.equal(retry.status,0,retry.stderr);
+  assert.deepEqual(retry.calls,['refs','objects','offline']);
+  assert.equal(git(f.consumer,'status','--porcelain'),'');
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);
+  assert.equal(readFileSync(join(f.consumer,'apps/web/src/main.ts'),'utf8'),'export const version="target";\n');
+  assert.ok(existsSync(join(f.consumer,'packages/contracts/src/role-descriptions.ts')));
+  assert.ok(!git(f.consumer,'cat-file','--batch-all-objects','--batch-check=%(objectname)').includes(f.newBlob));
+});
+
+test('a transient upload-pack interruption recovers during the same update', t=>{
+  const f=updateFixture(t);
+  const result=f.update('once','--source-only');
+  assert.equal(result.status,0,result.stderr);
+  assert.deepEqual(result.calls,['refs','objects','cut','objects','offline']);
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);
+});
+
+test('a Git client without lazy-fetch suppression can stage a filtered update', t=>{
+  const f=updateFixture(t);
+  const result=f.update('legacy','--source-only');
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.target);
+  assert.ok(!git(f.consumer,'cat-file','--batch-all-objects','--batch-check=%(objectname)').includes(f.newBlob));
+});
+
+for (const [local,incoming] of [
+  ['local.log','local.log'], ['local.log','local.log/sub.ts'], ['local/data.log','local'],
+]) test('protect ignored local '+local+' from incoming '+incoming, t=>{
+  const f=updateFixture(t);
+  const path='apps/web/src/'+incoming;
+  put(f.consumer,'apps/web/src/'+local,'private file\n');
+  put(f.source,path,'incoming file\n');
+  git(f.source,'add','-f',path);
+  git(f.source,'commit','-m','path collision');
+  git(f.source,'push','origin','main');
+  const result=f.update('','--source-only');
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/本地文件冲突/);
+  assert.ok(!result.calls.includes('offline'));
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.base);
+  assert.equal(readFileSync(join(f.consumer,'apps/web/src/'+local),'utf8'),'private file\n');
+});
+
+test('lost current blobs and skipped trees are repaired offline only from verified content', t=>{
+  const f=fixture(t,true);
+  assert.equal(f.run().status,0);
+  const raw=git(f.consumer,'cat-file','commit','HEAD')+'\n';
+  renameSync(join(f.consumer,'.git/objects'),join(f.dir,'saved-objects'));
+  mkdirSync(join(f.consumer,'.git/objects'));
+  const oid=spawnSync('git',['hash-object','-t','commit','-w','--stdin'],{cwd:f.consumer,input:raw,encoding:'utf8'});
+  assert.equal(oid.stdout.trim(),f.base);
+  renameSync(f.remote,f.remote+'.disconnected');
+  const repair=f.run('--prepare-update');
+  assert.equal(repair.status,0,repair.stderr);
+  assert.match(repair.stdout,/补齐 HEAD 目录树/);
+  assert.match(repair.stdout,/补齐 \d+ 个运行对象/);
+  assert.equal(git(f.consumer,'status','--porcelain'),'');
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.base);
+  assert.equal(git(f.consumer,'cat-file','-p','HEAD:apps/server/migrations/001.sql'),'SELECT 1;');
+  assert.ok(!git(f.consumer,'cat-file','--batch-all-objects','--batch-check=%(objectname)').includes(f.oldBlob));
+});
+
+for (const dirty of ['staged','modified','untracked']) test('preserves '+dirty+' server-side changes before any transfer', t=>{
+  const f=updateFixture(t);
+  const path=dirty==='untracked'?'local-note':'apps/web/src/main.ts';
+  put(f.consumer,path,'local edit\n');
+  if (dirty==='staged') git(f.consumer,'add',path);
+  const before=git(f.consumer,'status','--porcelain');
+  const result=f.update('','--source-only');
+  assert.notEqual(result.status,0);
+  assert.deepEqual(result.calls,[]);
+  assert.equal(git(f.consumer,'status','--porcelain'),before);
+  assert.equal(readFileSync(join(f.consumer,path),'utf8'),'local edit\n');
+});
+
+test('incoming tracked private paths stop before downloading or merging any blobs', t=>{
+  const f=updateFixture(t);
+  put(f.source,'deploy/.env.ecs','do not install');
+  git(f.source,'add','-f','deploy/.env.ecs');
+  git(f.source,'commit','-m','accidentally tracked local configuration');
+  git(f.source,'push','origin','main');
+  const result=f.update('','--source-only');
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/受保护/);
+  assert.deepEqual(result.calls,['refs']);
+  assert.equal(git(f.consumer,'rev-parse','HEAD'),f.base);
 });

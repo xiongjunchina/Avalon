@@ -13,15 +13,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const tool = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
-fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify({tool, args, tag: process.env.IMAGE_TAG}) + '\\n');
+fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify({tool, args, tag: process.env.IMAGE_TAG, protocols: process.env.GIT_ALLOW_PROTOCOL, lazy: process.env.GIT_NO_LAZY_FETCH}) + '\\n');
 if (tool === 'git') {
   if (args[0] === process.env.MOCK_FAIL) process.exit(1);
   if (args[0] === 'status' && process.env.MOCK_FAIL === 'dirty') console.log(' M apps/server/src/index.ts');
-  if (args[0] === 'pull' && process.env.MOCK_FAIL === 'pull') process.exit(1);
   if (args[0] === 'diff') console.log(process.env.MOCK_CHANGED || '');
   if (args[0] === 'symbolic-ref') console.log(process.env.MOCK_BRANCH);
   if (args[0] === 'rev-parse') console.log(args.includes('--short') ? 'abc1234' : args.includes('FETCH_HEAD') ? process.env.MOCK_REMOTE : fs.readFileSync(process.env.MOCK_HEAD_FILE, 'utf8'));
-  if (args[0] === 'merge' || args[0] === 'pull') fs.writeFileSync(process.env.MOCK_HEAD_FILE, process.env.MOCK_REMOTE);
+  if (args[0] === 'merge') fs.writeFileSync(process.env.MOCK_HEAD_FILE, process.env.MOCK_REMOTE);
 }
 if (tool === 'gh') {
   if (process.env.MOCK_FAIL === 'api') process.exit(1);
@@ -70,7 +69,11 @@ const newRevision = '2'.repeat(40);
 const sourceConfigurator = `import json, os, sys
 with open(os.environ['MOCK_LOG'], 'a') as log:
     log.write(json.dumps({'tool': 'source-config', 'args': sys.argv[1:]}) + '\\n')
-sys.exit(1 if os.environ.get('MOCK_FAIL') == 'source-config' else 0)
+failure = os.environ.get('MOCK_FAIL')
+if '--stage-revision' in sys.argv:
+    if failure == 'download': sys.exit(75)
+    if failure == 'rehearsal': sys.exit(1)
+sys.exit(1 if failure == 'source-config' else 0)
 `;
 
 function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', automatic = false, branch = 'main', head = oldRevision, remote = newRevision, deployed, ingress, portal = false, changed = '', activeGames = ['0'], ci } = {}) {
@@ -79,8 +82,9 @@ function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', aut
   mkdirSync(join(dir, 'deploy'));
   mkdirSync(join(dir, 'bin'));
   mkdirSync(join(dir, 'scripts'));
+  copyFileSync(script, join(dir, 'scripts/update-ecs.sh'));
   writeFileSync(join(dir, 'scripts/configure-ecs-source.py'), sourceConfigurator);
-  for (const tool of ['git', 'docker', 'flock', 'sha256sum', 'curl', 'gh']) {
+  for (const tool of ['git', 'docker', 'flock', 'sha256sum', 'curl', 'gh', 'sleep']) {
     writeFileSync(join(dir, 'bin', tool), fakeTool, { mode: 0o700 });
   }
   const envFile = join(dir, 'deploy/.env.ecs');
@@ -103,7 +107,7 @@ function run(t, { origin = 'https://47.112.7.117', failure = '', quote = '', aut
   function execute(overrides = {}) {
     writeFileSync(log, '');
     writeFileSync(log + '.active-count', '0');
-    const result = spawnSync('bash', [script, ...(automatic ? ['--if-changed'] : [])], {
+    const result = spawnSync('bash', [join(dir, 'scripts/update-ecs.sh'), ...(automatic ? ['--if-changed'] : [])], {
       encoding: 'utf8',
       env: { ...process.env, AVALON_CI_REPOSITORY: ci === undefined ? '' : 'team/Avalon', MOCK_CI: JSON.stringify(ci), AVALON_DIR: dir, MOCK_LOG: log, MOCK_FAIL: failure, MOCK_QUOTE: quote, MOCK_BRANCH: branch, MOCK_HEAD_FILE: headFile, MOCK_REMOTE: remote, MOCK_CHANGED: changed, MOCK_ACTIVE_COUNTS: JSON.stringify(activeGames), PATH: `${join(dir, 'bin')}:${process.env.PATH}`, ...overrides },
     });
@@ -124,7 +128,13 @@ for (const [origin, override] of [
     const build = commands.findIndex(c => c.tool === 'docker' && c.args.includes('build'));
     const up = commands.findIndex(c => c.tool === 'docker' && c.args.includes('up'));
     assert.ok(build >= 0 && up > build);
-    assert.deepEqual(commands.find(c => c.tool === 'git' && c.args[0] === 'pull').args, ['pull', '--ipv4', '--ff-only']);
+    assert.ok(!commands.some(c => c.args[0] === 'pull'));
+    const stage = commands.findIndex(c => c.args.includes('--stage-revision'));
+    const merge = commands.findIndex(c => c.args[0] === 'merge');
+    assert.ok(stage > commands.findIndex(c => c.args[0] === 'fetch') && stage < merge && merge < build);
+    assert.equal(commands[stage].args.at(-1), newRevision);
+    assert.equal(commands[merge].protocols, '');
+    assert.equal(commands[merge].lazy, '1');
     for (const command of commands.filter(c => c.tool === 'docker' && !(c.args.includes('config') && !c.args.includes('--quiet')))) {
       assert.ok(command.args.includes(override));
       assert.equal(command.tag, 'abc1234');
@@ -153,10 +163,10 @@ test('scheduled check fast-forwards and records a newly deployed commit', (t) =>
   assert.equal(readFileSync(headFile, 'utf8'), newRevision);
   assert.equal(readFileSync(stateFile, 'utf8').trim(), newRevision);
   assert.equal(statSync(stateFile).mode & 0o777, 0o600);
-  assert.deepEqual(commands.filter(c => c.args[0] === 'fetch').map(c => c.args), [['fetch', '--ipv4', '--no-tags', '--filter=blob:none', 'origin', 'main']]);
+  assert.deepEqual(commands.filter(c => c.args[0] === 'fetch').map(c => c.args), [['fetch', '--ipv4', '--no-tags', '--recurse-submodules=no', '--filter=blob:none', 'origin', 'main']]);
   assert.ok(commands.findIndex(c => c.tool === 'source-config') < commands.findIndex(c => c.args[0] === 'fetch'));
   assert.deepEqual(commands.find(c => c.tool === 'git' && c.args[0] === 'diff').args, ['diff', '--no-renames', '--name-only', oldRevision, newRevision]);
-  assert.ok(commands.some(c => c.args[0] === 'merge' && c.args[1] === '--ff-only' && c.args[2] === newRevision));
+  assert.deepEqual(commands.find(c => c.args[0] === 'merge').args, ['merge','--ff-only','--no-stat','--no-overwrite-ignore',newRevision]);
   assert.ok(!commands.some(c => c.args[0] === 'pull'));
 });
 
@@ -201,7 +211,7 @@ test('scheduled check skips a busy deployment lock without reporting failure', (
   assert.ok(!commands.some(c => c.tool === 'git' || c.tool === 'docker'));
 });
 
-for (const failure of ['lock', 'dirty', 'status', 'source-config', 'pull', 'rev-parse', 'config', 'build']) {
+for (const failure of ['lock', 'dirty', 'status', 'source-config', 'fetch', 'download', 'rehearsal', 'rev-parse', 'config', 'build']) {
   test(`ECS update stops before publication and preserves configuration on ${failure} failure`, (t) => {
     const { envFile, original, result, commands } = run(t, { failure });
     assert.notEqual(result.status, 0);
@@ -210,6 +220,10 @@ for (const failure of ['lock', 'dirty', 'status', 'source-config', 'pull', 'rev-
     if (failure !== 'build') assert.ok(!commands.some(c => c.tool === 'docker' && c.args.includes('build')));
     if (['config', 'build'].includes(failure)) assert.equal(result.stderr.match(/发布未完成/g)?.length, 1);
     if (failure === 'source-config') assert.ok(!commands.some(c => c.tool === 'git' && ['fetch', 'pull'].includes(c.args[0])));
+    if (['fetch','download','rehearsal'].includes(failure)) {
+      assert.equal(commands.filter(c => c.tool === 'sleep').length, failure === 'rehearsal' ? 0 : 2);
+      assert.ok(!commands.some(c => c.tool === 'docker' || c.args[0] === 'merge'));
+    }
   });
 }
 
