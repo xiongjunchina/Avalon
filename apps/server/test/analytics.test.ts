@@ -234,3 +234,47 @@ test('failed parallel requests share a single read-only snapshot and always roll
   assert.equal(statements.filter((s) => s.startsWith('DECLARE')).length, 1);
   assert.deepEqual(statements.slice(-2), ['ROLLBACK', 'release']);
 });
+
+test('sort and sample selection run before top 50 for players, deal statistics and leaders', () => {
+  const games = Array.from({ length: 55 }, (_, i) => {
+    const id = 'leader' + String(i).padStart(2, '0');
+    return fact(i, {
+      members: [id, 'b', 'c', 'd', 'e'],
+      roles: { [id]: 'merlin', b: 'loyal', c: 'percival', d: 'assassin', e: 'morgana' },
+      rounds: [
+        { ...proposal(1, true, i === 54), captainId: id },
+        ...(i === 54 ? [] : [{ ...proposal(2, false), captainId: id }]),
+      ],
+    });
+  });
+  const run = (board: string, sort: string, dir = 'desc', min = 0) => {
+    const a = new Analysis(range);
+    games.forEach((g) => a.add(g));
+    return a.finish([], [], parseRange({ board, sort, dir, min }, now).ranking);
+  };
+  const ordinary = analyze(games);
+  assert.ok(!ordinary.leaders.some((l) => l.id === 'leader54'));
+  assert.equal(run('leaders', 'successRate').leaders[0].id, 'leader54');
+  assert.equal(run('leaders', 'successRate', 'desc', 3).leaders.length, 0);
+  assert.equal(run('volume', 'latest').ranks.volume.includes('leader54'), true);
+  assert.equal(run('volume', 'games', 'asc').topSeats, ordinary.topSeats);
+  assert.equal(run('deal', 'blueShare', 'asc').ranks.volume[0], 'd');
+  assert.equal(run('wins', 'losses', 'asc', 3).ranks.wins.length, 4);
+  assert.equal(run('wins', 'rate', 'asc').ranks.wins[0], 'd');
+  assert.equal(run('blue', 'redRate', 'desc', 5).ranks.blue.length, 0);
+  assert.equal(run('volume', 'days', 'desc', 5).ranks.volume.length, 4);
+});
+test('sorting validates field and sample against the selected board', () => {
+  for (const query of [
+    { sort: 'days', dir: 'asc' },
+    { board: 'leaders', sort: 'days', dir: 'asc' },
+    { board: 'pairs', sort: 'constructor', dir: 'asc' },
+    { board: 'volume', min: 4 },
+    { min: 5 },
+    { board: 'red', dir: 'desc' },
+    { board: 'deal', sort: 'games' },
+    { board: 'pairs', sort: 'games', dir: 'down' },
+  ]) {
+    assert.throws(() => parseRange(query, now));
+  }
+});

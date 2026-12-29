@@ -1,5 +1,6 @@
+import { measure } from '../../../packages/contracts/src/admin-order';
 import { Fragment, useState } from 'react';
-import { Head, Seg, Table, Track, Trends, pct, num, colors, sum, type Report } from './AnalyticsUI';
+import { Head, Seg, MetricTable, cell, Track, Trends, pct, num, colors, sum, type Report } from './AnalyticsUI';
 function Heat({ heat }: { heat: number[][] }) {
   const [detail, setDetail] = useState(0),
     [cell, select] = useState('');
@@ -136,12 +137,15 @@ export function Growth({ report }: { report: Report }) {
           </div>
           <div className="section-gap">
             <h3 className="offset">新增同桌组合</h3>
-            <Table
+            <MetricTable
               heads={['所在周 · 周一', '新增组合']}
               rows={c.weekly
                 .slice()
                 .reverse()
-                .map((w) => [w.day, num(byWeek.get(w.day) || 0) + ' 对'])}
+                .map((w) => {
+                  const n = byWeek.get(w.day) ?? 0;
+                  return [cell(w.day, measure(Date.parse(w.day))), cell(num(n) + ' 对', measure(n))];
+                })}
             />
           </div>
           <p className="status-msg">按所选局型首次同桌完赛时间统计，同一对玩家只计一次。</p>

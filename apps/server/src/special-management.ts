@@ -97,14 +97,15 @@ export class SpecialManagement {
       WHERE holder.state<>'assigned' OR a.id IS NOT NULL ORDER BY holder.code`))
       .rows.map(r=>({...r,assignedAt:r.assignedAt?.toISOString()??null})));
   }
-  async allocationHistory(cursorValue?:string,limit=20):Promise<PlayerCodeHistoryPage> {
+  async allocationHistory(cursorValue?:string,limit=20,direction:'asc'|'desc'='desc'):Promise<PlayerCodeHistoryPage> {
     const cursor=readCursor(cursorValue);
+    const asc=direction==='asc';
     return this.store.tx(async c=>{
       const rows=(await c.query(`SELECT a.id,a.user_id,a.old_code,a.new_code,a.retained,a.reservation_note,a.created_at,a.reclaimed_at,a.is_reclaim,u.nickname,
         to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
         FROM player_code_audit a LEFT JOIN users u ON u.id=a.user_id
-        WHERE ($1::timestamptz IS NULL OR (a.created_at,a.id)<($1::timestamptz,$2::uuid))
-        ORDER BY a.created_at DESC,a.id DESC LIMIT $3`,[cursor?.at??null,cursor?.id??null,limit+1])).rows;
+        WHERE ($1::timestamptz IS NULL OR (a.created_at,a.id)${asc?'>':'<'}($1::timestamptz,$2::uuid))
+        ORDER BY ${asc?'a.created_at ASC,a.id ASC':'a.created_at DESC,a.id DESC'} LIMIT $3`,[cursor?.at??null,cursor?.id??null,limit+1])).rows;
       const page=rows.slice(0,limit),last=page.at(-1);
       return {history:page.map(r=>({id:r.id,userId:r.user_id,nickname:r.nickname,oldCode:r.old_code,newCode:r.new_code,
         retained:r.retained,note:r.reservation_note,createdAt:r.created_at.toISOString(),

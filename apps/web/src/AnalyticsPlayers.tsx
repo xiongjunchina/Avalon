@@ -1,4 +1,6 @@
-import { useState, useRef, useMemo } from 'react';
+import { boardFields, type Board } from '../../../packages/contracts/src/admin-order';
+import { useBoard, type RankingView } from './AnalyticsOrder';
+import { useState, useRef } from 'react';
 import type { PlayerSummary, Ranking } from '../../../packages/contracts/src/admin-analytics';
 import { PlayerAvatar } from './Heraldry';
 import {
@@ -11,7 +13,6 @@ import {
   clock,
   pct,
   ratio,
-  recordOf,
   vs,
   roleLabel,
   modeLabel,
@@ -20,21 +21,23 @@ import {
 
 const labels = ['胜率榜', '场次榜', '分阵营表现', '近期状态', '搭档与对手', '角色特长'];
 const cols = [
-  ['完赛', '胜 / 负', '胜率', '近 10 局'],
+  ['完赛', '胜场', '负场', '胜率', '近 10 局胜率'],
   ['完赛', '活跃天数', '最近完赛', '胜率'],
-  ['蓝方胜 / 局', '蓝方胜率', '红方胜 / 局', '红方胜率'],
-  ['近十局', '此前十局', '胜率变化', '当前连胜', '最长连胜'],
-  ['共同胜 / 局', '共同胜率', '交锋局数', '交锋胜 / 负'],
-  ['代表角色', '角色胜 / 局', '个人胜率', '同期基准', '差值'],
+  ['蓝方胜场', '蓝方局数', '蓝方胜率', '红方胜场', '红方局数', '红方胜率'],
+  ['近十局胜率', '此前十局胜率', '胜率变化', '当前连胜', '最长连胜'],
+  ['同桌局数', '共同胜场', '同阵营局数', '共同胜率', '交锋局数', '交锋胜场', '交锋负场', '交锋胜率'],
+  ['代表角色', '角色胜场', '角色局数', '个人胜率', '同期基准', '差值'],
 ];
 const hints = [
-  '所选范围内完赛满 5 局上榜。近 10 局从左到右由早到晚，绿色为胜，灰色为负。',
-  '按完赛场次降序排列，活跃天数按北京时间去重。',
-  '仅所选阵营满 5 局上榜，另一阵营按实际局数显示。',
-  '按当前连胜排序，完赛满 20 局才比较前后两个十局的胜率。',
-  '按两人同桌局数排序。共同胜率只看同阵营，交锋胜负从左侧玩家视角统计。',
-  '按个人胜率与基准之差排序，代表角色至少 5 局。基准按同模式、同人数、同角色的全服胜率加权。',
+  '有效完赛至少 5 局。近 10 局从左到右由早到晚，绿色为胜，灰色为负。',
+  '活跃天数按北京时间去重。',
+  '所选阵营至少 5 局，另一阵营按实际局数显示。',
+  '完赛满 20 局才比较前后两个十局的胜率。',
+  '默认按同桌局数排序。共同胜率仅计同阵营，交锋胜负及胜率从左侧玩家视角统计。',
+  '代表角色至少 5 局。基准按同模式、同人数、同角色的全服胜率加权。',
 ];
+const boardName = (i: number, team: number): Board =>
+  (['wins', 'volume', team ? 'red' : 'blue', 'streak', 'pairs', 'specialty'] as const)[i];
 const recent = (p: PlayerSummary) => ({ n: p.recent.length, wins: p.recent.filter((m) => m.won).length });
 function Marks({ p }: { p: PlayerSummary }) {
   const games = p.recent.slice().reverse();
@@ -61,9 +64,11 @@ function columns(p: PlayerSummary, i: number) {
       return [s.n, p.days + ' 天', clock(p.recent[0].at).slice(5), win];
     case 2:
       return [
-        recordOf(p.blue),
+        p.blue.wins,
+        p.blue.n,
         <b className="blue">{ratio(p.blue)}</b>,
-        recordOf(p.red),
+        p.red.wins,
+        p.red.n,
         <b className="red">{ratio(p.red)}</b>,
       ];
     case 3:
@@ -75,32 +80,44 @@ function columns(p: PlayerSummary, i: number) {
         p.best,
       ];
     case 5:
-      return [roleLabel(a.role), recordOf(a), ratio(a), pct(a.baseline), <Change by={a.wins / a.n - a.baseline} />];
+      return [roleLabel(a.role), a.wins, a.n, ratio(a), pct(a.baseline), <Change by={a.wins / a.n - a.baseline} />];
     default:
-      return [s.n, vs(s), win, <Marks p={p} />];
+      return [
+        s.n,
+        s.wins,
+        s.n - s.wins,
+        win,
+        <span className="rate">
+          {ratio(r)}
+          <Marks p={p} />
+        </span>,
+      ];
   }
 }
-type Props = { report: Report; choose: (id: string) => void };
+
 function board(report: Report, index: number, team: number, limit: number) {
   const key: Ranking = (['wins', 'volume', team ? 'red' : 'blue', 'streak', 'volume', 'specialty'] as const)[index];
   return index === 4 ? report.pairs.slice(0, limit).map((p) => p.a) : report.ranks[key].slice(0, limit);
 }
-export function RankTable({
-  report,
-  choose,
-  index = 0,
-  team = 0,
-  limit = 5,
-  selected,
-}: Props & { index?: number; team?: number; limit?: number; selected?: string }) {
-  const ids = board(report, index, team, limit);
-  const people = new Map(report.people.map((p) => [p.id, p]));
-  const players = new Map(report.players.map((p) => [p.id, p]));
-  const name = (id: string) => <Identity person={people.get(id)} onPick={() => choose(id)} />;
+type RankProps = {
+  source: ReturnType<typeof useBoard>;
+  choose: (id: string, pair?: string) => void;
+  index?: number;
+  team?: number;
+  limit?: number;
+  chosen?: number;
+};
+export function RankTable({ source, choose, index = 0, team = 0, limit = 5, chosen }: RankProps) {
+  const report = source.data;
+  const ids = report ? board(report, index, team, limit) : [];
+  const people = new Map((report?.people ?? []).map((p) => [p.id, p]));
+  const players = new Map((report?.players ?? []).map((p) => [p.id, p]));
+  const pairKey = (i: number) => (index === 4 ? report!.pairs[i].a + ':' + report!.pairs[i].b : undefined);
   const rows = ids.map((id, i) => {
+    const name = (person: string) => <Identity person={people.get(person)} onPick={() => choose(person, pairKey(i))} />;
     const ribbon = <span className={'ribbon ' + (i < 3 ? 'top r' + (i + 1) : '')}>{i + 1}</span>;
     if (index === 4) {
-      const { b, together, opposed } = report.pairs[i];
+      const { b, together, opposed } = report!.pairs[i];
       return [
         ribbon,
         <div className="id">
@@ -108,10 +125,14 @@ export function RankTable({
           <small>与</small>
           {name(b)}
         </div>,
-        recordOf(together),
+        together.n + opposed.n,
+        together.wins,
+        together.n,
         ratio(together),
         opposed.n,
-        vs(opposed),
+        opposed.wins,
+        opposed.n - opposed.wins,
+        ratio(opposed),
       ];
     }
     return [ribbon, name(id), ...columns(players.get(id)!, index)];
@@ -121,10 +142,18 @@ export function RankTable({
       people
       heads={['排名', index === 4 ? '玩家组合' : '玩家', ...cols[index]]}
       rows={rows}
-      hidden={index === 0 ? [3] : []}
-      chosen={ids.indexOf(selected ?? '')}
-      onPick={(i) => choose(ids[i])}
-      empty={[0, 2, 5].includes(index) ? '暂无满足 5 局门槛的玩家，试试扩大日期范围' : '暂无符合条件的记录'}
+      fields={['', '', ...(index === 5 ? [''] : []), ...boardFields[boardName(index, team)]]}
+      ordering={source.state}
+      chosen={chosen}
+      onPick={(i) => choose(ids[i], pairKey(i))}
+      empty={
+        source.empty ??
+        (source.min
+          ? '暂无满足样本量的记录，试试降低门槛'
+          : [0, 2, 5].includes(index)
+            ? '暂无满足 5 局门槛的玩家，试试扩大日期范围'
+            : '暂无符合条件的记录')
+      }
     />
   );
 }
@@ -226,24 +255,56 @@ function Profile({ report, p, replay }: { report: Report; p: PlayerSummary; repl
   );
 }
 const shortGame = (at: number) => clock(at).slice(5, 10);
-export function Players({
-  report,
+type PlayerProps = { report: Report; initial?: RankingView; replay: (id: string) => void };
+export function Players({ report, initial, replay }: PlayerProps) {
+  const [index, setIndex] = useState(0);
+  const [team, setTeam] = useState(0);
+  const [limit, setLimit] = useState(10);
+  const [opening, setOpening] = useState(initial);
+  return (
+    <PlayerBoard
+      key={index + ':' + team}
+      {...{ index, team, limit, report, replay, setLimit, setTeam }}
+      initial={opening}
+      setIndex={(i) => {
+        if (i !== index) setOpening(undefined);
+        setIndex(i);
+      }}
+    />
+  );
+}
+function PlayerBoard({
+  index,
+  team,
+  limit,
   initial,
+  report,
   replay,
-}: {
-  report: Report;
-  initial?: string;
-  replay: (id: string) => void;
+  setIndex,
+  setTeam,
+  setLimit,
+}: PlayerProps & {
+  index: number;
+  team: number;
+  limit: number;
+  setIndex: (n: number) => void;
+  setTeam: (n: number) => void;
+  setLimit: (n: number) => void;
 }) {
-  const [index, setIndex] = useState(0),
-    [team, setTeam] = useState(0),
-    [limit, setLimit] = useState(10),
-    [selected, setSelected] = useState(initial);
+  const [selection, setSelection] = useState<{ id: string; pair?: string } | undefined>(
+    initial?.id ? { id: initial.id } : undefined,
+  );
   const panel = useRef<HTMLElement>(null);
-  const ids = useMemo(() => board(report, index, team, limit), [report, index, team, limit]);
-  const active = report.players.find((p) => p.id === (selected ?? ids[0]));
-  const choose = (id: string) => {
-    setSelected(id);
+  const source = useBoard(report, boardName(index, team), initial);
+  const data = source.data;
+  const ids = data ? board(data, index, team, limit) : [];
+  const selectedRow =
+    index === 4
+      ? (data?.pairs.slice(0, limit).findIndex((p) => p.a + ':' + p.b === selection?.pair) ?? -1)
+      : ids.indexOf(selection?.id ?? '');
+  const active = data?.players.find((p) => p.id === (selectedRow >= 0 ? selection?.id : ids[0]));
+  const choose = (id: string, pair?: string) => {
+    setSelection({ id, pair });
     if (window.matchMedia('(max-width:1000px)').matches) panel.current?.scrollIntoView({ block: 'start' });
   };
   return (
@@ -255,7 +316,7 @@ export function Players({
             selected={index}
             onPick={(v) => {
               setIndex(v);
-              setSelected(undefined);
+              setSelection(undefined);
             }}
           />
           <select
@@ -263,7 +324,7 @@ export function Players({
             value={limit}
             onChange={(e) => {
               setLimit(+e.target.value);
-              setSelected(undefined);
+              setSelection(undefined);
             }}
           >
             {[10, 20, 50].map((n) => (
@@ -280,18 +341,19 @@ export function Players({
               selected={team}
               onPick={(v) => {
                 setTeam(v);
-                setSelected(undefined);
+                setSelection(undefined);
               }}
             />
           </div>
         )}
-        <RankTable {...{ index, team, limit, report, choose }} selected={active?.id} />
+        {source.control}
+        <RankTable {...{ index, team, limit, choose, source }} chosen={Math.max(selectedRow, 0)} />
         <p className="status-msg">{hints[index]}</p>
       </section>
       <section ref={panel} className="pane ac-profile">
         <Head title="玩家详情">{active && <small>活跃 {active.days} 天</small>}</Head>
         {active ? (
-          <Profile p={active} report={report} replay={replay} />
+          <Profile p={active} report={data!} replay={replay} />
         ) : (
           <div className="ac-empty">选择上榜玩家查看详情</div>
         )}

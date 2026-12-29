@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { BoardSource, useBoard, type RankingView } from './AnalyticsOrder';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import type { AdminApi } from './SpecialAdmin';
 import { AdminIcon, type AdminIconName } from './AdminIcon';
 import { Head, Stats, Trends, Teams, Mission, Track, ratio, num, short, clock, type Report } from './AnalyticsUI';
@@ -22,9 +23,11 @@ const ranges = [
 type Props = { request: AdminApi; refreshToken: number; replay: (id: string) => void };
 type Range = { period: string; from: string; to: string };
 const dates = (period: string): Range => ({ period, from: period === 'all' ? '' : day(+period - 1), to: day() });
-function Overview({ report, go }: { report: Report; go: (index: number, id?: string) => void }) {
+function Overview({ report, go }: { report: Report; go: (index: number, view?: RankingView) => void }) {
+  const wins = useBoard(report, 'wins');
+  const view = { min: wins.min, order: wins.state.order };
   const link = (i: number, label: string) => (
-    <button className="link" onClick={() => go(i)}>
+    <button className="link" onClick={() => go(i, i === 1 ? view : undefined)}>
       {label}
       <AdminIcon name="arrow" size={12} />
     </button>
@@ -33,13 +36,14 @@ function Overview({ report, go }: { report: Report; go: (index: number, id?: str
     <>
       <Stats report={report} />
       <div className="split">
-        <Trends report={report} />
+        <Trends report={report} detail />
         <Teams report={report}>{link(2, '阵营详情')}</Teams>
       </div>
       <div className="split">
         <section className="pane">
           <Head title="玩家胜率榜">{link(1, '全部榜单')}</Head>
-          <RankTable report={report} choose={(id) => go(1, id)} />
+          {wins.control}
+          <RankTable source={wins} choose={(id) => go(1, { ...view, id })} />
         </section>
         <section className="pane">
           <Head title="五难通过率">{link(3, '玩法复盘')}</Head>
@@ -73,7 +77,7 @@ function Coverage({ report: { incomplete: i } }: { report: Report }) {
 }
 export function AdminAnalytics({ request, refreshToken, replay }: Props) {
   const [tab, setTab] = useState(0),
-    [initial, select] = useState<string>();
+    [initial, select] = useState<RankingView>();
   const [range, setRange] = useState(() => dates('30')),
     [draft, setDraft] = useState<Range>();
   const [mode, setMode] = useState(''),
@@ -88,13 +92,29 @@ export function AdminAnalytics({ request, refreshToken, replay }: Props) {
   if (mode) params.set('mode', mode);
   if (size) params.set('size', size);
   const query = '/analytics?' + params.toString();
+  // The server permits one analytics snapshot at a time. Skip superseded
+  // requests before starting another read, including during rapid header taps.
+  const queue = useRef(Promise.resolve());
+  const load = useCallback(
+    (params: string, current: () => boolean) => {
+      const task = queue.current.then(() =>
+        current() ? request<Report>(query + (params ? '&' + params : '')) : undefined,
+      );
+      queue.current = task.then(
+        () => {},
+        () => {},
+      );
+      return task;
+    },
+    [request, query, refreshToken],
+  );
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
     setError('');
     setResult(undefined);
     select(undefined);
-    request<Report>(query)
+    load('', () => !cancelled)
       .then((data) => {
         if (!cancelled) setResult(data);
       })
@@ -114,11 +134,11 @@ export function AdminAnalytics({ request, refreshToken, replay }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [query, request, refreshToken, retry]);
-  function go(i: number, id?: string) {
+  }, [load, retry]);
+  function go(i: number, view?: RankingView) {
     setTab(i);
-    select(id);
-    if (id || tab !== i) document.querySelector('#xiyou-ac')?.scrollIntoView({ block: 'start' });
+    select(view);
+    if (view || tab !== i) document.querySelector('#xiyou-ac')?.scrollIntoView({ block: 'start' });
   }
   const label = from ? short(from) + ' – ' + short(to) : '';
   return (
@@ -216,33 +236,35 @@ export function AdminAnalytics({ request, refreshToken, replay }: Props) {
               </button>
             ))}
           </div>
-          <div id="ac-view" aria-busy={busy}>
-            {busy ? (
-              <div className="pane" role="status">
-                正在统计对局…
-              </div>
-            ) : error ? (
-              <div className="pane" role="alert">
-                {error}
-                <div className="seg mt">
-                  <button onClick={() => setRetry((v) => v + 1)}>重试</button>
+          <BoardSource.Provider value={load}>
+            <div id="ac-view" aria-busy={busy}>
+              {busy ? (
+                <div className="pane" role="status">
+                  正在统计对局…
                 </div>
-              </div>
-            ) : (
-              result &&
-              (tab === 0 ? (
-                <Overview report={result} go={go} />
-              ) : tab === 1 ? (
-                <Players initial={initial} report={result} replay={replay} />
-              ) : tab === 2 ? (
-                <Balance report={result} />
-              ) : tab === 3 ? (
-                <Play report={result} />
+              ) : error ? (
+                <div className="pane" role="alert">
+                  {error}
+                  <div className="seg mt">
+                    <button onClick={() => setRetry((v) => v + 1)}>重试</button>
+                  </div>
+                </div>
               ) : (
-                <Growth report={result} />
-              ))
-            )}
-          </div>
+                result &&
+                (tab === 0 ? (
+                  <Overview report={result} go={go} />
+                ) : tab === 1 ? (
+                  <Players initial={initial} report={result} replay={replay} />
+                ) : tab === 2 ? (
+                  <Balance report={result} />
+                ) : tab === 3 ? (
+                  <Play report={result} />
+                ) : (
+                  <Growth report={result} />
+                ))
+              )}
+            </div>
+          </BoardSource.Provider>
           {result && (
             <>
               <Coverage report={result} />

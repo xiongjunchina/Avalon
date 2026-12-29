@@ -7,7 +7,6 @@ import type {
   AdminOverview,
   AdminRoomFilter,
   AdminRoomPage,
-  AdminUserSummary,
   RedemptionCodeItem,
   Replay,
   SystemAnnouncement,
@@ -16,6 +15,15 @@ import { teamOf } from '@avalon/game-core';
 import { brawlHistorySelfFields } from './replay-brawl.js';
 import { replayDetails } from './accounts.js';
 import { DomainError, PostgresStore } from './store.js';
+
+import type { Order } from '../../../packages/contracts/src/admin-order.js';
+import { classicCamps,brawlCamps } from './analytics-query.js';
+
+function orderBy(order: Order|undefined, expressions:Record<string,string>, fallback:string, tie:string) {
+  if(!order)return fallback;
+  if(!Object.hasOwn(expressions,order.sort))throw new DomainError('INVALID_INPUT',400);
+  return expressions[order.sort] + (order.dir==='asc'?' ASC':' DESC') + ' NULLS LAST, ' + tie;
+}
 
 // A passphrase is independent of participation. Include both new and password-protected
 // accounts, but never users with game history or a current room responsibility.
@@ -129,44 +137,62 @@ export class AdminService {
     }
   }
 
-  async searchUsers(query?: string, limit = 50, offset = 0): Promise<{ users: AdminUserSummary[]; total: number }> {
+  async searchUsers(query?: string, limit = 50, offset = 0,order?:Order,min=0) {
     const client = await this.pool.connect();
     try {
       const q = (query || '').trim();
-      let where = '';
-      const params: any[] = [];
+      const ordering = orderBy(order, {
+        registered: 'u.created_at', games: 'u.games_count', friends: 'u.friends_count', vip: 'u.vip_until',
+        last: 'u.latest', rate: 'u.wins::numeric / nullif(u.valid,0)',
+      }, (q ? '(u.player_code=$1) DESC NULLS LAST, ' : '') + 'u.created_at DESC,u.id',
+      order?.sort === 'rate' ? 'u.valid DESC,u.id' : 'u.id');
 
-      if (q) {
-        params.push(`%${q}%`, q);
-        where = `WHERE u.nickname ILIKE $1 OR u.player_code = $2 OR u.id::text = $2`;
-      }
-
-      const countSql = `SELECT count(*) FROM users u ${where}`;
-      const countRes = await client.query<{ count: string }>(countSql, params.slice(0, q ? 2 : 0));
-      const total = Number(countRes.rows[0]?.count || 0);
-
-      const dataParams = [...params, limit, offset];
-      const limitIdx = params.length + 1;
-      const offsetIdx = params.length + 2;
-
-      const dataSql = `
-        SELECT u.id, u.nickname, u.player_code, u.avatar, u.avatar_url, u.created_at, u.must_change_passphrase,
-               COALESCE(m.is_banned, false) as is_banned,
-               m.banned_reason,
-               m.vip_until,
-               (SELECT count(*) FROM game_participants gp WHERE gp.user_id = u.id) as games_count,
-               (SELECT count(*) FROM friends f WHERE (f.user_id = u.id OR f.friend_id = u.id) AND f.status = 'accepted') as friends_count
-        FROM users u
-        LEFT JOIN user_memberships m ON m.user_id = u.id
-        ${where}
-        ORDER BY ${q ? '(u.player_code = $2) DESC NULLS LAST,' : ''} u.created_at DESC
-        LIMIT $${limitIdx} OFFSET $${offsetIdx}
-      `;
-
-      const res = await client.query<any>(dataSql, dataParams);
-
+      // Only aggregate the returned page unless the chosen metric requires all
+      // matching users. Keep participation counts distinct from valid finishes.
+      const needsStats = min > 0 || ['games','rate','last'].includes(order?.sort ?? '');
+      const needsFriends = order?.sort === 'friends';
+      const friends = `(SELECT count(*) FROM friends f
+        WHERE (f.user_id=u.id OR f.friend_id=u.id) AND f.status='accepted') AS friends_count`;
+      const stats = `
+        CROSS JOIN LATERAL (
+          SELECT count(*) AS games_count,max(ended_at) AS latest,
+            count(*) FILTER(WHERE camp IS NOT NULL AND winner IN ('blue','red')) AS valid,
+            count(*) FILTER(WHERE camp=winner) AS wins
+          FROM (
+            SELECT g.ended_at,CASE WHEN g.state->>'phase'='finished' AND g.ended_at IS NOT NULL
+              THEN g.state#>>'{result,winner}' END AS winner,
+              CASE WHEN g.state#>>'{settings,brawlModeEnabled}'='true' OR jsonb_typeof(g.state->'brawlRoles')='object'
+                OR g.ruleset_version LIKE 'brawl-%' THEN $5::jsonb ->> (g.state->'brawlRoles'->>u.id::text)
+                ELSE $4::jsonb ->> (g.state->'roles'->>u.id::text) END AS camp
+            FROM game_participants gp JOIN games g ON g.id=gp.game_id WHERE gp.user_id=u.id
+          ) history
+        ) stats`;
+      const res = await client.query(`
+        WITH matched AS MATERIALIZED (
+          SELECT u.id,u.player_code,u.created_at,m.vip_until
+            ${needsStats ? ',stats.*' : ''}
+            ${needsFriends ? ',' + friends : ''}
+          FROM users u LEFT JOIN user_memberships m ON m.user_id=u.id
+          ${needsStats ? stats : ''}
+          WHERE ($1::text='' OR u.nickname ILIKE '%'||$1||'%' OR u.player_code=$1 OR u.id::text=$1)
+          ${needsStats ? 'AND stats.valid >= $6' : ''}
+        ), page AS (
+          SELECT * FROM matched u ORDER BY ${ordering} LIMIT $2 OFFSET $3
+        )
+        SELECT totals.total,u.*,profile.nickname,profile.avatar,profile.avatar_url,profile.must_change_passphrase,
+          m.is_banned,m.banned_reason
+          ${needsStats ? '' : ',stats.*'}
+          ${needsFriends ? '' : ',' + friends}
+        FROM (SELECT count(*) AS total FROM matched) totals
+        LEFT JOIN page u ON true
+        LEFT JOIN users profile ON profile.id=u.id
+        LEFT JOIN user_memberships m ON m.user_id=u.id
+        ${needsStats ? '' : stats}
+        ORDER BY ${ordering}
+      `, [q,limit,offset,classicCamps,brawlCamps,...(needsStats ? [min] : [])]);
+      const total = Number(res.rows[0].total);
       const now = Date.now();
-      const users: AdminUserSummary[] = res.rows.map(r => {
+      const users = res.rows.filter(r => r.id).map(r => {
         const vipUntil = r.vip_until ? new Date(r.vip_until).toISOString() : null;
         const isVip = Boolean(r.vip_until && new Date(r.vip_until).getTime() > now);
         return {
@@ -180,6 +206,7 @@ export class AdminService {
           vipUntil,
           isVip,
           gamesCount: Number(r.games_count || 0),
+          completedCount:Number(r.valid),wins:Number(r.wins),lastGameAt:r.latest?.toISOString()??null,
           friendsCount: Number(r.friends_count || 0),
           createdAt: new Date(r.created_at).toISOString(),
           mustChangePassphrase:Boolean(r.must_change_passphrase),
@@ -404,26 +431,30 @@ export class AdminService {
     }
   }
 
-  async getRooms(filter: AdminRoomFilter, limit: number, offset: number): Promise<AdminRoomPage> {
+  async getRooms(filter: AdminRoomFilter, limit: number, offset: number, sort?:Order): Promise<AdminRoomPage> {
     const condition = {
       active: 'r.offline_since IS NULL',
       pending: 'r.recycle_at IS NOT NULL',
       playing: "r.phase = 'playing'",
     }[filter];
-    const order = filter === 'pending' ? 'r.recycle_at,r.id' : 'r.created_at DESC,r.id DESC';
+    const order=orderBy(sort,{created:'r.created_at',online:'seats.online',members:'seats.members',
+      capacity:"coalesce((r.settings->>'playerCount')::int,6)",offline:'r.offline_since',recycle:'r.recycle_at'},
+      filter==='pending'?'r.recycle_at,r.id':'r.created_at DESC,r.id DESC','r.id');
+    const needsSeats = sort?.sort === 'online' || sort?.sort === 'members';
+    const page = 'LIMIT $1 OFFSET $2';
     const {rows} = await this.pool.query(`
-      SELECT r.*, u.nickname AS host_nickname, seats.members, seats.online
+      SELECT r.*,u.nickname AS host_nickname,seats.members,seats.online
       FROM (
         SELECT r.id,r.code,r.host_id,r.phase,r.settings,r.created_at,r.offline_since,r.recycle_at
         FROM rooms r WHERE r.phase<>'closed' AND ${condition}
-        ORDER BY ${order} LIMIT $1 OFFSET $2
+        ${needsSeats ? '' : 'ORDER BY ' + order + ' ' + page}
       ) r
       JOIN users u ON u.id=r.host_id
       CROSS JOIN LATERAL (
         SELECT count(*)::int AS members, count(connection_id)::int AS online
         FROM room_members WHERE room_id=r.id
       ) seats
-      ORDER BY ${order}`,[limit+1,offset]);
+      ORDER BY ${order} ${needsSeats ? page : ''}`,[limit+1,offset]);
     return {
       hasMore: rows.length > limit,
       serverTime: new Date(this.store.now()).toISOString(),
@@ -436,7 +467,7 @@ export class AdminService {
     };
   }
 
-  async getGameHistory(limit = 20, offset = 0): Promise<AdminGameSummary[]> {
+  async getGameHistory(limit = 20, offset = 0, order?:Order): Promise<AdminGameSummary[]> {
     const client = await this.pool.connect();
     try {
       const res = await client.query<any>(`
@@ -446,7 +477,8 @@ export class AdminService {
         FROM games g
         JOIN rooms r ON r.id = g.room_id
         WHERE g.ended_at IS NOT NULL
-        ORDER BY g.ended_at DESC, g.id DESC
+        ORDER BY ${orderBy(order,{started:'g.created_at',ended:'g.ended_at',duration:'g.ended_at-g.created_at',players:'player_count'},
+          'g.ended_at DESC,g.id DESC','g.id')}
         LIMIT $1 OFFSET $2
       `, [limit, offset]);
 
@@ -533,7 +565,7 @@ export class AdminService {
     }
   }
 
-  async listRedemptionCodes(limit = 50): Promise<RedemptionCodeItem[]> {
+  async listRedemptionCodes(limit = 50,offset=0,order?:Order): Promise<RedemptionCodeItem[]> {
     const client = await this.pool.connect();
     try {
       const res = await client.query<any>(`
@@ -541,9 +573,9 @@ export class AdminService {
                u.nickname as redeemer_nickname
         FROM redemption_codes rc
         LEFT JOIN users u ON u.id = rc.redeemed_by
-        ORDER BY rc.created_at DESC
-        LIMIT $1
-      `, [limit]);
+        ORDER BY ${orderBy(order,{days:'rc.days',redeemed:'rc.redeemed_at',created:'rc.created_at'},'rc.created_at DESC,rc.code','rc.code')}
+        LIMIT $1 OFFSET $2
+      `, [limit,offset]);
 
       return res.rows.map((r: any) => ({
         code: r.code,

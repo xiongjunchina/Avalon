@@ -1,3 +1,6 @@
+import { useBoard } from '../src/AnalyticsOrder';
+import { cycle, orderParams } from '../src/AdminOrder';
+import { compare, fraction } from '../../../packages/contracts/src/admin-order';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -61,10 +64,14 @@ test('no observations are not zero rates, isolated panels render without invente
   assert.match(sections[3], /未到达/);
   assert.match(sections[4], /仅含已满观察期/);
 });
+function FixtureTable({ report, index }: { report: ReturnType<typeof fixture>; index: number }) {
+  const source = useBoard(report, (['wins', 'volume', 'blue', 'streak', 'pairs', 'specialty'] as const)[index]);
+  return createElement('section', null, source.control, createElement(RankTable, { source, index, choose: () => {} }));
+}
 test('six player views escape names and expose no untrusted markup, including the role and pair tables', () => {
   const report = fixture(5);
   for (let i = 0; i < 6; i++) {
-    const html = render(createElement(RankTable, { report, index: i, choose: () => {} }));
+    const html = render(createElement(FixtureTable, { report, index: i }));
     assert.match(html, /&lt;img src=x&gt;/);
     assert.doesNotMatch(html, /<img src=x>/);
   }
@@ -81,4 +88,40 @@ test('team counts, assassination rates, timing and follow-up denominators reflec
   assert.match(render(createElement(Balance, { report })), /刺杀翻盘率为 20.0%/);
   assert.match(render(createElement(Play, { report })), /16.7 分钟/);
   assert.match(render(createElement(Growth, { report })), /0.0%/);
+});
+
+test('headers cycle and restore default filters, raw ratios and nulls sort consistently', () => {
+  const down = cycle(undefined, 'wins'),
+    up = cycle(down, 'wins');
+  assert.deepEqual(down, { sort: 'wins', dir: 'desc' });
+  assert.deepEqual(up, { sort: 'wins', dir: 'asc' });
+  assert.equal(cycle(up, 'wins'), undefined);
+  assert.equal(orderParams(cycle(up, 'rate'), 5), 'sort=rate&dir=desc&min=5');
+  assert.equal(orderParams(undefined, 0), '');
+  assert.ok(compare(fraction(1001, 2001), fraction(1, 2), 'desc') < 0);
+  for (const dir of ['asc', 'desc'] as const) {
+    assert.ok(compare(fraction(0, 0), fraction(0, 10), dir) > 0);
+    assert.ok(compare(fraction(2, 4), fraction(1, 2), dir) < 0);
+  }
+});
+test('split paired statistics and leadership expose buttons only on comparable fields', () => {
+  const report = fixture(5);
+  const pairs = render(createElement(FixtureTable, { report, index: 4 }));
+  for (const name of [
+    '同桌局数',
+    '共同胜场',
+    '同阵营局数',
+    '共同胜率',
+    '交锋局数',
+    '交锋胜场',
+    '交锋负场',
+    '交锋胜率',
+  ]) {
+    assert.ok(pairs.includes(name));
+  }
+  assert.equal(pairs.match(/aria-sort="none"/g)?.length, 8);
+  assert.match(pairs, /<th scope="col">玩家组合<\/th>/);
+  assert.match(pairs, /最低样本量/);
+  const play = render(createElement(Play, { report }));
+  for (const name of ['普通提案', '表决通过率', '实际出征', '任务成功', '任务成功率']) assert.ok(play.includes(name));
 });

@@ -1,3 +1,5 @@
+import { boardFields, measure, fraction } from '../../../packages/contracts/src/admin-order';
+import { useBoard } from './AnalyticsOrder';
 import { useState } from 'react';
 import {
   Head,
@@ -7,21 +9,24 @@ import {
   Seg,
   Table,
   Track,
-  BalanceBar,
+  MetricTable,
+  cell,
   ratio,
   minutes,
   modeLabel,
   pct,
-  recordOf,
   num,
   type Report,
 } from './AnalyticsUI';
 export function Play({ report }: { report: Report }) {
   const [team, pick] = useState(0);
-  const people = new Map(report.people.map((p) => [p.id, p])),
-    players = new Map(report.players.map((p) => [p.id, p]));
+  const lead = useBoard(report, 'leaders'),
+    deal = useBoard(report, 'deal');
+  const people = new Map(lead.data?.people.map((p) => [p.id, p])),
+    dealt = new Map(deal.data?.people.map((p) => [p.id, p])),
+    players = new Map(deal.data?.players.map((p) => [p.id, p]));
   const { voting: v, segments, incomplete, treasures } = report;
-  const leaders = report.leaders.filter((l) => l.team === (team ? 'red' : 'blue'));
+  const leaders = (lead.data?.leaders ?? []).filter((l) => l.team === (team ? 'red' : 'blue'));
   return (
     <>
       <div className="stagehead">
@@ -52,16 +57,23 @@ export function Play({ report }: { report: Report }) {
           <Head title="领队组队表现">
             <Seg options={['蓝方', '红方']} selected={team} onPick={pick} />
           </Head>
+          {lead.control}
           <Table
-            heads={['领队', '普通提案', '表决通过率', '任务成功率']}
+            heads={['领队', '普通提案', '表决通过', '表决通过率', '实际出征', '任务成功', '任务成功率']}
+            fields={['', ...boardFields.leaders]}
+            ordering={lead.state}
+            empty={lead.empty}
             rows={leaders.map((l) => [
               <Identity person={people.get(l.id)} />,
               l.votes.n,
+              l.votes.wins,
               ratio(l.votes),
-              <span title={recordOf(l.tasks)}>{ratio(l.tasks)}</span>,
+              l.tasks.n,
+              l.tasks.wins,
+              ratio(l.tasks),
             ])}
           />
-          <p className="status-msg">按普通提案次数取前 50 名，强制出征单列。</p>
+          <p className="status-msg">按当前排序取前 50 名。仅统计普通提案及其实际出征，强制出征单列。</p>
         </section>
         <section className="pane">
           <Head title="表决与流局" />
@@ -98,12 +110,21 @@ export function Play({ report }: { report: Report }) {
           <Head title="对局节奏">
             <small>{num(report.current.games)} 局</small>
           </Head>
-          <Table
-            heads={['局型', '中位时长', '最长 10% 起点']}
-            rows={[
-              ['全部', minutes(report.median), minutes(report.p90)],
-              ...segments.map((s) => [modeLabel(s.mode) + ' · ' + s.size + ' 人', minutes(s.median), minutes(s.p90)]),
+          <MetricTable
+            heads={['局型', '局数', '中位时长', '最长 10% 起点']}
+            labels={['', '局数', '局数', '局数']}
+            pinned={[
+              cell('全部'),
+              cell(num(report.current.games)),
+              cell(minutes(report.median)),
+              cell(minutes(report.p90)),
             ]}
+            rows={segments.map((s) => [
+              cell(modeLabel(s.mode) + ' · ' + s.size + ' 人'),
+              cell(s.blue.n, measure(s.blue.n, s.blue.n)),
+              cell(minutes(s.median), measure(s.median, s.blue.n)),
+              cell(minutes(s.p90), measure(s.p90, s.blue.n)),
+            ])}
           />
           <p className="status-msg">从开局到完赛，按分钟计算。</p>
         </section>
@@ -113,30 +134,39 @@ export function Play({ report }: { report: Report }) {
           <Head title="乱斗法宝使用">
             <small>缺少法宝记录 {incomplete.skills} 局</small>
           </Head>
-          <Table
+          <MetricTable
             heads={['角色', '出场局', '发动局', '发动率', '发动次数']}
+            labels={['', '出场局数', '出场局数', '出场局数', '出场局数']}
             rows={treasures
               .slice()
               .sort((a, b) => b.n - a.n)
-              .map((t) => [<Character role={t.role} />, t.n, t.used, pct(t.used, t.n), t.count])}
+              .map((t) => [
+                cell(<Character role={t.role} />),
+                cell(t.n, measure(t.n, t.n)),
+                cell(t.used, measure(t.used, t.n)),
+                cell(pct(t.used, t.n), fraction(t.used, t.n)),
+                cell(t.count, measure(t.count, t.n)),
+              ])}
           />
           <p className="status-msg">按主动法宝最终消耗计数，三昧真火按实际刺杀计。退还、被动和缺失记录不计。</p>
         </section>
         <section className="pane">
           <Head title="发牌分布">
-            <small>按完赛顺序 · 场次前 50 名</small>
+            <small>按当前排序取前 50 名</small>
           </Head>
+          {deal.control}
           <Table
-            heads={['玩家', '蓝方 / 红方', '最长同阵营', '连续同角色']}
-            rows={report.ranks.volume.map((id) => {
+            heads={['玩家', '完赛', '蓝方占比', '红方占比', '最长同阵营', '连续同角色']}
+            fields={['', ...boardFields.deal]}
+            ordering={deal.state}
+            empty={deal.empty}
+            rows={(deal.data?.ranks.volume ?? []).map((id) => {
               const p = players.get(id)!;
               return [
-                <Identity person={people.get(id)} />,
-                <div className="dist">
-                  <span className="blue">{pct(p.blue.n, p.total.n)}</span>
-                  <BalanceBar blue={{ n: p.total.n, wins: p.blue.n }} />
-                  <span className="red">{pct(p.red.n, p.total.n)}</span>
-                </div>,
+                <Identity person={dealt.get(id)} />,
+                p.total.n,
+                <span className="blue">{pct(p.blue.n, p.total.n)}</span>,
+                <span className="red">{pct(p.red.n, p.total.n)}</span>,
                 p.sameTeam + ' 局',
                 p.sameRole + ' 局',
               ];

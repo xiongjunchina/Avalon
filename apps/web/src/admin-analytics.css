@@ -1159,6 +1159,34 @@
     top: 0;
     z-index: 1;
   }
+  /* Keep the subject visible when comparing the far-right metrics. */
+  .ac-scroll:has(.tpeople) {
+    scroll-padding-inline-start: 120px;
+  }
+  .tpeople :is(th, td):nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .tpeople th:nth-child(2) {
+    z-index: 2;
+  }
+  .tpeople td:nth-child(2) {
+    background: var(--paper);
+  }
+  .tpeople tr:is(.picked, :hover) td:nth-child(2) {
+    background: inherit;
+  }
+  @container ac (max-width: 735px) {
+    .tpeople td > div.id {
+      display: grid;
+      gap: 3px;
+      justify-items: start;
+    }
+    .tpeople td > div.id > small {
+      display: none;
+    }
+  }
   .ac-empty {
     font-size: 13px;
     text-align: center;

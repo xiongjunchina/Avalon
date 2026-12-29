@@ -1,5 +1,7 @@
+import {SortSelect,useOrder} from './AdminOrder';
+import {measure,compare} from '../../../packages/contracts/src/admin-order';
 import { gameConfirm, gameInput, gameNotice } from './game-dialog';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { defaultSettings, type AdminUserSummary, type DedicatedRoom, type PlayerCodeAvailability, type PlayerCodeReservation, type PlayerCodeAllocation, type PlayerCodeHistoryPage, type Settings } from '@avalon/contracts';
 import { Modal } from './Modal';
 import { PasswordChoice } from './RoomAccess';
@@ -22,15 +24,54 @@ export function DedicatedRoomCard({room:r,busy,onEdit,onEnd,onReclaim}:{room:Ded
 }
 
 export function SpecialAdmin({request,refreshToken=0,onRoomsChanged}:{request:AdminApi;refreshToken?:number;onRoomsChanged?:()=>Promise<void>|void}) {
+  const capacity=useOrder(),assigned=useOrder(),history=useOrder();
+  const historyQuery=history.order?'?dir='+history.order.dir:'';
+  const latest=useRef(0);
   const [rooms,setRooms]=useState<DedicatedRoom[]>([]),[codes,setCodes]=useState<PlayerCodeReservation[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const [allocations,setAllocations]=useState<PlayerCodeAllocation[]>([]),[nextCursor,setNextCursor]=useState<string|null>(null);
   const [editing,setEditing]=useState<DedicatedRoom|null|undefined>(),[code,setCode]=useState(''),[name,setName]=useState(''),[managerCode,setManagerCode]=useState(''),[settings,setSettings]=useState<Settings>({...defaultSettings}),[password,setPassword]=useState<string|null|undefined>();
   const [reserve,setReserve]=useState(''),[note,setNote]=useState('');
   const [pendingRooms,setPendingRooms]=useState<string[]>([]);
   const [reissuing,setReissuing]=useState(false);
-  async function load(){const [r,c,h]=await Promise.all([request<{rooms:DedicatedRoom[];pendingCodes?:string[]}>('/dedicated-rooms'),request<{codes:PlayerCodeReservation[]}>('/player-codes'),request<PlayerCodeHistoryPage>('/player-codes/history')]);setRooms(r.rooms);setPendingRooms(r.pendingCodes??[]);setCodes(c.codes);setAllocations(h.history);setNextCursor(h.nextCursor);setError('');}
-  useEffect(()=>{void load().catch(e=>setError(message(e)));},[refreshToken]);
-  async function run(action:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await action();await load();}catch(e){setError(message(e));}finally{setBusy(false);}}
+  const [historyRefresh,setHistoryRefresh]=useState(0);
+  async function load(){
+    const [r,c]=await Promise.all([
+      request<{rooms:DedicatedRoom[];pendingCodes?:string[]}>('/dedicated-rooms'),
+      request<{codes:PlayerCodeReservation[]}>('/player-codes')
+    ]);
+    setRooms(r.rooms);setPendingRooms(r.pendingCodes??[]);setCodes(c.codes);setError('');
+  }
+  useEffect(()=>{void load().catch(e=>setError(message(e)));},[request,refreshToken]);
+  useEffect(()=>{
+    const seq=++latest.current;
+    setAllocations([]);setNextCursor(null);
+    void request<PlayerCodeHistoryPage>('/player-codes/history'+historyQuery).then(page=>{
+      if(seq!==latest.current)return;
+      setAllocations(page.history);
+      setNextCursor(page.nextCursor);
+    }).catch(e=>{if(seq===latest.current)setError(message(e))});
+    return ()=>{latest.current++};
+  },[request,refreshToken,historyQuery,historyRefresh]);
+  async function moreHistory(){
+    if(!nextCursor||busy)return;
+    const seq=latest.current;
+    setBusy(true);setError('');
+    try{
+      const params=new URLSearchParams(historyQuery);
+      params.set('cursor',nextCursor);
+      const h=await request<PlayerCodeHistoryPage>('/player-codes/history?'+params);
+      if(seq!==latest.current)return;
+      setAllocations(list=>[...list,...h.history.filter(a=>!list.some(old=>old.id===a.id))]);
+      setNextCursor(h.nextCursor);
+    }catch(e){if(seq===latest.current)setError(message(e))}
+    finally{setBusy(false)}
+  }
+  async function run(action:()=>Promise<void>){
+    setBusy(true);setError('');setNotice('');
+    try{await action();setHistoryRefresh(n=>n+1);await load();}
+    catch(e){setError(message(e));}
+    finally{setBusy(false);}
+  }
   function edit(r:DedicatedRoom|null,roomCode=''){setError('');setEditing(r);setReissuing(!!roomCode);setCode(r?.code??roomCode);setName(r?.name??'');setManagerCode(r?.managerCode??'');setSettings(r?.settings??{...defaultSettings});setPassword(undefined);}
   async function findPlayer(playerCode:string) {
     if(!/^[1-9]\d{5}$/.test(playerCode))throw Error('请输入玩家当前的六位仙友码。');
@@ -47,16 +88,21 @@ export function SpecialAdmin({request,refreshToken=0,onRoomsChanged}:{request:Ad
     await request(`/users/${player.id}/player-code`,{playerCode,expectedCode:player.playerCode});
     setNotice(`靓号 ${playerCode} 已分配给 ${player.nickname}。`);
   }
+  const bySize=capacity.order,byDate=assigned.order;
+  const sortedRooms=bySize?rooms.slice().sort((a,b)=>compare(measure(a.settings.playerCount),measure(b.settings.playerCount),bySize.dir)):rooms;
+  const assignedDate=(c:PlayerCodeReservation)=>measure(c.assignedAt?Date.parse(c.assignedAt):null);
+  const sortedCodes=byDate?codes.slice().sort((a,b)=>compare(assignedDate(a),assignedDate(b),byDate.dir)):codes;
   return <div className="special-admin">
     {error&&editing===undefined&&<p className="error special-feedback" role="alert">{error}</p>}{notice&&<p className="notice special-feedback" role="status">{notice}</p>}
     <section className="admin-panel"><div className="admin-panel-title"><h3 className="admin-panel-title">专属房管理</h3><button type="button" className="admin-primary-btn" onClick={()=>edit(null)}>新建专属房</button></div>
+      <SortSelect state={capacity} options={{capacity:"房间人数"}}/>
       <p className="hint">结束本次房间会保留房号和配置。空闲时可回收房号，再分配给其他玩家。</p>
       <div className="special-list">
       {pendingRooms.map(number=><article className="special-card" key={number}>
         <strong>房号 {number} · 待分配</strong>
         <div className="special-room-actions"><button type="button" className="admin-action-btn" disabled={busy} onClick={()=>edit(null,number)}>重新分配</button></div>
       </article>)}
-      {rooms.map(r=><DedicatedRoomCard key={r.id} room={r} busy={busy} onEdit={()=>edit(r)} onReclaim={()=>void run(async()=>{
+      {sortedRooms.map(r=><DedicatedRoomCard key={r.id} room={r} busy={busy} onEdit={()=>edit(r)} onReclaim={()=>void run(async()=>{
         if(await reclaimDedicatedRoom(r,request,gameConfirm))setNotice(`专属房 ${r.code} 已回收，可重新分配。`);
       })} onEnd={()=>void run(async()=>{
         if(await closeDedicatedRoomSession(r,request,gameConfirm)){setNotice(`房间【${r.code}】本次开桌已结束，专属配置已保留。`);await onRoomsChanged?.();}
@@ -68,7 +114,8 @@ export function SpecialAdmin({request,refreshToken=0,onRoomsChanged}:{request:Ad
         <label className="admin-input-label">备注<input className="admin-input" maxLength={80} value={note} onChange={e=>setNote(e.target.value)}/></label><button disabled={busy} className="admin-primary-btn">预留号码</button>
       </form>
       <p className="special-code-counts">待分配 {codes.filter(c=>c.state==='reserved').length} · 已分配 {codes.filter(c=>c.state==='assigned').length} · 历史旧号 {codes.filter(c=>c.state==='retired').length}</p>
-      <div className="special-list">{codes.map(c=><article className="special-card" key={c.code}><strong>{c.code} · {c.state==='assigned'?'已分配':c.state==='retired'?'历史旧号保留':'待分配'}</strong>
+      <SortSelect state={assigned} options={{time:"分配时间"}}/>
+      <div className="special-list">{sortedCodes.map(c=><article className="special-card" key={c.code}><strong>{c.code} · {c.state==='assigned'?'已分配':c.state==='retired'?'历史旧号保留':'待分配'}</strong>
         {c.nickname&&<p>{c.state==='assigned'?'持有玩家':'原玩家'}：{c.nickname}</p>}{c.note&&<p>备注：{c.note}</p>}
         {c.state==='assigned'&&<p>原仙友码：{c.oldCode} · 分配时间：{c.assignedAt?new Date(c.assignedAt).toLocaleString():'—'}</p>}
         {c.state==='reserved'?<div className="special-room-actions">
@@ -83,15 +130,14 @@ export function SpecialAdmin({request,refreshToken=0,onRoomsChanged}:{request:Ad
         })}>{c.state==='retired'?'回收历史靓号':'回收靓号'}</button>}
       </article>)}{!codes.length&&<p>暂无预留或已分配的靓号。</p>}</div>
     </section>
-    <section className="admin-panel"><h3 className="admin-panel-title">分配记录</h3><p className="hint">按时间倒序展示改号历史；号码释放或重新分配后，历史记录仍可回看。</p>
+    <section className="admin-panel"><h3 className="admin-panel-title">分配记录</h3><p className="hint">号码释放或重新分配后，历史记录仍可回看。</p>
+      <SortSelect state={history} options={{time:"记录时间"}}/>
       <div className="special-list">{allocations.map(a=><article className="special-card" key={a.id}>
         <strong>{a.isReclaim?'回收换号 · ':''}{a.oldCode} → {a.newCode}</strong><p>玩家：{a.nickname??'账号已删除'} · {a.isReclaim?'换为普通仙友码':a.retained?'当时保留旧号':'当时释放旧号'}</p>
         {a.reclaimedAt&&<small>靓号已回收 · {new Date(a.reclaimedAt).toLocaleString()}</small>}
         {a.note&&<p>预留备注：{a.note}</p>}<small><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString()}</time></small>
       </article>)}{!allocations.length&&<p>暂无分配记录。</p>}</div>
-      {nextCursor&&<button type="button" className="admin-action-btn" disabled={busy} onClick={()=>void(async()=>{
-        setBusy(true);setError('');try{const h=await request<PlayerCodeHistoryPage>(`/player-codes/history?cursor=${encodeURIComponent(nextCursor)}`);setAllocations(list=>[...list,...h.history.filter(a=>!list.some(old=>old.id===a.id))]);setNextCursor(h.nextCursor);}catch(e){setError(message(e));}finally{setBusy(false);}
-      })()}>{busy?'正在读取…':'加载更多分配记录'}</button>}
+      {nextCursor&&<button type="button" className="admin-action-btn" disabled={busy} onClick={()=>void moreHistory()}>{busy?'正在读取…':'加载更多分配记录'}</button>}
     </section>
     {editing!==undefined&&<Modal label={editing?'编辑专属房':'创建专属房'} scene="gate" onClose={()=>{if(!busy)setEditing(undefined);}}>
       <section className="admin-panel special-editor"><div className="special-editor-head"><strong>{editing?'编辑专属房':'创建专属房'}</strong><button type="button" disabled={busy} className="admin-back-btn" onClick={()=>setEditing(undefined)}>关闭</button></div>

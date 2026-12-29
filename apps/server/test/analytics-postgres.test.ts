@@ -99,6 +99,20 @@ test('admin analytics reads an isolated completed game, excludes live secrets an
   const mature = await get();
   assert.equal(mature.current.eligible, 5);
   assert.equal(mature.current.returned, 0);
+  for (const q of [
+    'pairs&sort=opposedRate&dir=desc',
+    'leaders&sort=successRate&dir=asc&min=3',
+    'volume&sort=latest&dir=desc',
+  ]) {
+    const sorted = await get('?board=' + q);
+    assert.deepEqual(sorted.current, mature.current);
+    assert(!JSON.stringify(sorted).includes(next));
+  }
+  const search = await f.app.inject({ url: '/api/admin/users?query=' + owner + '&sort=rate&dir=desc', headers });
+  assert.equal(search.statusCode, 200);
+  const row = search.json().users[0];
+  assert.equal(row.completedCount, 1);
+  assert.equal(row.wins, original.stats.wins);
   assert.deepEqual(await snapshot(), original);
   assert.equal(mature.current.converted, 5);
   assert.equal(mature.current.registered, 5);
@@ -174,4 +188,88 @@ test('brawl completions, second-day returns and host stops remain distinct and a
   assert(selected.pairs.every((p) => p.opposed.n + p.together.n === 1));
   assert.equal(selected.previous?.returned, 5);
   assert.equal(selected.current.players, 5);
+});
+
+test('complete pair population, direction, denominator and admin pagination precede limits', async (t) => {
+  const key = process.env.ADMIN_KEY ?? randomUUID(),
+    before = process.env.ADMIN_KEY;
+  process.env.ADMIN_KEY = key;
+  t.after(() => {
+    if (before === undefined) delete process.env.ADMIN_KEY;
+    else process.env.ADMIN_KEY = before;
+  });
+  const f = await gameFixture(t, false);
+  const ids = f.people.map((p) => p.user.id);
+  for (let i = ids.length; i < 17; i++) ids.push((await f.store.createGuest('排序' + i)).user.id);
+  const get = async (path: string, status = 200) => {
+    const r = await f.app.inject({ url: '/api/admin/' + path, headers: { 'x-admin-key': key } });
+    assert.equal(r.statusCode, status, r.body.slice(0, 180));
+    return r.json();
+  };
+  // 66 frequent combinations precede a group of 10 who only met once.
+  const save = async (members: string[], winner: string, minutes: number) => {
+    const id = randomUUID(),
+      state = {
+        phase: 'finished',
+        players: members.map((id) => ({ id })),
+        result: { winner },
+        roles: Object.fromEntries(members.map((id, i) => [id, i < 3 ? 'loyal' : 'assassin'])),
+        rounds: [],
+      };
+    await f.pool.query(
+      "INSERT INTO games(id,room_id,ruleset_version,state,created_at,ended_at) VALUES($1,$2,'classic',$3,$4,$5)",
+      [id, f.room.id, JSON.stringify(state), new Date(f.now() - minutes * 60000), new Date(f.now() - 1)],
+    );
+    await f.pool.query('INSERT INTO game_participants(game_id,user_id) SELECT $1,unnest($2::uuid[])', [id, members]);
+    return id;
+  };
+  const frequent = ids.slice(0, 12),
+    rare = ids.slice(12);
+  await save(frequent, 'red', 10);
+  await save(frequent, 'blue', 9);
+  const short = await save(rare, 'blue', 2);
+  const ordinary: Report = await get('analytics');
+  assert.equal(ordinary.pairs.length, 50);
+  assert(ordinary.pairs.every((p) => frequent.includes(p.a)));
+  const top: Report = await get('analytics?board=pairs&sort=togetherRate&dir=desc');
+  assert(rare.includes(top.pairs[0].a));
+  assert.deepEqual(top.pairs[0].together, { wins: 1, n: 1 });
+  const low: Report = await get('analytics?board=pairs&sort=togetherRate&dir=asc');
+  assert.deepEqual(low.pairs[0].together, { wins: 0, n: 1 });
+  assert.equal(low.pairs.at(-1)?.together.n, 0);
+  const filtered: Report = await get('analytics?board=pairs&sort=opposedRate&dir=desc&min=3');
+  assert.equal(filtered.pairs.length, 0);
+  assert.deepEqual(filtered.weeks, ordinary.weeks);
+  const query = 'games?sort=duration&dir=asc&limit=1';
+  assert.equal((await get(query)).games[0].id, short);
+  assert.notEqual((await get(query + '&offset=1')).games[0].id, short);
+  assert.equal((await get('games?sort=players&dir=desc&limit=1')).games[0].playerCount, 12);
+  const users = await get('users?sort=rate&dir=desc&limit=1');
+  assert.equal(users.total, 17);
+  assert.equal(users.users[0].completedCount, 1);
+  assert.equal(users.users[0].wins, 1);
+  assert.equal((await get('users?min=5')).total, 0);
+  const beyond = await get('users?limit=5&offset=20');
+  assert.deepEqual(beyond, { users: [], total: 17 });
+  for (const sort of ['friends', 'vip', 'registered', 'last']) {
+    const page = await get('users?limit=2&sort=' + sort + '&dir=asc');
+    assert.equal(page.total, 17);
+    assert.equal(page.users.length, 2);
+    assert.ok(page.users.every((u: any) => u.completedCount > 0 && u.lastGameAt && u.friendsCount === 0));
+  }
+  assert.equal((await get('users?sort=games&dir=desc&limit=1')).users[0].gamesCount, 2);
+  assert.equal((await get('users?query=' + rare[0] + '&sort=registered&dir=asc')).total, 1);
+  assert.equal((await get('rooms?sort=online&dir=desc')).rooms[0].onlineCount, 5);
+  await f.pool.query("INSERT INTO redemption_codes(code,days,redeemed_at) VALUES ('first',3,now()),('second',30,NULL)");
+  assert.equal((await get('redemption-codes?sort=days&dir=desc&limit=1')).codes[0].days, 30);
+  assert.equal((await get('redemption-codes?sort=redeemed&dir=asc')).codes.at(-1).code, 'second');
+  for (const url of [
+    'games?sort=days&dir=asc',
+    'users?sort=__proto__&dir=asc',
+    'rooms?sort=online&dir=foo',
+    'analytics?board=pairs&sort=days&dir=asc',
+    'redemption-codes?limit=100000',
+    'users?min=2',
+  ])
+    await get(url, 400);
 });

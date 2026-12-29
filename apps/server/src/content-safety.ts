@@ -180,9 +180,9 @@ export class ContentSafety {
     return walk(payload) as T;
   }
 
-  async reviews() {
+  async reviews(direction:'asc'|'desc'='asc') {
     return (await this.pool.query(`SELECT id,kind,content,user_id AS "userId",created_at AS "createdAt" FROM content_safety_reviews
-      WHERE status='pending' ORDER BY created_at LIMIT 100`)).rows;
+      WHERE status='pending' ORDER BY created_at ${direction==='desc'?'DESC':'ASC'},id LIMIT 100`)).rows;
   }
 
   async resolveReview(id: string, decision: 'pass'|'risky', note: string) {

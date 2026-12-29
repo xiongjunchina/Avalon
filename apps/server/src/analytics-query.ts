@@ -1,3 +1,6 @@
+import { BRAWL_ROLE_REGISTRY, teamOf } from '@avalon/game-core';
+import { roleSchema } from '@avalon/contracts';
+import { boardFields, samples, type Board, type BoardQuery } from '../../../packages/contracts/src/admin-order.js';
 import { z } from 'zod';
 import type { Pool, PoolClient } from 'pg';
 import type { Report } from '../../../packages/contracts/src/admin-analytics.js';
@@ -7,6 +10,13 @@ import { DomainError } from './store.js';
 const date = z.iso.date().refine((value) => value >= '2000-01-01');
 const filters = z
   .object({
+    board: z.enum(Object.keys(boardFields) as [Board, ...Board[]]).optional(),
+    sort: z.string().min(1).max(32).optional(),
+    dir: z.enum(['asc', 'desc']).optional(),
+    min: z.coerce
+      .number()
+      .refine((n) => samples.some((v) => v === n))
+      .optional(),
     from: date.optional(),
     to: date.optional(),
     mode: z.enum(['classic', 'brawl']).optional(),
@@ -28,7 +38,21 @@ export function parseRange(input: unknown, now: number) {
     all: !f.from,
     now,
   };
-  return { window, mode: f.mode ?? null, size: f.size ?? null };
+  if (
+    !!f.sort !== !!f.dir ||
+    (f.min !== undefined && !f.board) ||
+    (f.sort && (!f.board || !(boardFields[f.board] as readonly string[]).includes(f.sort)))
+  ) {
+    throw new DomainError('INVALID_INPUT', 400);
+  }
+  const ranking: BoardQuery | undefined = f.board
+    ? {
+        board: f.board,
+        min: f.min ?? 0,
+        order: f.sort && f.dir ? { sort: f.sort, dir: f.dir } : undefined,
+      }
+    : undefined;
+  return { window, mode: f.mode ?? null, size: f.size ?? null, ranking };
 }
 
 // Compute cohort dates over all completed games, before applying report dates.
@@ -68,22 +92,47 @@ SELECT to_char(day,'YYYY-MM-DD') AS day,sum(newcomers)::int AS newcomers,sum(reg
  sum(converted)::int AS converted,sum(eligible)::int AS eligible,sum(returned)::int AS returned
  FROM samples GROUP BY day`;
 
-// Count a pair once, in the week they first completed a matching game together.
-// Rank the pair candidates in the database, which can spill to disk. Only the
-// 50 most frequent pairs need per-game outcomes in the Node process.
-const pairSql = `WITH finished AS MATERIALIZED (
- SELECT g.id,g.ended_at FROM games g WHERE g.ended_at<$2 AND ${completed} AND ${match}
-), firsts AS (
- SELECT a.user_id AS left_id,b.user_id AS right_id,min(g.ended_at) AS first_at,
- count(*) FILTER (WHERE g.ended_at>=$1) AS n FROM finished g
- JOIN game_participants a ON a.game_id=g.id JOIN game_participants b ON b.game_id=g.id AND b.user_id>a.user_id
- GROUP BY a.user_id,b.user_id HAVING max(g.ended_at)>=$1
+// Compute team membership once per seat. Count first meetings independently of
+// ranking filters. Only the requested top 50 pairs reach the JS accumulator.
+export const classicCamps = Object.fromEntries(roleSchema.options.map((role) => [role, teamOf(role)]));
+export const brawlCamps = Object.fromEntries(Object.entries(BRAWL_ROLE_REGISTRY).map(([id, r]) => [id, r.camp]));
+const pairOrder: Record<string, [string, string]> = {
+  games: ['together+opposed', 'together+opposed'],
+  togetherWins: ['won', 'together'],
+  together: ['together', 'together'],
+  togetherRate: ['won::numeric/nullif(together,0)', 'together'],
+  opposed: ['opposed', 'opposed'],
+  opposedWins: ['beat', 'opposed'],
+  opposedLosses: ['opposed-beat', 'opposed'],
+  opposedRate: ['beat::numeric/nullif(opposed,0)', 'opposed'],
+};
+function pairSql(query?: BoardQuery) {
+  const [value, n] = pairOrder[query?.order?.sort ?? 'games'];
+  const dir = query?.order?.dir === 'asc' ? 'ASC' : 'DESC';
+  return `WITH seats AS MATERIALIZED (
+ SELECT g.id,g.ended_at,p.user_id,g.state#>>'{result,winner}' AS winner,
+ CASE WHEN g.ended_at >= $1 THEN CASE WHEN (${mode})='brawl'
+ THEN $6::jsonb ->> (g.state->'brawlRoles'->>p.user_id::text)
+ ELSE $5::jsonb ->> (g.state->'roles'->>p.user_id::text) END END AS camp
+ FROM games g JOIN game_participants p ON p.game_id=g.id
+ WHERE g.ended_at<$2 AND ${completed} AND ${match}
+), firsts AS MATERIALIZED (
+ SELECT a.user_id AS left_id,b.user_id AS right_id,min(a.ended_at) AS first_at,
+ count(*) FILTER(WHERE a.camp=b.camp) AS together,
+ count(*) FILTER(WHERE a.camp=b.camp AND a.camp=a.winner) AS won,
+ count(*) FILTER(WHERE a.camp<>b.camp) AS opposed,
+ count(*) FILTER(WHERE a.camp<>b.camp AND a.camp=a.winner) AS beat
+ FROM seats a JOIN seats b ON a.id=b.id AND b.user_id>a.user_id
+ GROUP BY a.user_id,b.user_id HAVING max(a.ended_at)>=$1
 ), weeks AS (
  SELECT to_char(date_trunc('week',first_at AT TIME ZONE 'Asia/Shanghai'),'YYYY-MM-DD') AS day,count(*)::int AS pairs
  FROM firsts WHERE first_at>=$1 GROUP BY 1
 )
-SELECT ARRAY(SELECT left_id::text || ':' || right_id::text FROM firsts ORDER BY n DESC,left_id,right_id LIMIT 50) AS candidates,
+SELECT ARRAY(SELECT left_id::text || ':' || right_id::text FROM firsts
+ WHERE together+opposed>0 AND ${n} >= $7
+ ORDER BY ${value} ${dir} NULLS LAST, ${n} DESC, left_id,right_id LIMIT 50) AS candidates,
  COALESCE((SELECT json_agg(weeks ORDER BY day) FROM weeks),'[]'::json) AS weeks`;
+}
 
 const factsSql = `
  SELECT g.id, g.ended_at AS ended,g.created_at AS started,${mode} AS mode,${size} AS size,
@@ -104,12 +153,19 @@ const heatSql = `SELECT extract(isodow FROM g.created_at AT TIME ZONE 'Asia/Shan
  extract(hour FROM g.created_at AT TIME ZONE 'Asia/Shanghai')::int AS hour,count(*)::int AS n
  FROM games g WHERE g.created_at>=$1 AND g.created_at<$2 AND ${match} GROUP BY 1,2`;
 
-async function read(client: PoolClient, { window: w, mode, size }: ReturnType<typeof parseRange>) {
+async function read(client: PoolClient, { window: w, mode, size, ranking }: ReturnType<typeof parseRange>) {
   const current = [new Date(w.from), new Date(w.until), mode, size];
   const both = [new Date(w.prior), ...current.slice(1)];
   const deadline = performance.now() + 10000;
-  const { candidates, weeks } = (await client.query<{ candidates: string[]; weeks: Report['weeks'] }>(pairSql, current))
-    .rows[0];
+  const pair = ranking?.board === 'pairs' ? ranking : undefined;
+  const { candidates, weeks } = (
+    await client.query<{ candidates: string[]; weeks: Report['weeks'] }>(pairSql(pair), [
+      ...current,
+      classicCamps,
+      brawlCamps,
+      pair?.min ?? 0,
+    ])
+  ).rows[0];
   const analysis = new Analysis(w, new Set(candidates));
   // Keep one small batch of completed rows in memory and yield between network reads.
   await client.query('DECLARE stats NO SCROLL CURSOR FOR ' + factsSql, [...both, new Date(w.from)]);
@@ -125,7 +181,7 @@ async function read(client: PoolClient, { window: w, mode, size }: ReturnType<ty
   for (const c of cohorts.rows) analysis.addCohort(c);
   const heat = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const h of (await client.query(heatSql, current)).rows) heat[h.day][h.hour] = h.n;
-  const result = analysis.finish(heat, weeks);
+  const result = analysis.finish(heat, weeks, ranking);
   const ids = result.players.map((p) => p.id);
   if (ids.length)
     result.people = (
@@ -155,6 +211,7 @@ export class AnalyticsReader {
       args.window.until === now + 1 ? 'today' : args.window.until,
       args.mode,
       args.size,
+      args.ranking,
     ]);
     if (this.running) {
       if (this.running.key === key) return this.running.promise;

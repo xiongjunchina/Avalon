@@ -1,3 +1,4 @@
+import {SortSelect,useOrder} from './AdminOrder';
 import { useEffect, useState } from 'react';
 
 export type ContentReview = {
@@ -60,6 +61,7 @@ function describeReviewError(error: unknown): string {
 }
 
 export function AdminContentSafety({ request, refreshToken = 0 }: { request: ContentReviewApi; refreshToken?: number }) {
+  const time=useOrder();
   const [reviews, setReviews] = useState<ContentReview[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -71,12 +73,12 @@ export function AdminContentSafety({ request, refreshToken = 0 }: { request: Con
   useEffect(() => {
     let active = true;
     setLoading(true); setError('');
-    void request<{ reviews: ContentReview[] }>('/content-safety/reviews').then(result => {
+    void request<{ reviews: ContentReview[] }>('/content-safety/reviews'+(time.order?'?dir='+time.order.dir:'')).then(result => {
       if (active) setReviews(result.reviews);
     }).catch(cause => { if (active) setError(describeReviewError(cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [request, refreshToken, reload]);
+  }, [request, refreshToken, reload,time.order]);
 
   async function decide(review: ContentReview, decision: Decision) {
     if (pendingId || loading) return;
@@ -96,6 +98,7 @@ export function AdminContentSafety({ request, refreshToken = 0 }: { request: Con
       <button type="button" className="admin-action-btn" disabled={loading || !!pendingId} onClick={() => { setNotice(''); setReload(value => value + 1); }}>刷新待办</button>
     </div>
     <p className="admin-review-hint">这里展示需要人工复核的内容原文。处理后由玩家重试提交；通过复核不会自动发送历史聊天。</p>
+    <SortSelect state={time} options={{created:"提交时间"}}/>
     <p className="admin-review-hint">每次最多显示100条待办，处理后可刷新查看其余内容。</p>
     {error && <p className="admin-review-error" role="alert">{error}</p>}
     {notice && <p className="admin-review-notice" role="status">{notice}</p>}

@@ -247,5 +247,12 @@ test('code reassignment shows the current holder once and pages all audit record
   const page:PlayerCodeHistoryPage=response.json();ids.push(...page.history.map(h=>h.id));cursor=page.nextCursor;
  }while(cursor);
  assert.deepEqual(ids,expected);assert.equal(ids.length,3);
+ const oldest:string[]=[];
+ do {
+   const response:LightMyRequestResponse=await f.app.inject({url:'/api/admin/player-codes/history?dir=asc&limit=1'+(cursor?'&cursor='+encodeURIComponent(cursor):''),headers:adminHeaders()});
+   assert.equal(response.statusCode,200,response.body);
+   const page:PlayerCodeHistoryPage=response.json();oldest.push(...page.history.map(row=>row.id));cursor=page.nextCursor;
+ }while(cursor);
+ assert.deepEqual(oldest,ids.slice().reverse());
  const history=(await m.allocationHistory()).history;assert.equal(history.filter(h=>h.newCode===code).length,2);assert.equal(history.find(h=>h.oldCode===code)!.retained,false);
 });

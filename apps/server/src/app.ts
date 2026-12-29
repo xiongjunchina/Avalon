@@ -12,6 +12,7 @@ import { Accounts, historyQuery } from './accounts.js';
 import { generateVoiceToken, uuidToRtcUid } from './agora.js';
 import { FriendsService } from './friends.js';
 import { AdminService } from './admin.js';
+import { listFields, samples, type Order } from '../../../packages/contracts/src/admin-order.js';
 import { AnalyticsReader } from './analytics-query.js';
 import { PrivacyService, selfPrivacy, adminPrivacy, reviewPrivacy } from './privacy.js';
 import { registerWechatPrivacy } from './wechat-privacy.js';
@@ -586,7 +587,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     requireAdmin(req, reply);
     return adminService.getOverview(connections.size);
   });
-  app.get('/api/admin/content-safety/reviews',async(req,reply)=>{requireAdmin(req,reply);return {reviews:await safety.reviews()};});
+  const timeOrder=z.object({dir:z.enum(['desc','asc']).optional()});
+  app.get('/api/admin/content-safety/reviews',async(req,reply)=>{requireAdmin(req,reply);const {dir}=timeOrder.parse(req.query);return {reviews:await safety.reviews(dir)};});
   app.post('/api/admin/content-safety/reload',async(req,reply)=>{requireAdmin(req,reply);await safety.initialize();return {ok:true};});
   app.post<{Params:{id:string}}>('/api/admin/content-safety/reviews/:id',async(req,reply)=>{
     requireAdmin(req,reply);const input=z.object({decision:z.enum(['pass','risky']),note:z.string().trim().min(1).max(200)}).strict().parse(req.body);
@@ -629,8 +631,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
   app.put<{Params:{id:string}}>('/api/admin/dedicated-rooms/:id',async(req,reply)=>{requireAdmin(req,reply);const input=dedicatedRoomSchema.parse(req.body);await safety.text(input.name,'profile');await special.saveRoom(input,z.string().uuid().parse(req.params.id));return {ok:true};});
   app.get('/api/admin/player-codes',async(req,reply)=>{requireAdmin(req,reply);return {codes:await special.reservations()};});
   app.get('/api/admin/player-codes/history',async(req,reply)=>{
-    requireAdmin(req,reply);const {cursor,limit}=z.object({cursor:z.string().min(1).max(512).optional(),limit:z.coerce.number().int().min(1).max(50).default(20)}).strict().parse(req.query);
-    return special.allocationHistory(cursor,limit);
+    requireAdmin(req,reply);const {cursor,limit,dir}=timeOrder.extend({cursor:z.string().min(1).max(512).optional(),limit:z.coerce.number().int().min(1).max(50).default(20)}).strict().parse(req.query);
+    return special.allocationHistory(cursor,limit,dir);
   });
   app.get('/api/admin/player-codes/check',async(req,reply)=>{
     requireAdmin(req,reply);const {code,userId}=z.object({code:specialCodeSchema,userId:z.string().uuid().optional()}).parse(req.query);
@@ -658,10 +660,20 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return result;
   });
   app.get<{Params:{id:string}}>('/api/admin/users/:id/player-code-history',async(req,reply)=>{requireAdmin(req,reply);return {history:await special.audit(z.string().uuid().parse(req.params.id))};});
+  const listQuery=z.object({
+    limit:z.coerce.number().int().min(1).max(100).optional(),
+    offset:z.coerce.number().int().min(0).max(2147483647).default(0),
+    sort:z.string().max(24).optional(),dir:z.enum(['asc','desc']).optional(),
+  });
+  function orderFor(list:keyof typeof listFields, {sort,dir}:z.infer<typeof listQuery>): Order|undefined {
+    if(sort===undefined && dir===undefined)return;
+    if(!sort || !dir || !(listFields[list] as readonly string[]).includes(sort))throw new DomainError('INVALID_INPUT',400);
+    return {sort,dir};
+  }
   app.get('/api/admin/users', async (req, reply) => {
     requireAdmin(req, reply);
-    const { query, limit, offset } = req.query as any;
-    return adminService.searchUsers(query, limit ? Number(limit) : 50, offset ? Number(offset) : 0);
+    const page=listQuery.extend({query:z.string().optional(),min:z.coerce.number().refine(n=>samples.some(v=>v===n)).default(0)}).parse(req.query);
+    return adminService.searchUsers(page.query,page.limit??50,page.offset,orderFor('users',page),page.min);
   });
 
   app.post<{Params:{id:string}}>('/api/admin/users/:id/passphrase',{config:{rateLimit:{max:10,timeWindow:'1 minute'}}},async(req,reply)=>{
@@ -749,15 +761,12 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
     return { friends: await adminService.getUserFriends(userId) };
   });
 
-  const roomPageQuery = z.object({
-    limit:z.coerce.number().int().min(1).max(100).default(20),
-    offset:z.coerce.number().int().min(0).max(2147483647).default(0),
-  });
+  const roomPageQuery = listQuery.extend({limit:z.coerce.number().int().min(1).max(100).default(20)});
   const roomListQuery = roomPageQuery.extend({filter:z.enum(['active','pending','playing']).default('active')});
   app.get('/api/admin/rooms', async (req, reply) => {
     requireAdmin(req, reply);
-    const {filter,limit,offset}=roomListQuery.parse(req.query);
-    return adminService.getRooms(filter,limit,offset);
+    const page=roomListQuery.parse(req.query);
+    return adminService.getRooms(page.filter,page.limit,page.offset,orderFor('rooms',page));
   });
 
   app.post<{ Params: { id: string } }>('/api/admin/rooms/:id/kill', async (req, reply) => {
@@ -777,8 +786,8 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
 
   app.get('/api/admin/games', async (req, reply) => {
     requireAdmin(req, reply);
-    const {limit,offset}=roomPageQuery.parse(req.query);
-    const games=await adminService.getGameHistory(limit+1,offset);
+    const page=roomPageQuery.parse(req.query), {limit,offset}=page;
+    const games=await adminService.getGameHistory(limit+1,offset,orderFor('games',page));
     return {games:games.slice(0,limit),hasMore:games.length>limit};
   });
 
@@ -790,7 +799,9 @@ export async function buildApp(options: { store: PostgresStore; origin?: string;
 
   app.get('/api/admin/redemption-codes', async (req, reply) => {
     requireAdmin(req, reply);
-    return { codes: await adminService.listRedemptionCodes() };
+    const page=listQuery.parse(req.query),limit=page.limit??50;
+    const codes=await adminService.listRedemptionCodes(limit+1,page.offset,orderFor('codes',page));
+    return {codes:codes.slice(0,limit),hasMore:codes.length>limit};
   });
 
   app.post('/api/admin/redemption-codes/generate', async (req, reply) => {

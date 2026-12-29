@@ -1,3 +1,5 @@
+import { compare, measure, fraction, type Metric } from '../../../packages/contracts/src/admin-order';
+import { Minimum, SortHead, useOrder, type Ordering } from './AdminOrder';
 import { useId, useRef, useState, useEffect, type ReactNode } from 'react';
 import type { Role } from '@avalon/contracts';
 import type { Person, Report, Score, Trend, Mode } from '../../../packages/contracts/src/admin-analytics';
@@ -62,7 +64,8 @@ export function Table({
   heads,
   rows,
   people = false,
-  hidden = [],
+  fields,
+  ordering,
   empty = '暂无符合条件的记录',
   chosen = -1,
   onPick,
@@ -70,22 +73,28 @@ export function Table({
   heads: string[];
   rows: ReactNode[][];
   people?: boolean;
-  hidden?: number[];
-  empty?: string;
+  fields?: readonly string[];
+  ordering?: Ordering;
+  empty?: ReactNode;
   chosen?: number;
   onPick?: (i: number) => void;
 }) {
-  const col = (i: number) => (hidden.includes(i) ? 'desk' : undefined);
   return (
     <div className="ac-scroll">
       <table className={people ? 'tpeople' : ''}>
         <thead>
           <tr>
-            {heads.map((label, i) => (
-              <th key={i} scope="col" className={col(i)}>
-                {label}
-              </th>
-            ))}
+            {heads.map((label, i) =>
+              fields?.[i] && ordering ? (
+                <SortHead key={i} field={fields[i]} state={ordering}>
+                  {label}
+                </SortHead>
+              ) : (
+                <th key={i} scope="col">
+                  {label}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
@@ -97,9 +106,7 @@ export function Table({
               onClick={onPick ? () => onPick(i) : undefined}
             >
               {row.map((v, j) => (
-                <td key={j} className={col(j)}>
-                  {v}
-                </td>
+                <td key={j}>{v}</td>
               ))}
             </tr>
           ))}
@@ -107,6 +114,37 @@ export function Table({
       </table>
       {!rows.length && <div className="ac-empty">{empty}</div>}
     </div>
+  );
+}
+// Local statistics are already complete. Keep numeric keys separate from the
+// formatted cells so locale, rounding, colours and dates never affect order.
+type Cell = { text: ReactNode; metric?: Metric };
+export const cell = (text: ReactNode, metric?: Metric): Cell => ({ text, metric });
+export function MetricTable({
+  heads,
+  rows,
+  labels,
+  pinned,
+}: {
+  heads: string[];
+  rows: Cell[][];
+  labels?: string[];
+  pinned?: Cell[];
+}) {
+  const state = useOrder();
+  const [min, setMin] = useState(0);
+  const i = state.order ? Number(state.order.sort) : -1;
+  const fields = heads.map((_, j) => (rows.some((r) => r[j]?.metric) ? String(j) : ''));
+  const basis = i < 0 || !labels?.[i] ? (labels?.findIndex(Boolean) ?? -1) : i;
+  const values = rows.filter((row) => !min || basis < 0 || (row[basis].metric?.n ?? 0) >= min);
+  if (i >= 0 && fields[i]) values.sort((a, b) => compare(a[i].metric!, b[i].metric!, state.order!.dir));
+  const show = values.map((row) => row.map((c) => c.text));
+  if (pinned) show.unshift(pinned.map((c) => c.text));
+  return (
+    <>
+      {labels && basis >= 0 && <Minimum value={min} onChange={setMin} basis={labels[basis]} />}
+      <Table heads={heads} fields={fields} ordering={state} rows={show} />
+    </>
   );
 }
 export function Identity({ person, onPick }: { person?: Person; onPick?: () => void }) {
@@ -224,8 +262,8 @@ function Spark({ points, color }: { points: number[]; color: string }) {
     </svg>
   );
 }
-type Metric = [string, AdminIconName, string, (v: Omit<Trend, 'day'>) => number | null, string];
-const metrics: Metric[] = [
+type OverviewMetric = [string, AdminIconName, string, (v: Omit<Trend, 'day'>) => number | null, string];
+const metrics: OverviewMetric[] = [
   ['有效完赛', 'trophy', colors.gold, (v) => v.games, '局'],
   ['完赛玩家', 'people', colors.blue, (v) => v.players, '人'],
   ['7 日内复玩率', 'again', colors.sea, (v) => (v.eligible ? v.returned / v.eligible : null), ''],
@@ -410,17 +448,22 @@ export function Trends({ report, detail = false }: { report: Report; detail?: bo
       {detail && (
         <details className="mt">
           <summary>{week ? '每周明细（周一起）' : '每日明细'} · 首次完赛与人均局数</summary>
-          <Table
+          <MetricTable
+            key={String(week)}
             heads={['日期', '完赛人数', '首次完赛', '有效局数', '人均局数']}
+            labels={['', '完赛人数', '完赛人数', '有效局数', '完赛人数']}
             rows={data
               .slice()
               .reverse()
               .map((d) => [
-                d.day,
-                d.players,
-                d.newcomers,
-                d.games,
-                d.players ? (d.participations / d.players).toFixed(2) : '—',
+                cell(d.day, measure(Date.parse(d.day))),
+                cell(d.players, measure(d.players, d.players)),
+                cell(d.newcomers, measure(d.newcomers, d.players)),
+                cell(d.games, measure(d.games, d.games)),
+                cell(
+                  d.players ? (d.participations / d.players).toFixed(2) : '—',
+                  fraction(d.participations, d.players),
+                ),
               ])}
           />
         </details>

@@ -1,17 +1,17 @@
+import { fraction, measure } from '../../../packages/contracts/src/admin-order';
 import { useState } from 'react';
 import {
   Head,
   Seg,
-  Table,
+  MetricTable,
+  cell,
   Teams,
   Character,
-  BalanceBar,
   modeLabel,
   minutes,
   num,
   pct,
   ratio,
-  recordOf,
   colors,
   type Report,
   type Score,
@@ -92,20 +92,26 @@ function Outcomes({ report }: { report: Report }) {
     </>
   );
 }
-function comparison(blue?: Score) {
-  if (!blue) return '—';
-  return (
-    <div className="dist">
-      <span className="blue">
-        {num(blue.wins)} · {ratio(blue)}
-      </span>
-      <BalanceBar blue={blue} />
-      <span className="red">
-        {num(blue.n - blue.wins)} · {pct(blue.n - blue.wins, blue.n)}
-      </span>
-    </div>
-  );
+function scoreCells(s: Score, fixed = false) {
+  return [
+    cell(fixed ? '固定' : s.wins, measure(fixed ? null : s.wins, s.n)),
+    cell(fixed ? '—' : s.n, measure(fixed ? null : s.n, s.n)),
+    cell(ratio(s), fraction(s.wins, s.n)),
+  ];
 }
+function campCells(s?: Score) {
+  const n = s?.n ?? 0,
+    w = s?.wins ?? 0;
+  return [
+    cell(s?.n ?? '—', measure(s?.n ?? null, n)),
+    cell(s?.wins ?? '—', measure(s?.wins ?? null, n)),
+    cell(<span className="blue">{pct(w, n)}</span>, fraction(w, n)),
+    cell(s ? n - w : '—', measure(s ? n - w : null, n)),
+    cell(<span className="red">{pct(n - w, n)}</span>, fraction(n - w, n)),
+  ];
+}
+const campHeads = (mode: string) => ['局数', '蓝胜', '蓝胜率', '红胜', '红胜率'].map((key) => mode + key);
+const repeat = (label: string, n: number) => Array<string>(n).fill(label);
 const rules: Record<string, string> = {
   earlyAssassinationEnabled: '提前刺杀',
   anonymousTeamVote: '匿名表决',
@@ -136,49 +142,65 @@ function Compare({ report }: { report: Report }) {
       </div>
       {view === 0 ? (
         <>
-          <Table
-            heads={['角色', '在场胜 / 局', '胜率', '缺席胜 / 局', '胜率']}
+          <MetricTable
+            key="roles"
+            heads={['角色', '在场胜场', '在场局数', '在场胜率', '缺席胜场', '缺席局数', '缺席胜率']}
+            labels={['', ...repeat('在场局数', 3), ...repeat('缺席局数', 3)]}
             rows={lineup.map((l) => [
-              <span className={l.team}>
-                <Character role={l.role} />
-              </span>,
-              recordOf(l.present),
-              ratio(l.present),
-              l.fixed ? '固定' : recordOf(l.absent),
-              l.fixed ? '—' : ratio(l.absent),
+              cell(
+                <span className={l.team}>
+                  <Character role={l.role} />
+                </span>,
+              ),
+              ...scoreCells(l.present),
+              ...scoreCells(l.absent, l.fixed),
             ])}
           />
           <p className="panelnote">同人数下比较该角色所属阵营的胜率。固定角色没有缺席样本。</p>
         </>
       ) : view === 1 ? (
         <>
-          <Table
-            heads={['规则', '开启时蓝胜', '平均时长', '关闭时蓝胜', '平均时长']}
-            rows={switches.map((s) => [
-              rules[s.key],
-              <>
-                {ratio(s.on)}
-                <br />
-                <small>{recordOf(s.on)}</small>
-              </>,
-              minutes(s.on.n ? s.onMinutes / s.on.n : null),
-              <>
-                {ratio(s.off)}
-                <br />
-                <small>{recordOf(s.off)}</small>
-              </>,
-              minutes(s.off.n ? s.offMinutes / s.off.n : null),
-            ])}
+          <MetricTable
+            key="rules"
+            heads={[
+              '规则',
+              '开启蓝胜',
+              '开启局数',
+              '开启蓝胜率',
+              '开启平均时长',
+              '关闭蓝胜',
+              '关闭局数',
+              '关闭蓝胜率',
+              '关闭平均时长',
+            ]}
+            labels={['', ...repeat('开启局数', 4), ...repeat('关闭局数', 4)]}
+            rows={switches.map((s) => {
+              const duration = (sum: number, n: number) => cell(minutes(n ? sum / n : null), fraction(sum, n));
+              return [
+                cell(rules[s.key]),
+                ...scoreCells(s.on),
+                duration(s.onMinutes, s.on.n),
+                ...scoreCells(s.off),
+                duration(s.offMinutes, s.off.n),
+              ];
+            })}
           />
-          <p className="panelnote">小字为蓝胜 / 局数。按同模式、同人数的实际设置分组，胜率差异仅反映样本表现。</p>
+          <p className="panelnote">按同模式、同人数的实际设置分组，胜率差异仅反映样本表现。</p>
         </>
       ) : (
         <>
-          <Table
+          <MetricTable
+            key="comeback"
+            labels={['', ...repeat('落后局数', 3)]}
             heads={['前两难结果', '局数', '逆转', '逆转率']}
             rows={(['blue', 'red'] as const).map((t) => {
               const s = report.comeback[t];
-              return [<span className={t}>{t === 'blue' ? '蓝方' : '红方'}两败</span>, s.n, s.wins, ratio(s)];
+              return [
+                cell(<span className={t}>{t === 'blue' ? '蓝方' : '红方'}两败</span>),
+                cell(s.n, measure(s.n, s.n)),
+                cell(s.wins, measure(s.wins, s.n)),
+                cell(ratio(s), fraction(s.wins, s.n)),
+              ];
             })}
           />
           <p className="panelnote">统计前两次实际出征均失利的阵营最终获胜的比例，包含刺杀翻盘。</p>
@@ -200,13 +222,14 @@ export function Balance({ report }: { report: Report }) {
           <Head title="不同人数下的阵营胜率">
             <small>每局只计一次</small>
           </Head>
-          <Table
-            heads={['人数', '经典局数', '经典 · 蓝 / 红', '乱斗局数', '乱斗 · 蓝 / 红']}
+          <MetricTable
+            heads={['人数', ...campHeads('经典'), ...campHeads('乱斗')]}
+            labels={['两种模式总局数', ...repeat('经典局数', 5), ...repeat('乱斗局数', 5)]}
             rows={sizes.map((n) => {
               const scores = report.segments.filter((s) => s.size === n);
               const a = scores.find((s) => s.mode === 'classic')?.blue,
                 b = scores.find((s) => s.mode === 'brawl')?.blue;
-              return [n + ' 人', a?.n ?? '—', comparison(a), b?.n ?? '—', comparison(b)];
+              return [cell(n + ' 人', measure(n, (a?.n ?? 0) + (b?.n ?? 0))), ...campCells(a), ...campCells(b)];
             })}
           />
         </section>

@@ -1,3 +1,10 @@
+import {
+  compare,
+  leaderMetric,
+  playerMetric,
+  type BoardQuery,
+  type Metric,
+} from '../../../packages/contracts/src/admin-order.js';
 import { BRAWL_ROLE_REGISTRY as registry, BRAWL_PLAYER_CONFIG, teamOf, isBrawlRoleEligible } from '@avalon/game-core';
 import { roleSchema, type Role, type Team, type RoundView } from '@avalon/contracts';
 import type {
@@ -405,8 +412,9 @@ export class Analysis {
       record(this.comeback[losing], g.winner === losing);
     }
   }
-  finish(heat: number[][], weeks: Report['weeks']): Report {
+  finish(heat: number[][], weeks: Report['weeks'], query?: BoardQuery): Report {
     const list = [...this.players.values()];
+    const roleMin = query?.board === 'specialty' ? Math.max(5, query.min) : 5;
     for (const p of list) {
       p.days = p.dates.size;
       p.previousWins = p.recent.length === 20 ? p.recent.slice(10).filter((m) => m.won).length : null;
@@ -423,54 +431,62 @@ export class Analysis {
         p.specialties.push({ role, n, wins, baseline: expected / n });
       }
       p.specialties.sort(
-        (a, b) => Number(b.n >= 5) - Number(a.n >= 5) || rate(b) - b.baseline - (rate(a) - a.baseline) || b.n - a.n,
+        (a, b) =>
+          Number(b.n >= roleMin) - Number(a.n >= roleMin) || rate(b) - b.baseline - (rate(a) - a.baseline) || b.n - a.n,
       );
     }
     const ranks = {} as Record<Ranking, string[]>;
     const selected = new Set<string>();
-    const rank = (key: Ranking, fn: (p: Player) => number, min: (p: Player) => boolean = () => true) => {
-      ranks[key] = list
-        .filter(min)
-        .sort(
-          (a, b) =>
-            fn(b) - fn(a) ||
-            (key === 'red' || key === 'blue' ? b[key].n - a[key].n : b.total.n - a.total.n) ||
-            a.id.localeCompare(b.id),
-        )
+    // Compute the selected statistic once per row, before applying the response cap.
+    function top<T extends { id: string }>(rows: T[], metric: (r: T) => Metric, q?: BoardQuery) {
+      return rows
+        .map((row) => ({ row, metric: metric(row) }))
+        .filter((x) => x.metric.n >= (q?.min ?? 0))
+        .sort((a, b) => compare(a.metric, b.metric, q?.order?.dir ?? 'desc') || a.row.id.localeCompare(b.row.id))
         .slice(0, 50)
-        .map((p) => p.id);
-      ranks[key].forEach((id) => selected.add(id));
+        .map((x) => x.row);
+    }
+    const defaults = {
+      wins: 'rate',
+      volume: 'games',
+      blue: 'blueRate',
+      red: 'redRate',
+      streak: 'streak',
+      specialty: 'delta',
     };
-    rank(
-      'wins',
-      (p) => rate(p.total),
-      (p) => p.total.n >= 5,
-    );
-    rank('volume', (p) => p.total.n);
-    for (const t of teams)
-      rank(
-        t,
-        (p) => rate(p[t]),
-        (p) => p[t].n >= 5,
+    const volume = top(list, (p) => playerMetric(p, 'games'));
+    for (const key of Object.keys(defaults) as Ranking[]) {
+      const q = query?.board === key || (key === 'volume' && query?.board === 'deal') ? query : undefined;
+      const eligible = list.filter((p) =>
+        key === 'wins'
+          ? p.total.n >= 5
+          : key === 'blue' || key === 'red'
+            ? p[key].n >= 5
+            : key === 'specialty'
+              ? p.specialties[0]?.n >= roleMin
+              : true,
       );
-    rank('streak', (p) => p.streak);
-    rank(
-      'specialty',
-      (p) => rate(p.specialties[0]) - p.specialties[0].baseline,
-      (p) => p.specialties[0]?.n >= 5,
-    );
-    const pairs = [...this.pairs.values()]
-      .sort((a, b) => b.together.n + b.opposed.n - a.together.n - a.opposed.n)
-      .slice(0, 50);
+      ranks[key] = (
+        key === 'volume' && !q ? volume : top(eligible, (p) => playerMetric(p, q?.order?.sort ?? defaults[key]), q)
+      ).map((p) => p.id);
+      ranks[key].forEach((id) => selected.add(id));
+    }
+    // PostgreSQL ranks all qualifying combinations and returns their ordered IDs.
+    const candidates = this.pairCandidates;
+    const pairs = candidates
+      ? Array.from(candidates).flatMap((key) => this.pairs.get(key) ?? [])
+      : [...this.pairs.values()].sort((a, b) => b.together.n + b.opposed.n - a.together.n - a.opposed.n).slice(0, 50);
     for (const p of pairs) {
       selected.add(p.a);
       selected.add(p.b);
     }
+    const leadership = query?.board === 'leaders' ? query : undefined;
     const leaders = teams.flatMap((t) =>
-      [...this.leaders.values()]
-        .filter((l) => l.team === t && l.votes.n)
-        .sort((a, b) => b.votes.n - a.votes.n)
-        .slice(0, 50),
+      top(
+        [...this.leaders.values()].filter((l) => l.team === t && l.votes.n),
+        (l) => leaderMetric(l, leadership?.order?.sort ?? 'proposals'),
+        leadership,
+      ),
     );
     leaders.forEach((l) => selected.add(l.id));
     const players = list
@@ -500,7 +516,7 @@ export class Analysis {
       voting: { ...this.voting, missing: this.missingBallots },
       treasures: [...this.treasures.values()],
       ...quantiles([...this.buckets.values()].flatMap((s) => s.durations)),
-      topSeats: ranks.volume.slice(0, 10).reduce((n, id) => n + this.players.get(id)!.total.n, 0),
+      topSeats: volume.slice(0, 10).reduce((n, p) => n + p.total.n, 0),
       incomplete: this.incomplete,
     };
   }

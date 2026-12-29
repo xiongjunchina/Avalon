@@ -1,3 +1,5 @@
+import {Minimum,SortHead,SortSelect,useOrder,orderParams} from './AdminOrder';
+import {pct} from './AnalyticsUI';
 import { roomFilters, roomTiming } from '../../../packages/contracts/src/room-monitor';
 import type { AdminRoomFilter, AdminRoomPage } from '@avalon/contracts';
 import { gameConfirm, gameInput, gameNotice } from './game-dialog';
@@ -28,6 +30,15 @@ import { SpecialAdmin, PlayerCodeEditor } from './SpecialAdmin';
 import { adminRoomPhaseLabel } from './admin-room-state';
 import {AdminPassphraseReset} from './AdminPassphraseReset';
 
+type UserRow=AdminUserSummary&{completedCount:number;wins:number;lastGameAt:string|null};
+const userSorts={games:'对局场次',rate:'完赛胜率',friends:'好友数',last:'最近结算',registered:'注册时间',vip:'会员到期'};
+const gameSorts={players:'人数',started:'开局时间',ended:'结束时间',duration:'对局时长'};
+const roomSorts={created:'创建时间',online:'在线人数',members:'在席人数',capacity:'房间人数'};
+function duration(g:AdminGameSummary){
+  if(!g.endedAt)return '—';
+  const seconds=Math.floor((Date.parse(g.endedAt)-Date.parse(g.createdAt))/1000);
+  return seconds>=0?Math.floor(seconds/60)+'分'+seconds%60+'秒':'—';
+}
 const sections = [
  ['overview','运营看板','dash'], ['analytics','数据分析','analytic'], ['strategy','运营策略','gear'],
  ['users','仙友用户','people'], ['rooms','法坛对局','room'], ['codes','兑换码','ticket'],
@@ -116,9 +127,15 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [passphraseUser,setPassphraseUser]=useState<AdminUserSummary|null>(null);
 
   // Users Data
-  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const userOrder=useOrder(),gameOrder=useOrder(),roomOrder=useOrder(),codeOrder=useOrder();
+  const [userMin,setUserMin]=useState(0);
+  const [moreCodes,setMoreCodes]=useState(false);
+  const [listError,setListError]=useState('');
+  const userRequest=useRef(0),codeRequest=useRef(0);
+  const [users, setUsers] = useState<UserRow[]>([]);
   const [userTotal, setUserTotal] = useState(0);
   const [userSearchQuery, setUserSearchQuery] = useState('');
+  const appliedUserQuery = useRef('');
   const [userFriendsModal, setUserFriendsModal] = useState<{ userName: string; friends: any[] } | null>(null);
 
   // Rooms & Games Data
@@ -236,13 +253,19 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   };
 
   // Load Users
-  const loadUsers = async (query = '', offset = 0) => {
+  const loadUsers = async (query = appliedUserQuery.current, offset = 0) => {
+    appliedUserQuery.current = query;
+    const request=++userRequest.current;
+    if(!offset){setUsers([]);setUserTotal(0)}
+    setListError('');
     try {
-      const data = await adminApi<{ users: AdminUserSummary[]; total: number }>(`/users?query=${encodeURIComponent(query)}&offset=${offset}`);
+      const data = await adminApi<{ users: UserRow[]; total: number }>(
+        `/users?query=${encodeURIComponent(query)}&offset=${offset}&${orderParams(userOrder.order,userMin)}`);
+      if(request!==userRequest.current)return;
       setUsers(prev => offset > 0 ? [...prev, ...data.users.filter(u => !prev.some(p => p.id === u.id))] : data.users);
       setUserTotal(data.total);
     } catch {
-      // ignore
+      if(request===userRequest.current)setListError('用户列表加载失败，请刷新重试。');
     }
   };
 
@@ -250,12 +273,12 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     const request=++roomRequest.current;
     try {
       if (roomSubTab === 'history') {
-        const data=await adminApi<{games:AdminGameSummary[];hasMore:boolean}>(`/games?offset=${offset}`);
+        const data=await adminApi<{games:AdminGameSummary[];hasMore:boolean}>(`/games?offset=${offset}&${orderParams(gameOrder.order)}`);
         if(request!==roomRequest.current)return;
         setGameHistory(prev=>offset ? [...prev,...data.games.filter(g=>!prev.some(p=>p.id===g.id))] : data.games);
         setMoreGames(data.hasMore);
       } else {
-        const data=await adminApi<AdminRoomPage>(`/rooms?filter=${roomSubTab}&offset=${offset}`);
+        const data=await adminApi<AdminRoomPage>(`/rooms?filter=${roomSubTab}&offset=${offset}&${orderParams(roomOrder.order)}`);
         if(request!==roomRequest.current)return;
         if(offset && !data.rooms.length) { setRoomOffset(0); return; }
         roomClockOffset.current=Date.parse(data.serverTime)-Date.now();
@@ -277,7 +300,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
       if(!document.hidden)void loadRooms();
     },15000);
     return ()=>{roomRequest.current++;window.clearInterval(refresh);};
-  },[isAuthenticated,activeTab,roomSubTab,roomOffset]);
+  },[isAuthenticated,activeTab,roomSubTab,roomOffset,roomOrder.order,gameOrder.order]);
 
   useEffect(()=>{
     if(activeTab!=='rooms' || roomSubTab==='history' || !activeRooms.some(r=>r.recycleAt))return;
@@ -286,12 +309,18 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   },[activeTab,roomSubTab,activeRooms]);
 
   // Load Codes
-  const loadCodes = async () => {
+  const loadCodes = async (offset=0) => {
+    const request=++codeRequest.current;
+    if(!offset){setCodes([]);setMoreCodes(false);setSelectedCode(null)}
+    setListError('');
     try {
-      const data = await adminApi<{ codes: RedemptionCodeItem[] }>('/redemption-codes');
-      setCodes(data.codes);
+      const page = await adminApi<{ codes: RedemptionCodeItem[];hasMore:boolean }>(
+        `/redemption-codes?offset=${offset}&${orderParams(codeOrder.order)}`);
+      if(request!==codeRequest.current)return;
+      setCodes(prev=>offset?[...prev,...page.codes.filter(c=>!prev.some(v=>v.code===c.code))]:page.codes);
+      setMoreCodes(page.hasMore);
     } catch {
-      // ignore
+      if(request===codeRequest.current)setListError('兑换码加载失败，请刷新重试。');
     }
   };
 
@@ -304,11 +333,12 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     } else if (activeTab === 'strategy') {
       void loadSettings();
     } else if (activeTab === 'users') {
-      void loadUsers(userSearchQuery);
+      void loadUsers();
     } else if (activeTab === 'codes') {
       void loadCodes();
     }
-  }, [isAuthenticated, activeTab]);
+    return ()=>{userRequest.current++;codeRequest.current++};
+  }, [isAuthenticated, activeTab,userOrder.order,userMin,codeOrder.order]);
 
   // Actions
   const toggleFreeAccessMode = async () => {
@@ -342,7 +372,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     }
     try {
       await adminApi(`/users/${user.id}/ban`, { isBanned: nextBan, reason });
-      void loadUsers(userSearchQuery);
+      void loadUsers();
     } catch (err: any) {
       gameNotice(err.message);
     }
@@ -356,7 +386,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     try {
       await adminApi(`/users/${user.id}/vip`, { days });
       gameNotice(`成功为【${user.nickname}】延长 ${days} 天 VIP！`);
-      void loadUsers(userSearchQuery);
+      void loadUsers();
     } catch (err: any) {
       gameNotice(err.message);
     }
@@ -367,7 +397,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     try {
       await adminApi(`/users/${user.id}/reset-profile`, { resetNickname: true, resetAvatar: true });
       gameNotice('玩家资料已重置为默认值！');
-      void loadUsers(userSearchQuery);
+      void loadUsers();
     } catch (err: any) {
       gameNotice(err.message);
     }
@@ -393,7 +423,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     try {
       await adminApi(`/users/${user.id}`, undefined, 'DELETE');
       gameNotice(`仙友【${user.nickname}】已成功删除！`);
-      void loadUsers(userSearchQuery);
+      void loadUsers();
       void loadOverview();
     } catch (err: any) {
       gameNotice(err.message || '删除失败，请稍后重试');
@@ -416,7 +446,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
     try {
       const res = await adminApi<{ deletedCount: number }>('/users/batch-delete-empty', confirmation);
       gameNotice(`已清理 ${res.deletedCount} 个无战绩账号。`);
-      void loadUsers(userSearchQuery);
+      void loadUsers();
       void loadOverview();
     } catch (err) {
       gameNotice(err instanceof Error && err.message === 'CLEANUP_PREVIEW_STALE'
@@ -564,7 +594,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               if (activeTab === 'overview') { void loadOverview(); void loadSettings(); }
               else if (activeTab === 'analytics') setAnalyticsRefresh(v=>v+1);
               else if (activeTab === 'strategy') { void loadSettings(); }
-              else if (activeTab === 'users') { void loadUsers(userSearchQuery); }
+              else if (activeTab === 'users') { void loadUsers(); }
               else if (activeTab === 'rooms') { void loadRooms(); }
               else if (activeTab === 'codes') { void loadCodes(); }
               else if (activeTab === 'special') { setSpecialRefresh(v=>v+1); }
@@ -597,7 +627,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
          <div className="admin-page-heading"><h2>{sections.find(([id])=>id===activeTab)![1]}</h2></div>}
         {activeTab==='special'&&<SpecialAdmin request={adminApi} refreshToken={specialRefresh} onRoomsChanged={loadOverview}/>}
         {activeTab==='content'&&<AdminContentSafety request={adminApi} refreshToken={contentRefresh}/>}
-        {codeUser&&<PlayerCodeEditor user={codeUser} request={adminApi} onClose={()=>setCodeUser(null)} onSaved={()=>void loadUsers(userSearchQuery)}/>}
+        {codeUser&&<PlayerCodeEditor user={codeUser} request={adminApi} onClose={()=>setCodeUser(null)} onSaved={()=>void loadUsers()}/>}
         {passphraseUser&&<AdminPassphraseReset key={passphraseUser.id} user={passphraseUser} request={adminApi} onClose={()=>setPassphraseUser(null)}/>}
         {/* ================= Tab 1: Overview ================= */}
         {activeTab === 'overview' && (
@@ -784,7 +814,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               <button type="button" className="admin-primary-btn" onClick={() => void loadUsers(userSearchQuery)}>
                 搜索
               </button>
-              {userSearchQuery && (
+              {(userSearchQuery || appliedUserQuery.current) && (
                 <button type="button" className="admin-tool-btn" onClick={() => { setUserSearchQuery(''); void loadUsers(''); }}>
                   清空
                 </button>
@@ -811,6 +841,11 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
 
             {cleanup && <CleanupDialog preview={cleanup} busy={cleanupBusy} onCancel={() => setCleanup(undefined)} onConfirm={handleBatchDeleteEmptyUsers} />}
 
+            <div className="admin-order-tools">
+              <Minimum value={userMin} onChange={setUserMin} basis="有效完赛局数"/>
+              <SortSelect compact state={userOrder} options={userSorts}/>
+            </div>
+            {listError&&<p role="alert">{listError}</p>}
             {/* Desktop User Table */}
             <div className="admin-desktop-table admin-table-wrap">
               <table className="admin-table">
@@ -819,17 +854,20 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     <th>仙友</th>
                     <th>6位仙友码</th>
                     <th>仙位/特权</th>
+                    <SortHead state={userOrder} field="vip">会员到期</SortHead>
                     <th>状态</th>
-                    <th>对局场次</th>
-                    <th>好友数</th>
-                    <th>注册时间</th>
+                    <SortHead state={userOrder} field="games">对局场次</SortHead>
+                    <SortHead state={userOrder} field="rate">完赛胜率</SortHead>
+                    <SortHead state={userOrder} field="last">最近结算</SortHead>
+                    <SortHead state={userOrder} field="friends">好友数</SortHead>
+                    <SortHead state={userOrder} field="registered">注册时间</SortHead>
                     <th>管理操作</th>
                   </tr>
                 </thead>
                 <tbody>
                   {users.length === 0 ? (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
+                      <td colSpan={11} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
                         暂未找到匹配的仙友
                       </td>
                     </tr>
@@ -855,6 +893,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                             <span className="badge-normal">普通仙友</span>
                           )}
                         </td>
+                        <td>{u.vipUntil?new Date(u.vipUntil).toLocaleDateString():'—'}</td>
                         <td>
                           {u.isBanned ? (
                             <span className="badge-banned" title={u.bannedReason || ''}>
@@ -865,6 +904,8 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                           )}
                         </td>
                         <td>{u.gamesCount} 局</td>
+                        <td>{pct(u.wins,u.completedCount)}<small> · {u.completedCount} 局</small></td>
+                        <td>{u.lastGameAt?new Date(u.lastGameAt).toLocaleString():'—'}</td>
                         <td>{u.friendsCount} 人</td>
                         <td style={{ fontSize: '12px', color: '#94a3b8' }}>
                           {new Date(u.createdAt).toLocaleDateString()}
@@ -943,6 +984,9 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
 
                     <div className="admin-user-card-meta">
                       <span>{u.gamesCount} 局</span>
+                      <span>完赛胜率 {pct(u.wins,u.completedCount)} · {u.completedCount} 局</span>
+                      <span>最近结算 {u.lastGameAt?new Date(u.lastGameAt).toLocaleString():'—'}</span>
+                      {u.vipUntil&&<span>会员到期 {new Date(u.vipUntil).toLocaleDateString()}</span>}
                       <span>{u.friendsCount} 位好友</span>
                       <span>{new Date(u.createdAt).toLocaleDateString()}</span>
                     </div>
@@ -988,7 +1032,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             </div>
             {users.length < userTotal && (
               <div style={{ textAlign: 'center', marginTop: '12px' }}>
-                <button type="button" className="admin-tool-btn" onClick={() => void loadUsers(userSearchQuery, users.length)}>
+                <button type="button" className="admin-tool-btn" onClick={() => void loadUsers(appliedUserQuery.current, users.length)}>
                   加载更多用户（{users.length}/{userTotal}）
                 </button>
               </div>
@@ -1042,11 +1086,13 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
             <div className="admin-room-filters">
               {([...Object.keys(roomFilters),'history'] as (AdminRoomFilter|'history')[]).map(filter=>
                 <button type="button" key={filter} aria-pressed={roomSubTab===filter} className="admin-tool-btn"
-                  onClick={()=>{setRoomOffset(0);setRoomSubTab(filter);}}>
+                  onClick={()=>{setRoomOffset(0);roomOrder.set(undefined);setRoomSubTab(filter);}}>
                   {filter==='history'?'历史对局':roomFilters[filter]}
                 </button>)}
               <button type="button" className="admin-tool-btn" onClick={()=>setActiveTab('special')}>专属房间</button>
             </div>
+            {roomSubTab!=='history'&&<SortSelect state={{...roomOrder,set:next=>{setRoomOffset(0);roomOrder.set(next)}}}
+              options={roomSubTab==='pending'?{...roomSorts,offline:'离线时间',recycle:'预计回收时间'}:roomSorts}/>}
             {roomError && <p role="alert">{roomError}</p>}
             {roomSubTab !== 'history' && (roomOffset>0 || moreRooms) && <div className="admin-room-pages">
               <button className="admin-tool-btn" disabled={!roomOffset} onClick={()=>setRoomOffset(roomOffset-20)}>上一页</button>
@@ -1091,6 +1137,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               )
             ) : (
               <div>
+                <SortSelect compact options={gameSorts} state={gameOrder}/>
                 {/* Desktop Match History Table */}
                 <div className="admin-desktop-table admin-table-wrap">
                   <table className="admin-table">
@@ -1098,18 +1145,19 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                       <tr>
                         <th>对局 ID</th>
                         <th>房号</th>
-                        <th>人数</th>
+                        <SortHead state={gameOrder} field="players">人数</SortHead>
                         <th>胜利阵营</th>
                         <th>结束原因</th>
-                        <th>开局时间</th>
-                        <th>结束时间</th>
+                        <SortHead state={gameOrder} field="started">开局时间</SortHead>
+                        <SortHead state={gameOrder} field="ended">结束时间</SortHead>
+                        <SortHead state={gameOrder} field="duration">对局时长</SortHead>
                         <th>管理操作</th>
                       </tr>
                     </thead>
                     <tbody>
                       {gameHistory.length === 0 ? (
                         <tr>
-                          <td colSpan={8} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
+                          <td colSpan={9} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
                             暂无历史对局数据
                           </td>
                         </tr>
@@ -1132,11 +1180,12 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                             </td>
                             <td style={{ fontSize: '12px', color: '#cbd5e1' }}>{g.reason || '—'}</td>
                             <td style={{ fontSize: '12px', color: '#94a3b8' }}>
-                              {new Date(g.createdAt).toLocaleTimeString()}
+                              {new Date(g.createdAt).toLocaleString()}
                             </td>
                             <td style={{ fontSize: '12px', color: '#94a3b8' }}>
-                              {g.endedAt ? new Date(g.endedAt).toLocaleTimeString() : '—'}
+                              {g.endedAt ? new Date(g.endedAt).toLocaleString() : '—'}
                             </td>
+                            <td>{duration(g)}</td>
                             <td>
                               <button
                                 type="button"
@@ -1179,6 +1228,8 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                           </span>
                         </div>
                         <div className="admin-game-card-meta">
+                          <div>开局时间：{new Date(g.createdAt).toLocaleString()}</div>
+                          <div>对局时长：{duration(g)}</div>
                           <div>结案原因：{g.reason || '—'}</div>
                           <div>结束时间：{g.endedAt ? new Date(g.endedAt).toLocaleString() : '—'}</div>
                           <div>对局ID：<code style={{ fontSize: '11px', color: '#ffd875' }}>{g.id}</code></div>
@@ -1264,7 +1315,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   {copyFeedback && <span style={{ color: '#34d399', fontSize: '13px' }}>{copyFeedback}</span>}
                   <button type="button" className="admin-tool-btn" onClick={handleCopyUnusedCodes}>
-                    一键复制全部可用码
+                    {moreCodes?'复制已加载的可用码':'一键复制全部可用码'}
                   </button>
                 </div>
               </div>
@@ -1274,12 +1325,12 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   <thead>
                     <tr>
                       <th>兑换码</th>
-                      <th>VIP 天数</th>
+                      <SortHead state={codeOrder} field="days">VIP 天数</SortHead>
                       <th>备注说明</th>
                       <th>核销状态</th>
                       <th>兑换玩家</th>
-                      <th>兑换时间</th>
-                      <th>创建时间</th>
+                      <SortHead state={codeOrder} field="redeemed">兑换时间</SortHead>
+                      <SortHead state={codeOrder} field="created">创建时间</SortHead>
                     </tr>
                   </thead>
                   <tbody>
@@ -1319,6 +1370,8 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   </tbody>
                 </table>
               </div>
+              {listError&&<p role="alert">{listError}</p>}
+              {moreCodes&&<button type="button" className="admin-tool-btn" onClick={()=>void loadCodes(codes.length)}>加载更多兑换码</button>}
               {selectedCode && (
                 <div style={{ marginTop: '12px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(255,216,117,0.08)', border: '1px solid rgba(255,216,117,0.28)', fontSize: '13px', color: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
                   <span>
