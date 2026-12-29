@@ -1,5 +1,6 @@
 import {
   compare,
+  defaultWinMinimum,
   leaderMetric,
   playerMetric,
   type BoardQuery,
@@ -439,12 +440,15 @@ export class Analysis {
     const selected = new Set<string>();
     // Compute the selected statistic once per row, before applying the response cap.
     function top<T extends { id: string }>(rows: T[], metric: (r: T) => Metric, q?: BoardQuery) {
-      return rows
-        .map((row) => ({ row, metric: metric(row) }))
-        .filter((x) => x.metric.n >= (q?.min ?? 0))
-        .sort((a, b) => compare(a.metric, b.metric, q?.order?.dir ?? 'desc') || a.row.id.localeCompare(b.row.id))
-        .slice(0, 50)
-        .map((x) => x.row);
+      return (
+        rows
+          .map((row) => ({ row, metric: metric(row) }))
+          // The win board qualifies players by total finishes before sorting, even for the last-ten column.
+          .filter((x) => q?.board === 'wins' || x.metric.n >= (q?.min ?? 0))
+          .sort((a, b) => compare(a.metric, b.metric, q?.order?.dir ?? 'desc') || a.row.id.localeCompare(b.row.id))
+          .slice(0, 50)
+          .map((x) => x.row)
+      );
     }
     const defaults = {
       wins: 'rate',
@@ -459,7 +463,7 @@ export class Analysis {
       const q = query?.board === key || (key === 'volume' && query?.board === 'deal') ? query : undefined;
       const eligible = list.filter((p) =>
         key === 'wins'
-          ? p.total.n >= 5
+          ? p.total.n >= (q?.min ?? defaultWinMinimum)
           : key === 'blue' || key === 'red'
             ? p[key].n >= 5
             : key === 'specialty'

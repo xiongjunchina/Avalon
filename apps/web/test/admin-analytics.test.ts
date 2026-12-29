@@ -60,7 +60,8 @@ test('no observations are not zero rates, isolated panels render without invente
     render(createElement(Growth, { report })),
   ];
   for (const html of sections) assert.doesNotMatch(html, /NaN|Infinity|undefined|示例数据/);
-  assert.match(sections[1], /5 局门槛/);
+  assert.match(sections[1], /暂无有效完赛满 10 局的玩家/);
+  assert.match(sections[1], /aria-label="最低完赛局数"[^>]*value="10"/);
   assert.match(sections[3], /未到达/);
   assert.match(sections[4], /仅含已满观察期/);
 });
@@ -69,7 +70,7 @@ function FixtureTable({ report, index }: { report: ReturnType<typeof fixture>; i
   return createElement('section', null, source.control, createElement(RankTable, { source, index, choose: () => {} }));
 }
 test('six player views escape names and expose no untrusted markup, including the role and pair tables', () => {
-  const report = fixture(5);
+  const report = fixture(10);
   for (let i = 0; i < 6; i++) {
     const html = render(createElement(FixtureTable, { report, index: i }));
     assert.match(html, /&lt;img src=x&gt;/);
@@ -78,7 +79,7 @@ test('six player views escape names and expose no untrusted markup, including th
   const html = render(createElement(Players, { report, replay: () => {} }));
   assert.match(html, /玩家详情/);
   assert.match(html, /复盘/);
-  assert.match(html, /80.0%/);
+  assert.match(html, /90.0%/);
 });
 test('team counts, assassination rates, timing and follow-up denominators reflect the same filtered report', () => {
   const report = fixture(5);

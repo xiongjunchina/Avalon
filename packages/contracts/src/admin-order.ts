@@ -2,6 +2,7 @@ import type { Leadership, PlayerSummary, Score } from './admin-analytics.js';
 
 export type Direction = 'asc' | 'desc';
 export type Order = { sort: string; dir: Direction };
+export const defaultWinMinimum = 10;
 export const samples = [0, 3, 5, 10, 20] as const;
 export const boardFields = {
   wins: ['games', 'wins', 'losses', 'rate', 'recent'],

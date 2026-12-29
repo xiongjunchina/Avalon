@@ -88,9 +88,35 @@ test('A1–A4 rank after five eligible finishes per side, with exact streaks, ac
   const mixed = analyze(
     games.slice(0, 5).map((g, i) => (i ? g : { ...g, roles: { ...g.roles!, a: 'assassin', d: 'merlin' } })),
   );
-  assert(mixed.ranks.wins.includes('a'));
+  assert.deepEqual(mixed.ranks.wins, []);
+  assert(mixed.ranks.blue.includes('b'));
   assert(!mixed.ranks.red.includes('a') && !mixed.ranks.blue.includes('a'));
 });
+test('win rankings use all valid finishes and accept custom thresholds independent of the sort column', () => {
+  const valid = Array.from({ length: 15 }, (_, i) => fact(i));
+  const invalid = [fact(16, { phase: 'aborted', winner: null }), fact(17, { winner: null }), fact(18, { roles: null })];
+  const run = (n: number, params: Record<string, string> = {}) => {
+    const { window, ranking } = parseRange(params, now);
+    const a = new Analysis(window);
+    for (const g of [...valid.slice(0, n), ...invalid]) a.add(g);
+    return a.finish([], [], ranking);
+  };
+  assert.deepEqual(run(9).ranks.wins, []);
+  assert.equal(run(10).ranks.wins.length, 5);
+  assert.equal(run(10).players.find((p) => p.id === 'a')?.total.n, 10);
+  assert.equal(run(9, { board: 'wins', sort: 'wins', dir: 'desc' }).ranks.wins.length, 0);
+  assert.equal(run(10, { board: 'wins' }).ranks.wins.length, 5);
+  assert.equal(run(4, { board: 'wins', min: '4' }).ranks.wins.length, 5);
+  assert.equal(run(1, { board: 'wins', min: '1' }).ranks.wins.length, 5);
+  const recent = { board: 'wins', min: '15', sort: 'recent', dir: 'asc' };
+  assert.deepEqual(run(14, recent).ranks.wins, []);
+  assert.equal(run(15, recent).ranks.wins[0], 'd');
+  assert.equal(run(15, recent).ranks.wins.length, 5);
+  for (const min of ['', '0', '-1', '1.5', '1e1', 'abc', '9007199254740992']) {
+    assert.throws(() => parseRange({ board: 'wins', min }, now));
+  }
+});
+
 test('A5–A6 separate teammates from opponents and weight role baseline by the player’s actual table sizes', () => {
   const games = Array.from({ length: 6 }, (_, i) => fact(i));
   games[4] = { ...games[4], winner: 'red', roles: { ...games[4].roles!, a: 'loyal', b: 'merlin' } };
@@ -247,7 +273,7 @@ test('sort and sample selection run before top 50 for players, deal statistics a
       ],
     });
   });
-  const run = (board: string, sort: string, dir = 'desc', min = 0) => {
+  const run = (board: string, sort: string, dir = 'desc', min?: number) => {
     const a = new Analysis(range);
     games.forEach((g) => a.add(g));
     return a.finish([], [], parseRange({ board, sort, dir, min }, now).ranking);

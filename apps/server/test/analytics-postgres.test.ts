@@ -113,6 +113,9 @@ test('admin analytics reads an isolated completed game, excludes live secrets an
   const row = search.json().users[0];
   assert.equal(row.completedCount, 1);
   assert.equal(row.wins, original.stats.wins);
+  const ranked = await get('?board=wins&min=1&sort=recent&dir=desc');
+  assert.equal(ranked.ranks.wins.length, 5);
+  assert(!JSON.stringify(ranked).includes(next));
   assert.deepEqual(await snapshot(), original);
   assert.equal(mature.current.converted, 5);
   assert.equal(mature.current.registered, 5);
@@ -188,6 +191,12 @@ test('brawl completions, second-day returns and host stops remain distinct and a
   assert(selected.pairs.every((p) => p.opposed.n + p.together.n === 1));
   assert.equal(selected.previous?.returned, 5);
   assert.equal(selected.current.players, 5);
+  f.advance(35 * DAY);
+  const historical = await get('&board=wins&min=2');
+  assert.equal(historical.ranks.wins.length, 5);
+  assert(historical.players.every((p) => p.total.n === 2));
+  assert.deepEqual((await get('&board=wins&min=3')).ranks.wins, []);
+  assert.deepEqual((await get('&board=wins&min=2&from=' + chinaDay(f.now() - 29 * DAY))).ranks.wins, []);
 });
 
 test('complete pair population, direction, denominator and admin pagination precede limits', async (t) => {
@@ -268,6 +277,8 @@ test('complete pair population, direction, denominator and admin pagination prec
     'users?sort=__proto__&dir=asc',
     'rooms?sort=online&dir=foo',
     'analytics?board=pairs&sort=days&dir=asc',
+    'analytics?board=wins&min=0',
+    'analytics?board=wins&min=3.5',
     'redemption-codes?limit=100000',
     'users?min=2',
   ])

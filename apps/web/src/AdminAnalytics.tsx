@@ -1,5 +1,6 @@
+import { defaultWinMinimum } from '../../../packages/contracts/src/admin-order';
 import { BoardSource, useBoard, type RankingView } from './AnalyticsOrder';
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState, useRef } from 'react';
 import type { AdminApi } from './SpecialAdmin';
 import { AdminIcon, type AdminIconName } from './AdminIcon';
 import { Head, Stats, Trends, Teams, Mission, Track, ratio, num, short, clock, type Report } from './AnalyticsUI';
@@ -25,7 +26,7 @@ type Range = { period: string; from: string; to: string };
 const dates = (period: string): Range => ({ period, from: period === 'all' ? '' : day(+period - 1), to: day() });
 function Overview({ report, go }: { report: Report; go: (index: number, view?: RankingView) => void }) {
   const wins = useBoard(report, 'wins');
-  const view = { min: wins.min, order: wins.state.order };
+  const view = { order: wins.state.order };
   const link = (i: number, label: string) => (
     <button className="link" onClick={() => go(i, i === 1 ? view : undefined)}>
       {label}
@@ -78,12 +79,12 @@ function Coverage({ report: { incomplete: i } }: { report: Report }) {
 export function AdminAnalytics({ request, refreshToken, replay }: Props) {
   const [tab, setTab] = useState(0),
     [initial, select] = useState<RankingView>();
-  const [range, setRange] = useState(() => dates('30')),
+  const winMinimum = useState(defaultWinMinimum);
+  const [range, setRange] = useState(() => dates('all')),
     [draft, setDraft] = useState<Range>();
   const [mode, setMode] = useState(''),
     [size, setSize] = useState('');
-  const [result, setResult] = useState<Report>(),
-    [error, setError] = useState(''),
+  const [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(true);
   const { from, to, period } = range;
@@ -108,15 +109,21 @@ export function AdminAnalytics({ request, refreshToken, replay }: Props) {
     },
     [request, query, refreshToken],
   );
+  // A fresh date/mode/size snapshot already includes the current win cutoff.
+  // Changing just the cutoff only refreshes the ranking, not the entire page.
+  const readMinimum = useEffectEvent(() => winMinimum[0]);
+  const [snapshot, setSnapshot] = useState<{ load: typeof load; data: Report; minimum: number }>();
+  const result = snapshot?.load === load ? snapshot.data : undefined;
   useEffect(() => {
     let cancelled = false;
+    const minimum = readMinimum();
     setBusy(true);
     setError('');
-    setResult(undefined);
+    setSnapshot(undefined);
     select(undefined);
-    load('', () => !cancelled)
+    load(minimum === defaultWinMinimum ? '' : 'board=wins&min=' + minimum, () => !cancelled)
       .then((data) => {
-        if (!cancelled) setResult(data);
+        if (!cancelled && data) setSnapshot({ load, data, minimum });
       })
       .catch((e) => {
         if (!cancelled)
@@ -236,7 +243,7 @@ export function AdminAnalytics({ request, refreshToken, replay }: Props) {
               </button>
             ))}
           </div>
-          <BoardSource.Provider value={load}>
+          <BoardSource.Provider value={{ load, winMinimum, snapshotMinimum: snapshot?.minimum }}>
             <div id="ac-view" aria-busy={busy}>
               {busy ? (
                 <div className="pane" role="status">

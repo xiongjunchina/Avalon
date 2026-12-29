@@ -1254,6 +1254,40 @@
   .ac-custom {
     justify-content: flex-end;
   }
+  .win-minimum label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .win-minimum input {
+    width: 5em;
+    min-width: 0;
+    min-height: 36px;
+    border: 1px solid #40506a;
+    border-radius: 7px;
+    background: #111a28;
+    color: var(--gold);
+    font: inherit;
+    text-align: center;
+    padding: 6px;
+  }
+  .win-minimum input:focus-visible {
+    outline: 2px solid var(--gold);
+  }
+  .win-minimum button[type='submit']:enabled {
+    color: var(--gold);
+    background: #372e22;
+    border-color: #816337;
+  }
+  .win-minimum [role='alert'] {
+    color: var(--red);
+  }
+  @container ac (max-width: 735px) {
+    .win-minimum :is(input, button) {
+      min-height: 44px !important;
+    }
+  }
   .ac-filters select:disabled,
   .seg button:disabled {
     opacity: 0.7;

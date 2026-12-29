@@ -1,6 +1,12 @@
 import { BRAWL_ROLE_REGISTRY, teamOf } from '@avalon/game-core';
 import { roleSchema } from '@avalon/contracts';
-import { boardFields, samples, type Board, type BoardQuery } from '../../../packages/contracts/src/admin-order.js';
+import {
+  boardFields,
+  defaultWinMinimum,
+  samples,
+  type Board,
+  type BoardQuery,
+} from '../../../packages/contracts/src/admin-order.js';
 import { z } from 'zod';
 import type { Pool, PoolClient } from 'pg';
 import type { Report } from '../../../packages/contracts/src/admin-analytics.js';
@@ -13,9 +19,15 @@ const filters = z
     board: z.enum(Object.keys(boardFields) as [Board, ...Board[]]).optional(),
     sort: z.string().min(1).max(32).optional(),
     dir: z.enum(['asc', 'desc']).optional(),
-    min: z.coerce
-      .number()
-      .refine((n) => samples.some((v) => v === n))
+    min: z
+      .union([
+        z
+          .string()
+          .regex(/^(0|[1-9][0-9]*)$/)
+          .transform(Number),
+        z.number(),
+      ])
+      .pipe(z.number().int().nonnegative())
       .optional(),
     from: date.optional(),
     to: date.optional(),
@@ -40,7 +52,7 @@ export function parseRange(input: unknown, now: number) {
   };
   if (
     !!f.sort !== !!f.dir ||
-    (f.min !== undefined && !f.board) ||
+    (f.min !== undefined && (!f.board || (f.board === 'wins' ? f.min < 1 : !samples.some((v) => v === f.min)))) ||
     (f.sort && (!f.board || !(boardFields[f.board] as readonly string[]).includes(f.sort)))
   ) {
     throw new DomainError('INVALID_INPUT', 400);
@@ -48,7 +60,7 @@ export function parseRange(input: unknown, now: number) {
   const ranking: BoardQuery | undefined = f.board
     ? {
         board: f.board,
-        min: f.min ?? 0,
+        min: f.min ?? (f.board === 'wins' ? defaultWinMinimum : 0),
         order: f.sort && f.dir ? { sort: f.sort, dir: f.dir } : undefined,
       }
     : undefined;
