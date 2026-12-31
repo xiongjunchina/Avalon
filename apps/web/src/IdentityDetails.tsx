@@ -497,19 +497,23 @@ export function IdentityDetails({
           {/* 技能发动交互区 */}
           {skillControl && skillControl.visible && !selfBrawl.skillUsed && (
             <div style={{
-              background: 'linear-gradient(135deg, #ffffff 0%, #fef3c7 100%)',
-              border: '1.5px solid #d4af37',
-              borderRadius: '8px',
-              padding: '7px 10px',
+              background: selfBrawl.camp === 'blue'
+                ? 'linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%)'
+                : 'linear-gradient(135deg, #ffffff 0%, #ffe4e6 100%)',
+              border: `1.5px solid ${selfBrawl.camp === 'blue' ? '#38bdf8' : '#fb7185'}`,
+              borderRadius: '10px',
+              padding: '8px 10px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '8px',
               marginTop: '2px',
-              boxShadow: '0 2px 8px rgba(212, 175, 55, 0.25)',
+              boxShadow: selfBrawl.camp === 'blue'
+                ? '0 2px 10px rgba(2, 132, 199, 0.2)'
+                : '0 2px 10px rgba(225, 29, 72, 0.2)',
               flexWrap: 'wrap',
             }}>
-              <span style={{ fontSize: '12px', color: '#78350f', fontWeight: 800 }}>
+              <span style={{ fontSize: '12px', color: selfBrawl.camp === 'blue' ? '#0369a1' : '#9f1239', fontWeight: 800 }}>
                 {skillControl.blockedReason || '✨ 绝技蓄势待发'}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -520,7 +524,7 @@ export function IdentityDetails({
                     style={{
                       background: '#ffffff',
                       color: '#241208',
-                      border: '1.5px solid #d4af37',
+                      border: `1.5px solid ${selfBrawl.camp === 'blue' ? '#7dd3fc' : '#fda4af'}`,
                       borderRadius: '6px',
                       padding: '4px 6px',
                       fontSize: '12px',
@@ -540,20 +544,24 @@ export function IdentityDetails({
                   disabled={!canUseSkill}
                   onClick={() => handleUseSkill(selfBrawl.skill.skillId, brawlTarget || undefined)}
                   style={{
-                    background: 'linear-gradient(135deg, #d97706 0%, #b45309 50%, #78350f 100%)',
+                    background: selfBrawl.camp === 'blue'
+                      ? 'linear-gradient(135deg, #0369a1 0%, #1d4ed8 55%, #1e3a8a 100%)'
+                      : 'linear-gradient(135deg, #e11d48 0%, #be123c 55%, #881337 100%)',
                     color: '#ffffff',
                     fontWeight: 'bold',
-                    border: '1px solid #fde68a',
-                    borderRadius: '6px',
-                    padding: '6px 12px',
-                    fontSize: '12px',
+                    border: `1.5px solid ${selfBrawl.camp === 'blue' ? '#bae6fd' : '#fecdd3'}`,
+                    borderRadius: '10px',
+                    padding: '7px 14px',
+                    fontSize: '12.5px',
                     cursor: canUseSkill ? 'pointer' : 'not-allowed',
-                    opacity: canUseSkill ? 1 : 0.6,
+                    opacity: canUseSkill ? 1 : 0.52,
                     margin: 0,
-                    boxShadow: '0 2px 6px rgba(180, 83, 9, 0.35)',
+                    boxShadow: selfBrawl.camp === 'blue'
+                      ? 'inset 0 1px 0 rgba(255,255,255,0.45), 0 3px 10px rgba(2, 132, 199, 0.38)'
+                      : 'inset 0 1px 0 rgba(255,255,255,0.4), 0 3px 10px rgba(225, 29, 72, 0.38)',
                   }}
                 >
-                  发动绝技
+                  ✦ 发动{selfBrawl.skill.skillName} ✦
                 </button>
               </div>
             </div>

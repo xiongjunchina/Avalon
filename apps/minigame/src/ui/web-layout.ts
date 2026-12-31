@@ -298,9 +298,10 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     }));
     y=barY+barH+(shortBar?(tableHeight<=528?0:2):game&&w<560?4:6);
     const tableContentTop=y,voice=web.practice?undefined:web.voice;
+    const isOrderedMode=game?.phase==='discussion'&&game.discussion?.mode==='ordered';
     const limited=voice?.mode==='hold'||voice?.mode==='listen';
     const voiceActions:[string,string][]=!voice||count>10?[]:voice.joined
-      ?[['voice:microphone',limited?(voice.mode==='hold'?'按住说':'静听'):voice.muted?'开麦':'静音'],['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
+      ?[...(isOrderedMode?[]:[['voice:microphone',limited?(voice.mode==='hold'?'按住说':'静听'):voice.muted?'开麦':'静音'] as [string,string]]),['voice:speaker',voice.deafened?'恢复收听':'暂停收听'],['voice:leave','退出语音']]
       :[voice.connecting?['voice:leave','连接中 · 取消']:['voice:join',limited?'加入语音（静音）':'加入语音并开麦']];
     const headerVoice=game&&!game.result&&voiceActions.length>0;
     const voiceStyle=(id:string):Partial<WebNode>=>id==='voice:join'?{primary:true,tone:'green'}:id==='voice:microphone'?{tone:voice?.muted?'green':'gold'}:id==='voice:speaker'?{tone:voice?.deafened?'blue':'gold'}:id==='voice:leave'?{tone:'red'}:{};
@@ -414,7 +415,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     add('label','table-mode',game.brawl?'仙魔乱斗':'经典推理',12,y,modeWidth,roundHeight,{skin:'badge',fontSize:headerVoice?10:11,tone:'gold'});
     let roundRight=w-12;
     if(headerVoice){
-      const widths=voiceActions.length===1?[96]:narrowArena?[28,44,44]:phoneArena?[36,52,52]:[56,72,72];
+      const widths=voiceActions.length===1?[96]:voiceActions.length===2?(narrowArena?[50,50]:phoneArena?[58,58]:[72,72]):narrowArena?[28,44,44]:phoneArena?[36,52,52]:[56,72,72];
       const voiceWidth=widths.reduce((total,width)=>total+width,0)+gap*(widths.length-1);
       let x=roundRight-voiceWidth;
       roundRight=x-4;
@@ -513,15 +514,25 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       add('button','submitMission','确认提交',px+(cw+gap)*2,py,confirmW,missionControlHeight,{...core,skin:'mission-inline-submit',primary:true,disabled:web.missionChoice===undefined});
     }else if(orderedDiscussion){
       const isCurrentSpeaker=game.discussion?.speakerId===web.user?.id;
-      const contextW=(pw-actionStyle.gap)/2;
       const core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
       if(isCurrentSpeaker){
         const summary=game.discussion?.step==='captain_summary';
         const canTalk=voice?.joined&&voice.mode==='hold'&&remSec>0;
         const canJoin=voice&&!voice.joined&&!voice.connecting&&count<=10&&remSec>0&&voice.mode!=='listen';
-        const label=web.practice?'模拟发言':!remSec?'发言已结束':canJoin?'加入语音':canTalk?(web.pttPressing?'松开闭麦':'按住发言'):voice?.mode==='listen'?'已限制发言':'语音不可用';
-        add('button',canJoin?'voice:join':canTalk?'ptt:talk':'speech:status',label,px,py,contextW,buttonH,{...core,tone:'green',primary:!!canTalk,disabled:!canTalk&&!canJoin});
-        add('button',summary?'startTeamVote':'discussion:pass',summary?'锁定并开启投票':'提前过麦 · '+remSec+'s',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:summary,disabled:summary&&!validTeamSize});
+        const passId=summary?'startTeamVote':'discussion:pass';
+        const passLabel=summary?'锁定并开启投票':'提前过麦 · '+remSec+'s';
+        const talkId=canJoin?'voice:join':canTalk?'ptt:talk':'speech:status';
+        const talkLabel=web.practice?'按住发言（试玩）':!remSec?'发言已结束':canJoin?'加入语音':canTalk?(web.pttPressing?'松开闭麦':'按住 发言'):voice?.mode==='listen'?'已限制发言':'语音不可用';
+        if(canTalk||web.practice){
+          // Scheme C: Double-Bezel Jade Wave PTT Touch Bar (62% primary + 38% pass pill)
+          const gap=8,talkW=Math.round((pw-gap)*0.62),passW=pw-gap-talkW;
+          add('button',talkId,talkLabel,px,py,talkW,buttonH,{skin:'ptt-jade-c',fontFace:'sans',fontSize:14.5,weight:'700',primary:true,selected:!!web.pttPressing});
+          add('button',passId,passLabel,px+talkW+gap,py,passW,buttonH,{...core,skin:'ptt-pass-pill',fontSize:13.5,primary:summary,disabled:summary&&!validTeamSize});
+        }else{
+          const contextW=(pw-actionStyle.gap)/2;
+          add('button',talkId,talkLabel,px,py,contextW,buttonH,{...core,tone:'green',primary:false,disabled:!canJoin});
+          add('button',passId,passLabel,px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,skin:'ptt-pass-pill',fontSize:13.5,primary:summary,disabled:summary&&!validTeamSize});
+        }
       }else{
         const listenText=!speakerEndMs?'发言结束 · 等待领队补选阵容':currentSpeaker?(currentSpeaker.seat+'号 '+currentSpeaker.nickname+' 正在发言 · 静听中 ('+remSec+'s)'):'静候仙友发言...';
         add('label','dock-waiting',listenText,px,py,pw,buttonH,{skin:'text',fontSize:13,align:'center',weight:'700'});
@@ -530,7 +541,7 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
       const contextW=(pw-actionStyle.gap)/2,core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight};
       add('button','direction',(game.draftTeam?.direction==='counterclockwise'?'逆时针':'顺时针')+'发言',px,py,contextW,buttonH,{...core,disabled:teamDraftLocked(game)});
       add('button',stage==='proposing'?'propose':'startTeamVote',stage==='proposing'?'进入论道 ('+selected.length+'/'+sizeLabel+')':'锁定并开启投票',px+contextW+actionStyle.gap,py,contextW,buttonH,{...core,primary:true,disabled:!validTeamSize||model.rows.some(r=>r.id==='brawl-public:wagerCaptain')||(stage==='discussion'&&Boolean(web.discussionCooldown))});
-      if(wager)add('button',wager.id,wager.text,px,py+buttonH+actionStyle.gap,pw,26,{skin:'pill',fontSize:11,selected:wager.text.startsWith('✓')});
+      if(wager)add('button',wager.id,wager.text,px,py+buttonH+actionStyle.gap,pw,26,{skin:'wager-toggle',fontSize:11.5,weight:'700',selected:wager.text.startsWith('✓')});
     }else{const actions=model.rows.filter(r=>['confirmRole','openVote','openMission','inspect','confirmInspection','assassinate'].includes(r.id)).slice(0,2);
       const core={skin:'core-action',fontFace:'sans' as const,fontSize:actionStyle.fontSize,weight:actionStyle.fontWeight,primary:true};
       if(web.practice&&proposing&&captain)add('button','practiceCaptain','切换到领队 · 继续选人',px,py,pw,buttonH,core);
@@ -563,7 +574,17 @@ function layoutWebScreenContent(model: ScreenModel, v: SafeViewport): WebLayout 
     drawVoiceFooter();
     const publicRows=model.rows.filter(r=>r.id.startsWith('brawl-public:')&&r.id!=='brawl-public:treasure-status'||r.id==='brawl-private-prompt');
     if(ended&&publicRows.length){add('button','toggleGameRecords','对局记录 '+(web.recordsExpanded?'▾':'▸'),16,y,w-32,36,{skin:'core-utility',fontSize:14,weight:'700',align:'left'});y+=44;}
-    for(const r of ended&&!web.recordsExpanded?[]:publicRows){const lines=wrapText(r.text,w-40,t=>measureWebText(t,12)),h=lines.length*18+8;add(r.id==='brawl-private-prompt'?'button':'label',r.id,r.text,16,y,w-32,h,{skin:r.id==='brawl-private-prompt'?'pill':'text',fontSize:12,lines,lineHeight:18,align:'left'});y+=h+4;}
+    for(const r of ended&&!web.recordsExpanded?[]:publicRows){
+      const isPrompt=r.id==='brawl-private-prompt';
+      const isOrdeal=r.id==='brawl-public:ordeal';
+      const isAlert=['brawl-public:swap','brawl-public:bounty','brawl-public:force','brawl-public:prison','brawl-public:spider','brawl-public:lion','brawl-public:quicksand','brawl-public:wagerBan','brawl-public:abstain','brawl-public:wagerCaptain'].includes(r.id);
+      const skin=isPrompt?'brawl-private-cta':isOrdeal?'brawl-banner-ordeal':isAlert?'brawl-banner-alert':'brawl-event-card';
+      const padLeft=isPrompt?14:16,padRight=isPrompt?24:12,padY=isPrompt?8:7;
+      const lines=wrapText(r.text,w-32-padLeft-padRight,t=>measureWebText(t,12,'sans',isOrdeal||isPrompt?'600':'400'));
+      const h=lines.length*18+padY*2;
+      add(isPrompt?'button':'label',r.id,r.text,16,y,w-32,h,{skin,fontSize:12,weight:isOrdeal||isPrompt?'600':'400',lines,lineHeight:18,align:'left',tone:isAlert?'red':isOrdeal||isPrompt?'gold':undefined});
+      y+=h+6;
+    }
     const bodyBottom=tableBottom,maxScroll=Math.max(0,y-bodyBottom),scroll=Math.min(model.scroll??0,maxScroll);
     for(const n of nodes)if(!n.fixed){n.y-=scroll;n.clipTop=tableContentTop;n.clipBottom=bodyBottom;}
     appendBubbles();appendAlerts();return {nodes,maxScroll,contentTop:tableContentTop,contentBottom:bodyBottom};

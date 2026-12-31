@@ -104,6 +104,17 @@ test('the brawl layout paints distinct available, selected and cast actions', ()
   const surfaces = ['brawlTarget:skill:p1', 'brawlTarget:skill:p2', 'brawl:useSkill'].map(id => {
     const node = layout.nodes.find(n => n.id === id);
     assert.ok(node);
+    if (id === 'brawl:useSkill') {
+      const { fills, labels } = paint(node);
+      const grad = fills.find((f): f is { stops: string[] } => typeof f === 'object')!;
+      const ink = labels.find(l => l.value === node.text)!.ink;
+      assert.equal(ink, '#ffffff');
+      for (const stop of grad.stops) {
+        const a = luminance(stop), b = luminance(ink);
+        assert.ok((Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 4.5, `${ink} on ${stop}`);
+      }
+      return grad;
+    }
     checkLabel(node);
     return paint(node).fills.find(f => typeof f !== 'string');
   });

@@ -107,9 +107,10 @@ test('private brawl identity retains usage limits tactics and the real role art 
     const ui:import('../src/screens/game.js').GameUiState={overlay:'identity',privateRoleVisible:true,ballotVisible:false};
     const layout=layoutDocument(gameScreen(room,user,ui),{width:393,height:844,top:88,bottom:34});
     assert.match(layout.nodes.find(n=>n.id==='brawl-skill-usage')?.text??'',role.skill.actionType==='passive'?/常驻被动/:/整局限用 1 次/);
-    assert.ok(layout.nodes.find(n=>n.id==='brawl-role-tactics')?.text.includes('心法'));
+    assert.ok(layout.nodes.find(n=>n.id==='identity-tip-badge')?.text.includes('心法'));
+    assert.ok((layout.nodes.find(n=>n.id==='brawl-role-tactics')?.text.length??0)>0);
     const art=layout.nodes.find(n=>n.id==='identityArt')!,cast=layout.nodes.find(n=>n.id==='brawl:useSkill');
-    assert.ok(art);if(cast){assert.equal(art.width,cast.width);assert.ok(cast.fixed&&cast.y+cast.height<=810);}
+    assert.equal(art.skin,'identity-card');if(cast){assert.ok(cast.fixed&&cast.y+cast.height<=810);}
     assert.equal(handleGameOverlay(ui,room,'identityArt'),true);
     const model=gameScreen(room,user,ui),artNodes=layoutDocument(model,{width:393,height:844,top:88,bottom:34}).nodes;
     assert.equal(model.web?.document?.brawlRoleId,roleId);
@@ -128,8 +129,8 @@ test('twelve-seat private spell and art actions stay fixed below an independentl
     const model=gameScreen(room,user,{overlay,privateRoleVisible:true,ballotVisible:false,brawlSkillTargetId:players[1]!.id}),viewport={width:width!,height:height!,top:88,bottom:34},first=layoutDocument(model,viewport),last=layoutDocument({...model,scroll:first.maxScroll},viewport);
     assert.ok(first.maxScroll>0);
     for(const layout of [first,last]){
-      for(const id of ['brawl:useSkill','identityArt']){const buttons=layout.nodes.filter(n=>n.id===id&&n.kind==='button');assert.equal(buttons.length,1);const button=buttons[0]!;assert.ok(button.fixed);assert.ok(button.y>=layout.contentBottom+6&&button.y+button.height<=viewport.height-viewport.bottom);assert.equal(button.y,first.nodes.find(n=>n.id===id)!.y);assert.equal(hitTest(layout.nodes.filter(n=>n.kind==='button'&&!n.disabled),button.x+button.width/2,button.y+button.height/2)?.id,id);}
-      assert.equal(layout.nodes.filter(n=>n.id==='overlayClose'&&n.kind==='button').length,1);
+      assert.equal(layout.nodes.find(n=>n.id==='identityArt')?.skin,'identity-card');
+      for(const id of ['brawl:useSkill','overlayClose']){const buttons=layout.nodes.filter(n=>n.id===id&&n.kind==='button'&&(id==='brawl:useSkill'||n.y>=layout.contentBottom));assert.equal(buttons.length,1);const button=buttons[0]!;assert.ok(button.fixed);assert.ok(button.y>=layout.contentBottom+6&&button.y+button.height<=viewport.height-viewport.bottom);assert.equal(button.y,first.nodes.find(n=>n.id===id&&n.y>=layout.contentBottom)!.y);assert.equal(hitTest(layout.nodes.filter(n=>n.kind==='button'&&!n.disabled),button.x+button.width/2,button.y+button.height/2)?.id,id);}
       assert.ok(layout.nodes.filter(n=>n.id.startsWith('brawlTarget:')).every(n=>n.clipBottom===layout.contentBottom));
     }
   }

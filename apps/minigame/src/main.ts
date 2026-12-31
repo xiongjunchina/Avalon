@@ -1481,7 +1481,7 @@ async function select(id: string) {
     if (command && (['endGame','requestAbort','assassinate'].includes(command.type) || command.type==='voteAbort'&&command.payload.approve || id === 'earlyAttempt')) {
       const abort=['endGame','requestAbort','voteAbort'].includes(command.type);
       const underlay=gameUnderlay(room,user);
-      pendingConfirm = { screen:abort?abortConfirmation(room,user,underlay):undefined,cancelExecute:abort&&room.game?.abortPoll?()=>{if(room&&user){const decline=gameAction(room,user,'rejectAbort',gameUi);if(decline)connection?.send(decline);}}:undefined,underlay,label: command.type === 'endGame' ? '结束游戏并关闭房间？' : command.type === 'assassinate' ? '确认刺杀所选目标？提交后不可撤回。' : id === 'earlyAttempt' ? '确认启用提前刺杀？刺错将立即判负。' : '确认处理结束申请？',
+      pendingConfirm = { screen:abort?abortConfirmation(room,user,underlay):undefined,cancelExecute:abort&&room.game?.abortPoll?()=>{if(room&&user){const decline=gameAction(room,user,'rejectAbort',gameUi);if(decline)connection?.send(decline);}}:undefined,underlay,label: command.type === 'endGame' ? '结束游戏并关闭房间？' : command.type === 'assassinate' ? '确认刺杀所选目标？提交后不可撤回。' : id === 'earlyAttempt' ? '确认提前刺杀？命中大圣立刻获胜，刺错将立即判负！' : '确认处理结束申请？',
         execute: () => { if (room && user) { const fresh = gameAction(room, user, id, gameUi); if (fresh && !connection?.send(fresh)) { showError('正在等待上一操作确认'); } } } };
       render(); return;
     }

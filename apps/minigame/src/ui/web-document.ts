@@ -9,7 +9,7 @@ export interface WebDocument {
   brawlRoleId?: string;
   brawlItems?: import('../screens/brawl.js').BrawlItem[];
   brawlIdentity?: Pick<NonNullable<GameView['selfBrawl']>, 'roleName'|'roleTitle'|'artPrefix'|'motto'|'camp'>
-    & Partial<Pick<NonNullable<GameView['selfBrawl']>,'roleId'|'bonusRoleId'|'skill'|'skillUsed'>>;
+    & Partial<Pick<NonNullable<GameView['selfBrawl']>,'roleId'|'bonusRoleId'|'bonusRoleName'|'skill'|'skillUsed'|'wishRank'|'isAwakened'|'phantomVisionActive'|'zhaoyaoResult'|'wagerInspectResult'|'guanyinGanluResult'>>;
   adminReplay?:boolean;
   settingChoice?:{id:string;key:import('../screens/settings.js').SettingChoiceKey;value:string};
   setupTab?:'rules'|'roster';

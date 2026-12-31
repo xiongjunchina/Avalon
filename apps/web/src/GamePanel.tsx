@@ -1167,9 +1167,10 @@ export function GamePanel({
                     <p className="dock-compact-text">
                       {speechEnd?<>{speakerPlayer?.seat}号 {speakerPlayer?.nickname} · 剩余 {seconds} 秒</>:'发言已结束，等待领队补选阵容'}
                     </p>
-                    {isSpeaker ? <div style={{display:'flex',gap:8,justifyContent:'center'}}>
+                    {isSpeaker ? <div className="ptt-ordered-bar" style={{display:'flex',gap:8,justifyContent:'center',alignItems:'center'}}>
                       {onHoldTalk && speechEnd>0 && <button type="button" disabled={!canTalk}
-                        className="core-action core-action-primary" style={{touchAction:'none',userSelect:'none',flex:1}}
+                        className={`ptt-jade-c-btn ${voiceState && !voiceState.muted && voiceState.status === 'connected' ? 'is-talking' : ''}`}
+                        style={{touchAction:'none',userSelect:'none',flex:'1.55 1 0%'}}
                         onContextMenu={e=>e.preventDefault()}
                         onPointerDown={e=>{
                           if(!canTalk||!e.isPrimary||e.button!==0)return;
@@ -1179,12 +1180,21 @@ export function GamePanel({
                         onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={release}
                         onKeyDown={e=>{if(canTalk&&!e.repeat&&(e.key===' '||e.key==='Enter')){e.preventDefault();held.current=true;onHoldTalk(true);}}}
                         onKeyUp={e=>{if(e.key===' '||e.key==='Enter')release();}}>
-                        {micMode==='listen'?'已限制发言':voiceState?.status!=='connected'?'请先加入语音':voiceState.deafened?'请恢复收听':voiceState.muted?'按住发言':'松开闭麦'}
+                        <span className="ptt-waves left" aria-hidden="true"><i/><i/><i/></span>
+                        <span className="ptt-mic-label">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="9" y="2" width="6" height="11" rx="3" fill="currentColor"/>
+                            <path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/>
+                          </svg>
+                          {micMode==='listen'?'已限制发言':voiceState?.status!=='connected'?'请先加入语音':voiceState.deafened?'请恢复收听':voiceState.muted?'按住发言':'松开闭麦'}
+                        </span>
+                        <span className="ptt-waves right" aria-hidden="true"><i/><i/><i/></span>
                       </button>}
                       {g.discussion.step === 'captain_summary' ? (
                         <button
                           disabled={disabled || !isTeamCountValid}
-                          className="btn-primary-cta btn-dragon-cta core-action core-action-primary"
+                          className="btn-primary-cta btn-dragon-cta core-action core-action-primary ptt-pass-pill"
+                          style={{flex:'1 1 0%'}}
                           onClick={() => send({ type: 'startTeamVote', payload: {} })}
                         >
                           <span className="btn-cloud-flourish left" aria-hidden="true"><CloudFlourish side="left" /></span>
@@ -1194,7 +1204,8 @@ export function GamePanel({
                       ) : (
                         <button
                           type="button"
-                          className="secondary tool-pill core-action"
+                          className="secondary tool-pill core-action ptt-pass-pill"
+                          style={{flex:'1 1 0%'}}
                           disabled={disabled}
                           data-sound="tap"
                           onClick={() => send({ type: 'passSpeakerTurn', payload: {} })}

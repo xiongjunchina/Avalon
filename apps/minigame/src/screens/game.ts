@@ -187,7 +187,7 @@ export function gameScreen(room: RoomView, user: User, ui: GameUiState, now = Da
     { id: 'approve', text: '赞成队伍' }, { id: 'reject', text: '反对队伍' }, { id: 'abstain', text: '弃权' },
   );
   if (privateClassic && self?.canDecideEarly) {
-    rows.push({ id: 'earlyAttempt', text: '启用提前刺杀（刺错立即失败）' });
+    rows.push({ id: 'earlyAttempt', text: '提前刺杀' });
     if (game.phase === 'early_window') rows.push({ id: 'earlySkip', text: '继续对局' });
   }
   if (game.phase === 'assassination' && self?.role === 'assassin') rows.push({ id: 'assassinate', text: `刺杀所选玩家${ui.targetId ? ' ✓' : ''}` });

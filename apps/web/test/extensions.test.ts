@@ -27,10 +27,10 @@ test('early decision buttons appear only inside the opened assassin private pane
   const assassin=g.players.find(p=>g.roles[p.id]==='assassin')!.id;
   const closed=renderPanel(g,assassin);
   assert.match(closed,/队长组队/);
-  assert.doesNotMatch(closed,/启用提前刺杀|有操作待处理|class="early-choice"/);
+  assert.doesNotMatch(closed,/提前刺杀|有操作待处理|class="early-choice"/);
   const renderPrivate=(userId:string)=>renderToStaticMarkup(createElement(PrivateExtensions,{game:projectGame(g,userId),disabled:false,name,send}));
-  assert.match(renderPrivate(assassin),/启用提前刺杀/);
-  assert.doesNotMatch(renderPrivate(g.players[0].id),/启用提前刺杀/);
+  assert.match(renderPrivate(assassin),/提前刺杀/);
+  assert.doesNotMatch(renderPrivate(g.players[0].id),/提前刺杀/);
 });
 test('single-screen game table renders all 5-10 seats with captain crown and interactive seat prompts',()=>{
   const g7=fixture();g7.phase='proposing';

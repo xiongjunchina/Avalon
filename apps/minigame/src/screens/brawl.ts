@@ -132,7 +132,7 @@ export function brawlPrivateItems(game:GameView,userId:string,ui:GameUiState):Br
   for(const key of ['putiDianhuaNotice','guanyinNotice','tieshanSecret','huangfengSecret','huangmeiNotice','baiguLijianStatus','baiyanDuchaStatus','jinjiaoNotice','yutuNotice','generalFeedback'] as const)if(b[key])add(key,b[key]!);
   if(game.phase==='role_reveal'&&!self.confirmed)rows.push({id:'confirmRole',text:'已看清身份',button:true});
   if(self.canDecideEarly&&!ended(game)){
-    rows.push({id:'earlyAttempt',text:'启用提前刺杀',button:true});
+    rows.push({id:'earlyAttempt',text:'提前刺杀',button:true});
     if(game.phase==='early_window')rows.push({id:'earlySkip',text:'继续对局',button:true});
   }
   return rows;
