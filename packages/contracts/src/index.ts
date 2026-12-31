@@ -242,10 +242,13 @@ export interface AdminOverview {
   onlineConnections: number;
 }
 
+export type RegistrationChannel = 'wechat' | 'web';
+
 export interface AdminUserSummary {
   id: string;
   nickname: string;
   playerCode: string;
+  registrationChannel?: RegistrationChannel;
   avatar?: Avatar;
   avatarUrl?: string | null;
   isBanned: boolean;

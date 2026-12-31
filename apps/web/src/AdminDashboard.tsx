@@ -29,9 +29,10 @@ import './admin-theme.css';
 import { SpecialAdmin, PlayerCodeEditor } from './SpecialAdmin';
 import { adminRoomPhaseLabel } from './admin-room-state';
 import {AdminPassphraseReset} from './AdminPassphraseReset';
+import { buildAdminUsersCsv, channelLabel, fetchAllAdminUsers, type AdminUserExportRow } from './admin-users-export';
 
-type UserRow=AdminUserSummary&{completedCount:number;wins:number;lastGameAt:string|null};
-const userSorts={games:'对局场次',rate:'完赛胜率',friends:'好友数',last:'最近结算',registered:'注册时间',vip:'会员到期'};
+type UserRow=AdminUserExportRow;
+const userSorts={games:'对局场次',rate:'完赛胜率',friends:'好友数',last:'最近结算',registered:'注册时间',channel:'注册渠道',vip:'会员到期'};
 const gameSorts={players:'人数',started:'开局时间',ended:'结束时间',duration:'对局时长'};
 const roomSorts={created:'创建时间',online:'在线人数',members:'在席人数',capacity:'房间人数'};
 function duration(g:AdminGameSummary){
@@ -135,6 +136,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [userTotal, setUserTotal] = useState(0);
   const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
   const appliedUserQuery = useRef('');
   const [userFriendsModal, setUserFriendsModal] = useState<{ userName: string; friends: any[] } | null>(null);
 
@@ -821,6 +823,34 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
               )}
               <button
                 type="button"
+                className="admin-tool-btn"
+                disabled={exportBusy}
+                onClick={async () => {
+                  setExportBusy(true);
+                  try {
+                    const rows = await fetchAllAdminUsers(adminApi, appliedUserQuery.current, userOrder.order, userMin);
+                    const csv = buildAdminUsersCsv(rows, settings?.freeAccessMode);
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `avalon-users-${new Date().toISOString().slice(0, 10)}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                  } catch (err: any) {
+                    gameNotice(err.message || '导出失败');
+                  } finally {
+                    setExportBusy(false);
+                  }
+                }}
+                title="导出当前筛选条件下的全部仙友用户数据"
+              >
+                {exportBusy ? '导出中…' : '导出名单'}
+              </button>
+              <button
+                type="button"
                 className="admin-action-btn danger"
                 style={{
                   marginLeft: 'auto',
@@ -853,6 +883,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                   <tr>
                     <th>仙友</th>
                     <th>6位仙友码</th>
+                    <SortHead state={userOrder} field="channel">注册渠道</SortHead>
                     <th>仙位/特权</th>
                     <SortHead state={userOrder} field="vip">会员到期</SortHead>
                     <th>状态</th>
@@ -867,7 +898,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                 <tbody>
                   {users.length === 0 ? (
                     <tr>
-                      <td colSpan={11} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
+                      <td colSpan={12} style={{ textAlign: 'center', color: '#94a3b8', padding: '24px' }}>
                         暂未找到匹配的仙友
                       </td>
                     </tr>
@@ -881,6 +912,11 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                         </td>
                         <td>
                           <code style={{ color: '#ffd875', fontSize: '13px' }}>{u.playerCode}</code>
+                        </td>
+                        <td>
+                          <span className={u.registrationChannel === 'wechat' ? 'badge-free' : 'badge-normal'}>
+                            {channelLabel(u.registrationChannel)}
+                          </span>
                         </td>
                         <td>
                           {u.isVip ? (
@@ -983,6 +1019,7 @@ export function AdminDashboard({ onBackToGame }: AdminDashboardProps) {
                     </div>
 
                     <div className="admin-user-card-meta">
+                      <span>渠道 {channelLabel(u.registrationChannel)}</span>
                       <span>{u.gamesCount} 局</span>
                       <span>完赛胜率 {pct(u.wins,u.completedCount)} · {u.completedCount} 局</span>
                       <span>最近结算 {u.lastGameAt?new Date(u.lastGameAt).toLocaleString():'—'}</span>

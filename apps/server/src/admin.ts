@@ -143,7 +143,7 @@ export class AdminService {
       const q = (query || '').trim();
       const ordering = orderBy(order, {
         registered: 'u.created_at', games: 'u.games_count', friends: 'u.friends_count', vip: 'u.vip_until',
-        last: 'u.latest', rate: 'u.wins::numeric / nullif(u.valid,0)',
+        last: 'u.latest', rate: 'u.wins::numeric / nullif(u.valid,0)', channel: 'u.is_wechat',
       }, (q ? '(u.player_code=$1) DESC NULLS LAST, ' : '') + 'u.created_at DESC,u.id',
       order?.sort === 'rate' ? 'u.valid DESC,u.id' : 'u.id');
 
@@ -169,7 +169,7 @@ export class AdminService {
         ) stats`;
       const res = await client.query(`
         WITH matched AS MATERIALIZED (
-          SELECT u.id,u.player_code,u.created_at,m.vip_until
+          SELECT u.id,u.player_code,u.created_at,m.vip_until,(u.wechat_openid IS NOT NULL) AS is_wechat
             ${needsStats ? ',stats.*' : ''}
             ${needsFriends ? ',' + friends : ''}
           FROM users u LEFT JOIN user_memberships m ON m.user_id=u.id
@@ -199,6 +199,7 @@ export class AdminService {
           id: r.id,
           nickname: r.nickname,
           playerCode: r.player_code,
+          registrationChannel: r.is_wechat ? ('wechat' as const) : ('web' as const),
           avatar: r.avatar,
           avatarUrl: r.avatar_url,
           isBanned: Boolean(r.is_banned),

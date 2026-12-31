@@ -31,7 +31,7 @@ export interface BoardQuery {
   order?: Order;
 }
 export const listFields = {
-  users: ['games', 'friends', 'registered', 'last', 'rate', 'vip'],
+  users: ['games', 'friends', 'registered', 'last', 'rate', 'vip', 'channel'],
   rooms: ['created', 'online', 'members', 'capacity', 'offline', 'recycle'],
   games: ['players', 'started', 'ended', 'duration'],
   codes: ['days', 'redeemed', 'created'],
