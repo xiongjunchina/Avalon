@@ -1,9 +1,22 @@
 // Operator-only battle-record merge and old-account erasure tool. Never imported by the HTTP application.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { z } from 'zod';
+
+function loadDep(name) {
+  try {
+    return createRequire(import.meta.url)(name);
+  } catch (error) {
+    if (error?.code === 'MODULE_NOT_FOUND' && existsSync('/app/package.json')) {
+      return createRequire('/app/package.json')(name);
+    }
+    throw error;
+  }
+}
+
+const { z } = loadDep('zod');
 
 const playerCodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Six-digit player code required');
 const mappingItemSchema = z.object({
@@ -776,7 +789,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required; its value must remain private.');
   }
-  const { Client } = await import('pg');
+  const { Client } = loadDep('pg');
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
     application_name: 'avalon-player-merge',
