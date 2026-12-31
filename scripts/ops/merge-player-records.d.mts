@@ -8,15 +8,23 @@ export interface MergeMappingInput {
   row?: number;
 }
 
+export interface MergeOverrideInput {
+  gameId?: string;
+  gameIdPrefix?: string;
+  sourceCode: string;
+  targetCode: string;
+}
+
 export interface ParsedMergePlan {
   mappings: MergeMappingInput[];
+  overrides: MergeOverrideInput[];
   sourceCodes: string[];
   targetCodes: string[];
   targetBySource: Map<string, string>;
   sourcesByTarget: Map<string, string[]>;
 }
 
-export function parseMergePlan(input: MergeMappingInput[] | { mappings: MergeMappingInput[] }): ParsedMergePlan;
+export function parseMergePlan(input: MergeMappingInput[] | { mappings: MergeMappingInput[]; overrides?: MergeOverrideInput[] }): ParsedMergePlan;
 export function rewriteGameParticipantState(
   state: unknown,
   replacements: Map<string, string> | Record<string, string>,

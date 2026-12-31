@@ -34,6 +34,26 @@ test('parseMergePlan validates format and rejects cycles, duplicates, and self-m
     { sourceCode: '222222', targetCode: '999999' },
   ]), /Chained or cyclic/);
   assert.throws(() => parseMergePlan([{ sourceCode: '011111', targetCode: '999999' }]));
+
+  const withOverrides = parseMergePlan({
+    mappings: [
+      { sourceCode: '111111', targetCode: '999999' },
+      { sourceCode: '222222', targetCode: '999999' },
+    ],
+    overrides: [
+      { gameIdPrefix: '025f7be7', sourceCode: '111111', targetCode: '888888' },
+    ],
+  });
+  assert.equal(withOverrides.overrides.length, 1);
+  assert.ok(withOverrides.targetCodes.includes('888888'));
+  assert.throws(() => parseMergePlan({
+    mappings: [{ sourceCode: '111111', targetCode: '999999' }],
+    overrides: [{ gameIdPrefix: '025f7be7', sourceCode: '333333', targetCode: '999999' }],
+  }), /must belong to merge sources/);
+  assert.throws(() => parseMergePlan({
+    mappings: [{ sourceCode: '111111', targetCode: '999999' }],
+    overrides: [{ gameIdPrefix: '025f7be7', sourceCode: '111111', targetCode: '111111' }],
+  }), /cannot be a deleted source account/);
 });
 
 test('rewriteGameParticipantState simultaneously merges multiple players and tombstones duplicate seats', () => {

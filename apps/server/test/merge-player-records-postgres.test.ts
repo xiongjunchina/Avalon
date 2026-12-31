@@ -234,3 +234,99 @@ test('PostgreSQL player merge transfers only battle records, handles same-game c
   );
   assert.equal(retired.rowCount, 3);
 });
+
+test('PostgreSQL player merge supports per-game overrides to resolve shared-account collisions cleanly', async (t) => {
+  const f = await database(t);
+  const srcMain = await f.store.createGuest('老主号');
+  const srcAlt = await f.store.createGuest('老替号');
+  const dstBear = await f.store.createGuest('目标熊');
+  const dstWukong = await f.store.createGuest('目标悟空');
+  const bystander = await f.store.createGuest('路人');
+
+  const roomId = randomUUID();
+  await f.pool.query(
+    `INSERT INTO rooms(id, code, invite, host_id, settings, phase, closed_at, created_at)
+     VALUES($1, '410003', $2, $3, $4, 'closed', now(), now())`,
+    [roomId, randomUUID(), srcMain.user.id, defaultSettings],
+  );
+
+  // Game A: srcMain + srcAlt played together; srcMain was actually dstWukong in this game!
+  const gA = randomUUID();
+  const gAState = {
+    phase: 'finished',
+    settings: defaultSettings,
+    rulesetVersion: 'classic-v7',
+    players: [
+      { id: srcMain.user.id, nickname: '老主号', seat: 1 },
+      { id: srcAlt.user.id, nickname: '老替号', seat: 2 },
+      { id: bystander.user.id, nickname: '路人', seat: 3 },
+    ],
+    roles: { [srcMain.user.id]: 'merlin', [srcAlt.user.id]: 'loyal', [bystander.user.id]: 'morgana' },
+    rounds: [],
+    result: { winner: 'blue', reason: 'three_successes' },
+  };
+  await f.pool.query(
+    `INSERT INTO games(id, room_id, ruleset_version, state, created_at, ended_at)
+     VALUES($1, $2, 'classic-v7', $3, now() - interval '2 hours', now() - interval '2 hours')`,
+    [gA, roomId, gAState],
+  );
+  await f.pool.query(
+    'INSERT INTO game_participants(game_id, user_id) SELECT $1, unnest($2::uuid[])',
+    [gA, [srcMain.user.id, srcAlt.user.id, bystander.user.id]],
+  );
+
+  // Game B: srcMain played normally as dstBear.
+  const gB = randomUUID();
+  const gBState = {
+    phase: 'finished',
+    settings: defaultSettings,
+    rulesetVersion: 'classic-v7',
+    players: [
+      { id: srcMain.user.id, nickname: '老主号', seat: 1 },
+      { id: bystander.user.id, nickname: '路人', seat: 2 },
+    ],
+    roles: { [srcMain.user.id]: 'assassin', [bystander.user.id]: 'merlin' },
+    rounds: [],
+    result: { winner: 'red', reason: 'assassin_hit', targetId: bystander.user.id },
+  };
+  await f.pool.query(
+    `INSERT INTO games(id, room_id, ruleset_version, state, created_at, ended_at)
+     VALUES($1, $2, 'classic-v7', $3, now() - interval '1 hour', now() - interval '1 hour')`,
+    [gB, roomId, gBState],
+  );
+  await f.pool.query(
+    'INSERT INTO game_participants(game_id, user_id) SELECT $1, unnest($2::uuid[])',
+    [gB, [srcMain.user.id, bystander.user.id]],
+  );
+
+  const plan = parseMergePlan({
+    mappings: [
+      { sourceCode: srcMain.user.playerCode!, targetCode: dstBear.user.playerCode! },
+      { sourceCode: srcAlt.user.playerCode!, targetCode: dstBear.user.playerCode! },
+    ],
+    overrides: [
+      { gameIdPrefix: gA.slice(0, 8), sourceCode: srcMain.user.playerCode!, targetCode: dstWukong.user.playerCode! },
+    ],
+  });
+
+  const client = await f.pool.connect();
+  try {
+    const audit = await auditPlayerMerge(client, plan);
+    assert.equal(audit.eligible, true);
+    assert.equal(audit.hasCollisions, false);
+    assert.equal(audit.totalCollisionSeats, 0);
+
+    const receipt = await applyPlayerMerge(client, plan, { handleCollisions: 'fail' });
+    assert.equal(receipt.tombstonedSeats, 0);
+    assert.equal(receipt.migratedSeats, 3);
+  } finally {
+    client.release();
+  }
+
+  const accounts = new Accounts(f.store);
+  const bearStats = await accounts.statistics(dstBear.user.id);
+  const wukongStats = await accounts.statistics(dstWukong.user.id);
+  assert.equal(bearStats.completed, 2); // Game A (srcAlt) + Game B (srcMain)
+  assert.equal(wukongStats.completed, 1); // Game A (srcMain override)
+  assert.equal(wukongStats.byRole.merlin.wins, 1);
+});

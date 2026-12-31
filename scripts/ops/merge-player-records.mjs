@@ -26,6 +26,14 @@ const mappingItemSchema = z.object({
   targetNickname: z.string().optional(),
   row: z.number().int().positive().optional(),
 });
+const overrideItemSchema = z.object({
+  gameId: z.string().uuid().optional(),
+  gameIdPrefix: z.string().regex(/^[0-9a-f]{8,36}$/i).optional(),
+  sourceCode: playerCodeSchema,
+  targetCode: playerCodeSchema,
+}).refine((item) => Boolean(item.gameId) !== Boolean(item.gameIdPrefix), {
+  message: 'Each override must specify exactly one of gameId or gameIdPrefix',
+});
 
 const replayRosterSchema = z.object({
   phase: z.string(),
@@ -39,10 +47,17 @@ const replayRosterSchema = z.object({
 
 const escapePattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Validate and index a list of source -> target player_code merge mappings. */
+/** Validate and index a list of source -> target player_code merge mappings and optional per-game overrides. */
 export function parseMergePlan(input) {
   const raw = Array.isArray(input) ? input : input?.mappings;
   const mappings = z.array(mappingItemSchema).min(1, 'At least one merge mapping is required').parse(raw);
+  const rawOverrides = Array.isArray(input) ? [] : (input?.overrides ?? []);
+  const overrides = z.array(overrideItemSchema).parse(rawOverrides).map((o) => ({
+    ...o,
+    gameId: o.gameId?.toLowerCase(),
+    gameIdPrefix: o.gameIdPrefix?.toLowerCase(),
+  }));
+
   const targetBySource = new Map();
   const sourcesByTarget = new Map();
   for (const item of mappings) {
@@ -62,10 +77,29 @@ export function parseMergePlan(input) {
       throw new Error(`Chained or cyclic merge is not allowed: ${targetCode} appears as both source and target`);
     }
   }
+
+  const seenOverrides = new Set();
+  const allTargetCodes = new Set(sourcesByTarget.keys());
+  for (const o of overrides) {
+    if (!targetBySource.has(o.sourceCode)) {
+      throw new Error(`Override sourceCode must belong to merge sources: ${o.sourceCode}`);
+    }
+    if (targetBySource.has(o.targetCode)) {
+      throw new Error(`Override targetCode cannot be a deleted source account: ${o.targetCode}`);
+    }
+    const key = `${o.gameId ?? o.gameIdPrefix}:${o.sourceCode}`;
+    if (seenOverrides.has(key)) {
+      throw new Error(`Duplicate override entry: ${key}`);
+    }
+    seenOverrides.add(key);
+    allTargetCodes.add(o.targetCode);
+  }
+
   return {
     mappings,
+    overrides,
     sourceCodes: [...targetBySource.keys()],
-    targetCodes: [...sourcesByTarget.keys()],
+    targetCodes: [...allTargetCodes],
     targetBySource,
     sourcesByTarget,
   };
@@ -305,10 +339,38 @@ export async function auditPlayerMerge(client, plan) {
 
   const unfinishedGames = [];
   const invalidStates = [];
+  const invalidOverrides = [];
   const collisions = [];
   const gamePlans = [];
   const migratedByTarget = new Map();
   const collisionSkipsByTarget = new Map();
+
+  const overrideTargetByGameAndSource = new Map();
+  for (const o of plan.overrides ?? []) {
+    const srcUser = userByCode.get(o.sourceCode);
+    const dstUser = userByCode.get(o.targetCode);
+    if (!srcUser || !dstUser) continue;
+    const matches = gameRows.filter((r) => (o.gameId ? r.id.toLowerCase() === o.gameId : r.id.toLowerCase().startsWith(o.gameIdPrefix)));
+    if (matches.length !== 1) {
+      invalidOverrides.push({ override: o, reason: `MATCH_COUNT_${matches.length}` });
+      continue;
+    }
+    const matchedRow = matches[0];
+    if (!matchedRow.participant_ids.includes(srcUser.id)) {
+      invalidOverrides.push({ override: o, gameId: matchedRow.id, reason: 'SOURCE_NOT_IN_GAME' });
+      continue;
+    }
+    let gameMap = overrideTargetByGameAndSource.get(matchedRow.id);
+    if (!gameMap) {
+      gameMap = new Map();
+      overrideTargetByGameAndSource.set(matchedRow.id, gameMap);
+    }
+    if (gameMap.has(srcUser.id)) {
+      invalidOverrides.push({ override: o, gameId: matchedRow.id, reason: 'DUPLICATE_GAME_SOURCE_OVERRIDE' });
+      continue;
+    }
+    gameMap.set(srcUser.id, dstUser.id);
+  }
 
   for (const row of gameRows) {
     const phase = row.state?.phase;
@@ -333,9 +395,10 @@ export async function auditPlayerMerge(client, plan) {
       continue;
     }
 
+    const rowOverrides = overrideTargetByGameAndSource.get(row.id);
     const clusterMembers = new Map();
     for (const uid of row.participant_ids) {
-      const targetId = targetIdBySourceId.get(uid) ?? (userById.has(uid) && !targetIdBySourceId.has(uid) ? uid : null);
+      const targetId = rowOverrides?.get(uid) ?? targetIdBySourceId.get(uid) ?? (userById.has(uid) && !targetIdBySourceId.has(uid) ? uid : null);
       if (!targetId) continue;
       const list = clusterMembers.get(targetId) ?? [];
       list.push(uid);
@@ -430,12 +493,14 @@ export async function auditPlayerMerge(client, plan) {
     && activeBlockers.length === 0
     && dedicatedRoomBlockers.length === 0
     && unfinishedGames.length === 0
-    && invalidStates.length === 0;
+    && invalidStates.length === 0
+    && invalidOverrides.length === 0;
 
   return {
     eligible,
     hasCollisions: collisions.length > 0,
     totalMappings: plan.mappings.length,
+    totalOverrides: (plan.overrides ?? []).length,
     totalTargets: targetUsers.length,
     totalSourcesFound: sourceUsers.length,
     totalGamesTouched: gamePlans.length,
@@ -447,6 +512,7 @@ export async function auditPlayerMerge(client, plan) {
     dedicatedRoomBlockers,
     unfinishedGames,
     invalidStates,
+    invalidOverrides,
     auxiliaryCleanupCounts: auxCounts,
     collisions,
     targets: targetsSummary,
@@ -560,6 +626,7 @@ export async function applyPlayerMerge(client, plan, options = {}) {
         dedicatedRoomBlockers: audit.dedicatedRoomBlockers,
         unfinishedGames: audit.unfinishedGames,
         invalidStates: audit.invalidStates,
+        invalidOverrides: audit.invalidOverrides,
       })}`);
     }
     if (audit.hasCollisions && handleCollisions !== 'tombstone') {
