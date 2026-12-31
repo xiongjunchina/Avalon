@@ -102,12 +102,16 @@ export function alignDocumentHeader(model:ScreenModel,v:SafeViewport,layout:WebL
     const scroll=Math.max(0,Math.min(model.scroll??0,layout.maxScroll));
     for(const n of nodes)if(!n.fixed)n.y-=scroll;
   }else{
-    const title=nodes.find(n=>n.id==='dialog-title'),back=nodes.find(n=>n.fixed&&n.kind==='button'&&n.id===(model.web?.backId??'back'));
+    const title=nodes.find(n=>n.id==='dialog-title'||n.id==='practice-seats-title'),back=nodes.find(n=>n.fixed&&n.kind==='button'&&n.id===(model.web?.backId??'back'));
     if(title&&back&&back.y<nav.bodyTop&&back.x+back.width>nav.right){
       const x=Math.max(left,title.x),copy=title.text;
-      Object.assign(back,{x,y:nav.top,width:32,height:32});
-      Object.assign(title,{x:x+42,y:nav.top,width:Math.max(60,right-x-42),fontSize:18,height:32,lineHeight:32,lines:[copy]});
-      const panel=nodes.find(n=>n.id==='dialog-frame');if(panel&&panel.y>nav.top){panel.height+=panel.y-nav.top;panel.y=nav.top;}
+      const panel=nodes.find(n=>n.id==='dialog-frame');
+      const padTop=12,targetY=panel?Math.max(v.top+4,Math.min(panel.y,nav.top-padTop)):nav.top,btnY=targetY+padTop;
+      if(panel&&panel.y>targetY){panel.height+=panel.y-targetY;panel.y=targetY;}
+      Object.assign(back,{x,y:btnY,width:32,height:32,skin:'nav-back'});
+      Object.assign(title,{x:x+42,y:btnY,width:Math.max(60,right-x-42),fontSize:18,height:32,lineHeight:32,lines:[copy]});
+      const rule=nodes.find(n=>n.fixed&&n.id==='dialog-rule');
+      if(rule)rule.y=Math.max(rule.y,btnY+32+8);
     }
   }
   return layout;

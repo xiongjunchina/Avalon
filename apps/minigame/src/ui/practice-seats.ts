@@ -14,8 +14,8 @@ export function layoutPracticeSeats(model:ScreenModel,v:SafeViewport,measure:(te
  const add=(kind:WebNode['kind'],id:string,text:string,x:number,y:number,w:number,h:number,extra:Partial<WebNode>={})=>nodes.push({kind,id,text,x,y,width:w,height:h,...extra});
  add('panel','dialog-frame','',ox,fy,width,height,{skin:'dialog-frame',fixed:true});
  add('panel','practice-seats-header','',ox+1,fy+1,width-2,headerH-1,{skin:'practice-seats-header',fixed:true});
- add('label','practice-seats-title','选择演练视角',rowX,fy+10,rowW-96,30,{skin:'text',fontFace:'display',fontSize:17,tone:'gold',align:'left',fixed:true});
- add('button',model.web!.backId??'auxiliaryClose','返回对局',ox+width-100,fy+8,88,36,{skin:'pill',fixed:true});
+ add('button',model.web!.backId??'auxiliaryClose','返回对局',rowX,fy+10,32,32,{skin:'nav-back',fixed:true});
+ add('label','practice-seats-title','选择演练视角',rowX+42,fy+11,rowW-46,30,{skin:'text',fontFace:'display',fontSize:17,tone:'gold',align:'left',fixed:true});
  const current=choices.find(p=>p.current);
  add('label','practice-seats-current','当前视角：'+(current?.seat??'?')+'号 · 点击一行切换',rowX,fy+46,rowW,18,{skin:'text',fontFace:'sans',fontSize:12,align:'left',fixed:true});
  for(const [id,text,left,w] of [['seat','席号',8,28],['nickname','昵称',44,nicknameBase],['role','人物',roleStart,roleW]] as const)add('label','practice-seats-column:'+id,text,rowX+left,fy+72,w,18,{skin:'text',fontFace:'sans',fontSize:12,weight:'600',align:'left',fixed:true});
